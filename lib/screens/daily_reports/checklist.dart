@@ -7,6 +7,8 @@ import 'chat/chat_style.dart' show ChatColors;
 import '../../state/app_state.dart';
 import '../../widgets/mentions.dart';
 import '../../widgets/unmeasured.dart';
+import '../../widgets/motion.dart';
+import '../inbox/pick_things.dart' show PickIcon;
 import 'checklist_links.dart';
 import '../../services/spell_check.dart';
 import '../../services/todo_model.dart' show cutText;
@@ -38,7 +40,8 @@ class ChecklistEditor extends StatefulWidget {
   /// The heading ("Checklist", "Documents to check").
   final String title;
 
-  /// Payments on steps (and students linked before); null: not offered.
+  /// What steps can be about: payments, records, files (and students linked
+  /// before); null: nothing is offered.
   final ChecklistLinks? links;
 
   /// Who can be tagged in a step (@name); none: tags aren't offered.
@@ -70,6 +73,9 @@ class ChecklistEditor extends StatefulWidget {
 class _ChecklistEditorState extends State<ChecklistEditor> {
   final _add = MentionController();
   final _addFocus = FocusNode();
+
+  /// What the step being typed is about: it's on it once it's added.
+  CheckItem _next = const CheckItem(id: 'new', text: '');
 
   /// The item whose text is being changed.
   String? _editing;
@@ -107,18 +113,28 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       for (final l in _add.text.split('\n'))
         if (l.trim().isNotEmpty) l.trim(),
     ];
-    if (lines.isEmpty) return;
+    // Only something attached: the step is called that.
+    if (lines.isEmpty) {
+      final name = _nameOfFirst(_next);
+      if (name == null) return;
+      lines.add(name);
+    }
     final room = CheckItem.max - _items.length;
     if (room <= 0) return;
     _set([
       ..._items,
-      for (final l in lines.take(room))
+      for (final (n, l) in lines.take(room).indexed)
         CheckItem(
           id: CheckItem.newId(),
           text: cutText(l, 300),
           match: widget.documents ? defaultMatchWords(l) : const [],
+          // Several pasted at once: it goes with the first.
+          payments: n == 0 ? _next.payments : const [],
+          records: n == 0 ? _next.records : const [],
+          files: n == 0 ? _next.files : const [],
         ),
     ]);
+    setState(() => _next = const CheckItem(id: 'new', text: ''));
     _add.clear();
     _addFocus.requestFocus();
   }
@@ -126,108 +142,240 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
   void _replace(CheckItem i) =>
       _set([for (final x in _items) x.id == i.id ? i : x]);
 
+  /// The step as it is now: the one being typed, or one of the list (its
+  /// newest, as it may have changed while something was picked).
+  CheckItem _now(CheckItem i) => i.id == _next.id
+      ? _next
+      : _items.where((x) => x.id == i.id).firstOrNull ?? i;
+
+  void _put(CheckItem i) =>
+      i.id == _next.id ? setState(() => _next = i) : _replace(i);
+
   Future<void> _linkPayment(CheckItem i) async {
     final id = await widget.links!.pickPayment!(context, i.payments.toSet());
     if (id == null || !mounted) return;
-    final now = _items.where((x) => x.id == i.id).firstOrNull ?? i;
+    final now = _now(i);
     if (now.payments.contains(id)) return;
     if (now.payments.length >= CheckItem.maxLinks) return;
-    _replace(now.copyWith(payments: [...now.payments, id]));
+    _put(now.copyWith(payments: [...now.payments, id]));
   }
 
-  /// The step's students and payments, as small chips (✕ takes one off).
+  Future<void> _linkRecord(CheckItem i) async {
+    final r = await widget.links!.pickRecord!(context, i.records);
+    if (r == null || !mounted) return;
+    final now = _now(i);
+    if (now.records.contains(r)) return;
+    if (now.records.length >= CheckItem.maxLinks) return;
+    _put(now.copyWith(records: [...now.records, r]));
+  }
+
+  Future<void> _attachFiles(CheckItem i) async {
+    final ids = await widget.links!.addFiles!();
+    if (ids.isEmpty || !mounted) return;
+    final now = _now(i);
+    _put(
+      now.copyWith(
+        files: {...now.files, ...ids}.take(CheckItem.maxLinks).toList(),
+      ),
+    );
+  }
+
+  /// What a step with no words of its own is called.
+  String? _nameOfFirst(CheckItem i) {
+    final links = widget.links;
+    if (links == null) return null;
+    if (i.records.firstOrNull case final r?) {
+      return links.recordName?.call(r) ?? 'A record';
+    }
+    if (i.payments.firstOrNull case final p?) {
+      return links.paymentName?.call(p) ?? 'A payment';
+    }
+    if (i.files.firstOrNull case final f?) {
+      return links.fileName?.call(f) ?? 'A file';
+    }
+    return null;
+  }
+
+  /// "Link a payment", "Link a record", "Attach a file": those that can be.
+  List<PopupMenuEntry<void>> _linkMenu(CheckItem i) {
+    final links = widget.links;
+    if (links == null) return const [];
+    PopupMenuItem<void> row(
+      String key,
+      IconData icon,
+      Tone tone,
+      String label,
+      void Function(CheckItem) run,
+    ) => PopupMenuItem(
+      key: ValueKey('checklist-link-$key-${i.id}'),
+      height: 44,
+      onTap: () => run(i),
+      child: Row(
+        children: [
+          PickIcon(icon, tone, size: 28),
+          const SizedBox(width: 12),
+          Flexible(child: Text(label)),
+        ],
+      ),
+    );
+    return [
+      if (links.pickRecord != null)
+        row(
+          'record',
+          Icons.table_chart_outlined,
+          Tone.green,
+          'Link a record',
+          _linkRecord,
+        ),
+      if (links.pickPayment != null)
+        row(
+          'payment',
+          Icons.payments_outlined,
+          Tone.amber,
+          'Link a payment',
+          _linkPayment,
+        ),
+      if (links.addFiles != null)
+        row(
+          'file',
+          Icons.attach_file_rounded,
+          Tone.blue,
+          'Attach a file',
+          _attachFiles,
+        ),
+    ];
+  }
+
+  /// What the step is about, as small chips: press one to open it, ✕ takes
+  /// it off.
   Widget? _linkChips(ThemeData theme, Clarity c, CheckItem item, bool enabled) {
     final links = widget.links;
-    if (links == null || (item.students.isEmpty && item.payments.isEmpty)) {
-      return null;
-    }
-    Widget chip(Key key, IconData icon, String label, VoidCallback? remove) =>
-        Container(
-          key: key,
-          constraints: const BoxConstraints(maxWidth: 280),
-          padding: EdgeInsets.fromLTRB(8, 2, remove == null ? 8 : 2, 2),
-          decoration: BoxDecoration(
-            color: c.selectedBg,
-            borderRadius: BorderRadius.circular(Dt.rPill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13, color: c.textSecondary),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: c.text,
-                    fontWeight: FontWeight.w500,
-                  ),
+    if (links == null || !item.linked) return null;
+    Widget chip(
+      String key,
+      IconData icon,
+      Tone tone,
+      String label, {
+      VoidCallback? open,
+      VoidCallback? remove,
+    }) {
+      final look = c.tone(tone);
+      final radius = BorderRadius.circular(Dt.rPill);
+      return FadeSlideIn(
+        key: ValueKey(key),
+        child: Material(
+          color: look.bg,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: open,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(8, 3, remove == null ? 9 : 3, 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 14, color: look.fg),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: look.fg,
+                        ),
+                      ),
+                    ),
+                    if (remove != null)
+                      Tooltip(
+                        message: 'Take it off',
+                        child: InkWell(
+                          borderRadius: radius,
+                          onTap: remove,
+                          child: Padding(
+                            padding: const EdgeInsets.all(3),
+                            child: Icon(Icons.close, size: 13, color: look.fg),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (remove != null)
-                InkWell(
-                  borderRadius: BorderRadius.circular(Dt.rPill),
-                  onTap: remove,
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(Icons.close, size: 12, color: c.textMuted),
-                  ),
-                ),
-            ],
+            ),
           ),
-        );
+        ),
+      );
+    }
+
+    List<T> without<T>(List<T> all, T one) => [
+      for (final x in all)
+        if (x != one) x,
+    ];
+    VoidCallback? off(CheckItem Function(CheckItem now) to) =>
+        enabled ? () => _put(to(_now(item))) : null;
     final paymentNames = links.paymentName;
     return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 4),
+      padding: const EdgeInsets.only(left: 2, bottom: 6),
       child: Wrap(
         spacing: 6,
-        runSpacing: 4,
+        runSpacing: 6,
         children: [
           for (final s in item.students)
             chip(
-              ValueKey('checklist-student-${item.id}-$s'),
+              'checklist-student-${item.id}-$s',
               Icons.school_outlined,
+              Tone.purple,
               s,
-              enabled
-                  ? () => _replace(
-                      item.copyWith(
-                        students: [
-                          for (final x in item.students)
-                            if (x != s) x,
-                        ],
-                      ),
-                    )
-                  : null,
+              remove: off((i) => i.copyWith(students: without(i.students, s))),
+            ),
+          for (final r in item.records)
+            chip(
+              'checklist-record-${item.id}-${r.rec}',
+              Icons.table_chart_outlined,
+              Tone.green,
+              links.recordName?.call(r) ?? 'A record',
+              open: links.openRecord == null
+                  ? null
+                  : () => links.openRecord!(context, r),
+              remove: off((i) => i.copyWith(records: without(i.records, r))),
             ),
           // Those who don't see transactions see how many there are.
           if (paymentNames == null && item.payments.isNotEmpty)
             chip(
-              ValueKey('checklist-payments-${item.id}'),
+              'checklist-payments-${item.id}',
               Icons.payments_outlined,
+              Tone.amber,
               item.payments.length == 1
                   ? '1 payment'
                   : '${item.payments.length} payments',
-              null,
             )
           else if (paymentNames != null)
             for (final id in item.payments)
               chip(
-                ValueKey('checklist-payment-${item.id}-$id'),
+                'checklist-payment-${item.id}-$id',
                 Icons.payments_outlined,
+                Tone.amber,
                 paymentNames(id) ?? 'Payment no longer on Revenue',
-                enabled
-                    ? () => _replace(
-                        item.copyWith(
-                          payments: [
-                            for (final x in item.payments)
-                              if (x != id) x,
-                          ],
-                        ),
-                      )
-                    : null,
+                open: links.openPayment == null || paymentNames(id) == null
+                    ? null
+                    : () => links.openPayment!(context, id),
+                remove: off(
+                  (i) => i.copyWith(payments: without(i.payments, id)),
+                ),
               ),
+          for (final id in item.files)
+            chip(
+              'checklist-file-${item.id}-$id',
+              Icons.attach_file_rounded,
+              Tone.blue,
+              links.fileName?.call(id) ?? 'A file',
+              open: links.openFile == null || links.fileName?.call(id) == null
+                  ? null
+                  : () => links.openFile!(id),
+              remove: off((i) => i.copyWith(files: without(i.files, id))),
+            ),
         ],
       ),
     );
@@ -396,6 +544,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final tick = widget.canTick ?? widget.enabled;
     final add = widget.canAdd ?? widget.enabled;
     final change = widget.canChange ?? widget.enabled;
+    final links = widget.links;
     final heading = theme.textTheme.titleSmall?.copyWith(
       fontSize: 15,
       fontWeight: FontWeight.w600,
@@ -508,9 +657,28 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                           : null,
                       suffixIcon: ValueListenableBuilder(
                         valueListenable: _add,
-                        builder: (context, v, _) => v.text.trim().isEmpty
-                            ? const SizedBox.shrink()
-                            : IconButton(
+                        builder: (context, v, _) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (links?.any ?? false)
+                              PopupMenuButton<void>(
+                                key: const ValueKey('checklist-attach'),
+                                tooltip: 'Put a record, payment or file on it',
+                                padding: EdgeInsets.zero,
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(34, 34),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                icon: Icon(
+                                  Icons.add_link_rounded,
+                                  size: 19,
+                                  color: c.textSecondary,
+                                ),
+                                itemBuilder: (_) => _linkMenu(_next),
+                              ),
+                            if (v.text.trim().isNotEmpty || _next.linked)
+                              IconButton(
                                 key: const ValueKey('checklist-add-button'),
                                 tooltip: 'Add',
                                 onPressed: _addItem,
@@ -519,12 +687,25 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                                   size: 16,
                                 ),
                               ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+        if (add && total < CheckItem.max)
+          SmoothSize(
+            child: switch (_linkChips(theme, c, _next, true)) {
+              final chips? => Padding(
+                key: const ValueKey('checklist-next-links'),
+                padding: EdgeInsets.only(left: widget.inPanel ? 33 : 0, top: 8),
+                child: chips,
+              ),
+              null => const SizedBox(width: double.infinity),
+            },
           ),
         if (!tick &&
             !add &&
@@ -586,13 +767,13 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     bool enabled,
   ) {
     final editing = _editing == item.id;
-    // Whoever adds or changes steps can take their links off; those who see
-    // transactions also link payments.
+    // Whoever adds or changes steps can put something on them, or take it
+    // off.
     final canUnlink =
         widget.links != null &&
         ((widget.canAdd ?? widget.enabled) ||
             (widget.canChange ?? widget.enabled));
-    final canLink = canUnlink && widget.links!.seesPayments;
+    final canLink = canUnlink && widget.links!.any;
     final text = MentionText(
       item.text,
       style: theme.textTheme.bodyMedium?.copyWith(
@@ -704,7 +885,9 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 opacity: hover ? 1 : 0,
                 child: PopupMenuButton<void>(
                   key: ValueKey('checklist-link-${item.id}'),
-                  tooltip: widget.inPanel ? 'More' : 'Link a payment',
+                  tooltip: widget.inPanel
+                      ? 'More'
+                      : 'Put a record, payment or file on it',
                   padding: widget.inPanel
                       ? EdgeInsets.zero
                       : const EdgeInsets.all(8),
@@ -720,20 +903,31 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                     color: c.textMuted,
                   ),
                   itemBuilder: (_) => [
-                    if (canLink)
-                      PopupMenuItem(
-                        key: ValueKey('checklist-link-payment-${item.id}'),
-                        height: Dt.menuRow,
-                        onTap: () => _linkPayment(item),
-                        child: const Text('Link a payment'),
-                      ),
-                    if (widget.inPanel && enabled)
+                    if (canLink) ..._linkMenu(item),
+                    if (widget.inPanel && enabled) ...[
+                      if (canLink) const PopupMenuDivider(),
                       PopupMenuItem(
                         key: ValueKey('checklist-remove-${item.id}'),
-                        height: Dt.menuRow,
+                        height: 44,
                         onTap: () => _remove(item),
-                        child: const Text('Remove'),
+                        child: Row(
+                          children: [
+                            const PickIcon(
+                              Icons.delete_outline_rounded,
+                              Tone.red,
+                              size: 28,
+                            ),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                'Remove',
+                                style: TextStyle(color: c.negativeFg),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    ],
                   ],
                 ),
               ),

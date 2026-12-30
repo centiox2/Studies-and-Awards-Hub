@@ -40,6 +40,7 @@ class TaskFiles extends ConsumerStatefulWidget {
     required this.meta,
     required this.admin,
     this.onChanged,
+    this.onLoaded,
     this.canAttach = true,
   });
 
@@ -50,15 +51,18 @@ class TaskFiles extends ConsumerStatefulWidget {
   /// A file was added or removed (the task's count changed).
   final VoidCallback? onChanged;
 
+  /// The files are here: the checklist's steps can name theirs.
+  final VoidCallback? onLoaded;
+
   /// False: files are shown and opened, not added (a reviewer, or someone
   /// only looking).
   final bool canAttach;
 
   @override
-  ConsumerState<TaskFiles> createState() => _TaskFilesState();
+  ConsumerState<TaskFiles> createState() => TaskFilesState();
 }
 
-class _TaskFilesState extends ConsumerState<TaskFiles> {
+class TaskFilesState extends ConsumerState<TaskFiles> {
   List<ReportFile>? _files;
 
   /// The online database has no files yet (it needs the update).
@@ -191,7 +195,10 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _load() async {
     try {
       final files = await _service.files(widget.task.id!);
-      if (mounted) setState(() => _files = files);
+      if (mounted) {
+        setState(() => _files = files);
+        widget.onLoaded?.call();
+      }
       unawaited(_findDriveFolder());
     } on CloudException catch (e) {
       if (!mounted) return;
@@ -213,7 +220,9 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
     }
   }
 
-  Future<void> _attach() async {
+  /// Asks for files and attaches them; those that were, for a step of the
+  /// checklist to be about.
+  Future<List<ReportFile>> attach() async {
     final FilePickerResult? picked;
     try {
       picked = await FilePicker.platform.pickFiles(
@@ -232,10 +241,10 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
               : 'The file chooser didn’t open. Try again.',
         );
       }
-      return;
+      return const [];
     }
-    if (picked == null || !mounted) return;
-    await _addAll([
+    if (picked == null || !mounted) return const [];
+    return _addAll([
       for (final f in picked.files)
         if (f.bytes != null) (f.name, f.bytes!),
     ]);
@@ -278,11 +287,12 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
   /// Attaches each of [files]; every one that couldn't be attached is
   /// said afterwards (a later one going up doesn't hide it), with those in
   /// [before]. Closing the task doesn't stop them.
-  Future<void> _addAll(
+  Future<List<ReportFile>> _addAll(
     List<(String, Uint8List)> files, [
     List<String> before = const [],
   ]) async {
-    if (!mounted) return;
+    final done = <ReportFile>[];
+    if (!mounted) return done;
     final problems = [...before];
     final (task, drive, service) = (widget.task, _drive, _service);
     final toDrive = _driveFolder != null;
@@ -319,6 +329,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
         final saved = toDrive
             ? await drive.taskUpload(task.id!, name: name, bytes: bytes)
             : await service.addFile(task.id!, name: name, bytes: bytes);
+        done.add(saved);
         if (toDrive) service.onChanged?.call();
         if (mounted) setState(() => _files = [...?_files, saved]);
         changed?.call();
@@ -331,6 +342,16 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
       }
     }
     if (!mounted) _saidLater(messenger, task, problems);
+    return done;
+  }
+
+  /// What a file is called; null: it isn't (or not yet) among the task's.
+  String? nameOf(int id) => _files?.where((f) => f.id == id).firstOrNull?.name;
+
+  /// Opens the file a step is about.
+  void show(int id) {
+    final f = _files?.where((f) => f.id == id).firstOrNull;
+    if (f != null) _view(f);
   }
 
   /// Photos, PDFs and text open in a window here; anything else in the
@@ -540,7 +561,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
                     child: TextButton.icon(
                       key: const ValueKey('file-attach'),
                       style: link,
-                      onPressed: adding || linking ? null : _attach,
+                      onPressed: adding || linking ? null : attach,
                       icon: adding ? spinner : const Icon(Icons.add, size: 16),
                       label: const Text('Attach a file'),
                     ),

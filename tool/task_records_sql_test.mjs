@@ -263,6 +263,35 @@ await db.query("update private.grid_tables set archived_at = null where id = $1"
 await db.exec("delete from public.activity_reports where id = 1");
 assert.equal(await scalar("select count(*)::int from private.task_records where report_id = 1"), 0);
 
+// ---- Records and files on a checklist's steps
+await db.exec("alter table public.activity_reports add column checklist jsonb not null default '[]'::jsonb");
+await db.exec(cut("20270101090000_visa_tasks", "create or replace function private.clean_match", "$function$;\n"));
+for (let i = 0; i < 2; i++) await db.exec(sql("20270129090000_step_links"));
+const step = (more) => ({ id: "s1", text: "Call the university", done: false, ...more });
+const clean = (items) => scalar("select private.clean_checklist($1)", [JSON.stringify(items)]);
+const kept = (before, now, role = "doer") => scalar("select private.keep_step_meta($1, $2, private.clean_checklist($3))",
+  [role, JSON.stringify(before), JSON.stringify(now)]);
+// Only which record it is: never the name an app may send along.
+assert.deepEqual((await clean([step({ files: [7, 7, "8", -1, 9.5],
+  records: [{ table: t, rec: A, name: "Offer 1" }, { table: t, rec: A }, { table: "x", rec: A }, { table: t, rec: "no" }, 4, null] })]))[0],
+  step({ files: [7], records: [{ table: t, rec: A }] }));
+const linked = [step({ files: [7], records: [{ table: t, rec: A }], payments: [3] })];
+// An app from before this: as they were. Sent empty: taken off.
+assert.deepEqual((await kept(linked, [step({ done: true })]))[0],
+  step({ done: true, files: [7], records: [{ table: t, rec: A }] }));
+assert.deepEqual((await kept(linked, [step({ files: [], records: [] })]))[0], step());
+assert.deepEqual((await kept([], [step({ records: [{ table: t, rec: B }] })]))[0], step({ records: [{ table: t, rec: B }] }));
+// A step's records are its task's too; taken off the task, it isn't put back.
+await db.query("insert into public.activity_reports(id, user_id, description, status, checklist) values (70, 2, 'Steps', 'to_do', $1)",
+  [JSON.stringify(linked)]);
+const own = async () => (await call("task_records", "t2", 70)).tables.flatMap((x) => x.rows.map((r) => r.rec));
+assert.deepEqual(await own(), [A]);
+await call("task_record_set", "t2", 70, t, A, false);
+await db.query("update public.activity_reports set checklist = $1 where id = 70",
+  [JSON.stringify([...linked, { id: "s2", text: "Pay", done: false, records: [{ table: t, rec: B }, { table: t, rec: rec(999) }] }])]);
+assert.deepEqual(await own(), [B]);
+await db.exec("delete from public.activity_reports where id = 70");
+
 // ---- Nobody but the functions reads them
 for (const role of ["anon", "authenticated"]) {
   assert.equal(await scalar("select has_table_privilege($1, 'private.task_records', 'select')", [role]), false);

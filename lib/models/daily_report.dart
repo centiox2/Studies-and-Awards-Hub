@@ -94,6 +94,8 @@ class CheckItem {
     this.done = false,
     this.students = const [],
     this.payments = const [],
+    this.records = const [],
+    this.files = const [],
     this.match = const [],
     this.auto = false,
   });
@@ -118,7 +120,21 @@ class CheckItem {
   /// Revenue transactions this step is about (ids on the Revenue page).
   final List<int> payments;
 
-  /// The most students, or payments, on one step.
+  /// Records of the Tables page this step is about. The database keeps only
+  /// which they are; their names come from the task's own records.
+  final List<TaskRecordRef> records;
+
+  /// The task's files this step is about.
+  final List<int> files;
+
+  /// It's about something: a payment, a record, a file, a student.
+  bool get linked =>
+      students.isNotEmpty ||
+      payments.isNotEmpty ||
+      records.isNotEmpty ||
+      files.isNotEmpty;
+
+  /// The most students, payments, records or files on one step.
   static const maxLinks = 10;
 
   /// The most a task's checklist holds.
@@ -142,6 +158,15 @@ class CheckItem {
       for (final v in (json['payments'] as List?) ?? const [])
         if (v is num) v.toInt(),
     ],
+    records: [
+      for (final v in (json['records'] as List?) ?? const [])
+        if (v is Map && v['table'] is num && v['rec'] is String)
+          TaskRecordRef.fromJson(v.cast()),
+    ],
+    files: [
+      for (final v in (json['files'] as List?) ?? const [])
+        if (v is num) v.toInt(),
+    ],
     match: [
       for (final v in (json['match'] as List?) ?? const [])
         if (v is String && v.trim().isNotEmpty) v.trim(),
@@ -150,13 +175,16 @@ class CheckItem {
   );
 
   /// Match words go whenever there are any: the server keeps a step's
-  /// words unless whoever gave the task sends new ones.
+  /// words unless whoever gave the task sends new ones. Records and files
+  /// always go: a step sent without them (an older app's) keeps its own.
   Map<String, Object?> toJson() => {
     'id': id,
     'text': text,
     'done': done,
     if (students.isNotEmpty) 'students': students,
     if (payments.isNotEmpty) 'payments': payments,
+    'records': [for (final r in records) r.toJson()],
+    'files': files,
     if (match.isNotEmpty) 'match': match,
     if (auto) 'auto': true,
   };
@@ -169,6 +197,8 @@ class CheckItem {
     bool? done,
     List<String>? students,
     List<int>? payments,
+    List<TaskRecordRef>? records,
+    List<int>? files,
     List<String>? match,
     bool? auto,
   }) => CheckItem(
@@ -177,6 +207,8 @@ class CheckItem {
     done: done ?? this.done,
     students: students ?? this.students,
     payments: payments ?? this.payments,
+    records: records ?? this.records,
+    files: files ?? this.files,
     match: match ?? this.match,
     auto: auto ?? this.auto,
   );
@@ -190,6 +222,8 @@ class CheckItem {
       other.auto == auto &&
       listEquals(other.students, students) &&
       listEquals(other.payments, payments) &&
+      listEquals(other.records, records) &&
+      listEquals(other.files, files) &&
       listEquals(other.match, match);
 
   @override
@@ -200,6 +234,8 @@ class CheckItem {
     auto,
     Object.hashAll(students),
     Object.hashAll(payments),
+    Object.hashAll(records),
+    Object.hashAll(files),
     Object.hashAll(match),
   );
 }
@@ -2215,4 +2251,12 @@ class TaskRecordRef {
     'name': name,
     'table_name': tableName,
   };
+
+  /// The same record, whatever it was called when it was chosen.
+  @override
+  bool operator ==(Object other) =>
+      other is TaskRecordRef && other.table == table && other.rec == rec;
+
+  @override
+  int get hashCode => Object.hash(table, rec);
 }

@@ -1210,6 +1210,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   bool _talkShown = false;
 
+  /// The task's files: a step of the checklist can be about one.
+  final _filesKey = GlobalKey<TaskFilesState>();
+
   /// The details have room to spare.
   bool _airy = false;
 
@@ -1874,7 +1877,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             canAdd: r.addSteps,
             canChange: r.removeSteps,
             people: meta.mentionable,
-            links: checklistLinks(ref, reference: t.reference),
+            links: checklistLinks(
+              ref,
+              reference: t.reference,
+              task: files ? t.id : null,
+              files: files && r.attachFiles ? _filesKey : null,
+            ),
             disabledNote: r.locked ? '$_lockedWhy.' : null,
             onChanged: _saveChecklist,
           ),
@@ -1883,6 +1891,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           if (r.addSteps) SizedBox(height: gap + 2) else rule,
         if (files)
           TaskFiles(
+            key: _filesKey,
+            onLoaded: () {
+              if (_task.checklist.any((i) => i.files.isNotEmpty)) {
+                setState(() {});
+              }
+            },
             task: t,
             meta: meta,
             admin: _admin,
