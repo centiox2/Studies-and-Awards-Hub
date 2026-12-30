@@ -385,7 +385,7 @@ id = await share("t1", "sahub://table/3/recAAAAAAAAAAAAAA");
 let card = await seen("t1", id);
 assert.deepEqual([card.title, card.table.name, card.table.rows[0].cells], ["Grace Hill", "Enrolments", { 1: "Grace Hill" }]);
 assert.equal((await seen("t2", id)).ok, false);
-assert.equal((await bell("t2")).at(0).body, "📇 Record from Tables", "no name for those who may not see it");
+assert.equal((await bell("t2")).at(0).body, "📇 Airtable", "no name for those who may not see it");
 await fails(share("t2", "sahub://table/3/recAAAAAAAAAAAAAA"), "bad_card");
 id = await share("t1", "sahub://table/3");
 assert.equal((await seen("t1", id)).title, "Enrolments");

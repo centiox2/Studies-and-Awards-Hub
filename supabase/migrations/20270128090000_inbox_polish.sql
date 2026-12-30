@@ -34,7 +34,7 @@ $$;
 create or replace function private.inbox_card_word(p_link text) returns text
 language sql immutable set search_path = '' as $$
   select case split_part(split_part(coalesce(p_link, ''), '://', 2), '/', 1)
-    when 'task' then '📋 Task' when 'table' then '📇 Record from Tables'
+    when 'task' then '📋 Task' when 'table' then '📇 Airtable'
     when 'student' then '🎓 Student' when 'client' then '🎓 Client'
     when 'news' then '📰 News' when 'revenue' then '💰 Revenue' when 'payment' then '💳 Payment'
     when 'page' then '📄 Page' else '' end;
