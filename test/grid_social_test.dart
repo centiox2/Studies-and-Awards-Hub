@@ -802,6 +802,16 @@ void main() {
       last = await told();
       expect(last['p_editing'], false);
 
+      // The whole record, and back at the cell once it's closed.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      last = await told();
+      expect((last['p_rec'], last['p_field']), (_rec(1), null));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      last = await told();
+      expect((last['p_rec'], last['p_field']), (_rec(1), 12));
+
       await tap(tester, 'tables-item-2');
       expect(
         cloud

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -1180,12 +1181,18 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
       if (answer == null) return true;
       _took(rpc, sent, answer);
       took?.call(answer);
-      await _readOptions(edit.cells.values);
       return false;
     });
     _line = turn.then<void>((_) {}, onError: (_) {});
     try {
-      return await Uploads.track(() => turn);
+      final waits = await Uploads.track(() => turn);
+      // Those before it have arrived: one that only waits for its new tags
+      // doesn't show over what this one put there.
+      final before = _sending.take(max(0, _sending.indexOf(edit))).toList();
+      _sending.removeWhere((e) => e.rec == edit.rec && before.contains(e));
+      // Shown as it was typed until then; the changes after it go on.
+      if (!waits) await _readOptions(edit.cells.values);
+      return waits;
     } finally {
       _sending.remove(edit);
       _thought.remove(edit);

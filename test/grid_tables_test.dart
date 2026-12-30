@@ -188,6 +188,9 @@ class _Cloud {
   /// What only changes are refused with, and what they wait for.
   Object? refuse;
   Completer<void>? hold;
+
+  /// Reading the table takes until this is done.
+  Completer<void>? holdRead;
   bool only = false;
   int version = 5;
   bool waiting = false;
@@ -543,6 +546,7 @@ class _Cloud {
       case 'grid_read' when linked && p!['p_table'] == 2:
         return _other();
       case 'grid_read':
+        if (holdRead case final h?) await h.future;
         final stamp = '$schema:$level';
         final since = p!['p_stamp'] == stamp ? p['p_since'] : null;
         return {
@@ -3525,6 +3529,29 @@ void main() {
       expect(cloud.cellsOf(0)['13'], isNot(id));
       await ctrl(tester, LogicalKeyboardKey.keyY);
       expect(cloud.cellsOf(0)['13'], id);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('what is changed after a new tag doesn’t wait for the columns '
+        'to be read, and shows', (tester) async {
+      final cloud = await open(tester, level: 2);
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await tap(tester, 'grid-cell-${rec(0)}-13');
+      await type(tester, 'grid-pick-find', 'Germany');
+      final hold = cloud.holdRead = Completer();
+      await tap(tester, 'grid-pick-add');
+      expect('${cloud.cellsOf(0)['13']}', startsWith('made'));
+      // Shown by its name meanwhile.
+      expect(find.text('Germany'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(cloud.cellsOf(0)['13'], isNull);
+      expect(find.text('Germany'), findsNothing);
+      cloud.holdRead = null;
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Germany'), findsNothing);
+      expect(tester.takeException(), isNull);
       debugDefaultTargetPlatformOverride = null;
     });
 

@@ -125,12 +125,16 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
   @override
   void initState() {
     super.initState();
+    _from = widget.editing?.place ?? _from;
     widget.editing?.here(_rec, null);
   }
 
+  /// Where the person was before: the cell in the sheet, or another record.
+  (String?, int?) _from = (null, null);
+
   @override
   void dispose() {
-    widget.editing?.here(null, null);
+    widget.editing?.here(_from.$1, _from.$2);
     super.dispose();
   }
 

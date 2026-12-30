@@ -47,13 +47,15 @@ List<GridBoardColumn> gridBoardColumns(
     byChoice[id] = [];
   }
   for (final r in rows) {
-    (byChoice['${r[by] ?? ''}'] ?? byChoice['']!).add(r);
+    final id = '${r[by] ?? ''}';
+    // (One that is still being made has its column already.)
+    if (by.choice(id) != null) byChoice[id] ??= [];
+    (byChoice[id] ?? byChoice['']!).add(r);
   }
   return [
     for (final MapEntry(key: id, value: list) in byChoice.entries)
-      if (list.isNotEmpty ||
-          !hideEmpty && (id.isEmpty || !by.choices[id]!.gone))
-        GridBoardColumn(id.isEmpty ? null : by.choices[id], list),
+      if (list.isNotEmpty || !hideEmpty && (id.isEmpty || !by.choice(id)!.gone))
+        GridBoardColumn(id.isEmpty ? null : by.choice(id), list),
   ];
 }
 
@@ -220,7 +222,7 @@ class _GridBoardState extends State<GridBoard> {
     final column = _under();
     // One with an option nobody knows is under Empty already.
     final now = '${_dragged?[widget.by] ?? ''}';
-    final from = widget.by.choices.containsKey(now) ? now : '';
+    final from = widget.by.choice(now) != null ? now : '';
     _over.value = column == null || !column.open || column.key == from
         ? null
         : column.key;

@@ -80,6 +80,8 @@ class GridEditing {
   void here(String? rec, int? field, {bool editing = false}) =>
       _here?.at(rec, field, editing: editing);
 
+  (String?, int?) get place => _here?.place ?? (null, null);
+
   void say(String text) {
     if (!_state.mounted) return;
     // What was said before, and what still waited to be: no longer so.

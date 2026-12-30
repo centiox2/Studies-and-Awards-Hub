@@ -60,6 +60,14 @@ void main() {
     expect(said(gridBoardColumns(f, [row('1', 'b')], hideEmpty: true)), [
       'B 1 false',
     ]);
+    // A tag that is still being made has its column at once.
+    final fresh = GridChoice.fresh('Germany', 'blueLight2').id;
+    expect(said(gridBoardColumns(f, [row('1', fresh), row('2', fresh)])), [
+      'Empty 0 true',
+      'A 0 true',
+      'C 0 true',
+      'Germany 2 true',
+    ]);
   });
 
   test('a view keeps its board, and one without reads as before', () {

@@ -111,6 +111,9 @@ class GridHereNotifier extends Notifier<GridHere> {
     if (_told && ref.mounted) _leave(ref.read(gridServiceProvider));
   }
 
+  /// Where the person is, as the others are told.
+  (String?, int?) get place => _at;
+
   /// The person is at this cell (or record, or nowhere), [editing] it.
   void at(String? rec, int? field, {bool editing = false}) {
     if (_at == (rec, field) && _editing == editing) return;
