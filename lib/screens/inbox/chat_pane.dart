@@ -66,20 +66,22 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
   late final InboxChatSource _source;
   late final ChatController _chat;
   late final ChatShare _share = chatShare(_container);
-  late final OpenChat _open = ref.read(openChatProvider.notifier);
+  late final OpenChat _open;
   bool _shown = false;
+
+  /// Says what didn't work, also once this is closed.
+  ScaffoldMessengerState? _messenger;
 
   @override
   void initState() {
     super.initState();
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    _open = ref.read(openChatProvider.notifier);
     _source = InboxChatSource(_container, widget.chat, widget.name);
     _chat = ChatController(
       source: _source,
       me: _me,
       say: (text) {
-        final here = mounted ? ScaffoldMessenger.maybeOf(context) : null;
-        final to = here ?? messenger;
+        final to = _messenger;
         if (to != null && to.mounted) reportSnack(to, text);
       },
     );
@@ -91,6 +93,7 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
     final shown = PageActivity.of(context);
     if (shown == _shown) return;
     _shown = shown;

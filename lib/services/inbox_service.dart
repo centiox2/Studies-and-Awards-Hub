@@ -308,12 +308,30 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
   Future<void>? _reading;
   bool _again = false;
 
+  /// The Inbox is the page that shows. (Kept open behind another, it reads
+  /// nothing, and catches up when it's back.)
+  bool _shown = true;
+
   @override
   Future<InboxList> build() async {
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
     if (me == null) return const InboxList();
-    final timer = Timer.periodic(every, (_) => refresh());
-    ref.onDispose(timer.cancel);
+    var timer = Timer.periodic(every, (_) => refresh());
+    _shown = true;
+    ref.onDispose(() => timer.cancel());
+    ref.onCancel(() {
+      _shown = false;
+      timer.cancel();
+    });
+    ref.onResume(() {
+      _shown = true;
+      timer.cancel();
+      timer = Timer.periodic(every, (_) => refresh());
+      // (Not while the providers are being resumed.)
+      Timer.run(() {
+        if (ref.mounted) refresh();
+      });
+    });
     ref.listen(inboxChangedProvider, (_, _) => refresh());
     ref.listen(appVisibleProvider, (_, on) {
       if (on) refresh();
@@ -325,6 +343,7 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
   /// Reads it now; what's shown stays when it can't. (Asked again while
   /// it's being read: once more after.)
   Future<void> refresh() {
+    if (!_shown) return Future.value();
     if (_reading case final now?) {
       _again = true;
       return now;
