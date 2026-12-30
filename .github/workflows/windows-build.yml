@@ -34,6 +34,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # An app that thinks it is an older version keeps offering its own update.
+      - name: The app's version is the one being built
+        shell: bash
+        run: |
+          built=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' pubspec.yaml)
+          says=$(sed -nE "s/.*static const version = '([0-9.]+)'.*/\1/p" lib/services/app_info.dart)
+          echo "pubspec.yaml: $built, app_info.dart: $says"
+          [ -n "$built" ] && [ "$built" = "$says" ]
+
       # Flutter's setup unzips the SDK with unzip, which the Windows runner
       # image sometimes lacks ("unzip: command not found" when the cache
       # misses). Chocolatey puts it on the PATH first.
