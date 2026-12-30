@@ -510,7 +510,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
         if (loading)
           const Padding(
             padding: EdgeInsets.only(top: 10),
-            child: LinearProgressIndicator(minHeight: 2),
+            child: Skeleton(lines: 2),
           ),
         if (_tasksFailed || _filesFailed)
           Padding(

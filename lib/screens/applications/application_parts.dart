@@ -439,7 +439,7 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
     if (data == null) {
       body = _failed
           ? Text('Couldn’t load the students.', style: muted)
-          : const LinearProgressIndicator(minHeight: 2);
+          : const Skeleton(lines: 2);
     } else {
       final links = ref.watch(studentLinksProvider);
       final byHand = links?.containsKey(widget.app.key) ?? false;

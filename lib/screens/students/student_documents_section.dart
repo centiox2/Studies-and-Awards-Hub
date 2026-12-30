@@ -111,7 +111,7 @@ class StudentDocumentsSection extends ConsumerWidget {
         else if (list == null)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
-            child: LinearProgressIndicator(minHeight: 2),
+            child: Skeleton(lines: 2),
           )
         else if (list.isEmpty)
           Text(

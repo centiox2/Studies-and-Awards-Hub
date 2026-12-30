@@ -390,9 +390,9 @@ assert.deepEqual(await said(), []);
 assert.equal((await air("tblA", 2)).fName, "Sent");
 
 // ---- A tag that isn't there yet is made as the cell is saved
-const fakes = sql("20261226090000_daily_reports_fixes");
-const from = fakes.indexOf("create or replace function private.patch_function");
-await db.exec(fakes.slice(from, fakes.indexOf("end $$;", from) + 7));
+const patches = sql("20261226090000_daily_reports_fixes");
+const cut = patches.indexOf("create or replace function private.patch_function");
+await db.exec(patches.slice(cut, patches.indexOf("end $$;", cut) + 7));
 for (let i = 0; i < 2; i++) await db.exec(sql("20270125100000_grid_new_choices"));
 const options = async (t, name) => (await scalar("select options->'choices' from private.grid_fields where table_id = $1 and name = $2", [t, name]));
 await said();
@@ -432,18 +432,18 @@ await fails(call("grid_save", "t3", a, rec(2), { [F.fStatus]: { from: null, to: 
 assert.equal((await put("t1", 2, "fName", "new::Text")).row.cells[F.fName], "new::Text");
 await said();
 // A table of the app's own: made here, once; one taken away comes back.
-const own = String((await db.query("select id from private.grid_fields where table_id = $1 and name = 'Status'", [practice])).rows[0].id);
-const mine = async (to, before) => call("grid_save", "t1", practice, rec(2), { [own]: { from: before, to } });
-let first = (await mine("new:cyanLight2:Own one", (await cells(practice, 2))[own] ?? null)).row.cells[own];
+const ownStatus = String((await db.query("select id from private.grid_fields where table_id = $1 and name = 'Status'", [practice])).rows[0].id);
+const mine = async (to, before) => call("grid_save", "t1", practice, rec(2), { [ownStatus]: { from: before, to } });
+let first = (await mine("new:cyanLight2:Own one", (await cells(practice, 2))[ownStatus] ?? null)).row.cells[ownStatus];
 assert.match(first, /^sel[0-9a-f]{14}$/);
 assert.deepEqual((await options(practice, "Status")).at(-1), { id: first, name: "Own one", color: "cyanLight2" });
 const size = (await options(practice, "Status")).length;
-await db.query("update private.grid_fields set options = jsonb_set(options, '{choices,-1}', (options#>'{choices,-1}') || '{\"gone\": true}') where id = $1", [own]);
+await db.query("update private.grid_fields set options = jsonb_set(options, '{choices,-1}', (options#>'{choices,-1}') || '{\"gone\": true}') where id = $1", [ownStatus]);
 await mine(null, first);
-assert.equal((await mine("new::own ONE", null)).row.cells[own], first);
+assert.equal((await mine("new::own ONE", null)).row.cells[ownStatus], first);
 assert.deepEqual((await options(practice, "Status")).slice(size - 1), [{ id: first, name: "Own one", color: "cyanLight2" }]);
-const born = await call("grid_add", "t1", practice, rec(97), { [own]: "new::Born" });
-assert.equal((await options(practice, "Status")).at(-1).id, born.cells[own]);
+const born = await call("grid_add", "t1", practice, rec(97), { [ownStatus]: "new::Born" });
+assert.equal((await options(practice, "Status")).at(-1).id, born.cells[ownStatus]);
 assert.deepEqual(await said(), []);
 
 // ---- Only the app's own functions can be called from outside

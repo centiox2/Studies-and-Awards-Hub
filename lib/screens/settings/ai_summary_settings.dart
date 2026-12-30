@@ -5,6 +5,7 @@ import '../../models/user_role.dart';
 import '../../services/ai_summary_service.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../design/app_theme.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 
@@ -102,7 +103,7 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
             ref
                 .watch(aiSummarySettingsProvider)
                 .when(
-                  loading: () => const LinearProgressIndicator(),
+                  loading: () => const Skeleton(lines: 4),
                   error: (_, _) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

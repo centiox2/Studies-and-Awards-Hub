@@ -42,7 +42,7 @@ class _StudentsReport extends ConsumerWidget {
             ? const _Note('Couldn’t load the students. Check the internet.')
             : const Padding(
                 padding: EdgeInsets.all(20),
-                child: LinearProgressIndicator(minHeight: 2),
+                child: Skeleton(lines: 4),
               ),
       );
     }

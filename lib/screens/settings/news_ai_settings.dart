@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/news_service.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 
@@ -120,7 +121,7 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
           child: ref
               .watch(newsAiSettingsProvider)
               .when(
-                loading: () => const LinearProgressIndicator(),
+                loading: () => const Skeleton(lines: 4),
                 error: (error, _) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

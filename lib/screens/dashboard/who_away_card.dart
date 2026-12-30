@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/leave_service.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../leave/leave_screen.dart';
@@ -27,7 +28,7 @@ class WhoAwayPanel extends ConsumerWidget {
       body = load.isLoading
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: LinearProgressIndicator(minHeight: 2),
+              child: Skeleton(lines: 2),
             )
           : const InlineEmpty(
               'Leave shows here when you’re online.',

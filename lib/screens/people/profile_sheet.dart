@@ -936,7 +936,7 @@ class MyProfileCard extends ConsumerWidget {
     } else if (p == null) {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
-        child: LinearProgressIndicator(minHeight: 2),
+        child: Skeleton(lines: 4),
       );
     } else {
       final details = [

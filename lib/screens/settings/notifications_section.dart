@@ -10,6 +10,7 @@ import '../../services/kept_notify_settings.dart';
 import '../../services/phone_alerts.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import 'notification_sound_section.dart';
 
@@ -341,7 +342,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
         ],
       );
     } else if (_s == null) {
-      body = const LinearProgressIndicator(minHeight: 2);
+      body = const Skeleton(lines: 4);
     } else {
       body = _reports(theme, muted);
     }

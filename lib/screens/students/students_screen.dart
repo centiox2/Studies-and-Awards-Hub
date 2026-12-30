@@ -1257,7 +1257,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           if (loadingFinished)
             const Padding(
               padding: EdgeInsets.only(top: 12),
-              child: LinearProgressIndicator(),
+              child: Skeleton(lines: 4),
             )
           else if (shown.isEmpty) ...[
             const SizedBox(height: 24),
@@ -1433,7 +1433,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             if (loadingFinished)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: LinearProgressIndicator(),
+                child: Skeleton(lines: 4),
               )
             else if (shown.isEmpty)
               Padding(padding: const EdgeInsets.only(top: 12), child: none),
@@ -3460,7 +3460,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                         ),
                         if (_notes == null && !_notesFailed) ...[
                           const SizedBox(height: 8),
-                          const LinearProgressIndicator(minHeight: 2),
+                          const Skeleton(lines: 1),
                         ],
                         if (_notesFailed)
                           Align(

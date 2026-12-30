@@ -119,7 +119,7 @@ class _UserSignInsDialogState extends ConsumerState<_UserSignInsDialog> {
         ],
       );
     } else if (d == null) {
-      body = const LinearProgressIndicator(minHeight: 2);
+      body = const Skeleton();
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

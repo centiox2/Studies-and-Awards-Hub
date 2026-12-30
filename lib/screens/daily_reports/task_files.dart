@@ -572,7 +572,7 @@ class _TaskFilesState extends ConsumerState<TaskFiles> {
             ),
           ),
         if (files == null)
-          const LinearProgressIndicator()
+          const Skeleton(lines: 2)
         else if (_offline)
           Text(
             'Files show when you’re online.',

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/motion.dart';
 import 'report_ui.dart';
 
 /// The week for managers: for everyone they oversee, what was given,
@@ -160,7 +161,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
           else if (rows == null)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: LinearProgressIndicator(minHeight: 2),
+              child: Skeleton(),
             )
           else if (rows.isEmpty)
             Padding(

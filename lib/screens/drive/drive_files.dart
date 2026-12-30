@@ -609,7 +609,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
     if (_loading && d == null) {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 6),
-        child: LinearProgressIndicator(),
+        child: Skeleton(),
       );
     } else if (d == null) {
       body = Row(

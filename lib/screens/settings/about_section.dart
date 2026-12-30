@@ -535,7 +535,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
               if (_error != null)
                 Text(_error!, style: theme.textTheme.bodySmall)
               else if (errors == null)
-                const LinearProgressIndicator()
+                const Skeleton(lines: 2)
               else if (errors.isEmpty)
                 Text(
                   'None. Unexpected errors on any device are sent here '
