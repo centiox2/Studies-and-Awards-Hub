@@ -73,6 +73,7 @@ import 'widgets/motion.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/parts/lists.dart' show AppListRow;
 import 'widgets/numeric_field.dart';
+import 'widgets/clarity.dart' show clarityPagePadding;
 import 'widgets/app_page_header.dart';
 import 'services/converter/converter_state.dart' show converterProvider;
 import 'services/export_mark.dart';

@@ -1156,14 +1156,15 @@ class _Card extends StatelessWidget {
             ),
           ),
         ),
-      if (blocked && !row)
+      // (On a phone it's in the band, unless that says it was returned.)
+      if (blocked && (!row || returned))
         _Label(
           'Blocked',
           icon: Icons.block,
           strong: red.fg,
           key: ValueKey('board-blocked-${t.id}'),
         ),
-      if (waiting && !row)
+      if (waiting && (!row || returned))
         _Label(
           'Waiting',
           icon: Icons.pause_circle_outline,
@@ -1552,7 +1553,10 @@ class _Card extends StatelessWidget {
     };
     final when = switch (column) {
       BoardColumn.approved => '',
-      BoardColumn.review => t.pending ? 'In review' : sentText(t, today),
+      BoardColumn.review => switch (t.pending ? '' : sentText(t, today)) {
+        '' => 'In review',
+        final sent => sent,
+      },
       _ => due.isEmpty && state.isEmpty ? 'No due date' : due,
     };
     final Widget? before = chosen != null

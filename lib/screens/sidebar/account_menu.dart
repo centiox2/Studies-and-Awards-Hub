@@ -7,7 +7,7 @@ import '../../widgets/parts/parts.dart';
 import '../auth/login_screen.dart' show showChangeOwnPassword;
 import '../quick_search/shortcuts_dialog.dart';
 import '../recent_changes/recent_changes_dialog.dart';
-import '../reports/staff_profile.dart';
+import '../reports/reports_screen.dart' show showStaffProfile;
 import '../settings/about_section.dart';
 
 /// Who's signed in, at the foot of the sidebar. Pressed, it has all that's
