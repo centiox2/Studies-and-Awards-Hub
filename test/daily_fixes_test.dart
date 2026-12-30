@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
-import 'package:client_tracker/screens/daily_reports/student_refs_field.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/spell_check.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -256,64 +255,34 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('report-helper-option-3')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('report-helper-chip-3')), findsOneWidget);
-    // Students: two, typed (not on either page, so as typed).
-    await tester.tap(find.byKey(const ValueKey('new-student')));
-    await tester.pumpAndSettle();
-    for (final name in ['Ben Mwangi', 'Cara Kaplan']) {
-      await tester.enterText(
-        find.byKey(const ValueKey('report-student-field')),
-        name,
-      );
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-    }
-    expect(
-      find.byKey(const ValueKey('report-student-chip-Cara Kaplan')),
-      findsOneWidget,
-    );
+    // Students are linked as records from the tables, not here.
+    expect(find.byKey(const ValueKey('new-student')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('report-save')));
     await tester.pumpAndSettle();
     final saved = lastSave(calls);
     expect(saved['collaborators'], [3]);
-    expect(saved['reference'], 'Student tracker: Ben Mwangi · Cara Kaplan');
+    expect(saved['reference'] ?? '', '');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Student suggestions come from Applications as you type', (
+  testWidgets('A student linked before stays on the task until taken off', (
     tester,
   ) async {
-    await pump(tester);
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(ClientTrackerApp)),
-    );
-    final name = container
-        .read(applicationRepositoryProvider)
-        .all()
-        .map((a) => a.student.trim())
-        .firstWhere((n) => n.length > 3);
+    final calls = await pump(tester);
     await openTask(tester, 1);
     await openTaskRow(tester, 'students');
-    expect(
-      find.byKey(const ValueKey('detail-student-chip-Ben Mwangi')),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('detail-student-field')),
-      name.substring(0, 3),
-    );
+    final chip = find.byKey(const ValueKey('detail-student-chip-Ben Mwangi'));
+    expect(chip, findsOneWidget);
+    // Nothing to add another with.
+    expect(find.byKey(const ValueKey('detail-student-field')), findsNothing);
+    await tester.tap(find.byTooltip('Remove Ben Mwangi'));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('detail-student-options')),
-      findsOneWidget,
-    );
-    expect(find.byKey(ValueKey('detail-student-option-$name')), findsOneWidget);
-    expect(
-      matchStudents([
-        (name: 'Ben Mwangi', tracker: true),
-        (name: 'Cara', tracker: false),
-      ], 'mwa').single.name,
-      'Ben Mwangi',
-    );
+    expect(chip, findsNothing);
+    expect(find.byKey(const ValueKey('detail-row-students')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('detail-close')));
+    await tester.pumpAndSettle();
+    expect(lastSave(calls)['reference'], '');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Task panel: the link, delete and close buttons at the right '
@@ -591,14 +560,6 @@ void main() {
           }
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('new-helpers')));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const ValueKey('new-student')));
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(const ValueKey('report-student-field')),
-            'Ben Mwangi',
-          );
-          await tester.testTextInput.receiveAction(TextInputAction.done);
           await tester.pumpAndSettle();
           await shot('$tag-new-task');
           await tester.tap(find.byKey(const ValueKey('report-close')));

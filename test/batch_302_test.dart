@@ -38,12 +38,11 @@ void main() {
       expect(old.trackers, isEmpty);
     });
 
-    test('several students of each kind, each once', () {
-      var refs = const TaskRefs()
-          .adding('Ben Mwangi', tracker: true)
-          .adding('Cara Kaplan', tracker: true)
-          .adding('Ben Mwangi', tracker: true)
-          .adding('Siobhan', tracker: false);
+    test('several students of each kind', () {
+      var refs = const TaskRefs(
+        applications: ['Siobhan'],
+        trackers: ['Ben Mwangi', 'Cara Kaplan'],
+      );
       expect(
         refs.text,
         'Applications: Siobhan · Student tracker: Ben Mwangi · Cara Kaplan',

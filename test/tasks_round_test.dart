@@ -421,18 +421,11 @@ void main() {
     );
   });
 
-  testWidgets('new task: a ✕ closes Students and Helpers; arrows move the '
+  testWidgets('new task: a ✕ closes Helpers; arrows move the '
       'week', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('new-student')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('report-students')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('report-students-close')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('report-students')), findsNothing);
-
     await tester.tap(find.byKey(const ValueKey('new-helpers')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('report-helpers')), findsOneWidget);

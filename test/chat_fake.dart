@@ -141,7 +141,7 @@ class FakeChat {
 }
 
 /// Opens a row under People or Linked to in a task ("helpers",
-/// "reviewer", "owner", "students", "countries", "payments"), if it isn't.
+/// "reviewer", "owner", "students" (when linked before), "countries", "payments"), if it isn't.
 Future<void> openTaskRow(WidgetTester tester, String row) async {
   if (find.byKey(ValueKey('detail-open-$row')).evaluate().isNotEmpty) return;
   final f = find.byKey(ValueKey('detail-row-$row'));

@@ -1846,8 +1846,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ..._people(theme, c),
-        SizedBox(height: gap),
-        ..._linkedTo(theme, c),
+        ..._linkedTo(theme, c, gap),
         ..._countsField(theme, c, gap),
       ],
     );
@@ -2956,7 +2955,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   ];
 
   /// The students, countries and payments it's about.
-  List<Widget> _linkedTo(ThemeData theme, Clarity c) {
+  List<Widget> _linkedTo(ThemeData theme, Clarity c, double gap) {
     final t = _task;
     final edit = _rights.editContent;
     final names = _refs.names;
@@ -2977,29 +2976,29 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         );
       }
     }
-    return [
-      Text('Linked to', style: _sectionStyle(theme)),
-      const SizedBox(height: 4),
-      _fact(
-        theme,
-        c,
-        'students',
-        names.length > 1 ? 'Students' : 'Student',
-        names.isEmpty ? 'None' : names.join(', '),
-        empty: names.isEmpty,
-        editor: edit
-            ? () => StudentRefsField(
-                key: const ValueKey('detail-students'),
-                refs: _refs,
-                enabled: !_busy,
-                keyPrefix: 'detail-student',
-                onChanged: (refs) {
-                  setState(() => _refs = refs);
-                  _set((x) => x.copyWith(reference: refs.text));
-                },
-              )
-            : null,
-      ),
+    final rows = <Widget>[
+      // A visa task's client; else from before tasks had records, shown
+      // until taken off.
+      if (names.isNotEmpty)
+        _fact(
+          theme,
+          c,
+          'students',
+          names.length > 1 ? 'Students' : 'Student',
+          names.join(', '),
+          editor: edit && t.visa == null
+              ? () => StudentRefsChips(
+                  key: const ValueKey('detail-students'),
+                  refs: _refs,
+                  enabled: !_busy,
+                  keyPrefix: 'detail-student',
+                  onChanged: (refs) {
+                    setState(() => _refs = refs);
+                    _set((x) => x.copyWith(reference: refs.text));
+                  },
+                )
+              : null,
+        ),
       if (edit || t.countries.isNotEmpty)
         _fact(
           theme,
@@ -3052,6 +3051,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
       ?_recordsRow(theme, c),
     ];
+    return rows.isEmpty
+        ? const []
+        : [
+            SizedBox(height: gap),
+            Text('Linked to', style: _sectionStyle(theme)),
+            const SizedBox(height: 4),
+            ...rows,
+          ];
   }
 
   /// "Records  None +": those it has are a part of their own.

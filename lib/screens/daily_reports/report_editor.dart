@@ -443,7 +443,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     text: _full?.details ?? widget.details,
   );
 
-  /// The students it's about.
+  /// The students it was linked to before tasks had records.
   late TaskRefs _refs = TaskRefs.parse(_from?.reference ?? '');
 
   /// Asked to help (a new task; later they're set on the task itself).
@@ -483,9 +483,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
 
   /// Checklist, repeat and counts shown.
   bool _moreOpen = false;
-
-  /// The student and application fields shown.
-  late bool _studentOpen = !_refs.isEmpty;
 
   /// Stays open after adding, for the next one.
   bool _another = false;
@@ -1366,7 +1363,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
 
   List<Widget> _chips(ThemeData theme, Clarity c) {
     final meta = widget.meta;
-    final student = _refs.short;
     final doneLabel = _reviewer == null
         ? 'Done, send for review'
         : 'Done, send to ${meta.nameOf(_reviewer)} for review';
@@ -1431,17 +1427,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         ],
         onSelected: (u) => setState(() => _urgency = u),
       ),
-      if (!_asVisa)
-        _chip<void>(
-          theme,
-          c,
-          key: 'new-student',
-          tooltip: 'Which student or application it’s about',
-          label: student.isEmpty ? 'A student' : student,
-          set: student.isNotEmpty || _studentOpen,
-          icon: Icon(Icons.school_outlined, size: 17, color: c.textSecondary),
-          onTap: () => setState(() => _studentOpen = !_studentOpen),
-        ),
       if (_isNew && !_asVisa && ref.watch(seesTransactionsProvider))
         _chip<void>(
           theme,
@@ -1956,19 +1941,16 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
             ],
-            if (_studentOpen && !_asVisa) ...[
+            if (!_refs.isEmpty && !_asVisa) ...[
               const SizedBox(height: 14),
               _closableLabel(
                 theme,
                 'Students',
                 closeKey: 'report-students-close',
-                tooltip: 'No student: close this',
-                onClose: () => setState(() {
-                  _refs = const TaskRefs();
-                  _studentOpen = false;
-                }),
+                tooltip: 'Take the students off',
+                onClose: () => setState(() => _refs = const TaskRefs()),
               ),
-              StudentRefsField(
+              StudentRefsChips(
                 key: const ValueKey('report-students'),
                 refs: _refs,
                 enabled: !_busy,

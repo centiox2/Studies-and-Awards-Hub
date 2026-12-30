@@ -38,7 +38,7 @@ class ChecklistEditor extends StatefulWidget {
   /// The heading ("Checklist", "Documents to check").
   final String title;
 
-  /// Students and payments on steps; null: not offered.
+  /// Payments on steps (and students linked before); null: not offered.
   final ChecklistLinks? links;
 
   /// Who can be tagged in a step (@name); none: tags aren't offered.
@@ -125,15 +125,6 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
 
   void _replace(CheckItem i) =>
       _set([for (final x in _items) x.id == i.id ? i : x]);
-
-  Future<void> _linkStudent(CheckItem i) async {
-    final name = await widget.links!.pickStudent(context);
-    if (name == null || !mounted) return;
-    final now = _items.where((x) => x.id == i.id).firstOrNull ?? i;
-    if (now.students.any((s) => s.toLowerCase() == name.toLowerCase())) return;
-    if (now.students.length >= CheckItem.maxLinks) return;
-    _replace(now.copyWith(students: [...now.students, name]));
-  }
 
   Future<void> _linkPayment(CheckItem i) async {
     final id = await widget.links!.pickPayment!(context, i.payments.toSet());
@@ -595,11 +586,13 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     bool enabled,
   ) {
     final editing = _editing == item.id;
-    // Whoever adds or changes steps links students and payments to them.
-    final canLink =
+    // Whoever adds or changes steps can take their links off; those who see
+    // transactions also link payments.
+    final canUnlink =
         widget.links != null &&
         ((widget.canAdd ?? widget.enabled) ||
             (widget.canChange ?? widget.enabled));
+    final canLink = canUnlink && widget.links!.seesPayments;
     final text = MentionText(
       item.text,
       style: theme.textTheme.bodyMedium?.copyWith(
@@ -657,7 +650,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               child: _withChips(
                 _joined(
                   _docLine(theme, c, item, enabled),
-                  _linkChips(theme, c, item, canLink),
+                  _linkChips(theme, c, item, canUnlink),
                 ),
                 editing
                     ? CallbackShortcuts(
@@ -711,9 +704,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 opacity: hover ? 1 : 0,
                 child: PopupMenuButton<void>(
                   key: ValueKey('checklist-link-${item.id}'),
-                  tooltip: widget.inPanel
-                      ? 'More'
-                      : 'Link a student or payment',
+                  tooltip: widget.inPanel ? 'More' : 'Link a payment',
                   padding: widget.inPanel
                       ? EdgeInsets.zero
                       : const EdgeInsets.all(8),
@@ -730,13 +721,6 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   ),
                   itemBuilder: (_) => [
                     if (canLink)
-                      PopupMenuItem(
-                        key: ValueKey('checklist-link-student-${item.id}'),
-                        height: Dt.menuRow,
-                        onTap: () => _linkStudent(item),
-                        child: const Text('Add a student'),
-                      ),
-                    if (canLink && widget.links!.seesPayments)
                       PopupMenuItem(
                         key: ValueKey('checklist-link-payment-${item.id}'),
                         height: Dt.menuRow,

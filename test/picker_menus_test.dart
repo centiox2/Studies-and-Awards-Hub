@@ -171,29 +171,7 @@ void main() {
       expect(find.byKey(const ValueKey('detail-helper-options')), findsNothing);
     });
 
-    testWidgets('$mode: students in the task panel', (tester) async {
-      await pump(tester, size, dark: dark);
-      await tapKey(tester, 'board-card-1');
-      await openTaskRow(tester, 'students');
-      await tapKey(tester, 'detail-student-field');
-      await tester.enterText(
-        find.byKey(const ValueKey('detail-student-field')),
-        'b',
-      );
-      await tester.pumpAndSettle();
-      final list = find.byKey(const ValueKey('detail-student-options'));
-      if (list.evaluate().isNotEmpty) {
-        besideField(
-          tester,
-          list,
-          find.byKey(const ValueKey('detail-student-field')),
-          size,
-        );
-      }
-      await shot(tester, '$mode-detail-students');
-    });
-
-    testWidgets('$mode: helpers and students in New task', (tester) async {
+    testWidgets('$mode: helpers in New task', (tester) async {
       await pump(tester, size, dark: dark);
       await tapKey(tester, 'add-activity');
       await tapKey(tester, 'new-helpers');

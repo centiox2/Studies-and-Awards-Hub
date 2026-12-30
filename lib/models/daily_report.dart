@@ -2018,22 +2018,6 @@ class TaskRefs {
     return all.length == 1 ? all.single : '${all.first} +${all.length - 1}';
   }
 
-  TaskRefs adding(String name, {required bool tracker}) {
-    final n = name.trim();
-    if (n.isEmpty || (tracker ? trackers : applications).contains(n)) {
-      return this;
-    }
-    return tracker
-        ? TaskRefs(
-            applications: applications,
-            trackers: [...trackers.where((t) => t != n), n],
-          )
-        : TaskRefs(
-            applications: [...applications.where((a) => a != n), n],
-            trackers: trackers,
-          );
-  }
-
   TaskRefs removing(String name, {required bool tracker}) => TaskRefs(
     applications: tracker
         ? applications

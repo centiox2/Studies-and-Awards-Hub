@@ -366,7 +366,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('pick-payment-$id')));
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('report-payment-chip-$id')), findsOneWidget);
-    // A step, with a student and the payment on it.
+    // A step, with the payment on it.
     await tester.ensureVisible(find.byKey(const ValueKey('report-more')));
     await tester.tap(find.byKey(const ValueKey('report-more')));
     await tester.pumpAndSettle();
@@ -387,25 +387,11 @@ void main() {
     await tester.ensureVisible(link);
     await tester.tap(link);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('checklist-link-student-$stepId')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('step-student-field')),
-      'Mary Wanjiru',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('step-student-add')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('checklist-link-$stepId')));
-    await tester.pumpAndSettle();
+    expect(find.text('Add a student'), findsNothing);
     await tester.tap(find.byKey(ValueKey('checklist-link-payment-$stepId')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('pick-payment-$id')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(ValueKey('checklist-student-$stepId-Mary Wanjiru')),
-      findsOneWidget,
-    );
     expect(
       find.byKey(ValueKey('checklist-payment-$stepId-$id')),
       findsOneWidget,
@@ -422,7 +408,6 @@ void main() {
         'id': stepId,
         'text': 'Send the receipt',
         'done': false,
-        'students': ['Mary Wanjiru'],
         'payments': [id],
       },
     ]);
