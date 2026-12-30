@@ -328,74 +328,66 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ),
       );
     }
-    final pad = clarityHPad(context);
+    // Edge to edge on the page's panel, which rounds its corners.
     return Padding(
-      padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // Room for both; else one at a time.
-              final both = box.maxWidth >= 760;
-              final open = _open;
-              final pane = open == null
-                  ? null
-                  : ChatPane(
-                      key: ValueKey('chat-$open'),
-                      chat: open,
-                      name: _name,
-                      message: _message,
-                      onBack: both ? null : _close,
-                      onLeft: _close,
-                    );
-              return Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(Dt.rMd),
-                  border: Border.all(color: c.border),
-                  boxShadow: c.shadowCard,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (both)
-                      SizedBox(
-                        width: (box.maxWidth * .34).clamp(300.0, 380.0),
-                        child: _list(context),
-                      )
-                    else if (pane == null)
-                      Expanded(child: _list(context)),
-                    if (both) VerticalDivider(width: 1, color: c.border),
-                    if (both || pane != null)
-                      Expanded(
-                        key: const ValueKey('inbox-pane'),
-                        child: pane ?? const _NothingOpen(),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+      padding: EdgeInsets.only(top: clarityTop(context)),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Room for both; else one at a time.
+          final both = box.maxWidth >= 760;
+          final open = _open;
+          final pane = open == null
+              ? null
+              : ChatPane(
+                  key: ValueKey('chat-$open'),
+                  chat: open,
+                  name: _name,
+                  message: _message,
+                  onBack: both ? null : _close,
+                  onLeft: _close,
+                );
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.border)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (both)
+                  SizedBox(
+                    width: (box.maxWidth * .34).clamp(320.0, 420.0),
+                    child: _list(context),
+                  )
+                else if (pane == null)
+                  Expanded(child: _list(context)),
+                if (both) VerticalDivider(width: 1, color: c.border),
+                if (both || pane != null)
+                  Expanded(
+                    key: const ValueKey('inbox-pane'),
+                    child: pane ?? const _NothingOpen(),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
   Widget _list(BuildContext context, {bool edge = true}) {
     final c = context.clarity;
+    // In line with the page's title.
+    final side = clarityHPad(context);
     final list = ref.watch(inboxListProvider);
     final hasTasks = ref
         .watch(availableAppTabsProvider)
         .contains(AppTab.dailyReports);
-    final side = edge ? 12.0 : 16.0;
     final taskNews = list.value?.tasks.where((t) => t.isNew).length ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(side, edge ? 12 : 4, side, 8),
+          padding: EdgeInsets.fromLTRB(side, edge ? 16 : 4, 16, 8),
           child: TextField(
             key: const ValueKey('inbox-search'),
             controller: _query,
@@ -418,7 +410,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(side, 0, side, 8),
+          padding: EdgeInsets.fromLTRB(side, 0, 16, 8),
           child: AppSegments<InboxFilter>(
             expand: true,
             selected: _filter,
@@ -519,7 +511,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 f,
           ];
     Widget heading(String text) => Padding(
-      padding: EdgeInsets.fromLTRB(edge ? 14 : 16, 14, 14, 4),
+      padding: EdgeInsets.fromLTRB(clarityHPad(context), 14, 16, 4),
       child: GroupHeading(text),
     );
     final lines = <Widget>[
@@ -710,7 +702,7 @@ class _SmallRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: context.sizes.listRow),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.only(left: clarityHPad(context), right: 16),
             child: Row(
               children: [
                 SizedBox(
@@ -809,7 +801,7 @@ class _InboxTile extends StatelessWidget {
               ? null
               : (d) => onMenu!(d.globalPosition),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: EdgeInsets.fromLTRB(clarityHPad(context), 10, 16, 10),
             child: Row(
               children: [
                 face,

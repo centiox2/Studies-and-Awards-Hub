@@ -191,7 +191,8 @@ class ChatSharedCard extends ConsumerWidget {
                             style: fact,
                           )
                         : Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
                             children: [
                               Expanded(
                                 flex: 2,

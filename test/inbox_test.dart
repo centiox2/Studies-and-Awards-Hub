@@ -322,6 +322,12 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('../tool/shots/review/$mode-inbox-$name.png'),
       );
+      // Phones and tablets are used with a finger, as main() says there.
+      TouchScreen.enabled = const {
+        'phone',
+        'tablet-portrait-dark',
+      }.contains(mode);
+      addTearDown(() => TouchScreen.enabled = false);
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(tester, size: size, ratio: ratio, brightness: brightness);

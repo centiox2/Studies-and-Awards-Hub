@@ -308,26 +308,28 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
   Future<void>? _reading;
   bool _again = false;
 
-  /// The Inbox is the page that shows. (Kept open behind another, it reads
-  /// nothing, and catches up when it's back.)
-  bool _shown = true;
+  /// Since when the Inbox isn't the page that shows (null: it is). Kept
+  /// open behind another, it reads nothing, and catches up when it's back.
+  DateTime? _hidden;
+  bool _missed = false;
+  static const _away = Duration(seconds: 2);
 
   @override
   Future<InboxList> build() async {
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
     if (me == null) return const InboxList();
-    var timer = Timer.periodic(every, (_) => refresh());
-    _shown = true;
-    ref.onDispose(() => timer.cancel());
-    ref.onCancel(() {
-      _shown = false;
-      timer.cancel();
-    });
+    final timer = Timer.periodic(every, (_) => refresh());
+    ref.onDispose(timer.cancel);
+    _hidden = null;
+    _missed = false;
+    ref.onCancel(() => _hidden = DateTime.now());
     ref.onResume(() {
-      _shown = true;
-      timer.cancel();
-      timer = Timer.periodic(every, (_) => refresh());
-      // (Not while the providers are being resumed.)
+      // (Each rebuild of the page lets go of this for a moment too.)
+      final since = _hidden;
+      _hidden = null;
+      if (since == null) return;
+      if (!_missed && DateTime.now().difference(since) < _away) return;
+      _missed = false;
       scheduleMicrotask(() {
         if (ref.mounted) refresh();
       });
@@ -343,7 +345,10 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
   /// Reads it now; what's shown stays when it can't. (Asked again while
   /// it's being read: once more after.)
   Future<void> refresh() {
-    if (!_shown) return Future.value();
+    if (_hidden != null) {
+      _missed = true;
+      return Future.value();
+    }
     if (_reading case final now?) {
       _again = true;
       return now;
