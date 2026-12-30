@@ -200,6 +200,58 @@ await call("task_record_set", "t2", made, t, B, true);
 await call("task_record_set", "t2", made, t, B, false);
 await call("task_record_set", "t2", made, t, A, true);
 
+// ---- A client's Timeline finds the tasks by their records
+await db.exec(`create table private.students(rec_id text primary key, name text);
+create function private.student_documents_caller(p_token text, p_rec text) returns bigint language sql as
+  $$ select private.token_user(p_token) $$;
+alter table public.activity_reports add column visa jsonb, add column reference text not null default '',
+  add column created_at timestamptz not null default now(), add column updated_at timestamptz;`);
+for (let i = 0; i < 2; i++) await db.exec(sql("20270124090000_timeline_task_records"));
+const S = rec(21), S2 = rec(22), L = rec(23), N = rec(24), H = rec(25);
+await db.query("insert into private.students values ($1, 'Amina  Reed'), ($2, 'Brian Cole')", [S, S2]);
+const people = await call("grid_table_save", "t1", { name: "Clients" });
+const peopleName = String(await scalar("select id from private.grid_fields where table_id = $1", [people]));
+await call("grid_add", "t1", people, S, { [peopleName]: "Amina Reed" });
+await db.query(`insert into private.grid_fields (table_id, name, type, position, options) values
+  ($1, 'Client', 'links', 90, jsonb_build_object('table', $2::bigint))`, [t, people]);
+const link = String(await scalar("select id from private.grid_fields where table_id = $1 and type = 'links'", [t]));
+await call("grid_add", "t1", t, L, { [name]: "Offer 12" });
+await db.query("update private.grid_rows set cells = cells || jsonb_build_object($1::text, jsonb_build_array($2::text)) where rec = $3",
+  [link, S, L]);
+await call("grid_add", "t1", t, N, { [name]: "amina reed" });
+await call("grid_add", "t1", hush, H, { [hushName]: "Amina Reed" });
+await db.exec(`insert into public.activity_reports(id, user_id, description, status) values
+  (51, 2, 'Own record', 'to_do'), (52, 2, 'Links to her', 'to_do'), (53, 2, 'Called the same', 'to_do'),
+  (54, 2, 'In a closed table', 'to_do'), (55, 2, 'Someone else', 'to_do'), (56, 1, 'Not seen', 'to_do');
+  insert into private.sees select 1, id from public.activity_reports where id between 51 and 55;`);
+for (const [task, table, r] of [[51, people, S], [52, t, L], [53, t, N], [54, hush, H], [55, t, A], [56, people, S]]) {
+  await call("task_record_set", "t1", task, table, r, true);
+}
+const about = async (token, r) => (await call("student_tasks", token, r)).map((x) => x.id);
+assert.deepEqual(await about("t1", S), [56, 54, 53, 52, 51]);
+// Never by a table that isn't open to them; their own record always counts.
+assert.deepEqual(await about("t2", S), [53, 52, 51]);
+assert.deepEqual(await about("t1", S2), []);
+// A column that is hidden from them says nothing either.
+await db.query("update private.grid_fields set sensitive = true where id = $1", [link]);
+assert.deepEqual(await about("t2", S), [53, 51]);
+assert.deepEqual(await about("t1", S), [56, 54, 53, 52, 51]);
+// Two clients of one name: only what belongs to the record itself.
+await db.query("update private.students set name = 'Amina  Reed' where rec_id = $1", [S2]);
+assert.deepEqual(await about("t1", S), [56, 52, 51]);
+assert.deepEqual(await about("t1", S2), []);
+// A deleted record no longer counts; a name in an older task still does.
+await db.query("update private.students set name = 'Brian Cole' where rec_id = $1", [S2]);
+await call("grid_delete", "t1", t, N, true);
+await db.exec("update public.activity_reports set reference = 'Student tracker: Brian Cole' where id = 55");
+assert.deepEqual(await about("t1", S), [56, 54, 52, 51]);
+assert.deepEqual(await about("t1", S2), [55]);
+// Tasks aren't among their pages: none.
+await db.exec("update private.app_users set pages = '{students}' where id = 2");
+assert.deepEqual(await about("t2", S), []);
+await db.exec("update private.app_users set pages = null where id = 2");
+await db.exec("delete from public.activity_reports where id between 51 and 56");
+
 // ---- Deleted, archived, gone
 await call("grid_delete", "t2", t, B, true);
 assert.deepEqual((await call("task_records", "t1", 1)).tables[0].rows.map((r) => r.rec), [A]);
@@ -215,7 +267,7 @@ assert.equal(await scalar("select count(*)::int from private.task_records where 
 for (const role of ["anon", "authenticated"]) {
   assert.equal(await scalar("select has_table_privilege($1, 'private.task_records', 'select')", [role]), false);
   for (const f of ["private.task_records_json(bigint, bigint)", "private.grid_main_fields(bigint, int)",
-    "private.task_records_new(bigint, bigint, jsonb)"]) {
+    "private.task_records_new(bigint, bigint, jsonb)", "private.student_record_tasks(bigint, text, text)"]) {
     assert.equal(await scalar("select has_function_privilege($1, $2, 'execute')", [role, f]), false);
   }
   for (const f of ["public.task_records(text, bigint)", "public.grid_record_tasks(text, bigint, text)"]) {

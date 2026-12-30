@@ -553,7 +553,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
             padding: const EdgeInsets.only(top: 16),
             child: Text(
               'Nothing dated about them yet: notes with a date, step dates, '
-              'tasks naming them, payments and Drive files show here.',
+              'tasks about them, payments and Drive files show here.',
               key: const ValueKey('timeline-empty'),
               style: muted,
             ),

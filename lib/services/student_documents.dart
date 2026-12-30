@@ -180,7 +180,7 @@ class StudentDocumentsService {
   Future<List<StudentDocument>> expiring({int days = 30}) async =>
       _docs(await _call('students_expiring', {'p_days': days}));
 
-  /// The tasks naming the client that this person may see, newest first.
+  /// The tasks about the client (by a linked record or their name) that this person may see, newest first.
   Future<List<ClientTask>> tasks(String rec) async => [
     for (final t
         in (await _call('student_tasks', {'p_rec': rec}) as List? ?? const []))

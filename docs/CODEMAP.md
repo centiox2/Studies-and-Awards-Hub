@@ -985,7 +985,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `student_documents` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [student_documents.dart](../lib/services/student_documents.dart) |
 | `student_link_set` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `student_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
-| `student_tasks` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
+| `student_tasks` | [20270124090000_timeline_task_records.sql](../supabase/migrations/20270124090000_timeline_task_records.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `students_access` | [20261206210000_student_tracker_derived.sql](../supabase/migrations/20261206210000_student_tracker_derived.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `students_expiring` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `students_list` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |  |
@@ -1255,6 +1255,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `student_documents_json` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  |
 | `student_latest_note` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
 | `student_note_day` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
+| `student_record_tasks` | [20270124090000_timeline_task_records.sql](../supabase/migrations/20270124090000_timeline_task_records.sql) |  |
 | `student_stage` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |  |
 | `student_stage_snapshot` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |  |
 | `students_derive` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
@@ -1520,6 +1521,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql): The tables along the top of the Tables page, as in Airtable: * description: what a table is for, shown behind the ⓘ on its tab. Airtable's own comes with the nightly copy; one only in the app is written here. * hidden:
 - [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql): A task's conversation, as a chat: * photos, files and voice messages in a message (report_files.comment_id;
 - [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql): Records of the Tables page linked to tasks, both ways (docs/tables.md). * private.task_records: which record goes with which task. Anyone who sees the task and may open the table can link one, or take it off again.
+- [20270124090000_timeline_task_records.sql](../supabase/migrations/20270124090000_timeline_task_records.sql): A client's Timeline also shows the tasks linked to them through a record of the Tables page (tasks no longer name students themselves). A task counts as the client's when one of its records is:
 
 ## Edge functions (`supabase/functions/`)
 
