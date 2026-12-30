@@ -282,13 +282,17 @@ Future<Uint8List> receiptToPdf(
       pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.end,
         children: [
-          pw.Text(
-            'RECEIPT',
-            style: pw.TextStyle(
-              fontSize: s(9),
-              letterSpacing: 2.4,
-              fontWeight: pw.FontWeight.bold,
-              color: _gold,
+          // The space after the last letter isn't seen: past the edge.
+          pw.Transform.translate(
+            offset: const PdfPoint(2.4, 0),
+            child: pw.Text(
+              'RECEIPT',
+              style: pw.TextStyle(
+                fontSize: s(9),
+                letterSpacing: 2.4,
+                fontWeight: pw.FontWeight.bold,
+                color: _gold,
+              ),
             ),
           ),
           pw.SizedBox(height: s(3)),

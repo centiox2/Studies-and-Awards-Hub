@@ -394,14 +394,17 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 key: const ValueKey('add-activity'),
                 style: amberButton(theme),
                 onPressed: newTask,
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add, size: 18),
-                    SizedBox(width: 6),
-                    Text('New task'),
-                    SizedBox(width: 8),
-                    KeyHint('N'),
+                    const Icon(Icons.add, size: 18),
+                    const SizedBox(width: 6),
+                    const Text('New task'),
+                    // No keys on a tablet, and the room is for the tools.
+                    if (!context.sizes.isTouch) ...const [
+                      SizedBox(width: 8),
+                      KeyHint('N'),
+                    ],
                   ],
                 ),
               ),

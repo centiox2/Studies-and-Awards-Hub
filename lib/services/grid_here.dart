@@ -104,6 +104,13 @@ class GridHereNotifier extends Notifier<GridHere> {
     if (state.people.isNotEmpty) state = const GridHere();
   }
 
+  /// The table's page is closed.
+  void gone() {
+    _on = false;
+    _timer?.cancel();
+    if (_told && ref.mounted) _leave(ref.read(gridServiceProvider));
+  }
+
   /// The person is at this cell (or record, or nowhere), [editing] it.
   void at(String? rec, int? field, {bool editing = false}) {
     if (_at == (rec, field) && _editing == editing) return;

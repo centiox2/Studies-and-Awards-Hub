@@ -46,8 +46,8 @@ class _Frame extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
               color: first.editing
-                  ? look.letters
-                  : look.letters.withValues(alpha: .55),
+                  ? look.disc
+                  : look.disc.withValues(alpha: .6),
               width: first.editing ? 2 : 1.5,
             ),
           ),
@@ -56,7 +56,7 @@ class _Frame extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
-                color: look.letters,
+                color: look.disc,
                 borderRadius: BorderRadius.only(
                   topRight: Radius.circular(radius),
                   bottomLeft: const Radius.circular(4),
@@ -66,7 +66,7 @@ class _Frame extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (first.editing) ...[
-                    Icon(Icons.edit, size: 9, color: c.surface),
+                    Icon(Icons.edit, size: 9, color: look.letters),
                     const SizedBox(width: 3),
                   ],
                   Flexible(
@@ -79,7 +79,7 @@ class _Frame extends StatelessWidget {
                         fontSize: 10,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
-                        color: c.surface,
+                        color: look.letters,
                       ),
                     ),
                   ),

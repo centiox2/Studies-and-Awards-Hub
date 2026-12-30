@@ -608,15 +608,15 @@ class _TableViewState extends ConsumerState<_TableView> {
   void _tellHere() {
     if (!mounted) return;
     final app = WidgetsBinding.instance.lifecycleState;
-    ref
-        .read(gridHereProvider(_id).notifier)
-        .look(
-          _active &&
-              (app == null ||
-                  app == AppLifecycleState.resumed ||
-                  app == AppLifecycleState.inactive),
-        );
+    (_here = ref.read(gridHereProvider(_id).notifier)).look(
+      _active &&
+          (app == null ||
+              app == AppLifecycleState.resumed ||
+              app == AppLifecycleState.inactive),
+    );
   }
+
+  GridHereNotifier? _here;
 
   @override
   void didChangeDependencies() {
@@ -637,6 +637,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     HardwareKeyboard.instance.removeHandler(_key);
     _look?.cancel();
     _life.dispose();
+    _here?.gone();
     _searchFocus.dispose();
     _search.dispose();
     _findView.dispose();

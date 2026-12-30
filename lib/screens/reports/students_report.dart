@@ -144,7 +144,7 @@ class _StudentsReport extends ConsumerWidget {
               builder: (context, box) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
-                  width: box.maxWidth < 600 ? 600 : box.maxWidth,
+                  width: box.maxWidth < 540 ? 540 : box.maxWidth,
                   child: Column(
                     key: const ValueKey('students-by-person'),
                     children: [

@@ -85,7 +85,10 @@ void main() {
           );
           // One this size doesn't have.
           if (to.evaluate().isEmpty) continue;
-          await tester.ensureVisible(to);
+          // (It scrolls the page too, so only when the tab is out of sight.)
+          if (to.hitTestable().evaluate().isEmpty) {
+            await tester.ensureVisible(to);
+          }
           await tester.tap(to);
           // Not once on the way there either.
           await tester.pump();

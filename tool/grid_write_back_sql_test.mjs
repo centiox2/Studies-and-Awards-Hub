@@ -70,7 +70,9 @@ begin
         from jsonb_array_elements(body->'tables') with ordinality z(t, tn));
   end if;
   if p_method = 'POST' then
-    v_rec := 'recAIRTABLE' || lpad((select count(*) from private.air)::text, 6, '0');
+    v_rec := 'recAIRTABLE' || lpad((
+      select greatest(count(*), max(substr(id, 12)::int + 1) filter (where id ~ '^recAIRTABLE[0-9]{6}$'))
+        from private.air)::text, 6, '0');
     insert into private.air(tbl, id, fields) values (v_tbl, v_rec, p_body->'fields');
   elsif p_method = 'PATCH' then
     update private.air a set at = clock_timestamp(), fields = coalesce((
