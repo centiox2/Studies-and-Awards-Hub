@@ -12,6 +12,7 @@ import '../../state/cloud_sync.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'sign_in_screen.dart';
 import '../../l10n/words.dart';
+import 'front_door.dart';
 
 /// The first screen at every launch: who is using the app. Admin opens the
 /// admin portal (its password); the other profiles open straight away, or
@@ -88,72 +89,30 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
     }
 
     final roles = UserRole.values;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Dt.s24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: twoColumns ? 640 : 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(Dt.rLg),
-                      child: Image.asset(
-                        Dt.logoAsset,
-                        width: 56,
-                        height: 56,
-                        filterQuality: FilterQuality.medium,
-                        semanticLabel: '${Dt.companyName} logo',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: Dt.s12),
-                  Text(
-                    Dt.appName,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    Dt.companyName,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                  ),
-                  const SizedBox(height: Dt.s24),
-                  TrText(
-                    'Who’s using the app?',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: Dt.s16),
-                  if (twoColumns)
-                    for (var i = 0; i < roles.length; i += 2) ...[
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: card(roles[i])),
-                            const SizedBox(width: 12),
-                            Expanded(child: card(roles[i + 1])),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ]
-                  else
-                    for (final r in roles) ...[
-                      card(r),
-                      const SizedBox(height: 10),
-                    ],
-                ],
+    return FrontDoor(
+      width: twoColumns ? 560 : 420,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TrText('Who’s using the app?', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: Dt.s16),
+          if (twoColumns)
+            for (var i = 0; i < roles.length; i += 2) ...[
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: card(roles[i])),
+                    const SizedBox(width: 12),
+                    Expanded(child: card(roles[i + 1])),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ),
+              const SizedBox(height: 12),
+            ]
+          else
+            for (final r in roles) ...[card(r), const SizedBox(height: 10)],
+        ],
       ),
     );
   }
@@ -170,6 +129,14 @@ class _ProfileCard extends StatelessWidget {
   final UserRole role;
   final bool locked;
   final VoidCallback onTap;
+
+  /// What they can do, as Settings › Profiles says it.
+  static String _does(UserRole r) => switch (r) {
+    UserRole.admin => 'Everything, with the settings',
+    UserRole.adminTeam => 'Enters and edits all but revenue',
+    UserRole.director => 'Views everything',
+    UserRole.team => 'Views all but revenue',
+  };
 
   static IconData _icon(UserRole r) => switch (r) {
     UserRole.admin => Icons.admin_panel_settings_outlined,
@@ -216,6 +183,11 @@ class _ProfileCard extends StatelessWidget {
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    TrText(
+                      _does(role),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                   ],
                 ),

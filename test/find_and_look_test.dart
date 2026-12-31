@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
 import 'test_helpers.dart';
 
@@ -236,6 +238,94 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('the front door', () {
+    Future<void> open(
+      WidgetTester tester, {
+      required bool accounts,
+      Size size = const Size(1440, 900),
+      double ratio = 1,
+      double text = 1,
+      Brightness brightness = Brightness.light,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = ratio;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      SharedPreferences.setMockInitialValues({
+        'themeMode':
+            (brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light)
+                .index,
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            accountsEnabledProvider.overrideWithValue(accounts),
+          ],
+          child: const ClientTrackerApp(),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    }
+
+    testWidgets('asks for who it is without a name or password', (
+      tester,
+    ) async {
+      await open(tester, accounts: true);
+      await tester.tap(key('login-submit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your username and password.'), findsOne);
+      await tester.enterText(key('login-password'), 'made up');
+      bool hidden() => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: key('login-password'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .obscureText;
+      expect(hidden(), isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pumpAndSettle();
+      expect(hidden(), isFalse);
+    });
+
+    testWidgets('fits the largest text on the smallest phone', (tester) async {
+      await open(tester, accounts: true, size: const Size(320, 568), text: 2);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(key('login-submit'));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, size, text, ratio, brightness) in shotModes) {
+      for (final accounts in [true, false]) {
+        testWidgets('pictures ${accounts ? 'login' : 'profiles'} $name', (
+          tester,
+        ) async {
+          await open(
+            tester,
+            accounts: accounts,
+            size: size,
+            ratio: ratio,
+            text: text,
+            brightness: brightness,
+          );
+          expect(tester.takeException(), isNull);
+          if (!captureShots) return;
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '../tool/shots/review/find-$name-'
+              '${accounts ? 'login' : 'profiles'}.png',
+            ),
+          );
+        });
+      }
+    }
   });
 
   for (final (name, size, text, ratio, brightness) in shotModes) {

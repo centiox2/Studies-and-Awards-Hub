@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import '../state/app_state.dart';
+import 'app_layout.dart';
 import 'card_board.dart';
 import 'motion.dart';
 import 'sliding_mark.dart';

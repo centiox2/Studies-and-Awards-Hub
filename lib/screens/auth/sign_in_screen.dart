@@ -11,6 +11,8 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import 'front_door.dart';
+import 'login_screen.dart' show PasswordField;
 
 /// Opens the admin sign-in over the Reports view. Returns when the admin
 /// signs in (the workspace then shows) or goes back.
@@ -30,90 +32,23 @@ class SignInScreen extends ConsumerWidget {
     final firstRun =
         !ref.read(authRepositoryProvider).hasAdminPassword &&
         ref.watch(cloudSyncProvider).claimed != true;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => Navigator.of(context).pop()),
-        title: const TrText('Back to profiles'),
-        titleTextStyle: Theme.of(context).textTheme.labelLarge,
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Dt.s24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _Brand(),
-                const SizedBox(height: Dt.s24),
-                firstRun ? const _SetupForm() : const _SignInForm(),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return FrontDoor(
+      onBack: () => Navigator.of(context).pop(),
+      child: firstRun ? const _SetupForm() : const _SignInForm(),
     );
   }
 }
 
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Dt.rLg),
-          child: Image.asset(
-            Dt.logoAsset,
-            width: 64,
-            height: 64,
-            filterQuality: FilterQuality.medium,
-            semanticLabel: '${Dt.companyName} logo',
-          ),
-        ),
-        const SizedBox(height: Dt.s12),
-        Text(
-          Dt.appName,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          Dt.companyName,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Dt.textMuted(theme),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Card chrome shared by both forms.
+/// What both forms share.
 class _Card extends StatelessWidget {
   const _Card({required this.children});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(Dt.s20),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        border: Border.all(color: scheme.outline),
-        borderRadius: BorderRadius.circular(Dt.rLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  );
 }
 
 Widget _spinnerOr(bool busy, String label) =>
@@ -180,7 +115,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     final theme = Theme.of(context);
     return _Card(
       children: [
-        TrText('Admin sign in', style: theme.textTheme.titleMedium),
+        TrText('Admin sign in', style: theme.textTheme.headlineSmall),
         const SizedBox(height: Dt.s4),
         Text(
           ref.read(authRepositoryProvider).hasAdminPassword
@@ -192,15 +127,12 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
           ),
         ),
         const SizedBox(height: Dt.s16),
-        TextField(
+        PasswordField(
           controller: _password,
           autofocus: true,
-          obscureText: true,
           enabled: !_busy,
-          decoration: InputDecoration(
-            labelText: 'Admin password',
-            errorText: _error,
-          ),
+          label: 'Admin password',
+          errorText: _error,
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: Dt.s16),
@@ -299,24 +231,20 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        TextField(
+                        PasswordField(
                           key: const ValueKey('recovery-new-password'),
                           controller: pw,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'New admin password',
-                          ),
+                          label: 'New admin password',
+                          newPassword: true,
                         ),
                         const SizedBox(height: 10),
-                        TextField(
+                        PasswordField(
                           key: const ValueKey('recovery-new-password2'),
                           controller: pw2,
-                          obscureText: true,
                           onSubmitted: (_) => submit(),
-                          decoration: InputDecoration(
-                            labelText: 'New password again',
-                            errorText: error,
-                          ),
+                          label: 'New password again',
+                          errorText: error,
+                          newPassword: true,
                         ),
                       ],
                     ),
@@ -440,22 +368,18 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
           ),
         ),
         const SizedBox(height: Dt.s16),
-        TextField(
+        PasswordField(
           controller: _admin,
           autofocus: true,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: 'Admin password'),
+          label: 'Admin password',
         ),
         const SizedBox(height: Dt.s12),
-        TextField(
+        PasswordField(
           controller: _confirm,
-          obscureText: true,
-          decoration: InputDecoration(
-            labelText: 'Confirm password',
-            errorText: _error,
-            errorMaxLines: 2,
-          ),
+          label: 'Confirm password',
+          errorText: _error,
           onSubmitted: (_) => _submit(),
+          newPassword: true,
         ),
         const SizedBox(height: Dt.s16),
         FilledButton(

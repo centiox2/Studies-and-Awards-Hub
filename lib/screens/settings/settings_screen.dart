@@ -28,7 +28,7 @@ import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/sync_status.dart';
 import '../../widgets/motion.dart';
-import '../auth/login_screen.dart' show showChangeOwnPassword;
+import '../auth/login_screen.dart' show PasswordField, showChangeOwnPassword;
 import '../history/change_history_dialog.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
 import '../staff_management/staff_management_screen.dart';
@@ -1855,30 +1855,24 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            PasswordField(
               controller: _current,
               autofocus: true,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Current admin password',
-              ),
+              label: 'Current admin password',
             ),
             const SizedBox(height: Dt.s12),
-            TextField(
+            PasswordField(
               controller: _next,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
+              label: 'New password',
+              newPassword: true,
             ),
             const SizedBox(height: Dt.s12),
-            TextField(
+            PasswordField(
               controller: _confirm,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'Confirm new password',
-                errorText: _error,
-                errorMaxLines: 2,
-              ),
+              label: 'Confirm new password',
+              errorText: _error,
               onSubmitted: (_) => _save(),
+              newPassword: true,
             ),
           ],
         ),
@@ -2078,23 +2072,21 @@ class _ProfilePasswordDialogState extends State<_ProfilePasswordDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
+          PasswordField(
             key: const ValueKey('profile-new-password'),
             controller: _first,
             autofocus: true,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
+            label: 'New password',
+            newPassword: true,
           ),
           const SizedBox(height: 10),
-          TextField(
+          PasswordField(
             key: const ValueKey('profile-new-password-again'),
             controller: _second,
-            obscureText: true,
             onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              labelText: 'Type it again',
-              errorText: _error,
-            ),
+            label: 'Type it again',
+            errorText: _error,
+            newPassword: true,
           ),
         ],
       ),

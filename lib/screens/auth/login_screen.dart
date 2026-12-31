@@ -20,6 +20,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
 import '../../l10n/words.dart';
+import 'front_door.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -77,92 +78,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final notice = ref.watch(signInNoticeProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Dt.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Brand(),
-                  const SizedBox(height: Dt.s24),
-                  if (notice != null && _stage != _Stage.newPassword) ...[
-                    _Notice(notice),
-                    const SizedBox(height: Dt.s12),
-                  ],
-                  switch (_stage) {
-                    _Stage.checking => const Padding(
-                      padding: EdgeInsets.all(Dt.s24),
-                      child: AppLoading(),
-                    ),
-                    _Stage.signIn => _SignInForm(
-                      onTemporaryPassword: _needsNewPassword,
-                    ),
-                    _Stage.setup => const _SetupForm(),
-                    _Stage.newPassword => _NewPasswordForm(
-                      signIn: _temporary!,
-                      temporary: _temporaryPassword,
-                      remember: _remember,
-                      onCancel: () => setState(() {
-                        // Not finished: end that sign-in online too.
-                        final temporary = _temporary;
-                        if (temporary != null) {
-                          ref
-                              .read(cloudSyncProvider.notifier)
-                              .discardSignIn(temporary);
-                        }
-                        _temporary = null;
-                        _temporaryPassword = '';
-                        _stage = _Stage.signIn;
-                      }),
-                    ),
-                  },
-                ],
-              ),
+    return FrontDoor(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (notice != null && _stage != _Stage.newPassword) ...[
+            _Notice(notice),
+            const SizedBox(height: Dt.s12),
+          ],
+          switch (_stage) {
+            _Stage.checking => const Padding(
+              padding: EdgeInsets.all(Dt.s24),
+              child: AppLoading(),
             ),
-          ),
-        ),
+            _Stage.signIn => _SignInForm(
+              onTemporaryPassword: _needsNewPassword,
+            ),
+            _Stage.setup => const _SetupForm(),
+            _Stage.newPassword => _NewPasswordForm(
+              signIn: _temporary!,
+              temporary: _temporaryPassword,
+              remember: _remember,
+              onCancel: () => setState(() {
+                // Not finished: end that sign-in online too.
+                final temporary = _temporary;
+                if (temporary != null) {
+                  ref.read(cloudSyncProvider.notifier).discardSignIn(temporary);
+                }
+                _temporary = null;
+                _temporaryPassword = '';
+                _stage = _Stage.signIn;
+              }),
+            ),
+          },
+        ],
       ),
-    );
-  }
-}
-
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Dt.rLg),
-          child: Image.asset(
-            Dt.logoAsset,
-            width: 64,
-            height: 64,
-            filterQuality: FilterQuality.medium,
-            semanticLabel: '${Dt.companyName} logo',
-          ),
-        ),
-        const SizedBox(height: Dt.s12),
-        Text(
-          Dt.appName,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          Dt.companyName,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Dt.textMuted(theme),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -194,32 +144,19 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// Card chrome shared by the forms.
+/// What the forms share: straight on the page, in the browser's or phone's
+/// own list of passwords.
 class _Card extends StatelessWidget {
   const _Card({required this.children});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // A Material (not a coloured box), so "Remember me" shows its ripple.
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: scheme.outline),
-        borderRadius: BorderRadius.circular(Dt.rLg),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(Dt.s20),
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AutofillGroup(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
 }
 
 Widget _spinnerOr(bool busy, String label) =>
@@ -498,7 +435,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     );
     return _Card(
       children: [
-        TrText('Sign in', style: theme.textTheme.titleMedium),
+        TrText('Sign in', style: theme.textTheme.headlineSmall),
         const SizedBox(height: Dt.s16),
         TextField(
           key: const ValueKey('login-username'),

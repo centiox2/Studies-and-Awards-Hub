@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/app_theme.dart';
 import '../services/daily_reports_service.dart';
 import '../screens/todo/quick_todo.dart' show todoNewCountProvider;
+import '../state/app_state.dart' show AppTab;
 import '../state/menu_pages.dart';
 import 'app_layout.dart';
 import 'clarity.dart';

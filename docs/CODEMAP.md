@@ -206,6 +206,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [front_door.dart](../lib/screens/auth/front_door.dart) | What everyone meets first, whoever they are: the office's navy with its logo being drawn, and beside it (under it on a phone) what opens the app. | FrontDoor |
 | [lock_screen.dart](../lib/screens/auth/lock_screen.dart) | Covers the whole app, windows and menus too, while it's locked. What's under it stays as it was, out of sight and out of reach. | AppLockCover, AppLockSwitch |
 | [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
