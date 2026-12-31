@@ -1,6 +1,9 @@
 /// The app's words in Swahili, by the English ones in its pages. A phrase
 /// that isn't here shows in English (docs/languages.md).
 const swahili = <String, String>{
+  '12 months': 'Miezi 12',
+  '3 months': 'Miezi 3',
+  '6 months': 'Miezi 6',
   'A clear photo of your face works best. It’s cut square and made small.': 'Picha inayoonyesha uso wako vizuri inafaa zaidi. Inakatwa mraba na kupunguzwa.',
   'A copy goes on their to-do list, marked as from you.':
       'Nakala inaenda kwenye orodha yao, ikionyesha imetoka kwako.',
@@ -30,6 +33,8 @@ const swahili = <String, String>{
   'Add to my to-do': 'Ongeza kwenye mambo yangu ya kufanya',
   'Add to-do': 'Ongeza jambo la kufanya',
   'Added at the top of their notes': 'Inaongezwa juu ya maelezo yake',
+  'Admin must assign AI summary access to your account.':
+      'Msimamizi lazima akupe ruhusa ya muhtasari wa AI.',
   'Admin password': 'Nenosiri la msimamizi',
   'Admin sign in': 'Kuingia kwa msimamizi',
   'Admissions team': 'Timu ya udahili',
@@ -43,6 +48,7 @@ const swahili = <String, String>{
   'All departments': 'Idara zote',
   'All settings': 'Mipangilio yote',
   'All students': 'Wanafunzi wote',
+  'All time': 'Muda wote',
   'All your pages': 'Kurasa zako zote',
   'Allowances': 'Siku zinazoruhusiwa',
   'Always first': 'Daima ya kwanza',
@@ -138,6 +144,8 @@ const swahili = <String, String>{
   'Choose students first': 'Chagua wanafunzi kwanza',
   'Choose the client first.': 'Chagua mteja kwanza.',
   'Choose the day': 'Chagua siku',
+  'Choose their course, or start empty.':
+      'Chagua kozi yao, au anza bila chochote.',
   'Choose what to see': 'Chagua unachotaka kuona',
   'Clear': 'Futa',
   'Clear done': 'Ondoa vilivyokamilika',
@@ -179,6 +187,8 @@ const swahili = <String, String>{
   'Copy link': 'Nakili kiungo',
   'Copy picture': 'Nakili picha',
   'Costs': 'Gharama',
+  'Costs for': 'Gharama za',
+  'Couldn’t load the students.': 'Wanafunzi hawakuweza kupakiwa.',
   'Couldn’t open Students. Check the internet.':
       'Imeshindwa kufungua Wanafunzi. Angalia intaneti.',
   'Countries': 'Nchi',
@@ -200,6 +210,7 @@ const swahili = <String, String>{
   'Data': 'Data',
   'Dated notes and steps, the last 30 days':
       'Maelezo na hatua zenye tarehe, siku 30 zilizopita',
+  'Dates': 'Tarehe',
   'Day': 'Siku',
   'Days nobody works. They don’t count as leave, no report is expected, and daily averages skip them. A holiday on a Sunday moves to the Monday.': 'Siku ambazo hakuna anayefanya kazi. Hazihesabiwi kama likizo, hakuna ripoti inayotarajiwa, na wastani wa kila siku unaziruka. Sikukuu ya Jumapili inahamia Jumatatu.',
   'Deadline': 'Tarehe ya mwisho',
@@ -261,6 +272,7 @@ const swahili = <String, String>{
   'Everything': 'Kila kitu',
   'Everything has been sent.': 'Kila kitu kimetumwa.',
   'Everything, with the settings': 'Kila kitu, pamoja na mipangilio',
+  'Existing': 'Waliopo',
   'Expires on': 'Inaisha tarehe',
   'Expiring soon': 'Zinazokwisha karibuni',
   'Export': 'Toa faili',
@@ -278,6 +290,7 @@ const swahili = <String, String>{
   'Find a template': 'Tafuta kiolezo',
   'Find anything': 'Tafuta chochote',
   'Find someone': 'Tafuta mtu',
+  'Find their records in Tables': 'Tafuta rekodi zao kwenye Majedwali',
   'Finish later': 'Maliza baadaye',
   'Finished': 'Imekamilika',
   'Finished work shows here for the last 60 days only.':
@@ -326,6 +339,7 @@ const swahili = <String, String>{
   'In lists and tables.': 'Kwenye orodha na majedwali.',
   'In no group': 'Bila kundi',
   'In review': 'Kwenye ukaguzi',
+  'In Tools': 'Kwenye Zana',
   'Inbox': 'Ujumbe',
   'Insights': 'Takwimu',
   'It goes by itself, also when your app is closed.':
@@ -353,6 +367,8 @@ const swahili = <String, String>{
   'Leave': 'Likizo',
   'Leave allowances': 'Siku za likizo',
   'Leave the group': 'Ondoka kwenye kikundi',
+  'Leave the other costs without saving?':
+      'Uache gharama nyingine bila kuhifadhi?',
   'Light': 'Angavu',
   'Link Airtable, a payment or a file': 'Unganisha Airtable, malipo au faili',
   'Link files from Google Drive': 'Unganisha faili kutoka Google Drive',
@@ -361,6 +377,7 @@ const swahili = <String, String>{
   'List': 'Orodha',
   'Loading': 'Inapakia',
   'Loading…': 'Inapakia…',
+  'Look among finished students': 'Tafuta kati ya wanafunzi waliomaliza',
   'Looking in Google Drive…': 'Inatafuta kwenye Google Drive…',
   'Low': 'Chini',
   'Made while offline. They’re sent by themselves when the connection is back.':
@@ -430,6 +447,8 @@ const swahili = <String, String>{
   'Next week': 'Wiki ijao',
   'No': 'Hapana',
   'No backup yet': 'Hakuna nakala bado',
+  'No change in 14+ days': 'Hakuna badiliko kwa siku 14+',
+  'No chat by that name': 'Hakuna gumzo la jina hilo',
   'No contact person yet': 'Hakuna mhudumu bado',
   'No date': 'Bila tarehe',
   'No deadline': 'Bila tarehe ya mwisho',
@@ -437,6 +456,7 @@ const swahili = <String, String>{
   'No further tracking needed': 'Hahitaji kufuatiliwa zaidi',
   'No holidays here yet': 'Hakuna sikukuu hapa bado',
   'No leave asked for yet': 'Hujaomba likizo bado',
+  'No one by that name': 'Hakuna mtu wa jina hilo',
   'No one matches.': 'Hakuna anayelingana.',
   'No one to summarise.': 'Hakuna wa kufanyia muhtasari.',
   'No payment was put on them, or has this name as the payer or account.': 'Hakuna malipo yaliyowekwa kwake, au yenye jina hili kama mlipaji au akaunti.',
@@ -462,7 +482,9 @@ const swahili = <String, String>{
   'None of these is waiting for your review.':
       'Hakuna kati ya hizi inayosubiri ukaguzi wako.',
   'Normal': 'Kawaida',
+  'Not for them': 'Si kwa ajili yao',
   'Not now': 'Si sasa',
+  'Not open to you yet': 'Bado hujafunguliwa',
   'Not saved': 'Haijahifadhiwa',
   'Not scheduled': 'Haijapangwa',
   'Not sent': 'Haijatumwa',
@@ -515,6 +537,7 @@ const swahili = <String, String>{
   'Open settings': 'Fungua mipangilio',
   'Open the Inbox': 'Fungua Ujumbe',
   'Open the Overview': 'Fungua Muhtasari',
+  'Open the student': 'Fungua mwanafunzi',
   'Opens straight into this profile. Switch profile signs out.':
       'Inafungua moja kwa moja wasifu huu. Badilisha wasifu hukutoa.',
   'Organisation': 'Ofisi',
@@ -559,6 +582,7 @@ const swahili = <String, String>{
   'Quarters': 'Robo mwaka',
   'Question': 'Swali',
   'Reassign': 'Mpe mwingine',
+  'Receipt': 'Risiti',
   'Recent changes': 'Mabadiliko ya karibuni',
   'Recently opened in the menu': 'Zilizofunguliwa karibuni kwenye menyu',
   'Recovery code': 'Msimbo wa kurejesha',
@@ -634,6 +658,7 @@ const swahili = <String, String>{
   'See all students': 'Ona wanafunzi wote',
   'See all to-dos': 'Tazama yote',
   'See it as others do': 'Uone kama wengine wanavyouona',
+  'See their profile': 'Tazama wasifu wao',
   'Select': 'Chagua',
   'Select items': 'Chagua vitu',
   'Select several': 'Chagua kadhaa',
@@ -663,6 +688,7 @@ const swahili = <String, String>{
   'Share': 'Shiriki',
   'Share to': 'Shiriki kwa',
   'Share to a chat': 'Shiriki kwenye gumzo',
+  'Show all chats': 'Onyesha magumzo yote',
   'Show all fields': 'Onyesha sehemu zote',
   'Show approved': 'Onyesha zilizoidhinishwa',
   'Show fewer': 'Onyesha chache',
@@ -742,6 +768,8 @@ const swahili = <String, String>{
   'Team': 'Timu',
   'Template name': 'Jina la kiolezo',
   'Text size': 'Ukubwa wa maandishi',
+  'That student isn’t in the list you can see any more.':
+      'Mwanafunzi huyo hayupo tena kwenye orodha unayoweza kuona.',
   'That task has been deleted.': 'Kazi hiyo imefutwa.',
   'That’s the most at once.': 'Hicho ndicho kiwango cha juu kwa mara moja.',
   'The checklist couldn’t be read. Check the internet and open it again.':
@@ -775,6 +803,8 @@ const swahili = <String, String>{
       'Faili hii haiwezi kuonyeshwa hapa. Tumia Fungua kwenye programu.',
   'This month': 'Mwezi huu',
   'This page can’t be shown here.': 'Ukurasa huu hauwezi kuonyeshwa hapa.',
+  'This payment was removed on the Revenue page.':
+      'Malipo haya yaliondolewa kwenye ukurasa wa Mapato.',
   'This PDF can’t be shown here. Use Open in app instead.':
       'PDF hii haiwezi kuonyeshwa hapa. Tumia Fungua kwenye programu.',
   'This photo can’t be shown here. Use Open in app.':
@@ -800,6 +830,7 @@ const swahili = <String, String>{
   'Today’s reports': 'Ripoti za leo',
   'Tomorrow': 'Kesho',
   'Tools': 'Zana',
+  'Total': 'Jumla',
   'Tracker': 'Ufuatiliaji',
   'Travel and living': 'Safari na maisha',
   'Try again': 'Jaribu tena',
@@ -807,16 +838,21 @@ const swahili = <String, String>{
   'Turned off, you don’t see when others were here either.':
       'Ikizimwa, nawe huoni wengine walikuwa hapa lini.',
   'Type it again': 'Liandike tena',
+  'Unable to check report access.': 'Ruhusa ya ripoti haikuweza kuangaliwa.',
+  'Unable to load AI settings.': 'Mipangilio ya AI haikuweza kupakiwa.',
+  'Unable to load the summary.': 'Muhtasari haukuweza kupakiwa.',
   'Undo': 'Tendua',
   'Undo changes': 'Tendua mabadiliko',
   'Unlock': 'Fungua',
   'Unread': 'Haijasomwa',
   'Unread chats': 'Magumzo ambayo hayajasomwa',
+  'Unread only': 'Ambayo hayajasomwa pekee',
   'Until': 'Hadi',
   'Until when?': 'Hadi lini?',
   'Updates': 'Habari mpya',
   'Updates, the last 30 days': 'Habari mpya, siku 30 zilizopita',
   'Upload': 'Pakia',
+  'Upload a CSV': 'Pakia faili ya CSV',
   'Urgency': 'Udharura',
   'Urgent': 'Dharura',
   'Use': 'Tumia',
@@ -834,6 +870,7 @@ const swahili = <String, String>{
   'Visa checklists': 'Orodha za viza',
   'Visa stage, no update': 'Hatua ya viza, hakuna habari mpya',
   'Waiting': 'Inasubiri',
+  'Waiting for an offer letter': 'Wanasubiri barua ya ofa',
   'Waiting for you': 'Inakusubiri',
   'Waiting for your review': 'Zinasubiri ukaguzi wako',
   'Waiting for you…': 'Inakusubiri…',
@@ -882,6 +919,7 @@ const swahili = <String, String>{
   'Words of a message or a file’s name': 'Maneno ya ujumbe au jina la faili',
   'Work': 'Ofisini',
   'Work email': 'Barua pepe ya kazi',
+  'Work out their costs': 'Kokotoa gharama zao',
   'Work phone': 'Simu ya kazi',
   'Working': 'Inafanya kazi',
   'Working days, Monday to Friday. Waiting requests aren’t taken off until they’re approved.': 'Siku za kazi, Jumatatu hadi Ijumaa. Maombi yanayosubiri hayapunguzwi hadi yaidhinishwe.',
@@ -894,8 +932,11 @@ const swahili = <String, String>{
   'Write down what you plan to do today. Tick things off as you go.':
       'Andika unachopanga kufanya leo. Weka tiki unapoendelea.',
   'Write it': 'Andika',
+  'Write the exchange rate': 'Andika kiwango cha ubadilishaji',
   'Write to them': 'Waandikie',
   'Write today’s report': 'Andika ripoti ya leo',
+  'Write your own': 'Andika yako mwenyewe',
+  'Year': 'Mwaka',
   'Yes': 'Ndiyo',
   'Yesterday': 'Jana',
   'You aren’t in a department, so you aren’t expected to report daily, but you can still keep your own tasks here.': 'Huko kwenye idara yoyote, kwa hiyo hutarajiwi kuripoti kila siku, lakini bado unaweza kuweka kazi zako hapa.',
@@ -905,6 +946,7 @@ const swahili = <String, String>{
   'You see the basics. Everything else is for their contact person, managers, and anyone an admin or manager allows.': 'Unaona mambo ya msingi. Mengine yote ni ya mhudumu wake, mameneja, na yeyote anayeruhusiwa na msimamizi au meneja.',
   'You were named': 'Ulitajwa',
   'Your account': 'Akaunti yako',
+  'Your colleagues couldn’t be read': 'Wenzako hawakuweza kusomwa',
   'Your department head answers it; an admin when your department has none.':
       'Mkuu wa idara yako anajibu; msimamizi kama idara yako haina mkuu.',
   'Your leave, and the days you have left': 'Likizo yako, na siku ulizobakiza',
@@ -923,4 +965,5 @@ const swahili = <String, String>{
       'Toleo lako, mapya, na nani anatengeneza programu.',
   'You’re no longer in this chat': 'Haupo tena kwenye gumzo hili',
   'You’re not in a department yet. An admin can add you; your head and team show here then.': 'Bado huko kwenye idara. Msimamizi anaweza kukuongeza; mkuu na timu yako vitaonekana hapa.',
+  'You’ve read everything': 'Umesoma kila kitu',
 };

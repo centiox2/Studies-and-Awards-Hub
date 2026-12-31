@@ -6,7 +6,6 @@ import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
-import '../../l10n/words.dart';
 import '../../widgets/parts/parts.dart';
 
 /// Months or quarters along the chart.
