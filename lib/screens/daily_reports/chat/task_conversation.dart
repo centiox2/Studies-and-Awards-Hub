@@ -1483,6 +1483,9 @@ class _ReactRow extends PopupMenuEntry<String> {
 }
 
 class _ReactRowState extends State<_ReactRow> {
+  /// Seven in a row, in a menu as wide as Material lets it be (280).
+  static const _side = 36.0;
+
   @override
   Widget build(BuildContext context) {
     final c = Clarity.of(Theme.of(context));
@@ -1502,7 +1505,7 @@ class _ReactRowState extends State<_ReactRow> {
                 borderRadius: BorderRadius.circular(Dt.rSm),
                 onTap: () => Navigator.of(context).pop(e),
                 child: SizedBox.square(
-                  dimension: 38,
+                  dimension: _side,
                   child: Center(
                     child: Text(
                       e,
@@ -1516,7 +1519,10 @@ class _ReactRowState extends State<_ReactRow> {
           IconButton(
             key: ValueKey('react-${widget.message.id}-more'),
             tooltip: 'More emoji',
-            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            constraints: const BoxConstraints.tightFor(
+              width: _side,
+              height: _side,
+            ),
             padding: EdgeInsets.zero,
             onPressed: () => Navigator.of(context).pop(_ReactRow.more),
             icon: Icon(Icons.add_rounded, size: 21, color: c.textSecondary),
