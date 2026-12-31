@@ -41,6 +41,9 @@ class _Drive {
   /// Refuse linking with this code.
   String? refuse;
 
+  /// Folders can't be read.
+  bool down = false;
+
   final names = <String, (String, String)>{
     'fileProfile01': ('Company profile.pdf', 'application/pdf'),
     'fileChecklist': ('Visa checklist', 'application/vnd.google-apps.document'),
@@ -69,6 +72,7 @@ class _Drive {
       case 'task_folder':
         return {'student': null, 'folder': null};
       case 'browse':
+        if (down) throw CloudException('server_error');
         final at = body['folder'] as String?;
         if (at == null) {
           return {
@@ -234,6 +238,21 @@ void main() {
   }
 
   Finder item(String id) => find.byKey(ValueKey('drive-link-item-$id'));
+
+  testWidgets('Drive that couldn’t be read is read again with Try again', (
+    tester,
+  ) async {
+    await pump(tester);
+    drive.down = true;
+    await tester.tap(find.byKey(const ValueKey('file-link-drive')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('drive-link-error')), findsOneWidget);
+    drive.down = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('drive-link-error')), findsNothing);
+    expect(item('folderOffice1'), findsOneWidget);
+  });
 
   testWidgets('files already in the office Drive are linked, not uploaded', (
     tester,

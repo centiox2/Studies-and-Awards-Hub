@@ -793,7 +793,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       lastDate: initial.isAfter(last) ? initial : last,
       helpText: 'Due date',
     );
-    if (picked != null) setState(() => _due = picked);
+    if (picked != null && mounted) setState(() => _due = picked);
   }
 
   Future<void> _pickDueTime() async {
@@ -803,7 +803,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
       helpText: 'Due by',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _dueMinute = picked.hour * 60 + picked.minute);
     }
   }
