@@ -6,6 +6,7 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/models/daily_report.dart';
 import 'package:client_tracker/screens/daily_reports/task_files.dart';
+import 'package:client_tracker/screens/drive/drive_files.dart';
 import 'package:client_tracker/screens/settings/drive_section.dart';
 import 'package:client_tracker/screens/students/students_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -59,7 +60,10 @@ class _Drive {
   bool configured = true;
   bool connected = true;
 
-  /// Uploads to a task wait for this.
+  /// Files going up find no connection.
+  bool offline = false;
+
+  /// Uploads wait for this.
   Completer<void>? hold;
   String? root = 'rootClients001';
 
@@ -250,6 +254,8 @@ class _Drive {
           'files': _children(body['folder'] as String),
         };
       case 'upload':
+        await hold?.future;
+        if (offline) throw CloudException('offline');
         final id = 'fileUp${_next++}000000';
         final bytes = base64Decode(body['data'] as String);
         items[id] = (
@@ -720,6 +726,80 @@ void main() {
     expect(find.textContaining('three.exe is a program'), findsOne);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('a client’s record closed while files go up: they all go, and '
+      'how it went is said', (tester) async {
+    drive.hold = Completer();
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: driveOverrides(),
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: shown,
+              builder: (_, on, _) => on
+                  ? const SingleChildScrollView(
+                      child: StudentDriveFiles(
+                        rec: 'r1',
+                        name: 'Doreen Kiptoo',
+                      ),
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    FilePicker.platform = _Picker([
+      ('one.txt', utf8.encode('1')),
+      ('two.txt', utf8.encode('2')),
+    ]);
+    await tester.tap(find.byKey(const ValueKey('drive-upload')));
+    await tester.pump();
+    await tester.pump();
+    shown.value = false;
+    await tester.pump();
+    drive.hold!.complete();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      [
+        for (final c in drive.calls)
+          if (c['action'] == 'upload') c['name'],
+      ],
+      ['one.txt', 'two.txt'],
+    );
+    expect(find.text('Doreen Kiptoo: 2 files uploaded'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('a file that found no connection is sent once more', (
+    tester,
+  ) async {
+    await pumpStudents(tester);
+    await open(tester, 'r1');
+    drive.offline = true;
+    FilePicker.platform = _Picker([
+      ('receipt.txt', utf8.encode('Paid.')),
+      ('setup.exe', utf8.encode('x')),
+    ]);
+    await tester.tap(find.byKey(const ValueKey('drive-upload')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 files not uploaded'), findsOneWidget);
+    drive.offline = false;
+    final again = find.byKey(const ValueKey('drive-sending-again'));
+    await tester.ensureVisible(again);
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    expect(drive.items.values.map((f) => f.$1), contains('receipt.txt'));
+    // The program still isn't sent, and there is nothing left to try.
+    expect(find.text('1 file not uploaded'), findsOneWidget);
+    expect(again, findsNothing);
   });
 
   testWidgets('a task’s files go to its client’s Drive folder and open '

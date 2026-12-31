@@ -108,6 +108,17 @@ class StarredClientsPanel extends ConsumerWidget {
       ),
     );
 
+    // What the card has no room for, a tap away.
+    Widget more(int n, AppTab tab) => Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        key: ValueKey('starred-more-${tab.name}'),
+        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        onPressed: () => ref.read(appActionsProvider).selectTab(tab),
+        child: Text('$n more'),
+      ),
+    );
+
     final body = <Widget>[
       if (clientIds.isNotEmpty) ...[
         heading(
@@ -120,7 +131,7 @@ class StarredClientsPanel extends ConsumerWidget {
             'Starred students show here when you’re online.',
             icon: Icons.person_search_outlined,
           )
-        else
+        else ...[
           for (final s in students.take(_most))
             line(
               s.name,
@@ -128,6 +139,9 @@ class StarredClientsPanel extends ConsumerWidget {
               () => showStudentDetails(context, s, data),
               ValueKey('starred-client-${s.id}'),
             ),
+          if (students.length > _most)
+            more(students.length - _most, AppTab.students),
+        ],
       ],
       if (apps.isNotEmpty) ...[
         heading('Applications', apps.length, first: clientIds.isEmpty),
@@ -138,6 +152,7 @@ class StarredClientsPanel extends ConsumerWidget {
             () => showApplicationDetails(context, ref, a),
             ValueKey('starred-application-${a.key}'),
           ),
+        if (apps.length > _most) more(apps.length - _most, AppTab.applications),
       ],
     ];
     return AppPanel(

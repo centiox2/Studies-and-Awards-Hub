@@ -529,8 +529,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               widget.canUpload
                   ? 'Upload the Applications Tracker from Airtable to see '
                         'every application here.'
-                  : 'No applications yet. They appear here once the admin '
-                        'uploads the Applications Tracker.',
+                  : 'No applications yet. They show here as soon as there '
+                        'are any.',
               style: theme.textTheme.bodyMedium,
             ),
             if (widget.canUpload) ...[
@@ -957,7 +957,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                         ApplicationUpdateRow(
                           student: entry.value.first.student,
                           changes: entry.value,
-                          onTap: () => _openByKey(entry.key),
+                          onTap: () =>
+                              openApplicationByKey(context, ref, entry.key),
                         ),
                     ],
                   ),
@@ -965,15 +966,6 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               ),
       ),
     );
-  }
-
-  void _openByKey(String key) {
-    final app = ref
-        .read(applicationRepositoryProvider)
-        .all()
-        .where((a) => a.key == key)
-        .firstOrNull;
-    if (app != null) showApplicationDetails(context, ref, app);
   }
 
   // ---- By stage --------------------------------------------------------------
@@ -2277,6 +2269,24 @@ Widget describeApplicationChange(
             : '$label changed from ${c.oldValue} to ${c.newValue}',
       );
   }
+}
+
+/// Opens the application with [key]; says so when it isn't there any more.
+void openApplicationByKey(BuildContext context, WidgetRef ref, String key) {
+  final app = ref
+      .read(applicationRepositoryProvider)
+      .all()
+      .where((a) => a.key == key)
+      .firstOrNull;
+  if (app != null) {
+    showApplicationDetails(context, ref, app);
+    return;
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('That application isn’t in Applications any more.'),
+    ),
+  );
 }
 
 /// Everything about one application, with its history of changes.

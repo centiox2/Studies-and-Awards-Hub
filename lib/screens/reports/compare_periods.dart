@@ -474,10 +474,17 @@ class _CompareViewState extends ConsumerState<_CompareView> {
               tooltip: 'Swap the periods',
               // (One that followed the first keeps its dates now.)
               onPressed: () => _set(() {
+<<<<<<< HEAD
                 final (a, b, byA, byB) = (_a, _b, _byA, _byB);
                 _a = b;
                 _b = a;
                 _byA = byB?.relative ?? false ? null : byB;
+=======
+                final (a, byA) = (_a, _byA);
+                _a = _b;
+                _byA = (_byB?.relative ?? false) ? null : _byB;
+                _b = a;
+>>>>>>> launch-data
                 _byB = byA;
               }),
               icon: Icon(

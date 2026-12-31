@@ -206,7 +206,7 @@ class QuickSummary extends ConsumerWidget {
           note: latestImport == null
               ? '${apps.length} in the tracker'
               : '${latestImport.changed + latestImport.added} updated in '
-                    'the last upload',
+                    'the last update',
         ),
     ];
     if (cards.isEmpty) return const SizedBox.shrink();
@@ -359,8 +359,8 @@ class ApplicationUpdatesPanel extends ConsumerWidget {
               _Note(
                 latestImport.added == latestImport.total
                     ? '${latestImport.total} applications loaded. The '
-                          'next upload will show what changed.'
-                    : 'Nothing changed in the last upload.',
+                          'next update will show what changed.'
+                    : 'Nothing changed in the last update.',
               )
             else
               for (final e in byStudent.entries.take(6))
@@ -368,7 +368,7 @@ class ApplicationUpdatesPanel extends ConsumerWidget {
                   student: e.value.first.student,
                   changes: e.value,
                   dense: true,
-                  onTap: openApplications,
+                  onTap: () => openApplicationByKey(context, ref, e.key),
                 ),
             if (byStudent.length > 6 || byStudent.isEmpty)
               Align(

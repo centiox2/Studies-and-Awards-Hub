@@ -35,7 +35,8 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/section_tabs.dart';
 import '../applications/applications_quick_view.dart' show FirstFew;
-import '../applications/applications_screen.dart' show ApplicationUpdateRow;
+import '../applications/applications_screen.dart'
+    show ApplicationUpdateRow, openApplicationByKey, showApplicationDetails;
 import '../../services/student_history.dart';
 import '../../services/students_checks.dart';
 import '../../services/students_service.dart';
@@ -1397,7 +1398,13 @@ class _Row extends StatelessWidget {
           for (var i = 1; i < cells.length; i++)
             SizedBox(
               width: widths[i - 1],
-              child: Align(alignment: Alignment.centerRight, child: cells[i]),
+              // Bigger text shrinks to its column rather than breaking a
+              // number over two lines.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: cells[i],
+              ),
             ),
         ],
       ),
@@ -1848,10 +1855,12 @@ void _downloadReport(
       .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
       .replaceAll(RegExp(r'^_|_$'), '');
   final target = ref.read(dailyTargetProvider);
-  // Revenue goes in only for the profiles allowed to see it. Money
+  // Revenue goes in only for those allowed to see and export it. Money
   // is by calendar day: a Monday–Friday week's file has the whole
   // week's money, Saturday and Sunday included.
-  final revenue = ref.read(seesRevenueProvider)
+  final revenue =
+      ref.read(seesRevenueProvider) &&
+          ref.read(mayDoProvider(ActionRight.exportMoney))
       ? ref
             .read(revenueRepositoryProvider)
             .entriesBetween(report.from, moneyEnd(report.from, report.to))

@@ -13,6 +13,7 @@ import '../../state/mobile_navigation.dart';
 import '../dashboard/people_cards.dart'
     show needsFollowUp, overviewStudentsProvider, studentFollowUpDays;
 import '../daily_reports/report_editor.dart' show taskDay;
+import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../students/students_screen.dart' show showStudentDetails;
 
 /// The open Daily reports tasks of account [userId] that the signed-in
@@ -149,7 +150,20 @@ class StaffWorkPanel extends ConsumerWidget {
                         if (t.dueDate != null)
                           'due ${taskDay(t.dueDate!, today: today)}',
                       ].join(' · '),
+                      onTap: () async {
+                        if (await showReportDetails(
+                          context,
+                          meta: meta,
+                          report: t,
+                        )) {
+                          if (context.mounted) {
+                            ref.invalidate(staffOpenTasksProvider(person.id));
+                          }
+                        }
+                      },
                     ),
+                  if (sorted.length > 6)
+                    Text('and ${sorted.length - 6} more', style: muted),
                 ],
               );
             },
@@ -166,9 +180,10 @@ class StaffWorkPanel extends ConsumerWidget {
         final name = staffName.trim().toLowerCase();
         final theirs = [
           for (final s in data.students)
-            if (person != null
-                ? s.contactId == person.id
-                : s.contactName.trim().toLowerCase() == name)
+            if (!s.finished &&
+                (person != null
+                    ? s.contactId == person.id
+                    : s.contactName.trim().toLowerCase() == name))
               s,
         ];
         final now = DateUtils.dateOnly(DateTime.now());
@@ -239,6 +254,8 @@ class StaffWorkPanel extends ConsumerWidget {
                       style: muted,
                     ),
                     for (final t in todos.take(5)) line(t.title),
+                    if (todos.length > 5)
+                      Text('and ${todos.length - 5} more', style: muted),
                   ],
                 ),
         ),

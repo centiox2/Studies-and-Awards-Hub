@@ -200,8 +200,8 @@ class _ApplicationsReport extends ConsumerWidget {
     final apps = repo.all();
     if (apps.isEmpty) {
       return const _Note(
-        'No applications yet. They come from the Airtable tracker '
-        '(Applications page).',
+        'No applications yet. They show here once they’re on the '
+        'Applications page.',
       );
     }
     int count(DateTime? Function(Application) date, DateTime f, DateTime t) =>
@@ -460,8 +460,9 @@ class _ApplicationsReport extends ConsumerWidget {
                 ],
                 children: [
                   for (final ch in moves)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                    _Opens(
+                      key: ValueKey('reports-move-${ch.id}'),
+                      onTap: () => openApplicationByKey(context, ref, ch.key),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -517,12 +518,17 @@ class _ApplicationsReport extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
         child: waiting.isEmpty
             ? const _Note('Nobody has waited too long for an offer letter.')
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            : FirstFew(
+                showAllKey: const ValueKey('reports-waiting-all'),
+                title: 'Waiting for an offer letter',
+                searchTexts: [
+                  for (final (a, _) in waiting) '${a.student} ${a.assignee}',
+                ],
                 children: [
-                  for (final (a, days) in waiting.take(10))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
+                  for (final (a, days) in waiting)
+                    _Opens(
+                      key: ValueKey('reports-waiting-${a.key}'),
+                      onTap: () => showApplicationDetails(context, ref, a),
                       child: Row(
                         children: [
                           Expanded(
@@ -589,6 +595,29 @@ class _ApplicationsReport extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// A line of a list that opens what it is about.
+class _Opens extends StatelessWidget {
+  const _Opens({super.key, required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(Dt.rSm),
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: MediaQuery.sizeOf(context).width < 600 ? 48 : 32,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Center(widthFactor: 1, heightFactor: 1, child: child),
+      ),
+    ),
+  );
 }
 
 /// A legend of named colours.
@@ -763,6 +792,8 @@ class _RevenueReport extends ConsumerWidget {
       List<(String, int, int)> rows,
     ) {
       final max = rows.fold(0, (m, r) => r.$3 > m ? r.$3 : m);
+      // The biggest eight; what's left is said, so they add up.
+      final rest = rows.skip(8);
       return _Panel(
         title: title,
         icon: icon,
@@ -781,6 +812,17 @@ class _RevenueReport extends ConsumerWidget {
                     max: max,
                     valueLabel: money(cents),
                     color: c.positiveFg,
+                  ),
+                ),
+              if (rest.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    '${rest.length} more: '
+                    '${money(rest.fold(0, (s, r) => s + r.$3))}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
             ],

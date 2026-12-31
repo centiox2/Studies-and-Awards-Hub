@@ -95,9 +95,12 @@ void addRevenueSheets(
     // number of payments.
     totals[e.date] = (c + e.amountCents, n + (e.amountCents > 0 ? 1 : 0));
   }
+  // Every day of the period, and any after it with money on it (the weekend
+  // after a Monday-Friday week).
+  final end = totals.keys.fold(to, (a, b) => b.isAfter(a) ? b : a);
   for (
     var d = DateTime(from.year, from.month, from.day);
-    !d.isAfter(to);
+    !d.isAfter(end);
     d = DateTime(d.year, d.month, d.day + 1)
   ) {
     final (c, n) = totals[d] ?? (0, 0);

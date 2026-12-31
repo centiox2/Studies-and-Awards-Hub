@@ -300,6 +300,27 @@ void main() {
       expect(byDay.rows[1][3]?.value.toString(), '2');
     });
 
+    test('money taken on the weekend after the week is in the days', () {
+      final repo = RevenueRepository(db);
+      final monday = DateTime(2026, 11, 2), friday = DateTime(2026, 11, 6);
+      final saturday = DateTime(2026, 11, 7);
+      repo.add(friday, 100000);
+      repo.add(saturday, 50000);
+      final excel = Excel.createExcel();
+      addRevenueSheets(
+        excel,
+        repo.entriesBetween(monday, saturday),
+        from: monday,
+        to: friday,
+        currency: 'KSh',
+      );
+      final days = [
+        for (final r in excel['Revenue by day'].rows.skip(1))
+          for (final cell in r) '${cell?.value}',
+      ];
+      expect(days.where((c) => c == '500' || c == '500.0'), isNotEmpty);
+    });
+
     test('the student a payment is for is in the workbook', () {
       final repo = RevenueRepository(db);
       final day = DateTime(2026, 11, 2);

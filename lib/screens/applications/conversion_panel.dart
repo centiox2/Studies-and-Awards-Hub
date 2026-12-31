@@ -175,6 +175,10 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
       if (all.visas != null) ('Visa granted', all.visas!, c.positiveFg),
     ];
 
+    // The columns of the people's figures: closer on a phone, so the names
+    // keep their room.
+    final figure = MediaQuery.sizeOf(context).width < 480 ? 46.0 : 58.0;
+
     Widget funnelRow(int i) {
       final (label, n, colour) = steps[i];
       final share = Conversion.rate(n, all.applied);
@@ -310,7 +314,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                       if (all.visas != null) 'Visa',
                     ])
                       SizedBox(
-                        width: 58,
+                        width: figure,
                         child: Text(
                           h,
                           textAlign: TextAlign.right,
@@ -335,7 +339,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                           ),
                         ),
                         SizedBox(
-                          width: 58,
+                          width: figure,
                           child: Text(
                             '${conv.applied}',
                             textAlign: TextAlign.right,
@@ -343,7 +347,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                           ),
                         ),
                         SizedBox(
-                          width: 58,
+                          width: figure,
                           child: Text(
                             pct(conv.offers, conv.applied),
                             textAlign: TextAlign.right,
@@ -351,7 +355,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                           ),
                         ),
                         SizedBox(
-                          width: 58,
+                          width: figure,
                           child: Text(
                             pct(conv.coes, conv.applied),
                             textAlign: TextAlign.right,
@@ -360,7 +364,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                         ),
                         if (conv.visas != null)
                           SizedBox(
-                            width: 58,
+                            width: figure,
                             child: Text(
                               pct(conv.visas!, conv.applied),
                               textAlign: TextAlign.right,
