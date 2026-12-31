@@ -524,8 +524,8 @@ void main() {
   testWidgets('one, two and three ticks, in the chat and in the list', (
     tester,
   ) async {
-    inbox.off.add(3);
     await pump(tester);
+    inbox.off.add(3);
     await tap(tester, 'inbox-chat-1');
     await say(tester, 'The fee letters are ready');
     final id =
