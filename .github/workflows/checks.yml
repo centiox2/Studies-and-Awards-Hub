@@ -156,14 +156,18 @@ jobs:
       # the database signs are tried on it for real.
       - name: File store with a real storage
         run: |
-          docker run -d --name minio -p 127.0.0.1:9000:9000 --entrypoint sh \
-            quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z \
-            -c 'mkdir -p /data/first-bucket /data/second-bucket && minio server /data'
+          mkdir -p "$RUNNER_TEMP/s3/first-bucket" "$RUNNER_TEMP/s3/second-bucket"
+          docker run -d --name s3 -p 127.0.0.1:7070:7070 -v "$RUNNER_TEMP/s3:/data" \
+            versity/versitygw@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158 \
+            --access made-up-key --secret made-up-key --port :7070 --health /health posix /data
           for _ in $(seq 30); do
-            curl -fs http://127.0.0.1:9000/minio/health/live && break
+            curl -fs http://127.0.0.1:7070/health && break
             sleep 1
           done
-          MINIO=127.0.0.1:9000 deno run --node-modules-dir=none --no-lock -A tool/file_store_sql_test.mjs
+          if ! S3_TRY=127.0.0.1:7070 deno run --node-modules-dir=none --no-lock -A tool/file_store_sql_test.mjs; then
+            docker logs --tail 40 s3
+            exit 1
+          fi
 
       # Isolated PGlite databases with Vault/network stubs; they never
       # contact the live database or Gemini.

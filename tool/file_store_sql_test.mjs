@@ -296,9 +296,9 @@ for (const t of ["file_places", "stored_files", "file_store_config"]) {
   assert.equal(await scalar("select relrowsecurity from pg_class where oid = $1::regclass", [`private.${t}`]), true);
 }
 
-// ---- With a real storage (MINIO=host:port, on GitHub): files go in, move
+// ---- With a real storage (S3_TRY=host:port, on GitHub): files go in, move
 // to another bucket, open, and are deleted, with the function's own code.
-if (process.env.MINIO) {
+if (process.env.S3_TRY) {
   const { run } = await import("../supabase/functions/file-store/run.ts");
   // The links are https; the try-out server isn't.
   const plain = (link, init) => fetch(link.replace("https://", "http://"), init);
@@ -310,8 +310,8 @@ if (process.env.MINIO) {
   };
   await db.exec("delete from public.report_files; delete from private.inbox_files; delete from private.stored_files; update private.file_store_config set place = null; delete from private.file_places");
   for (const bucket of ["first", "second"]) {
-    await db.query("insert into private.file_places values ($1, $2, 'us-east-1', $3)", [bucket, process.env.MINIO, `${bucket}-bucket`]);
-    await db.query("select vault.create_secret('minioadmin', $1), vault.create_secret('minioadmin', $2)", [`files_${bucket}_key_id`, `files_${bucket}_key`]);
+    await db.query("insert into private.file_places values ($1, $2, 'us-east-1', $3)", [bucket, process.env.S3_TRY, `${bucket}-bucket`]);
+    await db.query("select vault.create_secret('made-up-key', $1), vault.create_secret('made-up-key', $2)", [`files_${bucket}_key_id`, `files_${bucket}_key`]);
   }
   await db.exec("update private.file_store_config set place = 'first', on_now = true");
   const id = await scalar("insert into public.report_files(report_id, user_id, name, size, data) values (1, 2, 'a.jpg', 5000, $1) returning id", [photo]);

@@ -39,6 +39,9 @@ Future<Uint8List> openSentFile(
       throw CloudException('files_away', 'storage: ${reply.statusCode}');
     }
     locked = reply.bodyBytes;
+  } on http.ClientException catch (e) {
+    // Without the link, which would end up in the error report.
+    throw http.ClientException(e.message);
   } finally {
     if (client == null) using.close();
   }

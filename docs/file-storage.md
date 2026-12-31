@@ -17,7 +17,8 @@ after 30 days.
 ## Setting up a place
 
 Any storage that speaks S3 works: Backblaze B2, Cloudflare R2, Amazon S3, or
-MinIO on a server of your own. It must be reachable over https by the
+a server of your own with a program such as Versity S3 Gateway (free, keeps
+the files in an ordinary folder; the checks try the job on it) or Garage. It must be reachable over https by the
 online database's functions and by every phone and computer.
 
 1. Make a **private** bucket. Set it to keep only the last version of a file.
@@ -43,7 +44,7 @@ update private.file_store_config set place = 'backblaze', on_now = true;
 | Backblaze B2 | `s3.<region>.backblazeb2.com` | as in the host |
 | Cloudflare R2 | `<account>.r2.cloudflarestorage.com` | `auto` |
 | Amazon S3 | `s3.<region>.amazonaws.com` | as in the host |
-| MinIO | your own, with `:port` if it isn't 443 | `us-east-1` |
+| Your own server | its address, with `:port` if it isn't 443 | as set there, often `us-east-1` |
 
 Settings, Data, Room for chat files says how much is stored and whether the
 job has trouble.

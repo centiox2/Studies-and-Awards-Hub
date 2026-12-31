@@ -30,8 +30,9 @@ class _ChatStorageSectionState extends ConsumerState<ChatStorageSection> {
   /// Why files aren't moving, from the job's word for it.
   static String _why(String word) => switch (word) {
     'refused' =>
-      'It refused the key. Make a new one at the storage and put it in '
-          'Supabase. Nothing is lost: new files stay here until then.',
+      'It refused them. Check at the storage that the key still works and '
+          'that no limit is reached. Nothing is lost: new files stay here '
+          'until then.',
     'no_bucket' =>
       'The bucket wasn’t found. Check its name at the storage. Nothing is '
           'lost: new files stay here until then.',

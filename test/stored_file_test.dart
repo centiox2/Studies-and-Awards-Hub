@@ -93,9 +93,17 @@ void main() {
     await expectLater(
       openSentFile(
         answer,
-        client: MockClient((_) async => throw http.ClientException('none')),
+        client: MockClient(
+          (r) async => throw http.ClientException('none', r.url),
+        ),
       ),
-      throwsA(isA<http.ClientException>()),
+      throwsA(
+        isA<http.ClientException>().having(
+          (e) => '$e',
+          'words, without the link',
+          isNot(contains('signed')),
+        ),
+      ),
     );
   });
 

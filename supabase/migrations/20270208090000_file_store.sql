@@ -14,7 +14,7 @@
 -- several messages. The marker never leaves the database.
 --
 -- Any storage that speaks S3 will do: Backblaze B2, Cloudflare R2, Amazon,
--- or MinIO on a server of one's own. Each is a "place" with a short name.
+-- or a server of one's own. Each is a "place" with a short name.
 -- Moving is adding another place and making it the one in use: new files go
 -- there, the job copies the others over (checked the same way), and each
 -- opens from where it is meanwhile. Nothing is deleted at the old place.
