@@ -1,5 +1,6 @@
 import '../database/fast_dates.dart';
 import '../database/database.dart';
+import '../models/holidays.dart';
 
 /// Detailed numbers for any date range (a day, a week or a month) — the
 /// Reports page. Same rules as the rest of the app: numbers on a staff
@@ -455,7 +456,11 @@ class ReportDay {
   final int offCount;
 
   int get total => newClients + existingClients;
-  bool get isHoliday => staffCount > 0 && offCount == staffCount;
+
+  /// Everyone off, or a public holiday on which nobody saw anyone.
+  bool get isHoliday =>
+      staffCount > 0 &&
+      (offCount == staffCount || total == 0 && HolidayBook.has(date));
 }
 
 class ReportStaff {

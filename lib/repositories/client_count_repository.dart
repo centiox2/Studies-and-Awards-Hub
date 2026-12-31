@@ -1,5 +1,6 @@
 import '../database/fast_dates.dart';
 import '../database/database.dart';
+import '../models/holidays.dart';
 import '../models/staff.dart';
 import 'week_repository.dart';
 
@@ -39,9 +40,14 @@ class DayWithCounts {
           offStaffIds: {...offStaffIds, ...more},
         );
 
-  /// A holiday: every staff member on this day is marked off. Such days are
-  /// also skipped by the daily averages.
-  bool get isHoliday => rows.isNotEmpty && rows.every((r) => isOff(r.staffId));
+  /// A holiday: every staff member on this day is marked off, or it's a
+  /// public holiday and nobody saw anyone. Such days are also skipped by the
+  /// daily averages.
+  bool get isHoliday =>
+      rows.isNotEmpty &&
+      (rows.every((r) => isOff(r.staffId)) ||
+          HolidayBook.has(day.date) &&
+              rows.every((r) => countFor(r.staffId).total == 0));
 
   /// Rows ordered for display (staff display order, then name).
   List<NamedClientCount> get rows {

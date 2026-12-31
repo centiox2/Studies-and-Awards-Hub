@@ -4,11 +4,11 @@ part of 'reports_screen.dart';
 // the current month is heading and what the recent months suggest for the
 // next. Estimates are simple and say how they were made.
 
-/// Monday–Friday days from [from] to [to], inclusive.
+/// Monday–Friday days from [from] to [to] without holidays, inclusive.
 int _workingDays(DateTime from, DateTime to) {
   var n = 0;
   for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
-    if (d.weekday <= DateTime.friday) n++;
+    if (HolidayBook.isWorkday(d)) n++;
   }
   return n;
 }

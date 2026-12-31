@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../models/holidays.dart';
 import '../../models/leave.dart';
 import '../../widgets/empty_state.dart';
 import 'leave_widgets.dart';
@@ -200,7 +201,9 @@ class LeaveMonthCalendar extends StatelessWidget {
         const SizedBox(height: 8),
         if (away.isEmpty)
           InlineEmpty(
-            selected.weekday > DateTime.friday
+            HolidayBook.nameOf(selected) != null
+                ? '${HolidayBook.nameOf(selected)}: a public holiday.'
+                : selected.weekday > DateTime.friday
                 ? 'It’s the weekend.'
                 : 'Everyone’s in, as far as approved leave goes.',
             icon: Icons.event_available_outlined,
@@ -248,12 +251,16 @@ class _DayCell extends StatelessWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final outside = day.month != month.month;
-    final weekend = day.weekday > DateTime.friday;
+    final holiday = HolidayBook.nameOf(day);
+    // Quiet, as a weekend is.
+    final weekend = !HolidayBook.isWorkday(day);
     final isToday = day == today;
     final isSelected = day == selected;
-    final shown = names ? away.take(2).toList() : const <LeaveRequest>[];
+    final shown = names
+        ? away.take(holiday == null || away.length < 2 ? 2 : 1).toList()
+        : const <LeaveRequest>[];
     final more = away.length - shown.length;
-    final label = DateFormat('EEEE d MMMM').format(day);
+    final label = [DateFormat('EEEE d MMMM').format(day), ?holiday].join(', ');
     return Semantics(
       label: away.isEmpty
           ? label
@@ -307,6 +314,18 @@ class _DayCell extends StatelessWidget {
                     ),
                   ),
                   if (names) ...[
+                    if (holiday != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          holiday,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ),
                     for (final r in shown)
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
@@ -326,6 +345,17 @@ class _DayCell extends StatelessWidget {
                   ] else if (away.isNotEmpty) ...[
                     const Spacer(),
                     _Count(away.length),
+                  ] else if (holiday != null) ...[
+                    const Spacer(),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      decoration: BoxDecoration(
+                        color: c.textMuted,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ],
                 ],
               ),

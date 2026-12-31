@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
+import '../../models/holidays.dart';
 import '../../services/app_diagnostic_log.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
@@ -3527,11 +3528,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
     final from = widget.due != null && !widget.due!.isBefore(widget.today)
         ? widget.due!
         : widget.today;
-    var d = from.add(const Duration(days: 1));
-    while (d.weekday > DateTime.friday) {
-      d = d.add(const Duration(days: 1));
-    }
-    return d;
+    return HolidayBook.nextWorkday(from);
   }();
   final _note = TextEditingController();
 

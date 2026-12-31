@@ -3,6 +3,8 @@
 /// easy to test.
 library;
 
+import '../models/holidays.dart';
+
 /// "Now" for the to-do list (tests set it).
 DateTime Function() todoClock = DateTime.now;
 
@@ -49,11 +51,7 @@ enum TodoRepeat {
       case daily:
         return DateTime(d.year, d.month, d.day + 1);
       case weekdays:
-        var n = DateTime(d.year, d.month, d.day + 1);
-        while (n.weekday > DateTime.friday) {
-          n = DateTime(n.year, n.month, n.day + 1);
-        }
-        return n;
+        return HolidayBook.nextWorkday(d);
       case weekly:
         return DateTime(d.year, d.month, d.day + 7);
       case monthly:

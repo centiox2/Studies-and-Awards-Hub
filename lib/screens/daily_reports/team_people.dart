@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../models/holidays.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'report_editor.dart' show reportSnack;
@@ -13,14 +14,8 @@ import 'week_view.dart' show clockText, mondayOf;
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
-/// The working day before [d] (Friday before a Monday).
-DateTime previousWorkday(DateTime d) {
-  var p = _add(d, -1);
-  while (p.weekday > DateTime.friday) {
-    p = _add(p, -1);
-  }
-  return p;
-}
+/// The working day before [d] (Friday before a Monday; never a holiday).
+DateTime previousWorkday(DateTime d) => HolidayBook.nextWorkday(d, step: -1);
 
 /// Team › People: who has reported today, how yesterday went, what's
 /// waiting for you, and each person's week.

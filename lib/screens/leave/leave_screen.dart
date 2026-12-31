@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/holidays_service.dart';
 import '../../services/leave_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
+import 'holidays_dialog.dart';
 import 'leave_allowances_dialog.dart';
 import 'leave_calendar.dart';
 import 'leave_request_dialog.dart';
 import 'leave_widgets.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 
 /// The parts of the Leave page.
@@ -102,7 +105,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
         _tab == LeaveTab.calendar &&
             _dayPicked &&
             !_selected.isBefore(today) &&
-            _selected.weekday <= DateTime.friday
+            HolidayBook.isWorkday(_selected)
         ? DateTimeRange(start: _selected, end: _selected)
         : null;
     final sent = await showLeaveRequestDialog(
@@ -177,6 +180,8 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
+    // (The calendar shows the holidays.)
+    ref.watch(holidaysProvider);
     final size = MediaQuery.sizeOf(context);
     final framed = AppLayout.sidebar(context);
     final data = _data;
@@ -200,6 +205,15 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
               ),
             ),
           ),
+          if (data?.admin ?? false)
+            AppIconButton(
+              AppIcons.date,
+              key: const ValueKey('leave-holidays'),
+              name: 'Public holidays',
+              onPressed: () =>
+                  showHolidaysDialog(context)
+                      .then((_) => mounted ? _load() : null),
+            ),
           if (data?.admin ?? false)
             narrow
                 ? IconButton(
@@ -543,8 +557,7 @@ class _Approvals extends StatelessWidget {
 
   /// Its days that come off that year's: what's left is of the year it
   /// starts in.
-  static int _counted(LeaveRequest r) =>
-      leaveWorkingDaysIn(r.start.year, r.start, r.end);
+  static num _counted(LeaveRequest r) => r.workingDaysIn(r.start.year);
 
   static String _leftAfter(LeaveRequest r) {
     final after = r.left! - _counted(r);

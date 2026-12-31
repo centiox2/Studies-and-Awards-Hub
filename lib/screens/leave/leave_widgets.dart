@@ -258,6 +258,7 @@ class LeaveRow extends StatelessWidget {
     final when = [
       leaveDates(r.start, r.end, today: today),
       workingDaysText(r.workingDays),
+      ?r.half?.label,
       if (showName && r.type != null) r.type!.name,
     ].join(' · ');
     final decided = switch (r.status) {

@@ -19,6 +19,7 @@ import 'services/home_widget.dart';
 import 'services/inbox_service.dart'
     show inboxCountProvider, inboxServiceProvider;
 import 'services/daily_reports_service.dart';
+import 'services/holidays_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/history/history_screen.dart';
 import 'screens/home/home_data.dart' show homeGreetingProvider, refreshHome;
@@ -1102,6 +1103,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listen(reportStartProvider, (_, _) {});
     // The to-do list stays loaded (its badge, the end-of-day reminder).
     ref.listen(todoListProvider, (_, _) {});
+    // The public holidays, before a page counts working days.
+    ref.listen(holidaysProvider, (_, _) {});
     // A message about the page being left (its Undo included) doesn't
     // follow to the next page.
     ref.listen(navTabProvider, (before, after) {
@@ -1631,7 +1634,10 @@ class _AccountRow extends ConsumerWidget {
 /// The account sheet (phones): who's signed in, then their record,
 /// Settings, password and sessions, text size, light or dark, refresh and
 /// sign out.
-void _showAccountSheet(BuildContext context, WidgetRef ref) {
+void _showAccountSheet(BuildContext from, WidgetRef ref) {
+  // What a row opens stands on the app itself: the sheet or menu this was
+  // opened from may be gone by then.
+  final context = Navigator.of(from, rootNavigator: true).context;
   final role = ref.read(sessionProvider);
   final user = ref.read(currentUserProvider);
   final me = ref.read(linkedStaffProvider);

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../models/holidays.dart';
 import '../../services/leave_service.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/choices.dart';
 import '../../widgets/parts/logo_loading.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
@@ -45,6 +47,9 @@ class LeaveRequestDialog extends ConsumerStatefulWidget {
 class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
   var _type = LeaveType.annual;
   late DateTimeRange? _range = widget.initialDays;
+
+  /// Only a part of the day, when it's one day.
+  HalfDay? _half;
   final _note = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -83,10 +88,21 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
           start: DateUtils.dateOnly(picked.start),
           end: DateUtils.dateOnly(picked.end),
         );
+        if (_range!.start != _range!.end) _half = null;
         _error = null;
       });
     }
   }
+
+  /// The public holidays among the weekdays of [r].
+  static List<String> _holidaysIn(DateTimeRange r) => [
+    for (
+      var d = r.start;
+      !d.isAfter(r.end);
+      d = DateTime(d.year, d.month, d.day + 1)
+    )
+      if (d.weekday <= DateTime.friday) ?HolidayBook.nameOf(d),
+  ];
 
   /// Why it can't be sent yet, as the online database would say it.
   String? _problem(DateTimeRange r) {
@@ -104,7 +120,9 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
       (m) =>
           (m.status == LeaveStatus.pending ||
               m.status == LeaveStatus.approved) &&
-          m.overlaps(r.start, r.end),
+          m.overlaps(r.start, r.end) &&
+          // A morning and an afternoon of one day go together.
+          !(m.half != null && _half != null && m.half != _half),
     );
     if (clash) return describeLeaveError('overlaps');
     return null;
@@ -128,7 +146,13 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
     try {
       final sent = await ref
           .read(leaveServiceProvider)
-          .request(type: _type, start: r.start, end: r.end, note: _note.text);
+          .request(
+            type: _type,
+            start: r.start,
+            end: r.end,
+            half: _half,
+            note: _note.text,
+          );
       if (mounted) Navigator.pop(context, sent);
     } catch (e) {
       if (mounted) {
@@ -146,7 +170,9 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
     final c = context.clarity;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final r = _range;
-    final days = r == null ? 0 : leaveWorkingDays(r.start, r.end);
+    final part = _half == null ? 1 : .5;
+    final days = r == null ? 0 : leaveWorkingDays(r.start, r.end) * part;
+    final holidays = r == null ? const <String>[] : _holidaysIn(r);
     // The balance shown is one year's: leave that starts in another year
     // (next January, asked for in December) is checked by the approver
     // against that year's, so no "left after" here.
@@ -156,12 +182,13 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
     // Only the days in the balance's year come off it.
     final counted = r == null || balance == null
         ? days
-        : leaveWorkingDaysIn(widget.balances!.year, r.start, r.end);
+        : leaveWorkingDaysIn(widget.balances!.year, r.start, r.end) * part;
     final after = balance?.leftAfter(counted);
 
     Widget summary() {
       final lines = <(String, bool)>[
         (workingDaysText(days), false),
+        if (holidays.isNotEmpty) ('Not counted: ${holidays.join(', ')}', false),
         if (balance != null)
           (leaveAfterText(_type, balance.left, after!), after < 0),
       ];
@@ -270,6 +297,24 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
                             '${DateFormat('EEE d MMM y').format(r.end)}',
                 ),
               ),
+              if (r != null && r.start == r.end) ...[
+                const SizedBox(height: 12),
+                AppSegments<HalfDay?>(
+                  key: const ValueKey('leave-half'),
+                  expand: true,
+                  options: [
+                    (null, 'All day', const ValueKey('leave-all-day')),
+                    for (final h in HalfDay.values)
+                      (h, h.label, ValueKey('leave-${h.code}')),
+                  ],
+                  selected: _half,
+                  onChanged: (h) => setState(() {
+                    if (_busy) return;
+                    _half = h;
+                    _error = null;
+                  }),
+                ),
+              ],
               SmoothSize(
                 duration: Motion.fast,
                 alignment: Alignment.topCenter,

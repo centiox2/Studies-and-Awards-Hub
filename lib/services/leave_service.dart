@@ -37,6 +37,7 @@ class LeaveService {
     required LeaveType type,
     required DateTime start,
     required DateTime end,
+    HalfDay? half,
     String note = '',
   }) async => LeaveRequest.fromJson(
     _map(
@@ -45,6 +46,7 @@ class LeaveService {
         'p_start': isoDay(start),
         'p_end': isoDay(end),
         'p_note': note.trim(),
+        if (half != null) 'p_half': half.code,
       }),
     ),
   );
@@ -97,6 +99,26 @@ class LeaveService {
       }),
     ),
   );
+
+  /// The public holidays from [from] to [to]: "yyyy-mm-dd" to the name.
+  Future<Map<String, String>> holidays(DateTime from, DateTime to) async {
+    final list = await _call('holidays', {
+      'p_from': isoDay(from),
+      'p_to': isoDay(to),
+    });
+    return {
+      for (final h in list as List? ?? const [])
+        if (h is Map) '${h['day']}': '${h['name']}',
+    };
+  }
+
+  /// Adds a holiday, or renames the one on [day] (admins).
+  Future<void> saveHoliday(DateTime day, String name) =>
+      _call('holiday_save', {'p_day': isoDay(day), 'p_name': name.trim()});
+
+  /// Makes [day] an ordinary working day again (admins).
+  Future<void> removeHoliday(DateTime day) =>
+      _call('holiday_remove', {'p_day': isoDay(day)});
 
   static String isoDay(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
@@ -167,7 +189,7 @@ final upcomingLeaveProvider = FutureProvider.autoDispose<LeaveOverview?>((
   }
 });
 
-/// Tracker staff ids on approved leave, by day ("yyyy-mm-dd"), from
+/// Tracker staff ids on approved leave all day, by day ("yyyy-mm-dd"), from
 /// [team] entries for the days given.
 Map<String, Set<int>> leaveStaffByDay(
   Iterable<LeaveRequest> team,
@@ -176,7 +198,7 @@ Map<String, Set<int>> leaveStaffByDay(
   for (final d in days)
     LeaveService.isoDay(d): {
       for (final r in team)
-        if (r.staffId != null && r.covers(d)) r.staffId!,
+        if (r.staffId != null && r.half == null && r.covers(d)) r.staffId!,
     },
 };
 
@@ -189,7 +211,9 @@ String describeLeaveError(Object e) {
     'too_long' => 'Ask for up to 60 days at a time.',
     'too_far' => 'Leave can be asked for up to a year ahead.',
     'too_old' => 'That’s too long ago to add. Ask an admin.',
-    'no_working_days' => 'Those days are all weekend.',
+    'no_working_days' => 'Those days are all weekend or holidays.',
+    'bad_half' => 'Half a day is for one day only.',
+    'bad_name' => 'Give the holiday a name, up to 80 letters.',
     'overlaps' => 'You already have leave on some of those days.',
     'too_many' => 'You have 20 requests waiting. Wait for some answers first.',
     'note_too_long' => 'Keep the note under 500 characters.',

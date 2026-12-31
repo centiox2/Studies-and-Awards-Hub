@@ -6,6 +6,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'holidays.dart';
+
 /// The kinds of leave.
 enum LeaveType {
   annual('annual', 'Annual', Icons.wb_sunny_outlined),
@@ -46,14 +48,14 @@ DateTime _parseDay(Object? v) {
   return DateTime(d.year, d.month, d.day);
 }
 
-/// Monday to Friday from [start] to [end], both counted (0 when [end] is
-/// before [start]).
+/// Monday to Friday from [start] to [end] without public holidays, both
+/// counted (0 when [end] is before [start]).
 int leaveWorkingDays(DateTime start, DateTime end) {
   var d = _day(start);
   final last = _day(end);
   var n = 0;
   while (!d.isAfter(last)) {
-    if (d.weekday <= DateTime.friday) n++;
+    if (HolidayBook.isWorkday(d)) n++;
     d = DateTime(d.year, d.month, d.day + 1);
   }
   return n;
@@ -82,14 +84,31 @@ String leaveDates(DateTime start, DateTime end, {DateTime? today}) {
   return '${DateFormat('d MMM y').format(s)} – ${DateFormat('d MMM y').format(e)}';
 }
 
-/// "1 day", "5 days".
-String workingDaysText(int n) => '$n working day${n == 1 ? '' : 's'}';
+/// 3, 1.5 (never 3.0).
+String _count(num n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
 
-/// "1 day", "3 days".
-String daysText(int n) => '$n day${n == 1 || n == -1 ? '' : 's'}';
+/// "1 working day", "5 working days", "Half a day".
+String workingDaysText(num n) =>
+    n == .5 ? 'Half a day' : '${_count(n)} working day${n == 1 ? '' : 's'}';
+
+/// "1 day", "3 days", "2.5 days".
+String daysText(num n) => '${_count(n)} day${n == 1 || n == -1 ? '' : 's'}';
+
+/// The part of a day leave is for.
+enum HalfDay {
+  morning('am', 'Morning'),
+  afternoon('pm', 'Afternoon');
+
+  const HalfDay(this.code, this.label);
+  final String code;
+  final String label;
+
+  static HalfDay? of(Object? code) =>
+      values.where((h) => h.code == code).firstOrNull;
+}
 
 /// "Annual: 16 days left, 11 days after", or "…, 2 days over".
-String leaveAfterText(LeaveType type, int left, int after) =>
+String leaveAfterText(LeaveType type, num left, num after) =>
     '${type.label}: ${daysText(left)} left, '
     '${after < 0 ? '${daysText(-after)} over' : '${daysText(after)} after'}';
 
@@ -104,6 +123,7 @@ class LeaveRequest {
     required this.end,
     this.staffId,
     this.type,
+    this.half,
     this.days,
     this.note = '',
     this.status = LeaveStatus.approved,
@@ -125,7 +145,10 @@ class LeaveRequest {
   final LeaveType? type;
   final DateTime start;
   final DateTime end;
-  final int? days;
+
+  /// Only the morning, or the afternoon, of its one day.
+  final HalfDay? half;
+  final num? days;
   final String note;
   final LeaveStatus status;
   final String decidedBy;
@@ -135,10 +158,16 @@ class LeaveRequest {
 
   /// For an approver: the days of this type the person has left this year
   /// before this request.
-  final int? left;
+  final num? left;
 
-  /// Its working days (Monday to Friday).
-  int get workingDays => days ?? leaveWorkingDays(start, end);
+  /// Its working days (Monday to Friday, without holidays); a half for a
+  /// morning or an afternoon.
+  num get workingDays =>
+      days ?? leaveWorkingDays(start, end) * (half == null ? 1 : .5);
+
+  /// Those of them in [year].
+  num workingDaysIn(int year) =>
+      leaveWorkingDaysIn(year, start, end) * (half == null ? 1 : .5);
 
   bool covers(DateTime day) {
     final d = _day(day);
@@ -161,7 +190,8 @@ class LeaveRequest {
     type: LeaveType.of(j['type'] as String?),
     start: _parseDay(j['start_date']),
     end: _parseDay(j['end_date']),
-    days: (j['days'] as num?)?.toInt(),
+    half: HalfDay.of(j['half']),
+    days: j['days'] as num?,
     note: '${j['note'] ?? ''}',
     status: j.containsKey('status')
         ? LeaveStatus.of(j['status'] as String?)
@@ -170,7 +200,7 @@ class LeaveRequest {
     decidedAt: DateTime.tryParse('${j['decided_at'] ?? ''}')?.toLocal(),
     decisionNote: '${j['decision_note'] ?? ''}',
     createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
-    left: (j['left'] as num?)?.toInt(),
+    left: j['left'] as num?,
   );
 }
 
@@ -187,21 +217,21 @@ class LeaveBalance {
   final int allowance;
 
   /// Working days of approved leave this year.
-  final int used;
+  final num used;
 
   /// Working days still waiting for approval.
-  final int pending;
+  final num pending;
 
-  int get left => allowance - used;
+  num get left => allowance - used;
 
   /// What's left once [days] more are taken.
-  int leftAfter(int days) => left - days;
+  num leftAfter(num days) => left - days;
 
   factory LeaveBalance.fromJson(Map<String, Object?> j) => LeaveBalance(
     type: LeaveType.of(j['type'] as String?) ?? LeaveType.other,
     allowance: (j['allowance'] as num? ?? 0).toInt(),
-    used: (j['used'] as num? ?? 0).toInt(),
-    pending: (j['pending'] as num? ?? 0).toInt(),
+    used: j['used'] as num? ?? 0,
+    pending: j['pending'] as num? ?? 0,
   );
 }
 

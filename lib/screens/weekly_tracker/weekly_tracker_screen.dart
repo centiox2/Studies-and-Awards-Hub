@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../models/holidays.dart';
 import '../../models/staff.dart';
 import '../../repositories/client_count_repository.dart';
 import '../../services/export_actions.dart';
@@ -487,8 +488,9 @@ class _DayOffStatus extends StatelessWidget {
 
   Widget _status(BuildContext context) {
     final theme = Theme.of(context);
-    if (day.isHoliday) {
-      return Container(
+    final name = HolidayBook.nameOf(day.day.date);
+    if (day.isHoliday || name != null) {
+      final badge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
         decoration: BoxDecoration(
           border: Border.all(color: theme.colorScheme.outlineVariant),
@@ -503,6 +505,7 @@ class _DayOffStatus extends StatelessWidget {
           ),
         ),
       );
+      return name == null ? badge : Tooltip(message: name, child: badge);
     }
     final off = day.rows.where((r) => day.isOff(r.staffId)).length;
     if (off > 0) {

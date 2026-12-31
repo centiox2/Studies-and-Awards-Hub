@@ -11,6 +11,7 @@ import 'package:client_tracker/screens/leave/leave_screen.dart';
 import 'package:client_tracker/screens/weekly_tracker/weekly_tracker_screen.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/services/holidays_service.dart';
 import 'package:client_tracker/services/leave_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
@@ -39,6 +40,7 @@ class _Cloud {
 
   bool admin;
   bool approver;
+  final holidays = <String, String>{};
   final calls = <(String, Map<String, Object?>)>[];
 
   Map<String, Object?> request(
@@ -198,6 +200,16 @@ class _Cloud {
             {'user_id': 2, 'name': 'Otis Kamau'},
           ],
         };
+      case 'holidays':
+        return [
+          for (final h in holidays.entries) {'day': h.key, 'name': h.value},
+        ];
+      case 'holiday_save':
+        holidays[params!['p_day'] as String] = params['p_name'] as String;
+        return null;
+      case 'holiday_remove':
+        holidays.remove(params!['p_day']);
+        return null;
       case 'leave_allowances_save':
         return call('leave_allowances');
     }
@@ -242,6 +254,18 @@ void main() {
       expect(leaveWorkingDays(DateTime(2027, 1, 8), DateTime(2027, 1, 11)), 2);
       expect(leaveWorkingDays(DateTime(2027, 1, 8), DateTime(2027, 1, 7)), 0);
       // Across the new year: each year counts its own days.
+      // Half days count half, and read as such.
+      final half = LeaveRequest.fromJson({
+        'id': 1,
+        'start_date': '2027-01-04',
+        'end_date': '2027-01-04',
+        'half': 'am',
+      });
+      expect(half.workingDays, .5);
+      expect(half.half, HalfDay.morning);
+      expect(workingDaysText(.5), 'Half a day');
+      expect(workingDaysText(1.5), '1.5 working days');
+      expect(daysText(2.0), '2 days');
       final s = DateTime(2026, 12, 30), e = DateTime(2027, 1, 5);
       expect(leaveWorkingDays(s, e), 5);
       expect(leaveWorkingDaysIn(2026, s, e), 2);
@@ -606,6 +630,55 @@ void main() {
       expect(find.text('Nothing waiting'), findsOne);
     });
 
+    testWidgets('a public holiday: named, not counted, and '
+        'looked after by the admins', (tester) async {
+      addTearDown(() => HolidayBook.all = const {});
+      final cloud = _Cloud(admin: true)
+        ..holidays[_iso(_monday)] = 'Madaraka Day';
+      final container = await pumpIn(tester, opener(), cloud: cloud);
+      container.listen(holidaysProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      expect(HolidayBook.nameOf(_monday), 'Madaraka Day');
+      expect(
+        leaveWorkingDays(_monday, _monday.add(const Duration(days: 4))),
+        4,
+      );
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('leave-holidays')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('holidays-${_monday.year}')));
+      await tester.pumpAndSettle();
+      final row = find.byKey(
+        ValueKey('holiday-${_monday.month}-${_monday.day}'),
+      );
+      expect(row, findsOne);
+      // Renamed.
+      await tester.tap(find.text('Madaraka Day').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('holiday-name')),
+          matching: find.byType(TextField),
+        ),
+        'Office day',
+      );
+      await tester.tap(find.byKey(const ValueKey('holiday-save')));
+      await tester.pumpAndSettle();
+      expect(cloud.last('holiday_save'), {
+        'p_day': _iso(_monday),
+        'p_name': 'Office day',
+      });
+      expect(HolidayBook.nameOf(_monday), 'Office day');
+      // Taken off, after asking.
+      await tester.tap(find.byTooltip('Take off Office day'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take off'));
+      await tester.pumpAndSettle();
+      expect(cloud.last('holiday_remove'), {'p_day': _iso(_monday)});
+      expect(row, findsNothing);
+      expect(HolidayBook.has(_monday), isFalse);
+    });
+
     testWidgets('admins set the allowances', (tester) async {
       final cloud = _Cloud(admin: true);
       await pumpIn(tester, opener(), cloud: cloud);
@@ -770,6 +843,27 @@ void main() {
         findsOne,
       );
       expect(cloud.last('leave_request'), isEmpty);
+    });
+
+    testWidgets('half a day: one day only, sent as its half', (tester) async {
+      final cloud = _Cloud();
+      final day = _monday.add(const Duration(days: 8));
+      await pumpIn(
+        tester,
+        Scaffold(
+          body: LeaveRequestDialog(
+            initialDays: DateTimeRange(start: day, end: day),
+          ),
+        ),
+        cloud: cloud,
+      );
+      expect(find.text('1 working day'), findsOne);
+      await tester.tap(find.byKey(const ValueKey('leave-pm')));
+      await tester.pumpAndSettle();
+      expect(find.text('Half a day'), findsOne);
+      await tester.tap(find.byKey(const ValueKey('leave-request-send')));
+      await tester.pumpAndSettle();
+      expect(cloud.last('leave_request')!['p_half'], 'pm');
     });
 
     testWidgets('a server refusal is said plainly', (tester) async {

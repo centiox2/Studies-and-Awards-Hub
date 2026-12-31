@@ -385,4 +385,76 @@ const logged = (await db.query("select distinct table_name from private.audit_se
 assert.ok(logged.includes("leave_requests"), "leave_requests is logged");
 assert.ok(logged.includes("leave_allowance_defaults"), "leave_allowance_defaults is logged");
 
+{
+// ---------------------------------------------- holidays and half days ---
+await db.exec("delete from private.leave_requests; delete from public.report_notifications");
+await db.exec(
+  readFileSync("supabase/migrations/20270202090000_holidays_half_days.sql", "utf8"),
+);
+const holiday = (d) => scalar("select (select name from private.holidays where day = $1::date)", [d]);
+for (const [y, e] of [[2026, "2026-04-05"], [2027, "2027-03-28"], [2028, "2028-04-16"], [2030, "2030-04-21"]]) {
+  assert.equal(await scalar("select private.easter($1)::text", [y]), e);
+}
+assert.equal(await holiday("2027-01-01"), "New Year's Day");
+assert.equal(await holiday("2027-03-26"), "Good Friday");
+assert.equal(await holiday("2027-03-29"), "Easter Monday");
+// On a Sunday: kept on the next day that isn't a holiday.
+assert.equal(await holiday("2027-10-11"), "Mazingira Day (observed)");
+assert.equal(await holiday("2027-12-27"), "Boxing Day (observed)");
+assert.equal(await holiday("2033-12-27"), "Christmas Day (observed)");
+assert.equal(await holiday("2027-01-04"), null);
+
+const days = (a, b, h = null) => scalar("select private.leave_days($1::date, $2::date, $3)::float", [a, b, h]);
+assert.equal(await days("2026-12-28", "2027-01-01"), 4);
+assert.equal(await days("2027-01-04", "2027-01-04", "am"), 0.5);
+assert.equal(await days("2027-01-01", "2027-01-01", "pm"), 0);
+
+// Admins look after them; everyone reads them.
+const mon = await monday(6), tue = await plus(mon, 1), wed = await plus(mon, 2);
+await db.exec(`delete from private.holidays where day between '${mon}' and '${mon}'::date + 6`);
+await fails("select public.holiday_save('t1', $1::date, 'Mine')", [mon], "no_access");
+await fails("select public.holiday_save('t4', $1::date, '  ')", [mon], "bad_name");
+await fails("select public.holiday_remove('t3', $1::date)", [mon], "no_access");
+await db.query("select public.holiday_save('t4', $1::date, 'Idd')", [mon]);
+await db.query("select public.holiday_save('t4', $1::date, ' Idd-ul-Fitr ')", [mon]);
+assert.deepEqual(await scalar("select public.holidays('t1', $1::date, $2::date)", [mon, wed]),
+  [{ day: mon, name: "Idd-ul-Fitr" }]);
+
+const askHalf = (token, type, d, half, to = d) =>
+  scalar("select public.leave_request($1, $2, $3::date, $4::date, '', $5)", [token, type, d, to, half]);
+await fails("select public.leave_request('t1', 'annual', $1::date, $1::date, '')", [mon], "no_working_days");
+await fails("select public.leave_request('t1', 'annual', $1::date, $2::date, '', 'am')", [tue, wed], "bad_half");
+await fails("select public.leave_request('t1', 'annual', $1::date, $1::date, '', 'noon')", [tue], "bad_half");
+// As an older app asks: over the holiday, which isn't counted.
+const across = await ask("t2", "annual", mon, wed);
+assert.equal(across.days, 2);
+assert.equal(across.half, null);
+const am = await askHalf("t1", "annual", tue, "am");
+assert.equal(am.days, 0.5);
+assert.equal(am.half, "am");
+await fails("select public.leave_request('t1', 'annual', $1::date, $1::date, '', 'am')", [tue], "overlaps");
+await fails("select public.leave_request('t1', 'annual', $1::date, $1::date, '')", [tue], "overlaps");
+const pm = await askHalf("t1", "sick", tue, "pm");
+assert.equal(pm.half, "pm");
+assert.ok((await notes()).some((n) => n.body.includes("(the morning)")));
+await decide("t3", am.id, true);
+const year = Number(tue.slice(0, 4));
+const mine = (await scalar("select public.leave_balances('t1', null, $1)", [year])).types;
+assert.equal(mine.find((t) => t.type === "annual").used, 0.5);
+assert.equal(mine.find((t) => t.type === "annual").left, mine.find((t) => t.type === "annual").allowance - 0.5);
+assert.equal(mine.find((t) => t.type === "sick").pending, 0.5);
+// Half a day away isn't away: reminders still come.
+assert.equal(await scalar("select private.on_leave(1, $1::date)", [tue]), false);
+const seen = await list("t2", mon, wed);
+assert.equal(seen.team.find((r) => r.user_id === 1).half, "am");
+assert.deepEqual(seen.holidays.map((h) => h.name), ["Idd-ul-Fitr"]);
+await db.query("select public.holiday_remove('t4', $1::date)", [mon]);
+assert.equal(await holiday(mon), null);
+
+// No morning summary on a holiday.
+await db.exec("update private.app_users set digest_minute = extract(hour from now() at time zone 'Africa/Nairobi')::int * 60 + extract(minute from now() at time zone 'Africa/Nairobi')::int where id = 1");
+await db.query("insert into private.holidays values ($1::date, 'Today') on conflict (day) do nothing", [today]);
+assert.equal(await scalar("select private.digest_run()"), 0);
+}
+
 console.log("leave calendar SQL test passed");
