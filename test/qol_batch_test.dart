@@ -273,7 +273,7 @@ void main() {
       find
           .descendant(
             of: find.byKey(ValueKey('overview-$label')),
-            matching: find.byType(Text),
+            matching: find.bySubtype<Text>(),
           )
           .first,
     );
@@ -345,7 +345,7 @@ void main() {
       find
           .descendant(
             of: find.byKey(ValueKey('overview-$label')),
-            matching: find.byType(Text),
+            matching: find.bySubtype<Text>(),
           )
           .first,
     );

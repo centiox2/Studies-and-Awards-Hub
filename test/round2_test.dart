@@ -31,7 +31,7 @@ void main() {
         const MaterialApp(home: AnimatedValueText('KSh 12,300')),
       );
       await tester.pump(const Duration(milliseconds: 200));
-      final mid = tester.widget<Text>(find.byType(Text)).data!;
+      final mid = tester.widget<Text>(find.bySubtype<Text>()).data!;
       expect(mid, matches(RegExp(r'^KSh \d{1,3}(,\d{3})*$')));
       expect(mid, isNot('KSh 12,300'));
       await tester.pumpAndSettle();
