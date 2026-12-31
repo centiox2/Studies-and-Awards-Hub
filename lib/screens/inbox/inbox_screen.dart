@@ -20,6 +20,7 @@ import '../../widgets/phone_bits.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/chat/chat_motion.dart';
+import '../daily_reports/chat/chat_ticks.dart';
 import 'chat_face.dart';
 import 'chat_pane.dart';
 import 'group_window.dart';
@@ -651,6 +652,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ? '${who.single} is typing…'
       : '${namesText(who)} are typing…';
 
+  /// How many ticks the last message has: only one's own has any.
+  static int? _tick(LastMessage? last, int me) =>
+      last == null || last.userId != me || last.kind != CommentKind.comment
+      ? null
+      : last.seen
+      ? 3
+      : last.got
+      ? 2
+      : 1;
+
   Widget _row(InboxRow r) {
     final me = _me;
     final last = r.last;
@@ -675,12 +686,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               : ref.watch(inboxDraftsProvider.select((d) => d['chat-${r.id}'])),
           named: !here && r.named,
           at: r.at,
-          tick:
-              last != null &&
-                  last.userId == me &&
-                  last.kind == CommentKind.comment
-              ? last.seen
-              : null,
+          tick: _tick(last, me),
           unread: here ? 0 : r.unread,
           isNew: !here && r.isNew,
           muted: r.muted,
@@ -703,6 +709,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             inboxDraftsProvider.select((d) => d['comment-${r.id}']),
           ),
           at: r.at,
+          tick: _tick(last, me),
           unread: r.unread,
           isNew: r.isNew,
           onTap: () => _showTask(r),
@@ -804,9 +811,8 @@ class _InboxTile extends StatelessWidget {
   final String line;
   final DateTime at;
 
-  /// Their own message: whether everyone has seen it (null: someone
-  /// else's).
-  final bool? tick;
+  /// Their own message: how many ticks it has (null: someone else's).
+  final int? tick;
 
   /// Who is writing: in place of the last line.
   final String? typing;
@@ -899,15 +905,20 @@ class _InboxTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          if (tick case final seen?
+                          if (tick case final ticks?
                               when typing == null && draft == null) ...[
                             SwapPop(
-                              child: Icon(
-                                Icons.done_all_rounded,
-                                key: ValueKey(seen),
-                                size: 16,
-                                color: seen ? seenColor(context) : c.textMuted,
-                                semanticLabel: seen ? 'Seen' : 'Sent',
+                              child: ChatTicks(
+                                ticks,
+                                key: ValueKey('ticks-$ticks'),
+                                color: ticks == 3
+                                    ? seenColor(context)
+                                    : c.textMuted,
+                                label: switch (ticks) {
+                                  3 => 'Seen',
+                                  2 => 'Reached',
+                                  _ => 'Sent',
+                                },
                               ),
                             ),
                             const SizedBox(width: 4),

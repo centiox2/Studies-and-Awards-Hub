@@ -197,16 +197,22 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 declare v_other bigint := (f.options->>'table')::bigint;
 begin
   if f.type <> 'links' then return private.grid_to_airtable(f, p); end if;
+  -- (One in a table that wasn't moved, or that isn't here, has Airtable's.)
+  if not exists (select 1 from private.grid_moves where table_id = v_other) then
+    return coalesce(p, '[]');
+  end if;
   if exists (select 1 from jsonb_array_elements_text(coalesce(p, '[]')) e
                join private.grid_rows r on r.table_id = v_other and r.rec = e and r.deleted_at is null
                left join private.grid_mirror m on m.table_id = v_other and m.rec = e
               where m.air_rec is null) then
     return null;
   end if;
-  return (select coalesce(jsonb_agg(m.air_rec order by n), '[]')
+  return (select coalesce(jsonb_agg(coalesce(m.air_rec, x.e) order by n), '[]')
             from jsonb_array_elements_text(coalesce(p, '[]')) with ordinality x(e, n)
-            join private.grid_mirror m on m.table_id = v_other and m.rec = x.e
-           where m.air_rec is not null);
+            left join private.grid_mirror m on m.table_id = v_other and m.rec = x.e
+           -- Made and deleted here before it was sent: nowhere there.
+           where m.air_rec is not null or not exists (
+             select 1 from private.grid_rows r where r.table_id = v_other and r.rec = x.e));
 end $$;
 
 -- The records Airtable doesn't have as they are now, and in which columns.

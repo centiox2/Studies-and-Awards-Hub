@@ -244,6 +244,19 @@ await save(rec(1), "fName", "Theirs");
 await next();
 assert.equal((await compare()).differences, 0);
 
+// A link to one made and deleted here goes without it; one Airtable has and
+// the app doesn't know stays, and so does one in a table that wasn't moved.
+const value = (field, p) => scalar(
+  "select private.grid_mirror_value(f, $2) from private.grid_fields f where airtable_id = $1", [field, JSON.stringify(p)]);
+await call("grid_add", "t1", b, rec(13), { [F.fTitle]: "Gone" });
+assert.equal(await value("fSchool", [rec(13)]), null);
+await call("grid_delete", "t1", b, rec(13));
+assert.deepEqual(await value("fSchool", [rec(13), rec(12), rec(88)]), [there12, rec(88)]);
+await db.exec("begin");
+await db.query("delete from private.grid_moves where table_id = $1", [b]);
+assert.deepEqual(await value("fSchool", [rec(12)]), [rec(12)]);
+await db.exec("rollback");
+
 // ---- Trouble
 await said();
 // No answer to a new record: it's there, so it isn't added again.

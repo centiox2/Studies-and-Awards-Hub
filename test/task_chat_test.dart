@@ -235,7 +235,7 @@ void main() {
       ..people = [
         {'id': 1, 'name': 'Amina Wanjiku', 'upto': 49},
         {'id': 2, 'name': 'Ellis Ndegwa', 'upto': 49},
-        {'id': 3, 'name': 'Grace Otieno', 'upto': 45},
+        {'id': 3, 'name': 'Grace Otieno', 'upto': 45, 'got': 49},
       ];
     SharedPreferences.setMockInitialValues({
       'themeMode':
@@ -333,9 +333,9 @@ void main() {
     expect(key('link-card-46'), findsOne);
     expect(find.text('Student visa: what to bring'), findsOne);
     expect(find.text('Forwarded'), findsOne);
-    // Seen by both, and by one of the two.
+    // Seen by both, and by one of the two: it has reached the other.
     expect(key('tick-seen-40'), findsOne);
-    expect(key('tick-sent-48'), findsOne);
+    expect(key('tick-got-48'), findsOne);
     expect(tester.takeException(), isNull);
   });
 

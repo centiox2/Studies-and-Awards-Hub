@@ -1269,14 +1269,18 @@ class ChatPerson {
     required this.id,
     required this.name,
     this.upto = 0,
+    int? got,
     this.username = '',
     this.manager = false,
     this.active = true,
-  });
+  }) : got = got ?? upto;
 
   final int id;
   final String name;
   final int upto;
+
+  /// The last message that has reached their app.
+  final int got;
 
   /// In the Inbox: the name they're tagged with, whether they manage the
   /// group, and whether they still have an account.
@@ -1288,10 +1292,26 @@ class ChatPerson {
     id: (json['id'] as num).toInt(),
     name: json['name'] as String? ?? '',
     upto: (json['upto'] as num?)?.toInt() ?? 0,
+    got: (json['got'] as num?)?.toInt(),
     username: json['username'] as String? ?? '',
     manager: json['manager'] == true,
     active: json['active'] != false,
   );
+
+  /// Those of [people] whom [me]'s messages are for: without the ones who no
+  /// longer have an account, unless nobody else is there. (The database:
+  /// private.chat_tick.)
+  static List<ChatPerson> others(List<ChatPerson> people, int me) {
+    final all = [
+      for (final p in people)
+        if (p.id != me) p,
+    ];
+    final here = [
+      for (final p in all)
+        if (p.active) p,
+    ];
+    return here.isEmpty ? all : here;
+  }
 }
 
 /// A task's conversation as last read: its messages, who is on the task

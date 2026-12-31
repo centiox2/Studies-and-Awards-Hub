@@ -458,21 +458,35 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   String _who(int? id, String name) =>
       id != null && id == _meta.myId ? 'You' : _first(name);
 
-  /// The others on the task who have seen [m].
+  /// The others here, whom your messages are for.
+  List<ChatPerson> get _others =>
+      ChatPerson.others(_chat.chat?.people ?? const [], _meta.myId);
+
+  /// Those of them who have seen [m].
   List<ChatPerson> _seenBy(ReportComment m) => [
-    for (final p in _chat.chat?.people ?? const <ChatPerson>[])
-      if (p.id != _meta.myId && p.upto >= m.id) p,
+    for (final p in _others)
+      if (p.upto >= m.id) p,
   ];
 
-  int get _others =>
-      _chat.chat?.people.where((p) => p.id != _meta.myId).length ?? 0;
+  /// How far your message [m] has got with all of them.
+  ChatTick _tickOf(ReportComment m) {
+    final others = _others;
+    return others.isEmpty || others.any((p) => p.got < m.id && p.upto < m.id)
+        ? ChatTick.sent
+        : others.any((p) => p.upto < m.id)
+        ? ChatTick.got
+        : ChatTick.seen;
+  }
 
   String _seenText(ReportComment m) {
-    if (_others == 0) return '';
+    final others = _others.length;
+    if (others == 0) return '';
     final seen = _seenBy(m);
     return seen.isEmpty
-        ? 'Not seen yet'
-        : seen.length == _others && seen.length > 1
+        ? (_tickOf(m) == ChatTick.got
+              ? 'Reached ${others > 1 ? 'everyone' : _first(_others.first.name)}, not seen yet'
+              : 'Not seen yet')
+        : seen.length == others && seen.length > 1
         ? 'Seen by everyone'
         : 'Seen by ${namesText([for (final p in seen) _first(p.name)])}';
   }
@@ -718,7 +732,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             'Delete',
             color: c.negativeFg,
           ),
-        if (mine && _others > 1)
+        if (mine && _others.length > 1)
           item('info', Icons.info_outline_rounded, 'Who has seen it'),
         if (seen.isNotEmpty) ...[
           const PopupMenuDivider(height: 9),
@@ -755,14 +769,18 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       case 'delete':
         await _delete(m);
       case 'info':
-        final by = _seenBy(m);
+        final others = _others;
         await showMessageInfo(
           context,
           words: _short(m),
-          seen: by,
+          seen: _seenBy(m),
+          reached: [
+            for (final p in others)
+              if (p.upto < m.id && p.got >= m.id) p,
+          ],
           notYet: [
-            for (final p in _chat.chat?.people ?? const <ChatPerson>[])
-              if (p.id != _meta.myId && !by.contains(p)) p,
+            for (final p in others)
+              if (p.upto < m.id && p.got < m.id) p,
           ],
         );
       case _ReactRow.more:
@@ -1069,7 +1087,6 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   Widget _said(_Said said, Map<int, ReportComment> byId) {
     final m = _chat.shownAs(said.m);
     final mine = m.userId == _meta.myId;
-    final seen = mine && _others > 0 && _seenBy(m).length == _others;
     final can = m.isMessage && !m.deleted && _chat.live;
     final bubble = ChatBubble(
       key: ValueKey(
@@ -1088,11 +1105,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       meta: _meta,
       files: m.files,
       quote: m.deleted ? null : _quoteOf(m.parentId, byId),
-      tick: !mine || m.deleted
-          ? ChatTick.none
-          : seen
-          ? ChatTick.seen
-          : ChatTick.sent,
+      tick: !mine || m.deleted ? ChatTick.none : _tickOf(m),
       seenBy: mine && !m.deleted ? _seenText(m) : '',
       lit: _lit == m.id,
       deleted: !m.deleted

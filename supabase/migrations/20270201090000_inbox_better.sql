@@ -4,6 +4,7 @@
 -- * Any of the app's emoji can be a reaction, not only six.
 -- * The list says in which groups someone was named with an @.
 -- * Search inside one chat, and all of a chat's photos, files and links.
+-- * How far a message has got: sent, reached their app, seen.
 --
 -- Apps from before this go on as they were: what they ask for is answered
 -- in the same shape.
@@ -92,6 +93,73 @@ begin
   return public.report_comments(p_token, r.id);
 end $$;
 
+-- ---- How far a message has got --------------------------------------------
+
+-- The newest message and comment there was when this person's app last asked
+-- for its numbers: it asks each minute while it runs and as the bell rings,
+-- so what isn't newer has reached them. Never goes back.
+create table if not exists private.chat_got (
+  user_id bigint primary key references private.app_users (id) on delete cascade,
+  inbox bigint not null default 0,
+  tasks bigint not null default 0);
+alter table private.chat_got enable row level security;
+revoke all on private.chat_got from public, anon, authenticated;
+
+create or replace function private.chat_reached(p_user bigint) returns void
+language sql security definer set search_path = '' as $$
+  insert into private.chat_got as g (user_id, inbox, tasks)
+    select p_user, coalesce((select max(id) from private.inbox_messages), 0),
+           coalesce((select max(id) from public.report_comments), 0)
+    on conflict (user_id) do update
+      set inbox = greatest(g.inbox, excluded.inbox), tasks = greatest(g.tasks, excluded.tasks)
+    where g.inbox < excluded.inbox or g.tasks < excluded.tasks;
+$$;
+
+do $$
+begin
+  if position('private.chat_reached' in pg_get_functiondef('public.report_badge(text)'::regprocedure)) = 0 then
+    perform private.patch_function('public.report_badge(text)', array[array[
+      '  return jsonb_build_object(', '  perform private.chat_reached(me);
+  return jsonb_build_object(']]);
+  end if;
+end $$;
+
+-- Who is in a chat, how far each has read, and what has reached them.
+create or replace function private.inbox_people(p_chat bigint) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'name', u.full_name,
+           'username', u.username, 'upto', m.upto, 'got', greatest(m.upto, g.inbox),
+           'manager', m.manager, 'active', u.active)
+           order by m.joined_at, u.full_name, u.id), '[]'::jsonb)
+    from private.inbox_members m join private.app_users u on u.id = m.user_id
+    left join private.chat_got g on g.user_id = m.user_id
+   where m.chat_id = p_chat;
+$$;
+
+-- The same for a task's conversation.
+create or replace function private.task_chat_people(r public.activity_reports) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.user_id, 'name', u.full_name,
+           'upto', coalesce(t.upto, 0), 'got', greatest(t.upto, g.tasks, 0))
+           order by p.place, p.user_id), '[]'::jsonb)
+    from private.task_people(r) p
+    join private.app_users u on u.id = p.user_id
+    left join private.task_reads t on t.report_id = r.id and t.user_id = p.user_id
+    left join private.chat_got g on g.user_id = p.user_id;
+$$;
+
+-- How far one's message has got with all the others: 0 sent, 1 it reached
+-- them, 2 they've seen it. Those without an account any more don't count,
+-- unless nobody else is there. (The app: ChatPerson.others.)
+create or replace function private.chat_tick(p_people jsonb, p_me bigint, p_id bigint) returns int
+language sql immutable set search_path = '' as $$
+  with o as (select (p->>'upto')::bigint as upto, (p->>'got')::bigint as got,
+                    coalesce((p->>'active')::boolean, true) as active
+               from jsonb_array_elements(p_people) p where (p->>'id')::bigint <> p_me)
+  select case when bool_and(upto >= p_id) then 2 when bool_and(got >= p_id) then 1 else 0 end
+    from o where active or not exists (select 1 from o where active);
+$$;
+
 -- ---- Who is writing -------------------------------------------------------
 
 -- As before, and says when someone starts or stops writing.
@@ -131,12 +199,7 @@ begin
     'stamp', v_stamp,
     'messages', case when v_stamp is distinct from p_known then v_messages end,
     'upto', coalesce((select upto from private.task_reads where report_id = p_report and user_id = me), 0),
-    'people', coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', u.full_name,
-                            'upto', coalesce(t.upto, 0)) order by p.place, p.user_id)
-                          from private.task_people(r) p
-                          join private.app_users u on u.id = p.user_id
-                          left join private.task_reads t on t.report_id = p_report and t.user_id = p.user_id),
-                       '[]'::jsonb),
+    'people', private.task_chat_people(r),
     'typing', coalesce((select jsonb_agg(jsonb_build_object('id', t.user_id, 'name', u.full_name) order by t.typing_at)
                           from private.task_reads t join private.app_users u on u.id = t.user_id
                          where t.report_id = p_report and t.user_id <> me
@@ -221,19 +284,21 @@ begin
     from private.app_users where id = me;
   o := jsonb_build_object('chats', coalesce((
       select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name,
-               'people', (select jsonb_agg(p - 'upto') from jsonb_array_elements(private.inbox_people(c.id)) p),
+               'people', (select jsonb_agg(p - array['upto', 'got']) from jsonb_array_elements(w.people) p),
                'manager', m.manager, 'pinned', m.pinned, 'muted', m.muted, 'archived', m.archived,
                'marked', m.marked, 'named', coalesce(m.named_id > m.upto, false), 'unread', private.inbox_unread(m), 'closed', private.inbox_closed(c.id),
                'at', coalesce(l.created_at, c.created_at),
                'last', case when l.id is not null then jsonb_build_object('id', l.id, 'user_id', l.user_id,
                  'user_name', (select full_name from private.app_users where id = l.user_id),
                  'kind', l.kind, 'words', private.inbox_words(l.whole, k), 'at', l.created_at,
-                 'seen', not exists (select 1 from private.inbox_members o where o.chat_id = c.id
-                                       and o.user_id <> me and o.upto < l.id)) end)
+                 'got', w.tick >= 1, 'seen', w.tick = 2) end)
                order by coalesce(l.created_at, c.created_at) desc, c.id desc)
         from private.inbox_members m join private.inbox_chats c on c.id = m.chat_id
         left join lateral (select x.*, x as whole from private.inbox_messages x
                where x.chat_id = c.id and x.id > m.after_id order by x.id desc limit 1) l on true
+        cross join lateral (select z.people, case when l.user_id = me
+                      then private.chat_tick(z.people, me, l.id) end as tick
+               from (select private.inbox_people(c.id) as people) z) w
        -- One between two people that nothing was written in is only there
        -- while it's open.
        where m.user_id = me and (c.name is not null or l.id is not null)), '[]'::jsonb),
@@ -249,11 +314,15 @@ begin
                  'last', jsonb_build_object('id', l.id, 'user_id', l.user_id, 'kind', l.kind,
                     'user_name', (select full_name from private.app_users where id = l.user_id),
                     'words', case when l.deleted_at is not null then 'This message was deleted'
-                                  else left(private.comment_words(l.whole), 300) end, 'at', l.created_at)) as j
+                                  else left(private.comment_words(l.whole), 300) end, 'at', l.created_at,
+                    'got', w.tick >= 1, 'seen', w.tick = 2)) as j
           from public.activity_reports r
           join lateral (select x.*, x as whole from public.report_comments x
                  where x.report_id = r.id and x.kind = 'comment' order by x.id desc limit 1) l on true
           left join private.task_reads s on s.report_id = r.id and s.user_id = me
+          -- (Only one's own messages have ticks.)
+          left join lateral (select private.chat_tick(private.task_chat_people(r), me, l.id) as tick
+                 where l.user_id = me and l.deleted_at is null) w on true
          where private.can_see_task(me, r)
            and exists (select 1 from private.task_people(r) p where p.user_id = me)
          order by l.created_at desc, r.id desc limit 100) z), '[]'::jsonb) else '[]'::jsonb end);
@@ -316,7 +385,9 @@ end $$;
 
 -- ---- Who may call what ----------------------------------------------------
 
-revoke all on function private.emoji_ok(text), private.inbox_tell(private.inbox_messages, text),
+revoke all on function private.chat_reached(bigint), private.inbox_people(bigint),
+  private.task_chat_people(public.activity_reports), private.chat_tick(jsonb, bigint, bigint),
+  private.emoji_ok(text), private.inbox_tell(private.inbox_messages, text),
   public.inbox_react(text, bigint, text, int), public.report_comment_react(text, bigint, text),
   public.task_chat(text, bigint, text, bigint, boolean), public.inbox_typing(text, boolean),
   public.inbox_list(text, text), public.inbox_search(text, text, bigint), public.inbox_things(text, bigint)

@@ -34,6 +34,12 @@ class FakeInbox {
 
   /// Chats with something new that names this person.
   final named = <int>{};
+
+  /// Whose app is off: nothing has reached them.
+  final off = <int>{};
+
+  /// Who has seen everything.
+  final read = <int>{2};
   int _next = 900;
 
   static String ago(int minutes) => DateTime.now()
@@ -104,7 +110,8 @@ class FakeInbox {
         'manager':
             c['name'] != null && (c['managers']! as Set<int>).contains(id),
         'active': true,
-        'upto': id == 2 ? 1 << 30 : 0,
+        'upto': read.contains(id) && !off.contains(id) ? 1 << 30 : 0,
+        'got': off.contains(id) ? 0 : 1 << 30,
       },
   ];
 
@@ -145,7 +152,10 @@ class FakeInbox {
                 'kind': m['kind'],
                 'user_id': m['user_id'],
                 'user_name': m['user_name'],
-                'seen': _ids(c).length == 2 && _ids(c).contains(2),
+                'got': _ids(c).every((id) => id == me || !off.contains(id)),
+                'seen': _ids(c).every(
+                  (id) => id == me || read.contains(id) && !off.contains(id),
+                ),
               },
               null => null,
             },

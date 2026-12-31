@@ -46,6 +46,7 @@ abstract final class AppInfo {
       'Inbox: who is typing shows in the list too, also for the conversations of your tasks. What you began to write stays there as a draft, and an @ marks a chat where you were named.',
       'Inbox: search inside one chat, and see all its photos, files and links in one place.',
       'Messages: react with any emoji, see who has seen a message, and listen to voice messages faster. Press Up in an empty box to change your last message; on a phone, swipe a message to answer it.',
+      'Ticks: one means sent, two that it reached their app, three (in colour) that they opened it. In a group they count once that’s so for everyone, and “Who has seen it” names each person.',
       'Messages: when you’re reading further up, new ones no longer move the page. A button says how many there are.',
       'Inbox and task conversations move: messages, reactions and ticks appear smoothly, and three dots show that someone is typing.',
       'On phones: a small window opened from a chat or a task is in the middle of the screen again.',

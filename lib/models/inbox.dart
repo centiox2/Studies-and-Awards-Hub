@@ -105,6 +105,7 @@ class LastMessage {
     this.kind = CommentKind.comment,
     this.userId,
     this.userName = '',
+    this.got = false,
     this.seen = false,
   });
 
@@ -114,6 +115,9 @@ class LastMessage {
   final CommentKind kind;
   final int? userId;
   final String userName;
+
+  /// It has reached everyone else's app.
+  final bool got;
 
   /// Everyone else has seen it.
   final bool seen;
@@ -128,6 +132,7 @@ class LastMessage {
       kind: CommentKind.fromCode(j['kind'] as String?),
       userId: (j['user_id'] as num?)?.toInt(),
       userName: '${j['user_name'] ?? ''}',
+      got: j['got'] == true,
       seen: j['seen'] == true,
     );
   }

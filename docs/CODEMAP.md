@@ -270,9 +270,10 @@ Reading and writing the device database.
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
+| [chat_ticks.dart](../lib/screens/daily_reports/chat/chat_ticks.dart) | One, two or three ticks: a message was sent, has reached the others' app, was seen. Drawn, as the icons go no further than two. | ChatTicks |
 | [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath(), NavyPanel |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat() |
-| [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, and who hasn't yet. | showMessageInfo() |
+| [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, whom it has only reached, and whom it hasn't yet. | showMessageInfo() |
 | [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | Who is in the conversation, and who is typing. | namesText(), typingText(), groupEventText(), ChatHeader, ChatAction, ChatConversation |
 
 ### `lib/screens/dashboard/`
@@ -1016,7 +1017,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `receipt_issue` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |  | [receipt_numbers.dart](../lib/services/receipts/receipt_numbers.dart) |
 | `report_ask_take_back` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_ask_time` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `report_badge` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_badge` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_checklist` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_collaborators_set` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_comment_add` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [edit_queue.dart](../lib/services/edit_queue.dart) |
@@ -1161,9 +1162,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `canonical_ids` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `chat_message` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `chat_messages` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
+| `chat_reached` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `chat_remove` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `chat_task` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `chat_tell` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
+| `chat_tick` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `check_password` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `check_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `check_steps` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
@@ -1303,7 +1306,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_messages_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_open` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_open_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_people` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_people` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `inbox_ring` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_ring_typing` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_seal` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -1399,6 +1402,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_version` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
 | `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `task_chat_people` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `task_people` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `task_records_json` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  |
 | `task_records_new` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  |
@@ -1455,6 +1459,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.app_users` | [schema.sql](../supabase/schema.sql) |
 | `private.application_status_audit` | [schema.sql](../supabase/schema.sql) |
 | `private.audit_log` | [schema.sql](../supabase/schema.sql) |
+| `private.chat_got` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |
 | `private.drive_account` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |

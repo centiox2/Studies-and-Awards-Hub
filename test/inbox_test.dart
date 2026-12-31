@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:client_tracker/app.dart';
+import 'package:client_tracker/models/daily_report.dart' show ChatPerson;
 import 'package:client_tracker/services/alert_sound.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -514,10 +515,53 @@ void main() {
     await tap(tester, 'chat-info-104');
     expect(key('message-info'), findsOne);
     expect(find.text('Seen'), findsOne);
-    expect(find.text('Not yet'), findsOne);
+    expect(find.text('Reached, not seen yet'), findsOne);
+    expect(find.text('Not reached yet'), findsNothing);
     expect(key('seen-person-2'), findsOne);
     expect(key('seen-person-3'), findsOne);
     expect(key('seen-person-1'), findsNothing);
+  });
+
+  testWidgets('one, two and three ticks, in the chat and in the list', (
+    tester,
+  ) async {
+    inbox.off.add(3);
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await say(tester, 'The fee letters are ready');
+    final id =
+        (inbox.chats[1]!['messages']! as List<Map<String, Object?>>).last['id'];
+    Finder inRow(String k) =>
+        find.descendant(of: key('inbox-chat-1'), matching: key(k));
+    expect(key('tick-sent-$id'), findsOne);
+    expect(inRow('ticks-1'), findsOne);
+
+    // Their app is on: the list follows the chat, at once.
+    inbox.off.clear();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(key('tick-got-$id'), findsOne);
+    expect(inRow('ticks-2'), findsOne);
+
+    inbox.read.addAll([1, 2, 3, 4, 5]);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(key('tick-seen-$id'), findsOne);
+    expect(inRow('ticks-3'), findsOne);
+  });
+
+  test('a group’s ticks don’t wait for someone who has left the office', () {
+    const people = [
+      ChatPerson(id: 1, name: 'Amina'),
+      ChatPerson(id: 2, name: 'Ellis', upto: 9),
+      ChatPerson(id: 3, name: 'Grace', active: false),
+    ];
+    List<int> others(List<ChatPerson> all) => [
+      for (final p in ChatPerson.others(all, 1)) p.id,
+    ];
+    expect(others(people), [2]);
+    expect(others([people.first, people.last]), [3]);
+    expect(people[1].got, 9, reason: 'seen: it reached them too');
   });
 
   testWidgets('words are found in one chat, and gone to', (tester) async {
@@ -841,6 +885,9 @@ void main() {
       inbox.writing.clear();
       inbox.writingTasks.clear();
       container(tester).read(inboxTypingRingProvider.notifier).ring();
+      // Seen by one, reached another, not yet the third.
+      inbox.off.add(4);
+      await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       await openMessageMenu(tester, 104);
       await shot('menu');

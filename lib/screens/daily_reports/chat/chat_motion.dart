@@ -62,6 +62,8 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
       builder: (context, child) {
         final t = Motion.curve.transform(run.value);
         return ClipRect(
+          // Once there, its shadow and reactions may reach past it.
+          clipBehavior: t < 1 ? Clip.hardEdge : Clip.none,
           child: Align(
             alignment: Alignment.topCenter,
             heightFactor: t,

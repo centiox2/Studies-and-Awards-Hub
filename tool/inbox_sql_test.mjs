@@ -184,7 +184,16 @@ assert.equal(first.body, "The offer for Bartholomew came");
 assert.deepEqual(c.people.map((p) => [p.id, p.upto === first.id]), [[1, true], [2, false]]);
 assert.equal((await list("t2"))[0].unread, 1);
 assert.equal((await list("t2"))[0].last.words, "The offer for Bartholomew came");
-assert.equal((await list("t1"))[0].last.seen, false);
+// One tick until their app has asked for its numbers, two until they open it.
+const tick = async (who, i = 0) => { const l = (await list(who))[i].last; return [l.got, l.seen]; };
+assert.deepEqual(await tick("t1"), [false, false], "sent");
+await call("report_badge", "t1");
+assert.deepEqual(await tick("t1"), [false, false], "their own app says nothing about the other");
+await call("report_badge", "t2");
+assert.deepEqual(await tick("t1"), [true, false], "reached");
+c = await read("t1", pair);
+assert.deepEqual(c.people.map((p) => [p.id, p.got >= first.id, p.upto >= first.id]), [[1, true, true], [2, true, false]]);
+assert.ok((await list("t1"))[0].people.every((p) => !("got" in p) && !("upto" in p)), "the list doesn't change with each");
 
 // Nobody else: not an admin, not by any door.
 for (const who of ["t3", "t4"]) {
@@ -235,7 +244,15 @@ assert.equal(c.upto, last(c).id, "not past what there is");
 assert.equal((await bell("t2")).length, 0);
 badge = await call("report_badge", "t2");
 assert.deepEqual([badge.unread, badge.messages, badge.inbox], [0, 0, 0]);
-assert.equal((await list("t1"))[0].last.seen, true);
+assert.deepEqual(await tick("t1"), [true, true]);
+// With everyone, those without an account any more aside.
+const ticked = (people) => scalar("select private.chat_tick($1::jsonb, 1, 5)", [JSON.stringify(people)]);
+const me1 = { id: 1, upto: 0, got: 0 };
+assert.equal(await ticked([me1, { id: 2, upto: 5, got: 5 }, { id: 3, upto: 4, got: 5 }]), 1);
+assert.equal(await ticked([me1, { id: 2, upto: 5, got: 5 }, { id: 3, upto: 0, got: 4 }]), 0);
+assert.equal(await ticked([me1, { id: 2, upto: 5, got: 5 }, { id: 3, upto: 0, got: 0, active: false }]), 2);
+assert.equal(await ticked([me1, { id: 3, upto: 0, got: 0, active: false }]), 0);
+assert.equal(await ticked([me1]), 0, "alone");
 // Older ones can no longer be read by someone taken out (below).
 
 // The same messages aren't sent again; how far they've read is.
@@ -477,7 +494,23 @@ await db.exec("delete from public.report_comments where card is not null or dele
 let all = await call("inbox_list", "t1");
 assert.deepEqual(all.tasks.map((t) => [t.id, t.title, t.unread, t.last.words]), [[10, "Visa file", 1, "📎 Offer.pdf See"]]);
 assert.deepEqual((await call("inbox_list", "t4")).tasks, [], "Tasks isn't one of their pages");
+// The ticks of one's own last message in a task, the same way.
+await scalar("insert into public.report_comments(report_id, user_id, body) values (10, 2, 'Ticks')");
+const ticks = Number(await scalar("select max(id) from public.report_comments"));
+const taskTick = async (who) => { const l = (await call("inbox_list", who)).tasks[0].last; return [l.got, l.seen]; };
+const other = async () => {
+  const p = (await call("task_chat", "t2", 10, null, null, null)).people.find((x) => x.id === 1);
+  return [p.got >= ticks, p.upto >= ticks];
+};
+assert.deepEqual([await taskTick("t2"), await other()], [[false, false], [false, false]], "sent");
+assert.deepEqual(await taskTick("t1"), [null, null], "not one's own");
+await call("report_badge", "t1");
+assert.deepEqual([await taskTick("t2"), await other()], [[true, false], [true, false]], "reached");
+await call("task_chat", "t1", 10, null, ticks, null);
+assert.deepEqual([await taskTick("t2"), await other()], [[true, true], [true, true]], "seen");
+await scalar("delete from public.report_comments where id = $1", [ticks]);
 assert.deepEqual((await call("inbox_list", "t3")).tasks, [], "an admin isn't on it");
+all = await call("inbox_list", "t1");
 assert.equal((await call("inbox_list", "t1", all.stamp)).chats, undefined, "the same as they have");
 
 // ---- One's own settings

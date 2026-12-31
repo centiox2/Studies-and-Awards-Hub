@@ -131,8 +131,42 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
 
   bool _wrote = false;
 
+  /// The last message, and how far it has got when it's this person's.
+  (int, int)? _ticks;
+
+  void _ticked() {
+    final chat = _chat.chat;
+    final last = chat?.messages.lastOrNull;
+    if (last == null || last.userId != _me) return;
+    final others = ChatPerson.others(chat!.people, _me);
+    if (others.isEmpty) return;
+    final now = (
+      last.id,
+      others.every((p) => p.upto >= last.id)
+          ? 2
+          : others.every((p) => p.got >= last.id)
+          ? 1
+          : 0,
+    );
+    if (now == _ticks) return;
+    _ticks = now;
+    // The list's ticks go on with those here.
+    if (!ref.exists(inboxListProvider)) return;
+    final row = ref.read(inboxListProvider).value?.chat(widget.chat)?.last;
+    if (row == null || row.id != last.id) return;
+    if ((row.seen
+            ? 2
+            : row.got
+            ? 1
+            : 0) <
+        now.$2) {
+      unawaited(ref.read(inboxListProvider.notifier).refresh());
+    }
+  }
+
   void _named() {
     _source.name = _title;
+    _ticked();
     // The list beside it says so too, at once.
     final writes = _chat.chat?.typing.isNotEmpty ?? false;
     if (writes != _wrote) {

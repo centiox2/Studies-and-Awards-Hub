@@ -4,11 +4,13 @@ import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../widgets/parts/parts.dart';
 
-/// Who has seen a message sent to several people, and who hasn't yet.
+/// Who has seen a message sent to several people, whom it has only reached,
+/// and whom it hasn't yet.
 Future<void> showMessageInfo(
   BuildContext context, {
   required String words,
   required List<ChatPerson> seen,
+  required List<ChatPerson> reached,
   required List<ChatPerson> notYet,
 }) => showAppWindow<void>(
   context: context,
@@ -46,14 +48,15 @@ Future<void> showMessageInfo(
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: context.clarity.textSecondary),
           ),
-          if (seen.isNotEmpty) ...[
-            const SizedBox(height: Dt.s20),
-            people('Seen', seen),
-          ],
-          if (notYet.isNotEmpty) ...[
-            const SizedBox(height: Dt.s20),
-            people('Not yet', notYet),
-          ],
+          for (final (title, all) in [
+            ('Seen', seen),
+            ('Reached, not seen yet', reached),
+            ('Not reached yet', notYet),
+          ])
+            if (all.isNotEmpty) ...[
+              const SizedBox(height: Dt.s20),
+              people(title, all),
+            ],
         ],
       ),
     );

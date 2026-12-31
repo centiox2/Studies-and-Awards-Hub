@@ -12,11 +12,15 @@ import 'chat_controller.dart';
 import 'chat_motion.dart';
 import 'chat_shared_card.dart';
 import 'chat_style.dart';
+import 'chat_ticks.dart';
 
 final _clock = DateFormat('HH:mm');
 
 /// How far a message has got.
-enum ChatTick { none, waiting, failed, sent, seen }
+///
+/// [sent]: it's online, but hasn't reached everyone's app; [got]: it has;
+/// [seen]: everyone has opened it.
+enum ChatTick { none, waiting, failed, sent, got, seen }
 
 /// The message another one answers, as it's quoted in it.
 class ChatQuote {
@@ -477,7 +481,10 @@ class _ChatBubbleState extends State<ChatBubble> {
       ? 'Edited ${_clock.format(widget.at)}'
       : _clock.format(widget.at);
 
-  static const _tickWidth = 20.0;
+  static const _tickSize = 16.0;
+
+  /// Room for three, so that nothing moves as they come.
+  static final _tickWidth = ChatTicks.widthOf(3, _tickSize) + 4;
 
   Size _stampRoom(BuildContext context, TextStyle style) {
     final text = TextPainter(
@@ -494,31 +501,35 @@ class _ChatBubbleState extends State<ChatBubble> {
   }
 
   Widget _stamp(TextStyle style, ChatColors c) {
-    final (icon, color, words) = switch (widget.tick) {
-      ChatTick.none => (null, null, ''),
-      ChatTick.waiting => (Icons.schedule_rounded, style.color, 'Being sent'),
-      ChatTick.failed => (Icons.error_outline_rounded, c.gold, 'Not sent'),
-      ChatTick.sent => (Icons.done_all_rounded, style.color, 'Sent'),
-      ChatTick.seen => (Icons.done_all_rounded, c.gold, 'Seen'),
+    final key = ValueKey(
+      'tick-${widget.tick.name}-${widget.message?.id ?? 'going'}',
+    );
+    Widget icon(IconData icon, Color? color, String words) => Icon(
+      icon,
+      key: key,
+      size: _tickSize,
+      color: color,
+      semanticLabel: words,
+    );
+    Widget ticks(int count, Color? color, String words) =>
+        ChatTicks(count, key: key, size: _tickSize, color: color, label: words);
+    final mark = switch (widget.tick) {
+      ChatTick.none => null,
+      ChatTick.waiting => icon(
+        Icons.schedule_rounded,
+        style.color,
+        'Being sent',
+      ),
+      ChatTick.failed => icon(Icons.error_outline_rounded, c.gold, 'Not sent'),
+      ChatTick.sent => ticks(1, style.color, 'Sent'),
+      ChatTick.got => ticks(2, style.color, 'Reached'),
+      ChatTick.seen => ticks(3, c.gold, 'Seen'),
     };
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(_time, style: style),
-        if (icon != null) ...[
-          const SizedBox(width: 4),
-          SwapPop(
-            child: Icon(
-              icon,
-              key: ValueKey(
-                'tick-${widget.tick.name}-${widget.message?.id ?? 'going'}',
-              ),
-              size: _tickWidth - 4,
-              color: color,
-              semanticLabel: words,
-            ),
-          ),
-        ],
+        if (mark != null) ...[const SizedBox(width: 4), SwapPop(child: mark)],
       ],
     );
     return widget.seenBy.isEmpty
