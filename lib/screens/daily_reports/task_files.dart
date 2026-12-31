@@ -113,11 +113,11 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
   );
 
   @override
-  void didUpdateWidget(TaskFiles old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(TaskFiles oldWidget) {
+    super.didUpdateWidget(oldWidget);
     // Someone else added or took one off while it's open here.
     final count = widget.task.fileCount;
-    if (count != old.task.fileCount &&
+    if (count != oldWidget.task.fileCount &&
         _busy.isEmpty &&
         _files != null &&
         count != _files!.length) {

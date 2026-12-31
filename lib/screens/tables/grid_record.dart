@@ -13,6 +13,7 @@ import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
 import '../../services/students_service.dart' show studentsCacheProvider;
 import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/detail_pane.dart';
 import '../../widgets/empty_state.dart';
