@@ -2804,7 +2804,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: _labelWidth(72),
+                    width: _labelWidth(80),
                     child: Text(
                       label,
                       maxLines: 1,
@@ -2871,7 +2871,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         if (note.isNotEmpty && !open)
           Padding(
-            padding: EdgeInsets.only(left: _labelWidth(72) + 6, bottom: 4),
+            padding: EdgeInsets.only(left: _labelWidth(80) + 6, bottom: 4),
             child: Text(note, style: muted),
           ),
         if (open)
@@ -2958,7 +2958,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ),
         if (r.leaveHelping)
           Padding(
-            padding: EdgeInsets.only(left: _labelWidth(72) - 2),
+            padding: EdgeInsets.only(left: _labelWidth(80) - 2),
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -3187,7 +3187,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         c,
         'after',
         'Starts after',
-        'Nothing',
+        'None',
         empty: true,
         action: (Icons.add_rounded, _busy ? () {} : _pickAfter),
       );

@@ -536,7 +536,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                         icon,
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
+                          child: TrText(
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -545,11 +545,17 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                             ),
                           ),
                         ),
-                        TrText(
-                          'Back up',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: c.text,
+                        const SizedBox(width: Dt.s8),
+                        // (In a language where it's long it gives way.)
+                        Flexible(
+                          child: TrText(
+                            'Back up',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: c.text,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),

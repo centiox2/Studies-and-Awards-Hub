@@ -146,7 +146,7 @@ class _Actions extends ConsumerWidget {
             style: style(main: i == 0),
             onPressed: () => a.run(context, ref),
             icon: Icon(a.icon, size: 18),
-            label: Text(a.label),
+            label: TrText(a.label),
           ),
         if (more.isNotEmpty)
           Builder(
@@ -184,7 +184,7 @@ class _Actions extends ConsumerWidget {
             key: ValueKey('home-action-${a.key}'),
             value: a,
             height: button.sizes.menuRow,
-            child: MenuRow(a.icon, a.label),
+            child: MenuRow(a.icon, tr(a.label)),
           ),
       ],
     );
@@ -224,7 +224,7 @@ class _Actions extends ConsumerWidget {
           style: navyButton(context, main: true, tall: true),
           onPressed: () => main.run(context, ref),
           icon: Icon(main.icon, size: 18),
-          label: Text(main.label),
+          label: TrText(main.label),
         ),
         if (tiles.isNotEmpty) ...[
           const SizedBox(height: Dt.s8),
@@ -298,7 +298,7 @@ class _Tile extends StatelessWidget {
               children: [
                 Icon(icon, size: 21, color: look.gold),
                 const SizedBox(height: Dt.s6),
-                Text(
+                TrText(
                   label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

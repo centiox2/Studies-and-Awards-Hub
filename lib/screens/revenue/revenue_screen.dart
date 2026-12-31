@@ -1280,7 +1280,9 @@ class PickerBox extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// Null: it can't be changed here.
+  final VoidCallback? onTap;
   final VoidCallback? onClear;
 
   @override
@@ -1291,6 +1293,7 @@ class PickerBox extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         isDense: true,
+        enabled: onTap != null,
         suffixIcon: onClear == null
             ? Icon(icon, size: 16)
             : IconButton(
@@ -1304,7 +1307,9 @@ class PickerBox extends StatelessWidget {
         value,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: quiet ? TextStyle(color: context.clarity.textMuted) : null,
+        style: quiet || onTap == null
+            ? TextStyle(color: context.clarity.textMuted)
+            : null,
       ),
     ),
   );
@@ -1320,7 +1325,10 @@ class StudentBox extends StatelessWidget {
   });
 
   final PaymentStudent student;
-  final VoidCallback onPick;
+
+  /// Null for someone who doesn't see the students: they can only take the
+  /// one there is off.
+  final VoidCallback? onPick;
   final VoidCallback onClear;
 
   @override
@@ -1801,13 +1809,19 @@ Future<void> showEditRevenueDialog(
                   StudentBox(
                     key: const ValueKey('revenue-edit-student'),
                     student: student,
-                    onPick: () async {
-                      if (!ref.read(seesStudentsProvider)) return;
-                      final s = await pickStudent(context, chosen: student.id);
-                      if (s != null && context.mounted) {
-                        setState(() => student = PaymentStudent(s.id, s.name));
-                      }
-                    },
+                    onPick: !ref.read(seesStudentsProvider)
+                        ? null
+                        : () async {
+                            final s = await pickStudent(
+                              context,
+                              chosen: student.id,
+                            );
+                            if (s != null && context.mounted) {
+                              setState(
+                                () => student = PaymentStudent(s.id, s.name),
+                              );
+                            }
+                          },
                     onClear: () =>
                         setState(() => student = PaymentStudent.none),
                   ),

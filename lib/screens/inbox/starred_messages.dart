@@ -96,7 +96,7 @@ class _StarredWindowState extends ConsumerState<_StarredWindow> {
             const Skeleton(lines: 3)
           else if (all != null && all.isEmpty)
             const EmptyMessage(
-              icon: Icons.star_outline_rounded,
+              icon: AppIcons.star,
               title: 'No starred messages',
               text:
                   'Press a message and choose Star, to find it again here. '
@@ -124,7 +124,7 @@ class _StarredWindowState extends ConsumerState<_StarredWindow> {
                     onTap: () => _open(f),
                     actions: [
                       AppIconButton(
-                        Icons.star_rounded,
+                        AppIcons.starred,
                         key: ValueKey('starred-off-${f.id}'),
                         name: 'Take the star off',
                         onPressed: () => _off(f),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/words.dart';
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/cloud/cloud_api.dart' show CloudException;
@@ -66,7 +67,7 @@ Future<DateTime?> pickTimeAhead(
             for (final (i, (name, at)) in times.indexed)
               AppListRow(
                 key: ValueKey('time-ahead-$i'),
-                title: name,
+                title: tr(name),
                 second: timeWords(at),
                 leading: Icon(
                   AppIcons.time,
@@ -77,7 +78,7 @@ Future<DateTime?> pickTimeAhead(
               ),
             AppListRow(
               key: const ValueKey('time-ahead-other'),
-              title: 'Another day and time',
+              title: tr('Another day and time'),
               leading: Icon(
                 AppIcons.date,
                 size: context.sizes.icon,

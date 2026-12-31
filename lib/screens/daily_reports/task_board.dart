@@ -585,7 +585,7 @@ class _Column extends StatelessWidget {
                                               column == BoardColumn.approved
                                                   ? 'Approved in the last 7 days'
                                                   : null,
-                                              Text(
+                                              TrText(
                                                 column.labelOn(team: team),
                                                 style: title,
                                                 overflow: TextOverflow.ellipsis,
@@ -620,7 +620,7 @@ class _Column extends StatelessWidget {
                                     if (onAdd != null && !folded)
                                       IconButton(
                                         key: const ValueKey('board-add'),
-                                        tooltip: addLabel,
+                                        tooltip: tr(addLabel),
                                         padding: EdgeInsets.zero,
                                         constraints:
                                             const BoxConstraints.tightFor(
@@ -863,7 +863,7 @@ class _Column extends StatelessWidget {
             key: const ValueKey('board-new-task'),
             onPressed: onAdd,
             icon: const Icon(Icons.add, size: 16),
-            label: Text(addLabel),
+            label: TrText(addLabel),
           ),
         ),
     ];

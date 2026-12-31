@@ -146,7 +146,12 @@ class _ClientFollowUpSectionState extends ConsumerState<ClientFollowUpSection> {
                   ].join(' · '),
                   leading: Icon(
                     AppIcons.date,
-                    color: f.day.isAfter(today) ? c.textMuted : c.warningFg,
+                    size: context.sizes.icon,
+                    color: f.day.isAfter(today)
+                        ? c.textMuted
+                        : f.day == today
+                        ? c.warningFg
+                        : c.red.fg,
                   ),
                   onTap: f.userId != me || _busy ? null : () => _edit(f),
                   trailing: [
@@ -155,15 +160,16 @@ class _ClientFollowUpSectionState extends ConsumerState<ClientFollowUpSection> {
                         f.day == today ? 'Today' : 'Overdue',
                         tone: f.day == today ? Tone.amber : Tone.red,
                       ),
-                    if (f.userId == me)
-                      AppButton(
-                        'Done',
-                        key: const ValueKey('follow-up-done'),
-                        size: ButtonSize.small,
-                        working: _busy,
-                        onPressed: _busy ? null : () => _set(null, ''),
-                      ),
                   ],
+                  button: f.userId != me
+                      ? null
+                      : AppButton(
+                          'Done',
+                          key: const ValueKey('follow-up-done'),
+                          size: ButtonSize.small,
+                          working: _busy,
+                          onPressed: _busy ? null : () => _set(null, ''),
+                        ),
                 ),
             ],
           ),
@@ -298,15 +304,14 @@ class _FollowUpWindowState extends State<_FollowUpWindow> {
             ],
           ),
           const SizedBox(height: Dt.s16),
-          AppField(
+          AppPickField(
             'Day',
+            key: const ValueKey('follow-up-day'),
+            value: day == null ? null : followUpDay(day, _today),
+            example: 'Choose the day',
+            icon: AppIcons.date,
             error: _wrongDay,
-            child: AppButton(
-              day == null ? 'Choose the day' : followUpDay(day, _today),
-              key: const ValueKey('follow-up-day'),
-              icon: AppIcons.date,
-              onPressed: _pick,
-            ),
+            onPressed: _pick,
           ),
           const SizedBox(height: Dt.s16),
           AppTextField(

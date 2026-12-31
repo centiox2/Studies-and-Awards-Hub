@@ -14,6 +14,7 @@ class AppListRow extends StatefulWidget {
     this.second,
     this.leading,
     this.trailing = const [],
+    this.button,
     this.actions = const [],
     this.selected = false,
     this.onTap,
@@ -30,6 +31,10 @@ class AppListRow extends StatefulWidget {
   /// The facts at the end. On a phone and with large text they go under
   /// the title, which would have no room beside them.
   final List<Widget> trailing;
+
+  /// The one thing to do with it ("Done"), always there at the end, also on
+  /// a phone.
+  final Widget? button;
 
   /// Buttons that wait for the pointer or the keyboard. On a touch screen
   /// they always show, so give one ("more") there.
@@ -121,6 +126,10 @@ class _AppListRowState extends State<AppListRow> {
                       ],
                       Expanded(child: words),
                       if (!under) ...facts,
+                      if (widget.button case final button?) ...[
+                        const SizedBox(width: Dt.s12),
+                        button,
+                      ],
                       if (widget.actions.isNotEmpty)
                         // Keeps its place, so nothing moves under the
                         // pointer, and stays reachable by keyboard.
@@ -186,9 +195,18 @@ class AppRows extends StatelessWidget {
 
 /// A group's name over its rows, with how many there are.
 class GroupHeading extends StatelessWidget {
-  const GroupHeading(this.text, {super.key, this.count, this.action});
+  const GroupHeading(
+    this.text, {
+    super.key,
+    this.count,
+    this.action,
+    this.typed = false,
+  });
 
   final String text;
+
+  /// Somebody wrote it (a poll's answer): it isn't translated.
+  final bool typed;
   final int? count;
   final Widget? action;
 
@@ -203,6 +221,7 @@ class GroupHeading extends StatelessWidget {
             header: true,
             child: TrText(
               text,
+              typed: typed,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall,
@@ -256,41 +275,43 @@ class ChosenBar extends StatelessWidget {
       shortcut: 'Esc',
       onPressed: onClear,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.surfaceRaised,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        boxShadow: c.shadowFloat,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
-          child: large
-              // The buttons on a line of their own.
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: chosen),
-                        clear,
-                      ],
-                    ),
-                    Wrap(children: actions),
-                  ],
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    chosen,
-                    const SizedBox(width: Dt.s8),
-                    Flexible(child: Wrap(children: actions)),
-                    const SizedBox(width: Dt.s4),
-                    clear,
-                  ],
-                ),
+    return LayoutBuilder(
+      builder: (context, box) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surfaceRaised,
+          borderRadius: BorderRadius.circular(Dt.rMd),
+          boxShadow: c.shadowFloat,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
+            child: large || box.maxWidth < 480
+                // The buttons on a line of their own.
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: chosen),
+                          clear,
+                        ],
+                      ),
+                      Wrap(children: actions),
+                    ],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      chosen,
+                      const SizedBox(width: Dt.s8),
+                      Flexible(child: Wrap(children: actions)),
+                      const SizedBox(width: Dt.s4),
+                      clear,
+                    ],
+                  ),
+          ),
         ),
       ),
     );

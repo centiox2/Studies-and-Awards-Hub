@@ -679,37 +679,21 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final m = all.first;
     final one = all.length == 1;
     final mine = m.userId == _meta.myId;
-    final sure = await showAppDialog<bool>(
-      context: context,
-      builder: (context) => ReportTheme(
-        child: AppDialog(
-          title: Text(
-            one ? 'Delete this message?' : 'Delete ${all.length} messages?',
-          ),
-          content: Text(
-            '${!one
-                ? 'They’re'
-                : mine
-                ? 'It’s'
-                : 'What ${_first(m.userName)} sent is'} deleted '
-            'for everyone, with ${one ? 'its' : 'their'} files. This can’t be '
-            'undone.',
-          ),
-          actions: [
-            DismissButton(
-              'Cancel',
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-            FilledButton(
-              key: const ValueKey('chat-delete-go'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const TrText('Delete'),
-            ),
-          ],
-        ),
-      ),
+    final sure = await askToDelete(
+      context,
+      title: one ? 'Delete this message?' : 'Delete ${all.length} messages?',
+      what:
+          '${!one
+              ? 'They’re'
+              : mine
+              ? 'It’s'
+              : 'What ${_first(m.userName)} sent is'} deleted '
+          'for everyone, with ${one ? 'its' : 'their'} files. This can’t be '
+          'undone.',
+      action: one ? 'Delete message' : 'Delete messages',
+      actionKey: const ValueKey('chat-delete-go'),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     if (await _do(() => _chat.delete(all)) && mounted) _stopPicking();
   }
 
@@ -1069,52 +1053,55 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
           ),
         Expanded(
           child: ChatWallpaper(
-            child: Stack(
+            child: Column(
               children: [
-                Positioned.fill(
-                  key: _area,
-                  // (A phone's page comes in as a whole.)
-                  child: context.sizes.isTouch
-                      ? list
-                      : FadeSlideIn(child: list),
-                ),
-                Positioned(
-                  top: 6,
-                  left: 0,
-                  right: 0,
-                  child: _DayOver(_dayOver),
-                ),
-                if (_picked != null)
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: 12,
-                    child: Center(
-                      child: ListenableBuilder(
-                        listenable: _chat,
-                        builder: (_, _) => _chosenBar(),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        key: _area,
+                        // (A phone's page comes in as a whole.)
+                        child: context.sizes.isTouch
+                            ? list
+                            : FadeSlideIn(child: list),
                       ),
-                    ),
-                  ),
-                Positioned(
-                  right: 14,
-                  bottom: _picked == null ? 12 : 76,
-                  child: SwapPop(
-                    child: !_away
-                        ? const SizedBox.shrink()
-                        : ListenableBuilder(
-                            listenable: _chat,
-                            builder: (_, _) => _ToEnd(_below, _toEnd),
+                      Positioned(
+                        top: 6,
+                        left: 0,
+                        right: 0,
+                        child: _DayOver(_dayOver),
+                      ),
+                      Positioned(
+                        right: 14,
+                        bottom: 12,
+                        child: SwapPop(
+                          child: !_away
+                              ? const SizedBox.shrink()
+                              : ListenableBuilder(
+                                  listenable: _chat,
+                                  builder: (_, _) => _ToEnd(_below, _toEnd),
+                                ),
+                        ),
+                      ),
+                      if (_dragging)
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: c.paper.withValues(alpha: .9),
+                            child: const Center(
+                              child: TrText('Drop to send in the conversation'),
+                            ),
                           ),
+                        ),
+                    ],
                   ),
                 ),
-                if (_dragging)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: c.paper.withValues(alpha: .9),
-                      child: const Center(
-                        child: TrText('Drop to send in the conversation'),
-                      ),
+                // Under the messages, so the newest can be chosen too.
+                if (_picked != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: ListenableBuilder(
+                      listenable: _chat,
+                      builder: (_, _) => _chosenBar(),
                     ),
                   ),
               ],
@@ -1753,24 +1740,22 @@ class _Pickable extends StatelessWidget {
     return Semantics(
       checked: onTap == null ? null : on,
       button: onTap != null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: Motion.of(context, Motion.press),
-          color: on ? c.gold.withValues(alpha: .18) : Colors.transparent,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 36,
-                child: onTap == null
-                    ? null
-                    : Center(
-                        child: TickMark(on: on, shape: TickShape.round),
-                      ),
-              ),
-              Expanded(child: IgnorePointer(child: child)),
-            ],
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.press),
+        color: on ? c.gold.withValues(alpha: .18) : Colors.transparent,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 36,
+                  child: onTap == null ? null : Center(child: TickMark(on: on)),
+                ),
+                Expanded(child: IgnorePointer(child: child)),
+              ],
+            ),
           ),
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../l10n/language.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/follow_ups.dart';
@@ -54,12 +55,13 @@ String homeGreeting(DateTime now, String? fullName) {
   return '${tr('Good $part')}${first.isEmpty ? '' : ', $first'}';
 }
 
-final homeGreetingProvider = Provider<String>(
-  (ref) => homeGreeting(
+final homeGreetingProvider = Provider<String>((ref) {
+  ref.watch(languageProvider);
+  return homeGreeting(
     ref.watch(homeClockProvider),
     ref.watch(currentUserProvider.select((u) => u?.fullName)),
-  ),
-);
+  );
+});
 
 // ------------------------------------------------------------ Needs you ---
 

@@ -39,11 +39,16 @@ class TrText extends Text {
     super.textScaler,
     super.maxLines,
     super.semanticsLabel,
+    this.typed = false,
   });
+
+  /// Somebody wrote it (a name, a question): it's never translated. For the
+  /// shared parts, which mostly hold the app's own words.
+  final bool typed;
 
   @override
   String? get data => switch (super.data) {
-    final en? => tr(en),
-    null => null,
+    final en? when !typed => tr(en),
+    final same => same,
   };
 }

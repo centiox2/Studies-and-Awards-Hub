@@ -206,6 +206,8 @@ class _HandOverWindowState extends ConsumerState<HandOverWindow> {
                 onPressed: ready && !_busy ? _give : null,
                 whyOff: to == null
                     ? 'Choose who takes it over'
+                    : _looking
+                    ? 'Checking what they can take'
                     : 'Tick something to hand over',
               ),
         child: Column(
@@ -305,6 +307,7 @@ class _HandOverWindowState extends ConsumerState<HandOverWindow> {
   }
 
   Widget _clientsLine(BuildContext context, HandOver work) {
+    final sizes = context.sizes;
     final n = work.clients.length;
     final to = _to;
     final can = _clients(work).length;
@@ -329,7 +332,11 @@ class _HandOverWindowState extends ConsumerState<HandOverWindow> {
         ),
         if (why != null)
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 28, bottom: Dt.s8),
+            // Under the line's words, past its tick.
+            padding: EdgeInsetsDirectional.only(
+              start: sizes.tick + (sizes.isTouch ? 12 : 8),
+              bottom: Dt.s8,
+            ),
             child: Text(
               why,
               key: const ValueKey('hand-over-clients-why'),

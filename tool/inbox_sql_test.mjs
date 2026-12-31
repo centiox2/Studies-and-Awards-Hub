@@ -175,6 +175,8 @@ await run("20270201090000_inbox_better");
 await run("20270201090000_inbox_better");
 await run("20270203090000_inbox_more");
 await run("20270203090000_inbox_more");
+await run("20270205090000_ticks_online");
+await run("20270205090000_ticks_online");
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const num = async (q, args) => Number(await scalar(q, args));
@@ -207,6 +209,20 @@ await call("report_badge", "t1");
 assert.deepEqual(await tick("t1"), [false, false], "their own app says nothing about the other");
 await call("report_badge", "t2");
 assert.deepEqual(await tick("t1"), [true, false], "reached");
+// Their app was there a moment ago: two ticks at once, without waiting for it.
+const away = (user) => db.query("update private.chat_got set at = now() - interval '3 minutes', inbox = 0, tasks = 0 where user_id = $1", [user]);
+const ringAt = () => scalar("select at::text from public.inbox_ping where id = 1");
+await db.exec("update private.chat_got set inbox = 0");
+assert.deepEqual(await tick("t1"), [true, false], "online: reached as it's sent");
+await away(2);
+assert.deepEqual(await tick("t1"), [false, false], "offline");
+let ring = await ringAt();
+await call("report_badge", "t2");
+assert.deepEqual(await tick("t1"), [true, false], "back");
+assert.notEqual(await ringAt(), ring, "the sender's ticks are told");
+ring = await ringAt();
+await call("report_badge", "t2");
+assert.equal(await ringAt(), ring, "once");
 c = await read("t1", pair);
 assert.deepEqual(c.people.map((p) => [p.id, p.got >= first.id, p.upto >= first.id]), [[1, true, true], [2, true, false]]);
 assert.ok((await list("t1"))[0].people.every((p) => !("got" in p) && !("upto" in p)), "the list doesn't change with each");
@@ -518,6 +534,8 @@ const other = async () => {
   const p = (await call("task_chat", "t2", 10, null, null, null)).people.find((x) => x.id === 1);
   return [p.got >= ticks, p.upto >= ticks];
 };
+assert.deepEqual([await taskTick("t2"), await other()], [[true, false], [true, false]], "online: reached as it's sent");
+await away(1);
 assert.deepEqual([await taskTick("t2"), await other()], [[false, false], [false, false]], "sent");
 assert.deepEqual(await taskTick("t1"), [null, null], "not one's own");
 await call("report_badge", "t1");

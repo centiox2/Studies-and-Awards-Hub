@@ -133,10 +133,11 @@ class _HolidaysDialogState extends ConsumerState<HolidaysDialog> {
                     title: name,
                     second: DateFormat('EEEE d MMMM').format(day),
                     onTap: _busy ? null : () => _change(day: day, name: name),
-                    trailing: [
+                    actions: [
                       AppIconButton(
                         AppIcons.delete,
                         name: 'Take off $name',
+                        small: true,
                         onPressed: _busy ? null : () => _remove(day, name),
                       ),
                     ],
@@ -224,19 +225,16 @@ class _HolidayWindowState extends State<_HolidayWindow> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppField(
+          AppPickField(
             'Day',
+            key: const ValueKey('holiday-day'),
+            value: day == null ? null : DateFormat('EEEE d MMMM y').format(day),
+            example: 'Choose the day',
+            icon: AppIcons.date,
             error: _wrongDay,
-            child: AppButton(
-              day == null
-                  ? 'Choose the day'
-                  : DateFormat('EEEE d MMMM y').format(day),
-              key: const ValueKey('holiday-day'),
-              icon: AppIcons.date,
-              // Another day is another holiday: take this one off instead.
-              onPressed: widget.day == null ? _pick : null,
-              whyOff: 'For another day, take this one off and add it',
-            ),
+            // Another day is another holiday: take this one off instead.
+            onPressed: widget.day == null ? _pick : null,
+            whyLocked: 'For another day, take this one off and add it',
           ),
           const SizedBox(height: Dt.s16),
           AppTextField(

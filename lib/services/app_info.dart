@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.47.0';
+  static const version = '3.48.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,18 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.48.0', 'December 2026', [
+      'Ticks: one while the person is offline, two once it’s with them, and two in colour when they’ve opened it. Someone who is online gets two ticks at once.',
+      'Inbox: polls, messages sent later, stars, pinned messages, and choosing several messages to forward, copy or delete.',
+      'Inbox: set a status, see when someone was last here (you can hide yours), give a group a picture and a description, and read announcements for the whole office.',
+      'Clients: Call again keeps the day to call someone, and it shows on your Home page that day.',
+      'Tasks: duplicate a task, or let one start after another. It isn’t late until then, and whoever does it is told when it can start.',
+      'Revenue: choose the student a payment is for, compare the same days of two periods, and convert between shillings, pounds, euros, Australian, New Zealand and Canadian dollars. Rates are updated once a day.',
+      'Leave: public holidays are in the calendar and don’t use up days, and half a day can be asked for.',
+      'Swahili: choose it in Settings › Appearance. Dates, reports and less used pages are still in English.',
+      'Android: share photos, files and text from other apps into S&A Hub, and hold the app’s icon for shortcuts.',
+      'Admins: hand over someone’s clients, tasks and groups to a colleague, see how each night’s online backup went, and free up room used by old chat files.',
+    ]),
     Release('3.47.0', 'December 2026', [
       'Inbox: who is typing shows in the list too, also for the conversations of your tasks. What you began to write stays there as a draft, and an @ marks a chat where you were named.',
       'Inbox: search inside one chat, and see all its photos, files and links in one place.',

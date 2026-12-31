@@ -119,3 +119,16 @@ An admin manages departments in Settings → People → Departments:
 
 The daily AI summary at 17:05 reads these tasks, alongside the applications
 updates and staff activity, to write the day's report.
+
+## Starts after, copies and handing over (3.48)
+
+- **Starts after:** a task can wait for another one (`report_start_after`,
+  `after_id`). Until that one is finished it isn't late, isn't in the morning's
+  numbers and isn't on Home; then whoever does it is told. Never in a ring.
+- **Duplicate:** New task, filled in as a copy (`task_copy.dart`): without its
+  dates, files, counts or ticks.
+- **Every month** keeps the day it began on: the 31st stays the 31st after
+  February (`repeat_day`).
+- **Hand over work** (admins, Settings › People): someone's clients, open tasks,
+  what they gave out or look over, groups and calls go to a colleague
+  (`hand_over`, `hand_over_do`). Finished work and private chats stay.

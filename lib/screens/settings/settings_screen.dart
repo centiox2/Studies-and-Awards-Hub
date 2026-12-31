@@ -19,8 +19,6 @@ import '../../state/app_state.dart';
 import '../../state/sidebar_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
-import '../../widgets/parts/logo_loading.dart';
-import '../../widgets/parts/people.dart';
 import 'help_section.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/card_board.dart';
@@ -756,7 +754,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       decoration: InputDecoration(
         isDense: true,
         prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: 'Search settings',
+        hintText: tr('Search settings'),
         suffixIcon: _query.text.isEmpty
             ? null
             : IconButton(
@@ -796,8 +794,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ListTile(
                         key: ValueKey('settings-result-${e.id}'),
                         leading: Icon(cat.icon, size: 20),
-                        title: Text(e.title),
-                        subtitle: Text(cat.label),
+                        title: TrText(e.title),
+                        subtitle: TrText(cat.label),
                         trailing: const Icon(Icons.chevron_right, size: 18),
                         onTap: () => _goTo(cat.id, e.id),
                       ),
@@ -835,7 +833,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Row(
             children: [
               Flexible(
-                child: Text(
+                child: TrText(
                   cat.label,
                   key: const ValueKey('settings-heading'),
                   style: theme.textTheme.titleLarge,
@@ -898,7 +896,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               for (final (g, cats) in groups) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 18, 0, 6),
-                  child: Text(g.label, style: microLabel(theme)),
+                  child: TrText(g.label, style: microLabel(theme)),
                 ),
                 for (final cat in cats)
                   _CategoryTile(
@@ -968,7 +966,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             for (final (g, cats) in groups) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 18, 0, 6),
-                child: Text(g.label, style: microLabel(theme)),
+                child: TrText(g.label, style: microLabel(theme)),
               ),
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -1779,14 +1777,14 @@ class _MenuRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  TrText(
                     cat.label,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  TrText(
                     cat.blurb,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
@@ -1842,7 +1840,7 @@ class _CategoryTile extends StatelessWidget {
                     color: selected ? c.text : c.textMuted,
                   ),
                   const SizedBox(width: 10),
-                  Text(
+                  TrText(
                     cat.label,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,

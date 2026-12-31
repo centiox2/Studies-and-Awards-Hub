@@ -20,7 +20,7 @@ final _clock = DateFormat('HH:mm');
 
 /// How far a message has got.
 ///
-/// [sent]: it's online, but hasn't reached everyone's app; [got]: it has;
+/// [sent]: not everyone it's for is online; [got]: it's with all of them;
 /// [seen]: everyone has opened it.
 enum ChatTick { none, waiting, failed, sent, got, seen }
 
@@ -508,7 +508,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       (widget.message?.starred ?? false) && widget.deleted == null;
 
   /// Room for three, so that nothing moves as they come.
-  static final _tickWidth = ChatTicks.widthOf(3, _tickSize) + 4;
+  static final _tickWidth = ChatTicks.widthOf(2, _tickSize) + 4;
 
   Size _stampRoom(BuildContext context, TextStyle style) {
     final text = TextPainter(
@@ -550,7 +550,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       ChatTick.failed => icon(Icons.error_outline_rounded, c.gold, 'Not sent'),
       ChatTick.sent => ticks(1, style.color, 'Sent'),
       ChatTick.got => ticks(2, style.color, 'Reached'),
-      ChatTick.seen => ticks(3, c.gold, 'Seen'),
+      ChatTick.seen => ticks(2, c.gold, 'Seen'),
     };
     final row = Row(
       mainAxisSize: MainAxisSize.min,

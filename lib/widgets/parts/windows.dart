@@ -35,10 +35,14 @@ class AppWindow extends StatelessWidget {
     this.width = WindowWidth.medium,
     this.onClose,
     this.cancelFocused = false,
+    this.typed = false,
   });
 
   /// The question, or the thing.
   final String title;
+
+  /// Somebody wrote the [title] (a group's name): it isn't translated.
+  final bool typed;
   final Widget child;
 
   /// The main button. Without one there's no row of buttons.
@@ -67,7 +71,7 @@ class AppWindow extends StatelessWidget {
 
     if (page) {
       return PhonePageFrame(
-        title: TrText(title),
+        title: TrText(title, typed: typed),
         actions: [?extra, ?main],
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 8, bottom: 20),
@@ -88,6 +92,7 @@ class AppWindow extends StatelessWidget {
               header: true,
               child: TrText(
                 title,
+                typed: typed,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleLarge,
@@ -107,6 +112,8 @@ class AppWindow extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
+                  // (Room for its words in a small window too.)
+                  flex: extra == null ? 1 : 2,
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: extra ?? const SizedBox.shrink(),
@@ -173,6 +180,7 @@ Future<bool> askToDelete(
   required String title,
   required String what,
   required String action,
+  Key? actionKey,
 }) async =>
     await showAppWindow<bool>(
       context: context,
@@ -183,6 +191,7 @@ Future<bool> askToDelete(
         cancelFocused: true,
         main: AppButton(
           action,
+          key: actionKey,
           kind: ButtonKind.deleteForGood,
           onPressed: () => Navigator.of(context).pop(true),
         ),

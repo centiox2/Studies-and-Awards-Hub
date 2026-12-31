@@ -21,6 +21,9 @@ columns and tags; dates; reports, printed pages and Excel files; notifications
 (the server writes them). Sentences with numbers or names in them
 ("4 to do, 1 overdue") are still in English.
 
+The shared parts translate what they're given: for a title somebody wrote (a
+group's name, a poll's question) say so with `typed: true`.
+
 Never give `tr` or `TrText` something a person wrote: a task called "Save"
 would be translated too.
 

@@ -94,10 +94,11 @@ all of this (`20270201090000_inbox_better.sql`):
 
 - Reactions with any of the app's 48 emoji (`appEmoji`). The database takes the same
   ones (`private.emoji_ok`): change both together.
-- Ticks: one is sent, two has reached everyone's app, three everyone has opened it
-  (`ChatTicks`). Reached means their app has asked for its numbers since
-  (`report_badge`, each minute while it runs and when the bell rings), kept in
-  `private.chat_got` without ringing for it. It never goes back when they go offline.
+- Ticks: one while whoever it's for is offline, two once it's with them, two in colour
+  when they've opened it (`ChatTicks`). In a group: once that's so for everyone. Their
+  app asks for its numbers each minute (`report_badge`), kept in `private.chat_got`;
+  someone who asked within 150 seconds is online, and what's sent to them has two ticks
+  at once. Coming back rings the bell when something waited, for the sender's ticks.
   Someone whose account was turned off doesn't hold a group's ticks back.
 - Who has seen a message, a swipe or Up to answer or change one, voice messages at
   1, 1.5 or 2 times the speed.

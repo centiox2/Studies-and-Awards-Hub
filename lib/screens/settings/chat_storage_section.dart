@@ -141,15 +141,14 @@ class _ChatStorageSectionState extends ConsumerState<ChatStorageSection> {
                     title: 'Older than ${_age(o.months)}',
                     second:
                         '${_files(o.files)} · ${ReportFile.sizeWords(o.size)}',
-                    trailing: [
-                      AppButton(
-                        'Clear',
-                        key: ValueKey('chat-storage-clear-${o.months}'),
-                        size: ButtonSize.small,
-                        working: _clearing == o.months,
-                        onPressed: _clearing == null ? () => _clear(o) : null,
-                      ),
-                    ],
+                    button: AppButton(
+                      'Clear',
+                      key: ValueKey('chat-storage-clear-${o.months}'),
+                      kind: ButtonKind.delete,
+                      size: ButtonSize.small,
+                      working: _clearing == o.months,
+                      onPressed: _clearing == null ? () => _clear(o) : null,
+                    ),
                   ),
               ],
             ),

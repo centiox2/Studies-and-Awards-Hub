@@ -268,7 +268,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
                   spellCheckConfiguration: AppSpellCheck.configuration,
                   contextMenuBuilder: spellCheckMenu,
                   decoration: InputDecoration(
-                    hintText: 'Add a to-do for today',
+                    hintText: tr('Add a to-do for today'),
                     counterText: '',
                     suffixIcon: IconButton(
                       key: const ValueKey('home-todo-add'),

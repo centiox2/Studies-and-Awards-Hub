@@ -771,7 +771,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               width: double.infinity,
               child: AppPageHeader(
                 tab: tab,
-                title: menuEntryOf(ref.watch(menuEntriesProvider), tab).label,
+                title: tr(
+                  menuEntryOf(ref.watch(menuEntriesProvider), tab).label,
+                ),
                 actions: _headerActions(tab),
               ),
             ),
@@ -1262,7 +1264,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                               const Icon(Icons.menu),
                             ),
                             selectedIcon: const Icon(Icons.menu),
-                            label: 'More',
+                            label: tr('More'),
                             tooltip: '',
                           ),
                       ],
@@ -1478,8 +1480,9 @@ class _PhoneHeader extends ConsumerWidget {
     final part = tab == AppTab.settings
         ? ref.watch(phoneSettingsPartProvider)
         : null;
-    final title =
-        part ?? menuEntryOf(ref.watch(menuEntriesProvider), tab).label;
+    final title = tr(
+      part ?? menuEntryOf(ref.watch(menuEntriesProvider), tab).label,
+    );
     final motion = Motion.of(context, const Duration(milliseconds: 200));
     final signedIn =
         ref.watch(accountsEnabledProvider) &&

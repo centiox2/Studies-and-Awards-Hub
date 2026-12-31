@@ -80,6 +80,7 @@ class _StatusWindowState extends ConsumerState<_StatusWindow> {
   bool _read = false;
   bool _working = false;
   String? _problem;
+  String? _tooLong;
 
   InboxService get _service => ref.read(inboxServiceProvider);
 
@@ -150,7 +151,7 @@ class _StatusWindowState extends ConsumerState<_StatusWindow> {
     if (_working || !_read) return;
     final text = clear ? '' : _text.text.trim();
     if (text.length > 60) {
-      setState(() => _problem = 'A status takes 60 letters at most.');
+      setState(() => _tooLong = 'A status takes 60 letters at most.');
       return;
     }
     setState(() {
@@ -223,7 +224,8 @@ class _StatusWindowState extends ConsumerState<_StatusWindow> {
               controller: _text,
               optional: true,
               example: 'With a client',
-              onChanged: (_) => setState(() => _problem = null),
+              error: _tooLong,
+              onChanged: (_) => setState(() => _tooLong = _problem = null),
               onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: Dt.s8),
@@ -237,6 +239,7 @@ class _StatusWindowState extends ConsumerState<_StatusWindow> {
                     key: ValueKey('status-often-$i'),
                     selected: words == s,
                     onTap: () => setState(() {
+                      _tooLong = null;
                       _text.text = s;
                       _problem = null;
                     }),

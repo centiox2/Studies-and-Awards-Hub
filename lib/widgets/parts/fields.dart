@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
@@ -59,7 +60,10 @@ class AppField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Dt.s6),
-        Semantics(label: optional ? '$label, optional' : label, child: child),
+        Semantics(
+          label: optional ? '${tr(label)}, optional' : tr(label),
+          child: child,
+        ),
         if (under != null) ...[
           const SizedBox(height: Dt.s6),
           Semantics(
@@ -91,6 +95,77 @@ class AppField extends StatelessWidget {
   }
 }
 
+/// Something chosen in a window of its own (a day): it looks like the fields
+/// beside it, and a press opens the window.
+class AppPickField extends StatelessWidget {
+  const AppPickField(
+    this.label, {
+    super.key,
+    required this.value,
+    required this.example,
+    required this.icon,
+    required this.onPressed,
+    this.error,
+    this.whyLocked,
+  });
+
+  final String label;
+
+  /// What's chosen, or null.
+  final String? value;
+
+  /// Shown faintly until something is.
+  final String example;
+  final IconData icon;
+
+  /// Null: it can't be changed ([whyLocked] says why).
+  final VoidCallback? onPressed;
+  final String? error;
+  final String? whyLocked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    final sizes = context.sizes;
+    final edges = Theme.of(context).inputDecorationTheme;
+    final chosen = value;
+    final locked = onPressed == null;
+    return AppField(
+      label,
+      hint: locked ? whyLocked : null,
+      error: error,
+      child: Semantics(
+        button: true,
+        enabled: !locked,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(Dt.rMd),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              fillColor: locked ? c.neutralBg : null,
+              enabledBorder: error != null ? edges.errorBorder : null,
+              prefixIcon: Icon(icon, size: sizes.icon),
+              suffixIcon: locked
+                  ? Icon(AppIcons.locked, size: sizes.icon)
+                  : null,
+            ),
+            child: TrText(
+              chosen ?? example,
+              typed: chosen != null,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (sizes.isTouch ? AppText.fieldTouch : AppText.field)
+                  .copyWith(
+                    color: chosen == null || locked ? c.textMuted : c.text,
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A line (or, with [lines], a box) to type in, with its label above.
 class AppTextField extends StatelessWidget {
   const AppTextField(
@@ -107,6 +182,7 @@ class AppTextField extends StatelessWidget {
     this.numbers = false,
     this.lines = 1,
     this.keyboard,
+    this.formatters,
     this.action,
     this.focusNode,
     this.autofocus = false,
@@ -134,6 +210,9 @@ class AppTextField extends StatelessWidget {
   final bool numbers;
   final int lines;
   final TextInputType? keyboard;
+
+  /// What can't be typed at all (letters in an amount).
+  final List<TextInputFormatter>? formatters;
   final TextInputAction? action;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -181,6 +260,7 @@ class AppTextField extends StatelessWidget {
         minLines: lines,
         maxLines: lines == 1 ? 1 : lines + 6,
         keyboardType: keyboard,
+        inputFormatters: formatters,
         textInputAction: action,
         onChanged: onChanged,
         onSubmitted: onSubmitted,

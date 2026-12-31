@@ -529,7 +529,7 @@ void main() {
     expect(key('seen-person-1'), findsNothing);
   });
 
-  testWidgets('one, two and three ticks, in the chat and in the list', (
+  testWidgets('one tick, two, and two in colour, in the chat and in the list', (
     tester,
   ) async {
     await pump(tester);
@@ -541,20 +541,20 @@ void main() {
     Finder inRow(String k) =>
         find.descendant(of: key('inbox-chat-1'), matching: key(k));
     expect(key('tick-sent-$id'), findsOne);
-    expect(inRow('ticks-1'), findsOne);
+    expect(inRow('ticks-sent'), findsOne);
 
     // Their app is on: the list follows the chat, at once.
     inbox.off.clear();
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(key('tick-got-$id'), findsOne);
-    expect(inRow('ticks-2'), findsOne);
+    expect(inRow('ticks-got'), findsOne);
 
     inbox.read.addAll([1, 2, 3, 4, 5]);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(key('tick-seen-$id'), findsOne);
-    expect(inRow('ticks-3'), findsOne);
+    expect(inRow('ticks-seen'), findsOne);
   });
 
   test('a group’s ticks don’t wait for someone who has left the office', () {

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/words.dart';
 import '../design/app_theme.dart';
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
@@ -260,8 +261,8 @@ class _ShareWindow extends StatelessWidget {
                 AppListRow(
                   key: ValueKey('share-in-${p.name}'),
                   leading: PickIcon(p.icon, p.tone),
-                  title: p.label,
-                  second: p.about,
+                  title: tr(p.label),
+                  second: tr(p.about),
                   onTap: () => Navigator.of(context).pop(p),
                 ),
             ],

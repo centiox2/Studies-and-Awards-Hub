@@ -20,6 +20,7 @@ import '../../widgets/phone_bits.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/chat/chat_motion.dart';
+import '../daily_reports/chat/chat_bubble.dart' show ChatTick;
 import '../daily_reports/chat/chat_ticks.dart';
 import 'chat_face.dart';
 import 'chat_pane.dart';
@@ -437,7 +438,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
                   (
                     key: const ValueKey('inbox-starred'),
-                    icon: Icons.star_outline_rounded,
+                    icon: AppIcons.star,
                     label: 'Starred messages',
                     onTap: () => showStarredMessages(context),
                   ),
@@ -699,15 +700,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ? '${who.single} is typing…'
       : '${namesText(who)} are typing…';
 
-  /// How many ticks the last message has: only one's own has any.
-  static int? _tick(LastMessage? last, int me) =>
+  /// How far the last message has got: only one's own has ticks.
+  static ChatTick? _tick(LastMessage? last, int me) =>
       last == null || last.userId != me || last.kind != CommentKind.comment
       ? null
       : last.seen
-      ? 3
+      ? ChatTick.seen
       : last.got
-      ? 2
-      : 1;
+      ? ChatTick.got
+      : ChatTick.sent;
 
   Widget _row(InboxRow r) {
     final me = _me;
@@ -866,8 +867,8 @@ class _InboxTile extends StatelessWidget {
   final String line;
   final DateTime at;
 
-  /// Their own message: how many ticks it has (null: someone else's).
-  final int? tick;
+  /// Their own message: how far it has got (null: someone else’s).
+  final ChatTick? tick;
 
   /// Who is writing: in place of the last line.
   final String? typing;
@@ -970,18 +971,18 @@ class _InboxTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          if (tick case final ticks?
+                          if (tick case final tick?
                               when typing == null && draft == null) ...[
                             SwapPop(
                               child: ChatTicks(
-                                ticks,
-                                key: ValueKey('ticks-$ticks'),
-                                color: ticks == 3
+                                tick == ChatTick.sent ? 1 : 2,
+                                key: ValueKey('ticks-${tick.name}'),
+                                color: tick == ChatTick.seen
                                     ? seenColor(context)
                                     : c.textMuted,
-                                label: switch (ticks) {
-                                  3 => 'Seen',
-                                  2 => 'Reached',
+                                label: switch (tick) {
+                                  ChatTick.seen => 'Seen',
+                                  ChatTick.got => 'Reached',
                                   _ => 'Sent',
                                 },
                               ),

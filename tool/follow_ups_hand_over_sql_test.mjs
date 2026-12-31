@@ -198,7 +198,8 @@ insert into public.activity_reports(id, user_id, assigned_by, reviewer_id, more_
   (1, 2, null, 4, '{}', 'Own', 'to_do', 'none', 1), (2, 2, 3, 3, '{1}', 'From Tori', 'to_do', 'returned', 1),
   (3, 2, null, null, '{}', 'Finished', 'done', 'approved', 1), (4, 2, null, 4, '{}', 'Sent', 'done', 'submitted', 1),
   (5, 4, 2, 2, '{3}', 'Given to Devon', 'to_do', 'none', 1), (6, 3, 2, 2, '{4,2}', 'Given to Tori', 'to_do', 'none', 2),
-  (7, 4, null, 1, '{2}', 'Second look', 'done', 'submitted', 1), (8, 4, 2, 2, '{}', 'Over', 'done', 'approved', 1);
+  (7, 4, null, 1, '{2}', 'Second look', 'done', 'submitted', 1), (8, 4, 2, 2, '{}', 'Over', 'done', 'approved', 1),
+  (9, 4, null, 2, '{}', 'Devon’s own', 'to_do', 'none', 1);
 insert into public.activity_collaborators values (1, 3), (1, 4);
 insert into private.inbox_chats values (1, 'Visas', false), (2, null, false), (3, 'The office', true), (4, 'Lunch', false);
 insert into private.inbox_members values (1, 2, true), (1, 4, false), (2, 2, false), (3, 2, true), (4, 2, true), (4, 3, false);`);
@@ -209,7 +210,7 @@ await fails(call("hand_over_do", "t1", 2, 5, ["tasks"]), "unknown_user");
 await fails(call("hand_over_do", "t1", 2, 2, ["tasks"]), "unknown_user");
 let left = await call("hand_over", "t1", 2, 3);
 assert.deepEqual([left.tasks, left.checks, left.groups, left.follow_ups, left.clients.map((c) => c.name), left.contact, left.visa_contact],
-  [2, 3, 2, 2, ["Ola Birch", "Wren Hale"], "Tori", "Visa (Tori)"]);
+  [2, 4, 2, 2, ["Ola Birch", "Wren Hale"], "Tori", "Visa (Tori)"]);
 assert.equal((await call("hand_over", "t1", 2, 4)).contact, null, "Devon has no contact name");
 assert.deepEqual(await call("hand_over_do", "t1", 2, 3, ["tasks"]), { tasks: 2, checks: 0, groups: 0, follow_ups: 0 });
 t = await row(1);
@@ -222,13 +223,15 @@ assert.deepEqual((await told()).map((x) => [x.user_id, x.title, x.body, x.link])
 // Clients change hands on their own; then the rest.
 await db.exec("update private.students set contact = 'Tori' where rec_id = 'recA'");
 const done = await call("hand_over_do", "t1", 2, 3, ["checks", "groups", "follow_ups"]);
-assert.deepEqual(done, { tasks: 0, checks: 3, groups: 2, follow_ups: 1 });
+assert.deepEqual(done, { tasks: 0, checks: 4, groups: 2, follow_ups: 1 });
 t = await row(5);
 assert.deepEqual([Number(t.assigned_by), Number(t.reviewer_id), t.more_reviewers], [3, 3, []]);
 t = await row(6);
 assert.deepEqual([Number(t.assigned_by), Number(t.reviewer_id), t.more_reviewers.map(Number)], [0, 4, [4]]);
 assert.deepEqual((await row(7)).more_reviewers.map(Number), [3]);
 assert.equal(Number((await row(8)).reviewer_id), 2);
+t = await row(9);
+assert.deepEqual([t.assigned_by, Number(t.reviewer_id)], [null, 3], "one's own task stays one's own");
 assert.deepEqual((await db.query("select chat_id::int as c, user_id::int as u from private.inbox_members where manager order by 1, 2")).rows,
   [{ c: 1, u: 3 }, { c: 3, u: 2 }, { c: 4, u: 3 }]);
 assert.deepEqual((await db.query("select rec_id, user_id::int as u from private.client_follow_ups order by 1")).rows,

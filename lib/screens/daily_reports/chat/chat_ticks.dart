@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../design/app_theme.dart';
 
-/// One, two or three ticks: a message was sent, has reached the others'
-/// app, was seen. Drawn, as the icons go no further than two.
+/// One tick: sent, and whoever it's for is offline. Two: it's with them.
+/// Two in colour ([color]): they've opened it.
 class ChatTicks extends StatelessWidget {
   const ChatTicks(
     this.count, {
@@ -11,7 +11,7 @@ class ChatTicks extends StatelessWidget {
     required this.color,
     this.size = 16,
     this.label,
-  }) : assert(count > 0 && count < 4);
+  }) : assert(count > 0 && count < 3);
 
   final int count;
   final Color? color;

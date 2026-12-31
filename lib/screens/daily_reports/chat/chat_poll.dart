@@ -165,19 +165,26 @@ class _ChatPollCardState extends State<ChatPollCard> {
                 key: const ValueKey('poll-votes'),
                 borderRadius: BorderRadius.circular(Dt.rSm),
                 onTap: w.poll.voters == 0 ? null : w.onVotes,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Dt.s6),
-                  child: Text(
-                    voters == 0
-                        ? votesText(0)
-                        : '${voters == 1 ? '1 person' : '$voters people'} '
-                              'voted · See who',
-                    style: w.small.copyWith(
-                      color: voters == 0
-                          ? null
-                          : w.mine
-                          ? c.gold
-                          : c.link,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: context.sizes.isTouch ? 48 : 28,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      voters == 0
+                          ? votesText(0)
+                          : '${voters == 1 ? '1 person' : '$voters people'} '
+                                'voted · See who',
+                      style: w.small.copyWith(
+                        color: voters == 0
+                            ? null
+                            : w.mine
+                            ? c.gold
+                            : c.link,
+                      ),
                     ),
                   ),
                 ),
@@ -202,13 +209,14 @@ Future<void> showPollVotes(
   builder: (context) => AppWindow(
     key: const ValueKey('poll-votes-window'),
     title: question,
+    typed: true,
     width: WindowWidth.small,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, o) in poll.options.indexed) ...[
           if (i > 0) const SizedBox(height: Dt.s20),
-          GroupHeading(o.text, count: o.userIds.length),
+          GroupHeading(o.text, typed: true, count: o.userIds.length),
           const SizedBox(height: Dt.s8),
           if (o.userIds.isEmpty)
             TrText(
@@ -271,6 +279,9 @@ class _PollMakerState extends State<_PollMaker> {
   String? _noQuestion;
   String? _problem;
 
+  /// What's wrong with an answer, by its place.
+  var _wrong = const <int, String>{};
+
   @override
   void dispose() {
     _question.dispose();
@@ -284,13 +295,20 @@ class _PollMakerState extends State<_PollMaker> {
     if (_sending) return;
     final question = _question.text.trim();
     final options = <String>[];
-    for (final o in _options) {
+    final wrong = <int, String>{};
+    for (final (i, o) in _options.indexed) {
       final t = o.text.trim();
       if (t.isEmpty) continue;
       if (options.any((x) => x.toLowerCase() == t.toLowerCase())) {
-        return setState(() => _problem = '“$t” is there twice.');
+        wrong[i] = '“$t” is there twice.';
+      } else if (t.length > 100) {
+        wrong[i] = 'An answer takes 100 letters at most.';
       }
       options.add(t);
+    }
+    if (options.length < 2) {
+      final empty = _options.indexWhere((o) => o.text.trim().isEmpty);
+      wrong[empty] = 'Give at least two answers to choose from.';
     }
     setState(() {
       _noQuestion = question.isEmpty
@@ -298,13 +316,10 @@ class _PollMakerState extends State<_PollMaker> {
           : question.length > 300
           ? 'A question takes 300 letters at most.'
           : null;
-      _problem = options.length < 2
-          ? 'Give at least two answers to choose from.'
-          : options.any((o) => o.length > 100)
-          ? 'An answer takes 100 letters at most.'
-          : null;
+      _wrong = wrong;
+      _problem = null;
     });
-    if (_noQuestion != null || _problem != null) return;
+    if (_noQuestion != null || wrong.isNotEmpty) return;
     setState(() => _sending = true);
     try {
       await widget.send(question, options, _many);
@@ -349,6 +364,7 @@ class _PollMakerState extends State<_PollMaker> {
             key: ValueKey('poll-answer-$i'),
             controller: o,
             optional: i > 1,
+            error: _wrong[i],
             action: TextInputAction.next,
           ),
         ],

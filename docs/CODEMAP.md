@@ -282,7 +282,7 @@ Reading and writing the device database.
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | draftKeyOf(), ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
-| [chat_ticks.dart](../lib/screens/daily_reports/chat/chat_ticks.dart) | One, two or three ticks: a message was sent, has reached the others' app, was seen. Drawn, as the icons go no further than two. | ChatTicks |
+| [chat_ticks.dart](../lib/screens/daily_reports/chat/chat_ticks.dart) | One tick: sent, and whoever it's for is offline. Two: it's with them. Two in colour ([color]): they've opened it. | ChatTicks |
 | [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath(), NavyPanel |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat(), pickTask() |
 | [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, whom it has only reached, and whom it hasn't yet. | showMessageInfo() |
@@ -861,7 +861,7 @@ Shared widgets used across pages.
 | --- | --- | --- |
 | [buttons.dart](../lib/widgets/parts/buttons.dart) | A button of the design system. How strong it looks says how much it matters ([ButtonKind]); a page or window has one [ButtonKind.main]. | AppButton, AppIconButton, FloatingAction, KeyMark |
 | [choices.dart](../lib/widgets/parts/choices.dart) | Two to four short ways to look at the same thing (Day, Week, Month), on a grey track with the chosen one raised. More than four: a select. | AppSegments, AppChip, TickShape, TickMark, TickLine |
-| [fields.dart](../lib/widgets/parts/fields.dart) | A field with its label above it, where it stays readable after typing. [child] is one control, without a label of its own. | AppField, AppTextField |
+| [fields.dart](../lib/widgets/parts/fields.dart) | A field with its label above it, where it stays readable after typing. [child] is one control, without a label of its own. | AppField, AppPickField, AppTextField |
 | [lists.dart](../lib/widgets/parts/lists.dart) | One thing in a list. In order: a tick, a person or icon, the title with a line under it, then urgency, status or date, then "more". Pressing it opens the thing; what's in it acts without opening. | AppListRow, AppRows, GroupHeading, ChosenBar |
 | [logo_loading.dart](../lib/widgets/parts/logo_loading.dart) | Something is being fetched or worked on: the company's logo, with its gold line running through the letters, over and over. The same movement as the opening screens. In place of a round spinner everywhere. | LogoLoading, LogoMark, LogoLoadingPainter |
 | [messages.dart](../lib/widgets/parts/messages.dart) | Something true for the whole page or window until it changes (offline, a file that couldn't be read), above what it's about. A calm tint; only its icon has the full colour. At most one on a page. | AppNote, EmptyMessage, AppLoading, LoadFailed |
@@ -1222,7 +1222,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `canonical_ids` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `chat_message` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `chat_messages` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
-| `chat_reached` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
+| `chat_online` | [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql) |  |
+| `chat_reached` | [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql) |  |
 | `chat_remove` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `chat_task` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `chat_tell` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
@@ -1377,7 +1378,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_office_people` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_open` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_open_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_people` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_people` | [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql) |  |
 | `inbox_poll_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_post` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_remove` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
@@ -1480,7 +1481,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_version` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
 | `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
-| `task_chat_people` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
+| `task_chat_people` | [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql) |  |
 | `task_finished` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `task_people` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `task_records_json` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  |
@@ -1785,6 +1786,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270202110000_payment_students.sql](../supabase/migrations/20270202110000_payment_students.sql): The student a payment is for, chosen when it's added (their id in the student tracker, and their name as it was then). Empty: not chosen; the app then still finds payments by the payer's name.
 - [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql): The Inbox, round two (docs/inbox.md): * a message kept at the top of a chat, stars, polls, messages sent later; * a group's picture and what it's about; * office announcements:
 - [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql): 3.48: when to call a client again, tasks that start after another one, handing over the work of someone who leaves, and items that come back every month on the day they began on (the 31st stays the 31st after February).
+- [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql): 3.48: a message's ticks. One while whoever it's for is offline, two once they're online, two in colour when they've opened it.
 
 ## Edge functions (`supabase/functions/`)
 

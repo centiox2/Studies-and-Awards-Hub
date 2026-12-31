@@ -391,6 +391,7 @@ class _GroupWindowState extends ConsumerState<_GroupWindow> {
       return AppWindow(
         key: const ValueKey('group-window'),
         title: name,
+        typed: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

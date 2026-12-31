@@ -330,7 +330,7 @@ begin
                and (x.assigned_by = p_from or x.reviewer_id = p_from or p_from = any (x.more_reviewers))
              order by x.id for update loop
       update public.activity_reports set
-          assigned_by = case when r.assigned_by <> p_from then r.assigned_by
+          assigned_by = case when r.assigned_by is distinct from p_from then r.assigned_by
                              when r.user_id <> p_to then p_to end,
           -- Nobody looks over their own.
           reviewer_id = case when r.reviewer_id is distinct from p_from then r.reviewer_id

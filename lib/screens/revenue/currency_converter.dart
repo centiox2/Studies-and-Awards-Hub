@@ -71,22 +71,16 @@ class _CurrencyConverterState extends ConsumerState<CurrencyConverter> {
       children: [
         Expanded(
           flex: 3,
-          child: AppField(
+          child: AppTextField(
             'Amount',
+            key: const ValueKey('converter-amount'),
+            controller: _amount,
             error: cents == null && _amount.text.trim().isNotEmpty
                 ? 'Like 1500 or 1,500.50'
                 : null,
-            child: TextField(
-              key: const ValueKey('converter-amount'),
-              controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
-              onChanged: (_) => setState(() {}),
-            ),
+            keyboard: const TextInputType.numberWithOptions(decimal: true),
+            formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            onChanged: (_) => setState(() {}),
           ),
         ),
         const SizedBox(width: Dt.s12),

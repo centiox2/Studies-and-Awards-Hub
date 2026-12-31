@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'converter_fakes.dart';
+import 'test_helpers.dart';
 
 /// What the two bug hunts for 3.48 found.
 class _Me extends CurrentUserNotifier {
@@ -123,10 +124,14 @@ void main() {
   });
 
   test('moving a file keeps what was done with the pages', () async {
+    SharedPreferences.setMockInitialValues({});
+    final db = openWorkspaceTestDatabase();
+    addTearDown(db.close);
     final c = ProviderContainer(
       overrides: [
         currentUserProvider.overrideWith(_Me.new),
         accountsEnabledProvider.overrideWithValue(true),
+        databaseProvider.overrideWithValue(db),
       ],
     );
     addTearDown(c.dispose);
