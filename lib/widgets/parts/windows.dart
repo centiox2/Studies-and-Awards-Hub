@@ -113,7 +113,8 @@ class AppWindow extends StatelessWidget {
                 ),
                 const SizedBox(width: Dt.s8),
                 // Large text on a narrow window: one above the other.
-                Flexible(
+                // (Expanded, or what it doesn't need is left at the right.)
+                Expanded(
                   flex: 3,
                   child: Wrap(
                     alignment: WrapAlignment.end,

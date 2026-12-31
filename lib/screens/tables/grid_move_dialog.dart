@@ -170,7 +170,7 @@ class _MoveWindowState extends ConsumerState<_MoveWindow> {
         ? 'Move $name to the app'
         : _back
         ? 'Move $name back to Airtable'
-        : '$name was moved to the app';
+        : '$name was moved';
     final Widget body;
     Widget? main, extra;
     if (m == null) {

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/models/daily_report.dart' show ChatPerson;
 import 'package:client_tracker/services/alert_sound.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
