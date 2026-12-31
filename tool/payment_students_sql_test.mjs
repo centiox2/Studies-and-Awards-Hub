@@ -17,8 +17,8 @@ await db.exec(run); // Twice does no harm.
 const send = (rows) =>
   db.query("select private.upsert_rows('revenue_entries', 'id', $1::jsonb)", [JSON.stringify(rows)]);
 const row = async () => (await db.query("select * from public.revenue_entries where id = 1")).rows[0];
-const at = (minute) => `2027-01-04T09:${minute}:00.000`;
-const base = { id: 1, date: "2027-01-04", amount_cents: 5000, note: "Cash", purpose: "" };
+const at = (minute) => `2026-12-01T09:${minute}:00.000`;
+const base = { id: 1, date: "2026-12-01", amount_cents: 5000, note: "Cash", purpose: "" };
 
 await send([{ ...base, student_id: "r1", student_name: "Ellis Reed", updated_at: at("00") }]);
 assert.equal((await row()).student_id, "r1");
