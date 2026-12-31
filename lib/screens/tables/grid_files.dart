@@ -164,10 +164,14 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
 
   Future<void> _dropped(DropDoneDetails details) async {
     setState(() => _dragging = false);
-    final files = <(String, Uint8List)>[];
+    final files = <(String, Uint8List?)>[];
     for (final f in details.files) {
       try {
-        files.add((f.name, await f.readAsBytes()));
+        // Too big to add: not read, however big it is.
+        files.add((
+          f.name,
+          await f.length() > _maxBytes ? null : await f.readAsBytes(),
+        ));
       } catch (_) {
         // A folder, or a file that can't be read.
       }
@@ -188,13 +192,14 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     await _addAll(files);
   }
 
-  Future<void> _addAll(List<(String, Uint8List)> files) => _each([
+  /// (No bytes: it was too big to be read.)
+  Future<void> _addAll(List<(String, Uint8List?)> files) => _each([
     for (final (name, bytes) in files)
       (
         name,
         (drive) => riskyFileName(name)
             ? throw CloudException('blocked_file_type')
-            : bytes.length > _maxBytes
+            : bytes == null || bytes.length > _maxBytes
             ? throw CloudException('file_too_big')
             : drive.gridAdd(
                 widget.table,

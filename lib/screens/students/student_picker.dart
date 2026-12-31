@@ -43,15 +43,25 @@ class _StudentPickerState extends ConsumerState<_StudentPicker> {
     if (ref.read(studentsCacheProvider) == null) _load();
   }
 
+  /// The finished ones are being read.
+  bool _looking = false;
+
   Future<void> _load() async {
     try {
       await ref
           .read(studentsCacheProvider.notifier)
-          .load(ref.read(studentsProvider));
+          .load(ref.read(studentsProvider), withFinished: _looking);
       if (mounted) setState(() => _error = null);
     } catch (e) {
       if (mounted) setState(() => _error = describeStudentsError(e));
     }
+  }
+
+  /// A payment or a refund may still come for one who is done with.
+  Future<void> _finished() async {
+    setState(() => _looking = true);
+    await _load();
+    if (mounted) setState(() => _looking = false);
   }
 
   @override
@@ -89,7 +99,7 @@ class _StudentPickerState extends ConsumerState<_StudentPicker> {
               title: s.name,
               second: [
                 if (s.status.isNotEmpty) s.status,
-                if (s.poc.isNotEmpty) s.poc,
+                if (s.finished) 'Finished' else if (s.poc.isNotEmpty) s.poc,
               ].join(' · '),
               selected: s.id == widget.chosen,
               trailing: [
@@ -131,6 +141,29 @@ class _StudentPickerState extends ConsumerState<_StudentPicker> {
               'The first $_most of ${found.length}. Type more of the name to '
               'see the rest.',
               style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          if (data != null && _error != null) ...[
+            const SizedBox(height: Dt.s8),
+            Text(
+              _error!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.clarity.negativeFg),
+            ),
+          ],
+          // Those done with are only read when asked for.
+          if (data != null && !data.withFinished && data.finished > 0) ...[
+            const SizedBox(height: Dt.s8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton(
+                'Look among finished students',
+                key: const ValueKey('pick-student-finished'),
+                kind: ButtonKind.quiet,
+                icon: AppIcons.search,
+                working: _looking,
+                onPressed: _looking ? null : _finished,
+              ),
             ),
           ],
         ],
