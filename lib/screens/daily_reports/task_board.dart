@@ -500,7 +500,8 @@ class _Column extends StatelessWidget {
     BoardColumn.toDo =>
       team ? 'Nothing open.' : 'Nothing to do. Add one with New task.',
     BoardColumn.review =>
-      team
+      // (A phone's list is ticked, not dragged.)
+      team || _list
           ? 'Nothing waiting for review.'
           : 'Drag finished work here to send it for review.',
     BoardColumn.approved => 'Nothing approved in the last 7 days.',

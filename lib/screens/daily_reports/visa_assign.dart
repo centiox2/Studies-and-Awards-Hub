@@ -236,6 +236,10 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
   bool _savingList = false;
   String? _listNote;
 
+  /// The country filled in from the client's department, not picked: it
+  /// goes with the client.
+  String? _theirCountry;
+
   @override
   void initState() {
     super.initState();
@@ -300,7 +304,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
   void _pickClient(VisaClient c) {
     _v.update(() {
       _v.client = c;
-      _v.country ??= countryOfDepartment(c.department);
+      _v.country ??= _theirCountry = countryOfDepartment(c.department);
     });
     _v.findFolder(ref, c);
   }
@@ -403,6 +407,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
           chosen: [?_v.country],
           onChanged: widget.enabled
               ? (ids) => _v.update(() {
+                  _theirCountry = null;
                   final added = ids.where((x) => x != _v.country).firstOrNull;
                   _v.country = added ?? (ids.isEmpty ? null : _v.country);
                 })
@@ -479,6 +484,8 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
             onPressed: widget.enabled
                 ? () => _v.update(() {
                     _v.client = null;
+                    if (_v.country == _theirCountry) _v.country = null;
+                    _theirCountry = null;
                     _v.folder = null;
                     _v.folderNote = null;
                     _v.folderState = VisaFolderState.none;

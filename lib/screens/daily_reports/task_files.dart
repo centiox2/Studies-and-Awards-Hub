@@ -19,6 +19,7 @@ import '../../services/drive_service.dart';
 import '../../services/photo_text.dart' show photoDropSupported;
 import '../../services/risky_files.dart';
 import '../../state/app_state.dart';
+import '../../state/cloud_sync.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
@@ -71,6 +72,9 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
 
   /// Couldn't reach the online database: files show once it's back.
   bool _offline = false;
+
+  /// They couldn't be read for another reason: said, with Try again.
+  bool _unread = false;
   String? _error;
 
   /// Files being sent or fetched right now.
@@ -95,6 +99,29 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
     final id = widget.task.id;
     if (id != null) _files = ref.read(dailyReportsProvider).cachedFiles(id);
     _load();
+  }
+
+  ProviderSubscription<bool>? _line;
+
+  /// They couldn't be read: once back online they are, by themselves.
+  void _readOnceBack() => _line ??= ref.listenManual(
+    cloudSyncProvider.select((s) => s.phase == SyncPhase.live),
+    (_, live) {
+      if (live && (_offline || _unread)) _load();
+    },
+  );
+
+  @override
+  void didUpdateWidget(TaskFiles old) {
+    super.didUpdateWidget(old);
+    // Someone else added or took one off while it's open here.
+    final count = widget.task.fileCount;
+    if (count != old.task.fileCount &&
+        _busy.isEmpty &&
+        _files != null &&
+        count != _files!.length) {
+      _load();
+    }
   }
 
   DailyReportsService get _service => ref.read(dailyReportsProvider);
@@ -197,26 +224,35 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
     try {
       final files = await _service.files(widget.task.id!);
       if (mounted) {
-        setState(() => _files = files);
+        setState(() {
+          _files = files;
+          if (_unread) _error = null;
+          _offline = _unread = false;
+        });
         widget.onLoaded?.call();
       }
       unawaited(_findDriveFolder());
     } on CloudException catch (e) {
       if (!mounted) return;
       setState(() {
-        _files ??= const [];
         if (e.code == 'needs_update') {
+          _files ??= const [];
           _unavailable = true;
         } else {
+          _unread = _files == null;
+          _files ??= const [];
           _error = describeReportError(e);
         }
       });
+      if (_unread) _readOnceBack();
     } catch (_) {
       if (mounted) {
+        // (Those from last time still show.)
         setState(() {
+          _offline = _files?.isEmpty ?? true;
           _files ??= const [];
-          _offline = true;
         });
+        _readOnceBack();
       }
     }
   }
@@ -498,7 +534,11 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
     final adding = _busy.any((b) => b.startsWith('add:'));
     final linking = _busy.contains('link');
     final canAdd =
-        widget.canAttach && !_unavailable && !_offline && files != null;
+        widget.canAttach &&
+        !_unavailable &&
+        !_offline &&
+        !_unread &&
+        files != null;
     final link = TextButton.styleFrom(
       foregroundColor: ChatColors.of(context).link,
       visualDensity: VisualDensity.compact,
@@ -528,7 +568,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
                     fontWeight: FontWeight.w600,
                   ),
                   children: [
-                    if (files != null && !_offline && !_unavailable)
+                    if (files != null && !_offline && !_unread && !_unavailable)
                       TextSpan(
                         text: files.isEmpty
                             ? '   None yet'
@@ -628,6 +668,16 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
             key: const ValueKey('files-error'),
             style: theme.textTheme.bodySmall?.copyWith(color: c.negativeFg),
           ),
+          if (_unread)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('files-again'),
+                style: link,
+                onPressed: _load,
+                child: const TrText('Try again'),
+              ),
+            ),
         ],
       ],
     );
