@@ -11,7 +11,8 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/parts.dart';
+import 'grid_move_dialog.dart';
 
 /// Days without a difference before a table can move over to the app.
 const gridCleanDaysNeeded = 7;
@@ -142,7 +143,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 14),
-          for (final (i, (label, value)) in [
+          GridFacts([
             (
               'Last copied',
               s.copiedAt == null ? 'Not yet' : gridWhen(s.copiedAt!),
@@ -161,28 +162,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 '${number.format(s.files - s.filesLeft)} of '
                     '${number.format(s.files)}',
               ),
-          ].indexed)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                border: i == 0
-                    ? null
-                    : Border(top: BorderSide(color: c.borderSubtle)),
-              ),
-              // Large text on a small phone: the value under its label.
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 8,
-                children: [
-                  Text(label, style: theme.textTheme.bodyMedium),
-                  Text(
-                    value,
-                    style: Dt.tab(theme.textTheme.bodyMedium!)
-                        .copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
+          ]),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -214,6 +194,20 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
             'After $gridCleanDaysNeeded, the table is ready to move from '
             'Airtable to the app.',
             style: muted,
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              'Move it to the app',
+              key: const ValueKey('grid-import-move'),
+              icon: Icons.drive_file_move_outline,
+              onPressed: () {
+                final nav = Navigator.of(context);
+                nav.pop();
+                showGridMove(nav.context, widget.table);
+              },
+            ),
           ),
           if (s.error != null) ...[
             const SizedBox(height: 14),
@@ -292,6 +286,46 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
               : const Icon(Icons.sync, size: 16),
           label: Text(waiting ? 'Copying soon…' : 'Copy again now'),
         ),
+      ],
+    );
+  }
+}
+
+/// What there is to know about a copy: a label and its value on each line.
+class GridFacts extends StatelessWidget {
+  const GridFacts(this.facts, {super.key});
+
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, (label, value)) in facts.indexed)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              border: i == 0
+                  ? null
+                  : Border(top: BorderSide(color: c.borderSubtle)),
+            ),
+            // Large text on a small phone: the value under its label.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Text(label, style: theme.textTheme.bodyMedium),
+                Text(
+                  value,
+                  style: Dt.tab(theme.textTheme.bodyMedium!)
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

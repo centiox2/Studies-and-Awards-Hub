@@ -196,6 +196,13 @@ class _Cloud {
   bool waiting = false;
   int differences = 0;
 
+  /// The move to the app: what keeps it, whether Airtable is still read, and
+  /// that it was moved.
+  List<Map<String, Object?>> keeps = const [];
+  bool reading = false;
+  bool moved = false;
+  bool comparing = false;
+
   /// Sent when only the changes are asked for.
   List<Map<String, Object?>> changed = [];
   List<String> gone = [];
@@ -527,7 +534,7 @@ class _Cloud {
           'id': id,
           'name': name,
           'group': g,
-          'source': app || id == 9 ? 'app' : 'airtable',
+          'source': app || moved || id == 9 ? 'app' : 'airtable',
           'level': level,
           'archived': false,
           'records': n,
@@ -554,7 +561,7 @@ class _Cloud {
           'stamp': stamp,
           'level': level,
           'full': since == null,
-          'source': app || p['p_table'] == 9 ? 'app' : 'airtable',
+          'source': app || moved || p['p_table'] == 9 ? 'app' : 'airtable',
           'fields': [
             for (final f in columns)
               if (level == 3 || f['sensitive'] != true) f,
@@ -652,6 +659,46 @@ class _Cloud {
         return null;
       case 'grid_import_now':
         waiting = true;
+        return null;
+      case 'grid_moves':
+        return [
+          if (moved) {'table': 1, 'wrong': differences > 0},
+        ];
+      case 'grid_move_status':
+        return {
+          'source': moved ? 'app' : 'airtable',
+          'group': [
+            {'id': 1, 'name': 'Applications Tracker'},
+            {'id': 21, 'name': 'SOP tracker'},
+          ],
+          'blocks': keeps,
+          'changed_there': '2026-12-29T09:00:00Z',
+          'move': moved
+              ? {
+                  'at': '2026-12-30T09:00:00Z',
+                  'until': '2027-01-30T09:00:00Z',
+                  'who': 'Ada Obi',
+                  'waiting': 3,
+                  'refused': 0,
+                  'error': null,
+                  'checked_at': '2026-12-31T00:05:00Z',
+                  'check_error': null,
+                  'checking': comparing,
+                  'differences': differences,
+                  'sample': [
+                    if (differences > 0)
+                      {'rec': 'rec00000000000001', 'column': 'Status'},
+                  ],
+                  'backup': 537,
+                }
+              : null,
+        };
+      case 'grid_move' || 'grid_move_back':
+        if (reading) return {'waiting': true};
+        moved = name == 'grid_move';
+        return {'done': true};
+      case 'grid_move_check':
+        comparing = true;
         return null;
       case 'grid_import_status':
         return [
@@ -1494,6 +1541,73 @@ void main() {
       cloud.calls.where((c) => c.$1 == 'grid_read').length,
       greaterThan(reads),
     );
+  });
+
+  testWidgets('a table says what still keeps it in Airtable', (tester) async {
+    final cloud = _Cloud()
+      ..keeps = [
+        {'code': 'days', 'table': 'Applications Tracker', 'n': 4},
+        {'code': 'drive', 'table': 'SOP tracker', 'n': 1},
+      ];
+    await pump(tester, cloud);
+    await tap(tester, 'grid-import-status');
+    await tap(tester, 'grid-import-move');
+    expect(find.byKey(const ValueKey('grid-import-dialog')), findsNothing);
+    expect(find.textContaining('4 more nights'), findsOneWidget);
+    expect(find.textContaining('SOP tracker: Has files'), findsOneWidget);
+    expect(find.byKey(const ValueKey('grid-move-told')), findsNothing);
+    await tap(tester, 'grid-move-go');
+    expect(cloud.calls.any((c) => c.$1 == 'grid_move'), isFalse);
+  });
+
+  testWidgets('a table is moved to the app once the box is ticked and '
+      'Airtable was read, and back', (tester) async {
+    final cloud = _Cloud()..reading = true;
+    await pump(tester, cloud);
+    await tap(tester, 'grid-import-status');
+    await tap(tester, 'grid-import-move');
+    await tap(tester, 'grid-move-go');
+    expect(cloud.calls.any((c) => c.$1 == 'grid_move'), isFalse);
+    await tap(tester, 'grid-move-told');
+    await tester.tap(find.byKey(const ValueKey('grid-move-go')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('grid-move-working')), findsOneWidget);
+    expect(cloud.calls.lastWhere((c) => c.$1 == 'grid_move').$2, {
+      'p_table': 1,
+      'p_group': [1, 21],
+    });
+    cloud.reading = false;
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('grid-move-working')), findsNothing);
+    expect(find.text('30 January'), findsOneWidget);
+    expect(find.text('537'), findsOneWidget);
+
+    // Compared when it's asked for; looked at again until it's done.
+    await tap(tester, 'grid-move-check');
+    expect(find.text('Comparing soon…'), findsOneWidget);
+    cloud
+      ..comparing = false
+      ..differences = 1;
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.text('Compare again'), findsOneWidget);
+    expect(find.text('What differs'), findsOneWidget);
+    await tap(tester, 'grid-move-back');
+    expect(find.textContaining('so they come back'), findsOneWidget);
+    // The cross goes back to how it stands, not out of the window.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check the move'), findsOneWidget);
+
+    await tap(tester, 'grid-move-status');
+    await tap(tester, 'grid-move-back');
+    await tap(tester, 'grid-move-told');
+    await tap(tester, 'grid-move-go');
+    expect(cloud.moved, isFalse);
+    expect(find.text('Move Applications Tracker to the app'), findsOneWidget);
   });
 
   testWidgets('phones: the tables first, then one as cards, and back', (
@@ -4754,6 +4868,14 @@ void main() {
       );
       await tap(tester, 'grid-import-status');
       await shot('copy');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('grid-import-move')),
+      );
+      await tap(tester, 'grid-import-move');
+      await shot('move');
+      await tap(tester, 'grid-move-told');
+      await tap(tester, 'grid-move-go');
+      await shot('moved');
       debugDefaultTargetPlatformOverride = null;
     });
   }

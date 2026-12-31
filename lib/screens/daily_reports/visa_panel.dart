@@ -9,6 +9,7 @@ import '../../services/cloud/cloud_api.dart';
 import '../../services/drive_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
@@ -96,7 +97,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
   }
 
   Future<void> _changeFolder() async {
-    final folder = await showDialog<VisaFolder>(
+    final folder = await showAppDialog<VisaFolder>(
       context: context,
       builder: (_) => const _FolderLinkDialog(),
     );

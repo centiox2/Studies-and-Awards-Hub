@@ -19,6 +19,7 @@ import '../../services/task_records.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/keyboard_lift.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_source.dart';
@@ -352,7 +353,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// Asks whether to close with what's typed not saved.
   Future<bool> _askLeaveUnsaved() async {
     final c = Clarity.of(Theme.of(context));
-    final leave = await showDialog<bool>(
+    final leave = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
         child: AppDialog(
@@ -709,7 +710,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   /// Too late to take it back: asks the reviewers to send it back.
   Future<void> _askTakeBack() async {
-    final note = await showDialog<String>(
+    final note = await showAppDialog<String>(
       context: context,
       builder: (_) => ReportTheme(
         child: _AskTakeBackDialog(
@@ -793,7 +794,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 
   Future<void> _askForTime() async {
-    final result = await showDialog<(DateTime, String)>(
+    final result = await showAppDialog<(DateTime, String)>(
       context: context,
       builder: (_) => ReportTheme(
         child: _AskTimeDialog(
@@ -832,7 +833,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   /// Asks first, then deletes (or cancels) it.
   Future<void> _askRemove() async {
     final c = Clarity.of(Theme.of(context));
-    final yes = await showDialog<bool>(
+    final yes = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
         child: AppDialog(
@@ -3194,7 +3195,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
 
   /// Gives the task to someone else, once that's confirmed.
   Future<void> _giveAway() async {
-    final to = await showDialog<MentionPerson>(
+    final to = await showAppDialog<MentionPerson>(
       context: context,
       builder: (_) => ReportTheme(
         child: _GiveDialog(

@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.46.0';
+  static const version = '3.47.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,15 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.47.0', 'December 2026', [
+      'Inbox: who is typing shows in the list too, also for the conversations of your tasks. What you began to write stays there as a draft, and an @ marks a chat where you were named.',
+      'Inbox: search inside one chat, and see all its photos, files and links in one place.',
+      'Messages: react with any emoji, see who has seen a message, and listen to voice messages faster. Press Up in an empty box to change your last message; on a phone, swipe a message to answer it.',
+      'Messages: when you’re reading further up, new ones no longer move the page. A button says how many there are.',
+      'Inbox and task conversations move: messages, reactions and ticks appear smoothly, and three dots show that someone is typing.',
+      'On phones: a small window opened from a chat or a task is in the middle of the screen again.',
+      'Tables (admins): a table can be moved from Airtable to the app once it’s ready. A copy is kept, changes still go to Airtable for a month, and it can be moved back.',
+    ]),
     Release('3.46.0', 'December 2026', [
       'Applications and Students are filled from the app’s own tables: what someone changes on Tables shows there within a minute. A student’s window opens their record here instead of Airtable.',
       'Inbox: a payment can be shared again.',

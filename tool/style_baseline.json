@@ -68,8 +68,7 @@
   "lib/screens/daily_reports/checklist.dart": {
     "letters": 1,
     "corner": 1,
-    "loading": 1,
-    "window": 1
+    "loading": 1
   },
   "lib/screens/daily_reports/choice_bar.dart": {
     "colour": 1,
@@ -121,7 +120,7 @@
     "colour": 1,
     "letters": 20,
     "corner": 4,
-    "window": 6
+    "window": 1
   },
   "lib/screens/daily_reports/task_files.dart": {
     "letters": 3
@@ -138,12 +137,10 @@
     "loading": 1
   },
   "lib/screens/daily_reports/visa_assign.dart": {
-    "colour": 1,
-    "window": 1
+    "colour": 1
   },
   "lib/screens/daily_reports/visa_panel.dart": {
-    "letters": 1,
-    "window": 1
+    "letters": 1
   },
   "lib/screens/daily_reports/week_view.dart": {
     "colour": 1,

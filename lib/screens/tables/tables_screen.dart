@@ -46,6 +46,7 @@ import 'grid_editing.dart';
 import 'grid_find.dart';
 import 'grid_here.dart';
 import 'grid_import_dialog.dart';
+import 'grid_move_dialog.dart';
 import 'grid_make_dialog.dart';
 import 'grid_manage.dart';
 import 'grid_mine.dart';
@@ -2241,7 +2242,8 @@ class _TableViewState extends ConsumerState<_TableView> {
   Widget? _source(GridData? data) {
     final c = context.clarity;
     final airtable = data?.fromAirtable ?? widget.table.fromAirtable;
-    if (!airtable || !ref.watch(isAdminProvider)) return null;
+    if (!ref.watch(isAdminProvider)) return null;
+    if (!airtable) return _moved();
     final status = (ref.watch(gridImportStatusProvider).value ?? const {})[_id];
     final wrong =
         status != null &&
@@ -2266,6 +2268,36 @@ class _TableViewState extends ConsumerState<_TableView> {
               : status?.copiedAt == null
               ? 'From Airtable'
               : 'Copied ${gridWhen(status!.copiedAt!)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: wrong ? c.warningFg : c.textMuted),
+        ),
+      ),
+    );
+  }
+
+  /// Admins: a table that was moved from Airtable, while what changes in it
+  /// is still sent there.
+  Widget? _moved() {
+    if (widget.table.practiceOf != null) return null;
+    final wrong = ref.watch(gridMovesProvider).value?[_id];
+    if (wrong == null) return null;
+    final c = context.clarity;
+    return Tooltip(
+      message: 'Changes here are still sent to Airtable',
+      child: TextButton.icon(
+        key: const ValueKey('grid-move-status'),
+        onPressed: () => showGridMove(context, widget.table),
+        style: widget.phone
+            ? TextButton.styleFrom(padding: const EdgeInsets.only(right: 8))
+            : null,
+        icon: Icon(
+          wrong ? Icons.warning_amber_rounded : Icons.check_rounded,
+          size: 16,
+          color: wrong ? c.warningFg : c.textMuted,
+        ),
+        label: Text(
+          wrong ? 'Check the move' : 'Moved from Airtable',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: wrong ? c.warningFg : c.textMuted),

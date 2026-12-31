@@ -59,9 +59,27 @@ back; closed, it starts from the newest again. Twenty chats at most are kept
 in memory. The list is only read while the Inbox is on screen; elsewhere the
 app only knows how many chats have something new.
 
-Who is typing shows in the list as well: a second bell rings when someone
-starts or stops, and the list asks where (`inbox_typing`) only while it's on
-screen.
+Who is typing shows in the list as well, for the tasks too: a second bell rings
+when someone starts or stops, and the list asks where (`inbox_typing`) only while
+it's on screen. The bell's row number says which bell it was (`CloudChange.bell`).
+
+## In a conversation
+
+The Inbox and the tasks share one conversation (`daily_reports/chat/`), so both have
+all of this (`20270201090000_inbox_better.sql`):
+
+- Reactions with any of the app's 48 emoji (`appEmoji`). The database takes the same
+  ones (`private.emoji_ok`): change both together.
+- Who has seen a message, a swipe or Up to answer or change one, voice messages at
+  1, 1.5 or 2 times the speed.
+- Reading further up, nothing jumps: new messages are counted on the button that goes
+  to the newest.
+- What is being written is kept on the device and shows in the list as a draft.
+- In the Inbox only: search in one chat (`inbox_search` with `p_chat`), and its photos,
+  files and links (`inbox_things`, `chat_things.dart`).
+
+What moves is in `chat_motion.dart`. All of it follows the device's setting for less
+movement.
 
 On phones the conversation is moved with the keyboard as a picture and laid
 out once, when the keyboard is there (`lib/widgets/keyboard_lift.dart`).

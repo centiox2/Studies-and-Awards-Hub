@@ -592,6 +592,98 @@ class GridAccess {
 /// A column that was taken away, which can be put back.
 typedef GridDeletedField = ({GridField field, int records, DateTime at});
 
+/// Moving a table from Airtable to the app: whether it's ready, or how it
+/// went ([GridService.moveStatus]).
+class GridMove {
+  const GridMove({
+    required this.moved,
+    this.group = const [],
+    this.blocks = const [],
+    this.changedThere,
+    this.at,
+    this.until,
+    this.who = '',
+    this.kept = 0,
+    this.waiting = 0,
+    this.refused = 0,
+    this.error,
+    this.checkedAt,
+    this.checking = false,
+    this.checkError,
+    this.differences,
+    this.sample = const [],
+  });
+
+  /// The app is in charge.
+  final bool moved;
+
+  /// The tables that go together, this one first.
+  final List<({int id, String name})> group;
+
+  /// What keeps it where it is: a code, the table, and how many.
+  final List<({String code, String table, int n})> blocks;
+
+  /// When someone last changed something in Airtable itself.
+  final DateTime? changedThere;
+
+  /// Moved: when, by whom, and until when changes are sent to Airtable.
+  final DateTime? at;
+  final DateTime? until;
+  final String who;
+
+  /// Records in the copy made right before.
+  final int kept;
+
+  /// Records still to be sent, and those of them Airtable refused.
+  final int waiting;
+  final int refused;
+  final String? error;
+
+  /// The last comparison with Airtable.
+  final DateTime? checkedAt;
+  final bool checking;
+  final String? checkError;
+  final int? differences;
+  final List<({String rec, String column})> sample;
+
+  static DateTime? _time(Object? v) =>
+      DateTime.tryParse('${v ?? ''}')?.toLocal();
+
+  static int _count(Object? v) => (v as num?)?.toInt() ?? 0;
+
+  factory GridMove.fromJson(Map<String, Object?> j) {
+    final m = (j['move'] as Map?)?.cast<String, Object?>() ?? const {};
+    return GridMove(
+      moved: j['source'] == 'app',
+      group: [
+        for (final t in j['group'] as List? ?? const [])
+          if (t is Map) (id: _count(t['id']), name: '${t['name']}'),
+      ],
+      blocks: [
+        for (final b in j['blocks'] as List? ?? const [])
+          if (b is Map)
+            (code: '${b['code']}', table: '${b['table']}', n: _count(b['n'])),
+      ],
+      changedThere: _time(j['changed_there']),
+      at: _time(m['at']),
+      until: _time(m['until']),
+      who: '${m['who'] ?? ''}',
+      kept: _count(m['backup']),
+      waiting: _count(m['waiting']),
+      refused: _count(m['refused']),
+      error: m['error'] as String?,
+      checkedAt: _time(m['checked_at']),
+      checking: m['checking'] == true,
+      checkError: m['check_error'] as String?,
+      differences: (m['differences'] as num?)?.toInt(),
+      sample: [
+        for (final s in m['sample'] as List? ?? const [])
+          if (s is Map) (rec: '${s['rec']}', column: '${s['column']}'),
+      ],
+    );
+  }
+}
+
 /// How a table's copy from Airtable is doing (admins).
 class GridImportStatus {
   const GridImportStatus({
@@ -807,6 +899,32 @@ class GridService {
   /// Asks for [table] to be copied from Airtable again (within a minute).
   Future<void> importNow(int table) =>
       _call('grid_import_now', {'p_table': table});
+
+  /// The tables moved from Airtable that still send their changes there, and
+  /// whether something is wrong with that (admins).
+  Future<Map<int, bool>> moves() async => {
+    for (final m in _list(await _call('grid_moves')))
+      (m['table'] as num).toInt(): m['wrong'] == true,
+  };
+
+  /// What keeps [table] in Airtable, or how the move went (admins).
+  Future<GridMove> moveStatus(int table) async => GridMove.fromJson(
+    (await _call('grid_move_status', {'p_table': table}) as Map)
+        .cast<String, Object?>(),
+  );
+
+  /// Puts the app in charge of [group], the tables that go with [table]; with
+  /// [back], Airtable again. False: Airtable is read first, ask again.
+  Future<bool> move(int table, List<int> group, {bool back = false}) async =>
+      (await _call(back ? 'grid_move_back' : 'grid_move', {
+        'p_table': table,
+        'p_group': group,
+      }) as Map)['done'] ==
+      true;
+
+  /// Asks for a moved table to be compared with Airtable (within a minute).
+  Future<void> moveCheck(int table) =>
+      _call('grid_move_check', {'p_table': table});
 }
 
 final gridServiceProvider = Provider<GridService>(
@@ -1392,6 +1510,18 @@ final gridImportStatusProvider =
       retry: (_, _) => null,
     );
 
+/// The tables moved from Airtable that still send there (admins only): true
+/// when something is wrong with one.
+final gridMovesProvider = FutureProvider.autoDispose<Map<int, bool>>(
+  (ref) => ref.watch(gridServiceProvider).moves(),
+  retry: (_, _) => null,
+);
+
+final gridMoveProvider = FutureProvider.autoDispose.family<GridMove, int>(
+  (ref, table) => ref.watch(gridServiceProvider).moveStatus(table),
+  retry: (_, _) => null,
+);
+
 /// A short, plain message for something that went wrong with a table.
 String describeGridError(Object e) => switch (e is CloudException
     ? e.code
@@ -1460,6 +1590,10 @@ String describeGridError(Object e) => switch (e is CloudException
         'the field in Airtable, and it shows here within minutes.',
   'too_many_choices' => 'A field can have up to 1,000 options.',
   'unknown_choice' => 'That choice was taken away. Pick another.',
+  'group_changed' =>
+    'The tables this one is linked to changed meanwhile. Close this and look '
+        'again.',
+  'not_ready' => 'It isn’t ready any more. Close this and look again.',
   'grid_conflict' =>
     'Someone else changed it meanwhile. Try again puts yours in its place.',
   'too_long' => 'That is too long for one cell.',
@@ -1482,6 +1616,9 @@ String describeGridImportError(String code) => switch (code) {
   'airtable_token_rejected' => 'Airtable no longer accepts the app’s key.',
   'airtable_not_found' => 'The table isn’t in Airtable any more.',
   'airtable_limit' => 'Airtable was busy. It is tried again.',
+  'airtable_unreachable' => 'Airtable didn’t answer. It is tried again.',
+  'airtable_write_denied' =>
+    'Airtable didn’t allow it: the app’s key may only read.',
   'airtable_too_few' =>
     'Airtable sent far fewer records than before, so nothing was changed.',
   _ => 'Reading Airtable failed ($code).',

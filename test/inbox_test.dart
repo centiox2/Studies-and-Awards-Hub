@@ -601,7 +601,7 @@ void main() {
       find.byWidgetPredicate(
         (w) => w.key is ValueKey && '${w.key}'.contains('chat-day-'),
       ),
-      findsOne,
+      findsWidgets,
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
     expect(key('chat-to-end'), findsOne);
@@ -848,6 +848,9 @@ void main() {
       await shot('seen-by');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      if (key('chat-to-end').evaluate().isNotEmpty) {
+        await tap(tester, 'chat-to-end');
+      }
       await openMessageMenu(tester, 107);
       await tap(tester, 'react-107-more');
       await shot('all-emoji');

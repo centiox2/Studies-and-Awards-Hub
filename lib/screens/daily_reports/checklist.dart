@@ -968,7 +968,7 @@ Future<List<String>?> showMatchWordsDialog(
   BuildContext context,
   String document,
   List<String> words,
-) => showDialog<List<String>>(
+) => showAppDialog<List<String>>(
   context: context,
   builder: (_) => _MatchWordsDialog(document: document, words: words),
 );

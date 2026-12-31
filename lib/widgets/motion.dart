@@ -369,6 +369,8 @@ Future<T?> showAppDialog<T>({
     return Navigator.of(context)
         .push<T>(PhonePageRoute<T>(builder: builder, animate: !off));
   }
+  final app = Theme.of(Navigator.of(context, rootNavigator: true).context)
+      .dialogTheme;
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -379,7 +381,14 @@ Future<T?> showAppDialog<T>({
             duration: Motion.medium,
             reverseDuration: Motion.fast,
           ),
-    builder: (context) => _DialogEntrance(child: builder(context)),
+    // As the app draws it, also over a phone page or a side pane: what fills
+    // those is drawn without corners, from the top.
+    builder: (_) => Theme(
+      data: Theme.of(context).copyWith(dialogTheme: app),
+      child: Builder(
+        builder: (context) => _DialogEntrance(child: builder(context)),
+      ),
+    ),
   );
 }
 

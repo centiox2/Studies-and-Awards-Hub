@@ -128,11 +128,11 @@ class _ThingsWindowState extends ConsumerState<_ThingsWindow> {
     onPressed: () => _goTo(message),
   );
 
-  Widget _nothing(String title) =>
-      EmptyMessage(icon: AppIcons.search, title: title, compact: true);
+  Widget _nothing(IconData icon, String title) =>
+      EmptyMessage(icon: icon, title: title, compact: true);
 
   Widget _photos(List<ChatThing> all) => all.isEmpty
-      ? _nothing('No photos yet')
+      ? _nothing(Icons.photo_outlined, 'No photos yet')
       : LayoutBuilder(
           builder: (context, box) {
             const gap = 6.0;
@@ -163,7 +163,7 @@ class _ThingsWindowState extends ConsumerState<_ThingsWindow> {
         );
 
   Widget _files(List<ChatThing> all) => all.isEmpty
-      ? _nothing('No files yet')
+      ? _nothing(Icons.description_outlined, 'No files yet')
       : AppRows(
           children: [
             for (final t in all)
@@ -181,7 +181,7 @@ class _ThingsWindowState extends ConsumerState<_ThingsWindow> {
         );
 
   Widget _links(List<ChatLink> all) => all.isEmpty
-      ? _nothing('No links yet')
+      ? _nothing(Icons.link_rounded, 'No links yet')
       : AppRows(
           children: [
             for (final l in all)

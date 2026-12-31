@@ -345,7 +345,7 @@ Airtable as `airtable_config.table_id` and `student_config.table_id`
    (`grid_tables.practice_of`; admins make, renew and remove it from the table's
    ⋯ menu). Admins only until they give it to others (Who has access).
 4. **Switch.** After 7 nights with no differences, an admin puts the app in
-   charge. Changes go back to Airtable for one month, so switching back stays
+   charge (below). Changes go back to Airtable for one month, so switching back stays
    possible. Someone still typing in Airtable shows up in the nightly compare.
 5. **Finish.** Final export of everything, Airtable made read-only, sync
    removed, plan cancelled.
@@ -355,6 +355,35 @@ onboarding, then the money tables.
 
 The Applications and Student tracker pages stay: they are already filled from
 their tables (above), so for them the switch changes nothing on the page.
+
+## How a table is switched
+
+In the table's Airtable window (its ⋯ menu), **Move it to the app**
+(`grid_move_dialog.dart`, `20270201100000_grid_move.sql`). Admins only.
+
+- **Ready?** (`grid_move_blocks`) 7 clean nights, a copy that works, no field only
+  Airtable can work out, every file in Drive. Tables that link to each other go
+  together (`grid_move_group`), so all of them have to be ready.
+- **The move** (`grid_move`): Airtable is read one last time (at most 15 minutes
+  before), a full copy is kept (`grid_backups`), and `source` becomes `app`.
+- **For a month** (`grid_moves.until`) `grid_mirror_next` sends what changed, each
+  minute, a record at a time. `grid_mirror` holds what Airtable is known to have, and the
+  id it gave a record made here. Nothing is ever deleted there. A new record that got no
+  answer isn't sent again until the compare has looked whether it's there.
+- **The compare** (`grid_mirror_check`, at night or when asked for) reads all of it and
+  changes nothing on either side.
+- **Back** (`grid_move_back`) once nothing waits, nothing differs, and nothing was made
+  here that Airtable can't have (fields, files). Records made here take Airtable's id
+  everywhere. Records deleted here come back, as they're still in Airtable.
+- **The copy put back**, by hand, in the SQL editor; records made since stay:
+
+  ```sql
+  select id, name, made_at, records from private.grid_backups order by id desc;
+  select private.grid_backup_put_back(<id>);
+  ```
+
+Student tracker links to nothing and has no files: it can go first. Applications
+Tracker goes with GSR/SOP Tracker, which has files, so Google Drive comes first.
 
 ## Before the first switch
 

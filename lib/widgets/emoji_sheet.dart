@@ -25,8 +25,9 @@ class EmojiSheet extends StatelessWidget {
   final String keys;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 6),
+  // In the middle: a menu rounds its width up.
+  Widget build(BuildContext context) => Center(
+    heightFactor: 1,
     child: SizedBox(
       width: 8 * 38,
       child: Wrap(

@@ -338,50 +338,55 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       );
     }
     // Edge to edge on the page's panel, which rounds its corners.
-    return Padding(
-      padding: EdgeInsets.only(top: clarityTop(context)),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // Room for both; else one at a time.
-          final both = box.maxWidth >= 760;
-          final open = _open;
-          final pane = open == null
-              ? null
-              : ChatPane(
-                  key: ValueKey('chat-$open'),
-                  chat: open,
-                  name: _name,
-                  message: _message,
-                  turn: _turn,
-                  onBack: both ? null : _close,
-                  onLeft: _close,
-                );
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: c.border)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (both)
-                  SizedBox(
-                    width: (box.maxWidth * .34).clamp(320.0, 420.0),
-                    child: KeyboardLift(moves: false, child: _list(context)),
-                  )
-                else if (pane == null)
-                  Expanded(
-                    child: KeyboardLift(moves: false, child: _list(context)),
-                  ),
-                if (both) VerticalDivider(width: 1, color: c.border),
-                if (both || pane != null)
-                  Expanded(
-                    key: const ValueKey('inbox-pane'),
-                    child: pane ?? const _NothingOpen(),
-                  ),
-              ],
-            ),
-          );
-        },
+    return NotificationListener<ScrollNotification>(
+      // The page itself stays put: its title doesn't tuck away as a chat or
+      // the list moves.
+      onNotification: (_) => true,
+      child: Padding(
+        padding: EdgeInsets.only(top: clarityTop(context)),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Room for both; else one at a time.
+            final both = box.maxWidth >= 760;
+            final open = _open;
+            final pane = open == null
+                ? null
+                : ChatPane(
+                    key: ValueKey('chat-$open'),
+                    chat: open,
+                    name: _name,
+                    message: _message,
+                    turn: _turn,
+                    onBack: both ? null : _close,
+                    onLeft: _close,
+                  );
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: c.border)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (both)
+                    SizedBox(
+                      width: (box.maxWidth * .34).clamp(320.0, 420.0),
+                      child: KeyboardLift(moves: false, child: _list(context)),
+                    )
+                  else if (pane == null)
+                    Expanded(
+                      child: KeyboardLift(moves: false, child: _list(context)),
+                    ),
+                  if (both) VerticalDivider(width: 1, color: c.border),
+                  if (both || pane != null)
+                    Expanded(
+                      key: const ValueKey('inbox-pane'),
+                      child: pane ?? const _NothingOpen(),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
