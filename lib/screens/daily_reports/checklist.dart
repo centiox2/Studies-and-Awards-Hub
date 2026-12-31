@@ -885,6 +885,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 100),
                 opacity: hover ? 1 : 0,
+                alwaysIncludeSemantics: true,
                 child: PopupMenuButton<void>(
                   key: ValueKey('checklist-link-${item.id}'),
                   tooltip: widget.inPanel
@@ -937,6 +938,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 100),
                 opacity: hover ? 1 : 0,
+                alwaysIncludeSemantics: true,
                 child: IconButton(
                   key: ValueKey('checklist-remove-${item.id}'),
                   tooltip: 'Remove',

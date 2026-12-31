@@ -227,6 +227,7 @@ class LeaveRow extends StatelessWidget {
     this.showStatus = true,
     this.extra,
     this.extraWarn = false,
+    this.also,
     this.trailing,
     this.actions = const [],
   });
@@ -243,6 +244,9 @@ class LeaveRow extends StatelessWidget {
 
   /// [extra] is a warning (more days than are left).
   final bool extraWarn;
+
+  /// Who else is away on those days ("Also away: …").
+  final String? also;
   final Widget? trailing;
 
   /// Buttons under the text (Approve, Decline).
@@ -316,6 +320,10 @@ class LeaveRow extends StatelessWidget {
                       fontWeight: extraWarn ? FontWeight.w600 : null,
                     ),
                   ),
+                ],
+                if (also != null) ...[
+                  const SizedBox(height: 4),
+                  Text(also!, key: const ValueKey('leave-also'), style: muted),
                 ],
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: 10),

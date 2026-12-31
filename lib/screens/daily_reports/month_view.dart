@@ -120,6 +120,17 @@ class _MonthViewState extends ConsumerState<MonthView> {
   bool get _thisMonth =>
       _month.year == _today.year && _month.month == _today.month;
 
+  @override
+  void didUpdateWidget(MonthView old) {
+    super.didUpdateWidget(old);
+    // Left open overnight on today: the new today, and its month.
+    final was = old.meta.today;
+    if (was != _today && _picked == was) {
+      _month = DateTime(_today.year, _today.month);
+      _picked = _today;
+    }
+  }
+
   void _go(int months) => setState(() {
     _month = DateTime(_month.year, _month.month + months);
     _picked = _thisMonth ? _today : null;

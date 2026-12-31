@@ -12,6 +12,7 @@ import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/empty_state.dart' show InlineEmpty;
 import '../../widgets/keyboard_lift.dart';
 import '../../widgets/menu_row.dart';
 import '../../widgets/motion.dart';
@@ -115,6 +116,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   InboxFilter _filter = InboxFilter.all;
   bool _archive = false;
 
+  /// Only what has something new.
+  bool _unread = false;
+
   /// The open chat, where it shows beside or in place of the list.
   int? _open;
   String _name = '';
@@ -126,6 +130,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   // Messages found by their words.
   List<InboxFound>? _found;
+
+  /// They couldn't be looked through (no connection).
+  bool _notFound = false;
   Timer? _typing;
   int _asked = 0;
 
@@ -216,6 +223,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final words = _words;
     setState(() {
       if (words.length < 2) _found = null;
+      _notFound = false;
     });
     _asked++;
     if (words.length < 2) return;
@@ -229,7 +237,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (mounted && asked == _asked) setState(() => _found = found);
     } catch (_) {
       // Names are still found, on this device.
-      if (mounted && asked == _asked) setState(() => _found = const []);
+      if (mounted && asked == _asked) {
+        setState(() {
+          _found = const [];
+          _notFound = true;
+        });
+      }
     }
   }
 
@@ -436,6 +449,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             children: [
               Expanded(child: _searchField(context)),
               const SizedBox(width: 4),
+              AppIconButton(
+                Icons.mark_chat_unread_outlined,
+                key: const ValueKey('inbox-unread'),
+                name: 'Unread only',
+                on: _unread,
+                onPressed: () => setState(() {
+                  _unread = !_unread;
+                  _archive = false;
+                }),
+              ),
               PhoneMoreMenu(
                 key: const ValueKey('inbox-more'),
                 tooltip: 'More in the Inbox',
@@ -493,7 +516,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               onRefresh: ref.read(inboxListProvider.notifier).refresh,
               // Another part of the list comes in as a whole, from its top.
               child: FadeSlideIn(
-                key: ValueKey((_filter, _archive)),
+                key: ValueKey((_filter, _archive, _unread)),
                 child: _rows(context, all, edge),
               ),
             ),
@@ -554,9 +577,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 : '')
             .toLowerCase()
             .contains(words);
+    // (The one being read stays while it's open.)
+    bool news(InboxRow r) =>
+        !_unread || searching || r.isNew || r is InboxChat && r.id == _open;
     final chats = [
       for (final c in all.chats)
         if (fits(c) &&
+            news(c) &&
             // Archived ones too when something is looked for.
             (searching || c.archived == _archive) &&
             switch (_filter) {
@@ -571,7 +598,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       if (_filter == InboxFilter.tasks ||
           _filter == InboxFilter.all && (searching || !_archive))
         for (final t in all.tasks)
-          if (fits(t)) t,
+          if (fits(t) && news(t)) t,
     ];
     // Those kept at the top, then all of them, the newest first.
     final rows = <InboxRow>[
@@ -579,7 +606,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ...<InboxRow>[...chats.where((c) => !c.pinned), ...tasks]
         ..sort((a, b) => b.at.compareTo(a.at)),
     ];
-    final archived = searching || _archive || _filter == InboxFilter.tasks
+    final archived =
+        searching || _archive || _unread || _filter == InboxFilter.tasks
         ? 0
         : all.chats.where((c) => c.archived).length;
     final found = !searching || _filter == InboxFilter.tasks
@@ -639,6 +667,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           onTap: () => setState(() => _archive = true),
         ),
     ];
+    if (searching && _notFound && rows.isNotEmpty) {
+      lines.add(
+        Padding(
+          padding: EdgeInsets.fromLTRB(clarityHPad(context), 14, 16, 4),
+          child: const InlineEmpty(
+            _noMessages,
+            key: ValueKey('inbox-not-searched'),
+            icon: Icons.cloud_off_outlined,
+          ),
+        ),
+      );
+    }
     final nothing = rows.isEmpty && found.isEmpty;
     if (nothing && (archived == 0 || searching)) {
       return LayoutBuilder(
@@ -666,7 +706,33 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
+  static const _noMessages =
+      'What was said can’t be searched now. Check the internet.';
+
   Widget _empty(bool searching) {
+    if (searching && _notFound) {
+      return const EmptyMessage(
+        key: ValueKey('inbox-not-searched'),
+        icon: Icons.cloud_off_outlined,
+        title: 'No chat by that name',
+        text: _noMessages,
+        compact: true,
+      );
+    }
+    if (_unread && !searching) {
+      return EmptyMessage(
+        key: const ValueKey('inbox-all-read'),
+        icon: Icons.done_all_rounded,
+        title: 'You’ve read everything',
+        compact: true,
+        actions: [
+          AppButton(
+            'Show all chats',
+            onPressed: () => setState(() => _unread = false),
+          ),
+        ],
+      );
+    }
     if (searching) {
       return EmptyMessage(
         icon: AppIcons.search,

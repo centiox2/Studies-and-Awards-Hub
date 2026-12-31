@@ -48,6 +48,7 @@ import '../tables/grid_find.dart' show showGridFind;
 import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -403,7 +404,11 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         } catch (e) {
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Couldn’t read ${csv.name}: $e')),
+            SnackBar(
+              content: Text(
+                'Couldn’t read ${csv.name}. ${plainError('applications', e)}',
+              ),
+            ),
           );
         }
       },

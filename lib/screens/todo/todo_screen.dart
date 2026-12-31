@@ -20,6 +20,7 @@ import 'todo_row.dart';
 import 'todo_send.dart';
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/parts.dart';
 
 export 'todo_send.dart' show canSendTodos;
 
@@ -734,19 +735,14 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<bool>(
+        AppSegments<bool>(
           key: const ValueKey('todo-view'),
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(value: false, label: TrText('List')),
-            ButtonSegment(
-              value: true,
-              label: TrText('History', key: ValueKey('todo-history')),
-            ),
+          options: const [
+            (false, 'List', null),
+            (true, 'History', ValueKey('todo-history')),
           ],
-          selected: {_history},
-          onSelectionChanged: (v) => setState(() => _history = v.first),
+          selected: _history,
+          onChanged: (v) => setState(() => _history = v),
         ),
         menu,
       ],
@@ -978,21 +974,14 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
     final narrowInput = MediaQuery.sizeOf(context).width < 600;
     final targetPicker = Padding(
       padding: const EdgeInsets.only(right: 6),
-      child: SegmentedButton<bool>(
+      child: AppSegments<bool>(
         key: const ValueKey('todo-target'),
-        showSelectedIcon: false,
-        style: const ButtonStyle(
-          visualDensity: VisualDensity(horizontal: -3, vertical: -3),
-        ),
-        segments: const [
-          ButtonSegment(value: false, label: TrText('Mine')),
-          ButtonSegment(
-            value: true,
-            label: TrText('Team', key: ValueKey('todo-to-team')),
-          ),
+        options: const [
+          (false, 'Mine', null),
+          (true, 'Team', ValueKey('todo-to-team')),
         ],
-        selected: {_toTeam},
-        onSelectionChanged: (v) => setState(() => _toTeam = v.first),
+        selected: _toTeam,
+        onChanged: (v) => setState(() => _toTeam = v),
       ),
     );
     final input = Container(

@@ -1272,11 +1272,18 @@ class FakeCloud implements CloudApi {
               before['assigned_by'] != null &&
               before['assigned_by'] != uid &&
               ('${r['description']}'.trim() != before['description'] ||
+                  '${r['details'] ?? ''}'.trim() != before['details'] ||
                   r['due_date'] != before['due_date'] ||
                   _dueTime(r, before) != _dueTime(before, null) ||
                   urgency != before['urgency'] ||
                   repeat != before['repeat'])) {
             throw CloudException('set_by_assigner');
+          }
+          // Whoever gave it sees the status; the doer sets it.
+          if (before['assigned_by'] == uid &&
+              before['user_id'] != uid &&
+              (submit || status != before['status'])) {
+            throw CloudException('status_by_doer');
           }
           owner = before['user_id'] as int;
           assigned = before['assigned_by'] as int?;
@@ -4050,7 +4057,7 @@ void main() {
     await cardMenu(tester, id, 'send');
     expect(find.textContaining('to Grace to review'), findsOneWidget);
     await tester.enterText(
-      find.byKey(const ValueKey('submit-details')),
+      find.byKey(const ValueKey('submit-note')),
       'Checked 40 files',
     );
     await tester.tap(find.byKey(const ValueKey('submit-confirm')));
@@ -4091,7 +4098,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(inColumn('review', find.text('Checked 40 files')), findsOneWidget);
+    expect(cloud.comments.map((c) => c['body']), contains('Checked 40 files'));
     await tester.tap(find.byKey(ValueKey('return-$id')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('review-confirm')));
@@ -4121,31 +4128,25 @@ void main() {
       findsWidgets,
     );
     await cardMenu(tester, id, 'send');
-    // The dialog repeats what to fix, with what was sent before filled in
-    // (and editable). An assigned task keeps its title.
+    // The dialog repeats what to fix. An assigned task keeps its title and
+    // what was asked for; what was changed goes in the note.
     expect(
       find.text('Returned: Include the February ones too'),
       findsOneWidget,
     );
     expect(find.widgetWithText(AlertDialog, 'Send again'), findsWidgets);
     expect(find.byKey(const ValueKey('submit-title')), findsNothing);
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const ValueKey('submit-details')))
-          .controller!
-          .text,
-      'Checked 40 files',
-    );
+    expect(find.byKey(const ValueKey('submit-details')), findsNothing);
     await tester.enterText(
-      find.byKey(const ValueKey('submit-details')),
+      find.byKey(const ValueKey('submit-note')),
       'Checked 40 files and the February ones',
     );
     await tester.tap(find.byKey(const ValueKey('submit-confirm')));
     await settle(tester);
     expect(cloud.reports[id]!['review'], 'submitted');
     expect(
-      cloud.reports[id]!['details'],
-      'Checked 40 files and the February ones',
+      cloud.comments.map((c) => c['body']),
+      contains('Checked 40 files and the February ones'),
     );
     container.dispose();
 
@@ -7332,8 +7333,15 @@ void main() {
         isA<CloudException>().having((e) => e.code, 'code', 'set_by_assigner'),
       ),
     );
-    await service.save(given.copyWith(details: 'Two quotes so far'));
-    expect(cloud.reports[96]!['details'], 'Two quotes so far');
+    // What was asked for too; the counts and the status are hers.
+    await expectLater(
+      service.save(given.copyWith(details: 'Two quotes so far')),
+      throwsA(
+        isA<CloudException>().having((e) => e.code, 'code', 'set_by_assigner'),
+      ),
+    );
+    await service.save(given.copyWith(status: ReportStatus.inProgress));
+    expect(cloud.reports[96]!['status'], 'in_progress');
     container.dispose();
   });
 
@@ -8214,6 +8222,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('week-summary-quiet')));
     await settle(tester);
     expect(find.byKey(const ValueKey('week-row-32')), findsOneWidget);
+    // And hidden again.
+    await tester.tap(find.byKey(const ValueKey('week-summary-quiet')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('week-row-32')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('week-row-31')));
     await settle(tester);
     expect(find.text('Chase the COE'), findsOneWidget);

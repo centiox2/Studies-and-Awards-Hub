@@ -12,6 +12,7 @@ import 'app_info.dart';
 import 'export_actions.dart' show deliverFile;
 import 'export_mark.dart';
 import 'print_fonts.dart';
+import 'plain_error.dart';
 
 // Printable pages (A4 PDFs, in the brand colours): one week, one month's
 // report, one student's application. Open the saved file to print it.
@@ -501,7 +502,9 @@ Future<void> savePrintable(
     );
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Couldn’t make the PDF: $e')),
+      SnackBar(
+        content: Text('Couldn’t make the PDF. ${plainError('print views', e)}'),
+      ),
     );
   }
 }

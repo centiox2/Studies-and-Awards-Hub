@@ -90,6 +90,21 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
     }
   }
 
+  Future<void> _openFolder() async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        _visa.folderUrl!,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // Said below.
+    }
+    if (!opened && mounted) {
+      setState(() => _note = 'The browser didn’t open. Copy the link instead.');
+    }
+  }
+
   Future<void> _copy() async {
     final url = _visa.folderUrl;
     if (url == null) return;
@@ -249,10 +264,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
               if (hasFolder)
                 TextButton.icon(
                   key: const ValueKey('visa-panel-open'),
-                  onPressed: () => launchUrl(
-                    v.folderUrl!,
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  onPressed: _openFolder,
                   icon: const Icon(Icons.open_in_new, size: 16),
                   label: const TrText('Open in Drive'),
                 ),

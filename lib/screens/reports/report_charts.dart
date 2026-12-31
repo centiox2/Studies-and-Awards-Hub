@@ -291,19 +291,14 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SegmentedButton<_Metric>(
-                segments: const [
-                  ButtonSegment(value: _Metric.total, label: Text('Total')),
-                  ButtonSegment(value: _Metric.newOnly, label: Text('New')),
-                  ButtonSegment(
-                    value: _Metric.existingOnly,
-                    label: Text('Existing'),
-                  ),
+              AppSegments<_Metric>(
+                options: const [
+                  (_Metric.total, 'Total', null),
+                  (_Metric.newOnly, 'New', null),
+                  (_Metric.existingOnly, 'Existing', null),
                 ],
-                selected: {_metric},
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                onSelectionChanged: (s) => setState(() => _metric = s.first),
+                selected: _metric,
+                onChanged: (s) => setState(() => _metric = s),
               ),
               Text(
                 narrow

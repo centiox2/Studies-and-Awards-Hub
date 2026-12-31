@@ -8,6 +8,8 @@ import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/messages.dart';
+import '../../widgets/parts/password_field.dart';
 
 class AiSummarySettings extends ConsumerStatefulWidget {
   const AiSummarySettings({super.key});
@@ -104,16 +106,10 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                 .watch(aiSummarySettingsProvider)
                 .when(
                   loading: () => const Skeleton(lines: 4),
-                  error: (_, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Unable to load AI settings.'),
-                      TextButton(
-                        onPressed: () =>
-                            ref.invalidate(aiSummarySettingsProvider),
-                        child: const Text('Retry'),
-                      ),
-                    ],
+                  error: (_, _) => LoadFailed(
+                    'Unable to load AI settings.',
+                    onRetry: () async =>
+                        ref.invalidate(aiSummarySettingsProvider),
                   ),
                   data: (data) {
                     final users = (data['users'] as List? ?? []).cast<Map>();
@@ -185,16 +181,12 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                           ),
                         if (!configured || replacing) ...[
                           const SizedBox(height: 8),
-                          TextField(
+                          PasswordField(
                             key: const ValueKey('gemini-api-key'),
                             controller: keyInput,
                             enabled: !busy,
-                            obscureText: true,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            decoration: const InputDecoration(
-                              labelText: 'New API key',
-                            ),
+                            what: 'key',
+                            label: 'New API key',
                           ),
                         ],
                         const SizedBox(height: 16),

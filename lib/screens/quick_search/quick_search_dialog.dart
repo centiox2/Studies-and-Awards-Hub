@@ -38,6 +38,14 @@ import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../tables/grid_find.dart' show showGridFind;
 import '../menu_stars.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
+import '../../l10n/words.dart';
+import '../../models/staff_profile.dart' show StaffPerson;
+import '../../services/profile_service.dart' show staffDirectoryProvider;
+import '../../widgets/parts/parts.dart';
+import '../leave/leave_screen.dart' show LeaveTab, showLeaveDialog;
+import '../people/profile_sheet.dart' show showPersonProfile;
+import '../settings/settings_index.dart';
+import '../tools/tools_view.dart';
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
 /// student, a Daily reports task, a staff member's record, a week, a
@@ -82,66 +90,46 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   final _rowKeys = <int, GlobalKey>{};
-  int _highlight = 0;
 
-  /// Daily reports tasks found online for [_tasksFor] (asked a moment
-  /// after typing stops).
-  List<ActivityReport> _tasks = const [];
-  String _tasksFor = '';
-  Timer? _taskTimer;
+  /// The row Enter opens. Moving it draws the two rows it's between, not
+  /// the search again.
+  final _highlight = ValueNotifier(0);
 
-  /// Records found in the tables for [_recordsFor], the same way.
-  List<GridFoundTable> _records = const [];
-  String _recordsFor = '';
-  Timer? _recordTimer;
+  /// What's found online, each asked a moment after typing stops.
+  late final _tasks = _Lookup<ActivityReport>(
+    on: AppTab.dailyReports,
+    letters: 3,
+    find: (q) =>
+        ref.read(dailyReportsProvider).list(ReportFilter(search: q, limit: 5)),
+  );
+  late final _records = _Lookup<GridFoundTable>(
+    on: AppTab.tables,
+    letters: gridSearchLetters,
+    find: (q) => ref.read(gridServiceProvider).search(q, limit: 3),
+  );
+  late final _messages = _Lookup<InboxFound>(
+    on: AppTab.inbox,
+    letters: 3,
+    find: (q) => ref.read(inboxServiceProvider).search(q),
+  );
+  late final List<_Lookup<Object>> _lookups = [_tasks, _records, _messages];
 
-  void _findRecords(String raw) {
-    _recordTimer?.cancel();
-    final q = raw.trim();
-    if (q.length < gridSearchLetters ||
-        q.startsWith('>') ||
-        !ref.read(availableAppTabsProvider).contains(AppTab.tables)) {
-      return;
+  bool get _searching => _lookups.any((l) => l.busy);
+
+  void _typed(String text) {
+    _highlight.value = 0;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    final q = text.trim();
+    final allowed = ref.read(availableAppTabsProvider);
+    for (final l in _lookups) {
+      l.ask(
+        q.startsWith('>') || !allowed.contains(l.on) ? '' : q,
+        done: () {
+          if (mounted) setState(() {});
+        },
+      );
     }
-    _recordTimer = Timer(const Duration(milliseconds: 350), () async {
-      try {
-        final found = await ref.read(gridServiceProvider).search(q, limit: 3);
-        if (!mounted || _controller.text.trim() != q) return;
-        setState(() {
-          _records = found;
-          _recordsFor = q;
-        });
-      } catch (_) {
-        // Offline: records are left out of the results.
-      }
-    });
-  }
-
-  /// Messages of the Inbox found for [_messagesFor], the same way.
-  List<InboxFound> _messages = const [];
-  String _messagesFor = '';
-  Timer? _messageTimer;
-
-  void _findMessages(String raw) {
-    _messageTimer?.cancel();
-    final q = raw.trim();
-    if (q.length < 3 ||
-        q.startsWith('>') ||
-        !ref.read(availableAppTabsProvider).contains(AppTab.inbox)) {
-      return;
-    }
-    _messageTimer = Timer(const Duration(milliseconds: 350), () async {
-      try {
-        final found = await ref.read(inboxServiceProvider).search(q);
-        if (!mounted || _controller.text.trim() != q) return;
-        setState(() {
-          _messages = found;
-          _messagesFor = q;
-        });
-      } catch (_) {
-        // Offline: messages are left out of the results.
-      }
-    });
+    setState(() {});
   }
 
   @override
@@ -161,37 +149,14 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     }
   }
 
-  void _findTasks(String raw) {
-    _taskTimer?.cancel();
-    final q = raw.trim();
-    if (q.length < 3 ||
-        !ref.read(availableAppTabsProvider).contains(AppTab.dailyReports)) {
-      if (_tasks.isNotEmpty) setState(() => _tasks = const []);
-      return;
-    }
-    _taskTimer = Timer(const Duration(milliseconds: 350), () async {
-      try {
-        final found = await ref
-            .read(dailyReportsProvider)
-            .list(ReportFilter(search: q, limit: 5));
-        if (!mounted || _controller.text.trim() != q) return;
-        setState(() {
-          _tasks = found;
-          _tasksFor = q;
-        });
-      } catch (_) {
-        // Offline: tasks are left out of the results.
-      }
-    });
-  }
-
   @override
   void dispose() {
-    _taskTimer?.cancel();
-    _recordTimer?.cancel();
-    _messageTimer?.cancel();
+    for (final l in _lookups) {
+      l.stop();
+    }
     _controller.dispose();
     _scroll.dispose();
+    _highlight.dispose();
     super.dispose();
   }
 
@@ -366,12 +331,13 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     }
 
     final typed = rawQuery.trim();
-    if (_records.isNotEmpty && typed == _recordsFor && may(AppTab.tables)) {
+    final records = _records.found(typed);
+    if (records.isNotEmpty && may(AppTab.tables)) {
       const most = 6;
       // The best of each table, before more of any one.
       final found = [
         for (var i = 0; i < most; i++)
-          for (final t in _records)
+          for (final t in records)
             if (i < t.records.length) (t, t.records[i]),
       ];
       for (final (t, r) in found.take(most)) {
@@ -389,7 +355,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           ),
         );
       }
-      final all = _records.fold<int>(0, (n, t) => n + t.total);
+      final all = records.fold<int>(0, (n, t) => n + t.total);
       if (all > most) {
         results.add(
           _Result(
@@ -402,10 +368,8 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       }
     }
 
-    if (_tasksFor.isNotEmpty &&
-        rawQuery.trim() == _tasksFor &&
-        may(AppTab.dailyReports)) {
-      for (final t in _tasks) {
+    if (may(AppTab.dailyReports)) {
+      for (final t in _tasks.found(typed)) {
         results.add(
           _Result(
             group: 'Tasks',
@@ -431,11 +395,9 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       }
     }
 
-    if (_messages.isNotEmpty &&
-        rawQuery.trim() == _messagesFor &&
-        may(AppTab.inbox)) {
+    if (may(AppTab.inbox)) {
       final me = user?.id;
-      for (final m in _messages.take(5)) {
+      for (final m in _messages.found(typed).take(5)) {
         results.add(
           _Result(
             group: 'Messages',
@@ -481,6 +443,48 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       }
     }
 
+    if (!search.isEmpty && accounts && user != null) {
+      final people = [
+        for (final p
+            in ref.watch(staffDirectoryProvider).value ?? const <StaffPerson>[])
+          if (search.matchesAny([p.fullName, p.jobTitle, p.department])) p,
+      ];
+      for (final p in people.take(5)) {
+        results.add(
+          _Result(
+            group: 'Colleagues',
+            icon: Icons.person_outline,
+            title: p.fullName,
+            subtitle: [
+              if (p.jobTitle.isNotEmpty) p.jobTitle,
+              if (p.department.isNotEmpty) p.department,
+            ].join(' · '),
+            run: (context, ref) => showPersonProfile(context, ref, p.id),
+          ),
+        );
+      }
+      if (may(AppTab.inbox)) {
+        final groups = [
+          for (final chat
+              in ref.watch(inboxListProvider).value?.chats ??
+                  const <InboxChat>[])
+            if (chat.isGroup && search.matches(chat.title(user.id))) chat,
+        ];
+        for (final chat in groups.take(4)) {
+          results.add(
+            _Result(
+              group: 'Groups',
+              icon: Icons.groups_outlined,
+              title: chat.title(user.id),
+              subtitle: '${chat.people.length} people',
+              run: (context, ref) =>
+                  openAppLink(context, ref, AppLink.chat(chat.id)),
+            ),
+          );
+        }
+      }
+    }
+
     if (!search.isEmpty && may(AppTab.staff)) {
       final staff = ref
           .read(staffListProvider)
@@ -501,6 +505,20 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
 
     if (query.isNotEmpty) results.addAll(_commands(query));
     if (!accounts || user != null) results.addAll(_pages(search));
+    for (final (at, place) in findSettings(ref, search).take(5)) {
+      results.add(
+        _Result(
+          group: 'Settings',
+          icon: Icons.settings_outlined,
+          title: place.title,
+          subtitle: 'In ${place.partName}',
+          run: (_, ref) {
+            ref.read(settingsCategoryRequestProvider.notifier).open(at);
+            ref.read(appActionsProvider).selectTab(AppTab.settings);
+          },
+        ),
+      );
+    }
 
     if ((role?.canEdit ?? false) &&
         may(AppTab.week) &&
@@ -539,7 +557,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           _Result(
             group: query.isEmpty ? 'Recent weeks' : 'Weeks',
             icon: Icons.calendar_month_outlined,
-            title: weekRangeLabel(w.week.startDate, w.week.endDate),
+            title: shortRangeLabel(w.week.startDate, w.week.endDate),
             subtitle:
                 '${w.totals.total} clients · open in '
                 '${openWeekIn == AppTab.week ? 'the tracker' : 'Past weeks'}',
@@ -737,6 +755,65 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           ),
           'add to-do todo reminder',
         ),
+      if (accounts && user != null)
+        (
+          _Result(
+            group: 'Commands',
+            icon: Icons.event_available_outlined,
+            title: 'Ask for time off',
+            subtitle: 'Your leave, and the days you have left',
+            run: (context, _) => showLeaveDialog(context, tab: LeaveTab.mine),
+          ),
+          'ask leave time off holiday sick day away request annual',
+        ),
+      if (may(AppTab.converter))
+        for (final (view, title, icon, words) in [
+          (
+            ToolsView.converter,
+            'Convert, sign or scan a file',
+            Icons.file_present_outlined,
+            'convert file word pdf excel merge split sign compress resize '
+                'scan photo jpg png tools',
+          ),
+          if (accounts && user != null) ...[
+            (
+              ToolsView.costs,
+              'Course costs',
+              Icons.calculate_outlined,
+              'course costs bank statement calculator tuition fees proof of '
+                  'funds tools',
+            ),
+            (
+              ToolsView.templates,
+              'Message templates',
+              Icons.quickreply_outlined,
+              'message templates replies whatsapp email words tools',
+            ),
+            (
+              ToolsView.forms,
+              'Office forms',
+              Icons.description_outlined,
+              'office forms agreement application documents print tools',
+            ),
+          ],
+          (
+            ToolsView.currencies,
+            'Currency converter',
+            Icons.currency_exchange,
+            'currency currencies exchange rate convert money dollar shilling '
+                'aud usd gbp tools',
+          ),
+        ])
+          (
+            _Result(
+              group: 'Commands',
+              icon: icon,
+              title: title,
+              subtitle: 'In Tools',
+              run: (_, ref) => openTool(ref, view),
+            ),
+            words,
+          ),
       (
         _Result(
           group: 'Commands',
@@ -790,14 +867,15 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     if (key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.arrowUp) {
       final step = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
-      final previous = _highlight.clamp(0, results.length - 1);
-      setState(() => _highlight = (previous + step) % results.length);
-      final direction = _highlight >= previous
+      final previous = _highlight.value.clamp(0, results.length - 1);
+      final next = (previous + step) % results.length;
+      _highlight.value = next;
+      final direction = next >= previous
           ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
           : ScrollPositionAlignmentPolicy.keepVisibleAtStart;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final row = _rowKeys[_highlight]?.currentContext;
+        final row = _rowKeys[next]?.currentContext;
         if (row != null) {
           Scrollable.ensureVisible(row, alignmentPolicy: direction);
         }
@@ -806,7 +884,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      _choose(results[_highlight.clamp(0, results.length - 1)]);
+      _choose(results[_highlight.value.clamp(0, results.length - 1)]);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -815,11 +893,13 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final results = _results(_controller.text);
-    final highlight = results.isEmpty
-        ? -1
-        : _highlight.clamp(0, results.length - 1);
+    final c = context.clarity;
+    final typed = _controller.text;
+    final results = _results(typed);
+    final words = [
+      for (final w in typed.replaceFirst('>', '').split(RegExp(r'\s+')))
+        if (w.isNotEmpty) w,
+    ];
 
     final rows = <Widget>[];
     String? group;
@@ -829,25 +909,25 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
         group = r.group;
         rows.add(
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Text(
-              group,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurfaceVariant,
-              ),
+            padding: EdgeInsets.fromLTRB(16, rows.isEmpty ? 10 : 14, 16, 4),
+            child: Semantics(
+              header: true,
+              child: TrText(group, style: microLabel(theme)),
             ),
           ),
         );
       }
       rows.add(
-        _ResultRow(
+        ListenableBuilder(
           key: _rowKeys.putIfAbsent(i, GlobalKey.new),
-          result: r,
-          highlighted: i == highlight,
-          onTap: () => _choose(r),
-          onHover: () => setState(() => _highlight = i),
+          listenable: _highlight,
+          builder: (context, _) => _ResultRow(
+            result: r,
+            words: words,
+            highlighted: i == _highlight.value.clamp(0, results.length - 1),
+            onTap: () => _choose(r),
+            onPoint: () => _highlight.value = i,
+          ),
         ),
       );
     }
@@ -871,7 +951,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                 if (phone)
                   IconButton(
                     key: const ValueKey('quick-search-back'),
-                    tooltip: 'Back',
+                    tooltip: tr('Back'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.arrow_back),
                   ),
@@ -880,19 +960,32 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                     key: const ValueKey('quick-search-field'),
                     controller: _controller,
                     autofocus: true,
-                    onChanged: (text) {
-                      setState(() => _highlight = 0);
-                      if (_scroll.hasClients) _scroll.jumpTo(0);
-                      _findTasks(text);
-                      _findRecords(text);
-                      _findMessages(text);
-                    },
+                    textInputAction: TextInputAction.search,
+                    onChanged: _typed,
                     decoration: InputDecoration(
                       hintText: phone
-                          ? 'Search everything'
-                          : 'Search clients, students, tasks, to-dos, staff, '
-                                'payments… (> for commands)',
+                          ? tr('Search everything')
+                          : 'Search clients, students, tasks, chats, '
+                                'settings… (> for commands)',
                       prefixIcon: const Icon(Icons.search, size: 18),
+                      // Still asking online, or the way to start again.
+                      suffixIcon: _searching
+                          ? const Padding(
+                              key: ValueKey('quick-search-busy'),
+                              padding: EdgeInsets.all(12),
+                              child: LogoLoading(size: 16, label: 'Searching'),
+                            )
+                          : typed.isEmpty
+                          ? null
+                          : IconButton(
+                              key: const ValueKey('quick-search-clear'),
+                              tooltip: tr('Clear'),
+                              icon: const Icon(AppIcons.close, size: 16),
+                              onPressed: () {
+                                _controller.clear();
+                                _typed('');
+                              },
+                            ),
                       isDense: !phone,
                     ),
                   ),
@@ -903,15 +996,20 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           const Divider(height: 1),
           Flexible(
             child: results.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No matches for “${_controller.text.trim()}”',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
+                ? SingleChildScrollView(
+                    child: _searching
+                        ? const Padding(
+                            padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                            child: Skeleton(lines: 4),
+                          )
+                        : EmptyMessage(
+                            icon: Icons.search_off,
+                            compact: true,
+                            title: 'No matches for “${typed.trim()}”',
+                            text:
+                                'Try fewer letters, or another word for it. '
+                                'Only what you can open is searched.',
+                          ),
                   )
                 : SingleChildScrollView(
                     controller: _scroll,
@@ -926,12 +1024,28 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(
-                '↑↓ to move · Enter to open · > commands · Esc to close',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant,
-                ),
+              child: Wrap(
+                spacing: Dt.s16,
+                runSpacing: Dt.s4,
+                children: [
+                  for (final (key, does) in const [
+                    ('↑ ↓', 'Move'),
+                    ('Enter', 'Open'),
+                    ('>', 'Commands only'),
+                    ('Esc', 'Close'),
+                  ])
+                    DefaultTextStyle(
+                      style: AppText.smallest.copyWith(color: c.textMuted),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          KeyMark(key),
+                          const SizedBox(width: Dt.s6),
+                          TrText(does),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -950,10 +1064,63 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
       alignment: const Alignment(0, -0.6),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 520),
+        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 560),
         child: body,
       ),
     );
+  }
+}
+
+/// One thing looked up online as someone types: asked a moment after they
+/// stop, and only the answer to what's typed now is shown.
+class _Lookup<T extends Object> {
+  _Lookup({required this.on, required this.letters, required this.find});
+
+  /// The page it's on: only people who have it search it.
+  final AppTab on;
+
+  /// Shorter than this finds too much.
+  final int letters;
+  final Future<List<T>> Function(String query) find;
+
+  static const _wait = Duration(milliseconds: 350);
+
+  List<T> _found = const [];
+  String _for = '';
+  String _asked = '';
+  Timer? _timer;
+
+  bool get busy => _asked.isNotEmpty && _asked != _for;
+
+  /// What was found for [query]; nothing while it's being asked.
+  List<T> found(String query) => query == _for ? _found : const [];
+
+  void ask(String query, {required void Function() done}) {
+    _timer?.cancel();
+    if (query.length < letters) {
+      _asked = '';
+      return;
+    }
+    _asked = query;
+    if (query == _for) return;
+    _timer = Timer(_wait, () async {
+      List<T> found;
+      try {
+        found = await find(query);
+      } catch (_) {
+        // Offline: left out of the results.
+        found = const [];
+      }
+      if (_asked != query) return;
+      _found = found;
+      _for = query;
+      done();
+    });
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _asked = '';
   }
 }
 
@@ -970,95 +1137,124 @@ String viewedAgo(DateTime at, DateTime now) {
   return DateFormat('d MMM').format(at);
 }
 
+/// [text] with the letters that were typed marked in it.
+TextSpan _marked(String text, List<String> words, TextStyle mark) {
+  final lower = text.toLowerCase();
+  // (A few letters change length in lower case: then nothing is marked.)
+  if (words.isEmpty || lower.length != text.length) return TextSpan(text: text);
+  final on = List.filled(text.length, false);
+  for (final word in words) {
+    final w = word.toLowerCase();
+    for (var i = lower.indexOf(w); i >= 0; i = lower.indexOf(w, i + 1)) {
+      on.fillRange(i, i + w.length, true);
+    }
+  }
+  final parts = <TextSpan>[];
+  for (var from = 0; from < text.length;) {
+    var to = from + 1;
+    while (to < text.length && on[to] == on[from]) {
+      to++;
+    }
+    parts.add(
+      TextSpan(text: text.substring(from, to), style: on[from] ? mark : null),
+    );
+    from = to;
+  }
+  return TextSpan(children: parts);
+}
+
 class _ResultRow extends StatelessWidget {
   const _ResultRow({
-    super.key,
     required this.result,
+    required this.words,
     required this.highlighted,
     required this.onTap,
-    required this.onHover,
+    required this.onPoint,
   });
 
   final _Result result;
+
+  /// What was typed, marked where it's found.
+  final List<String> words;
   final bool highlighted;
   final VoidCallback onTap;
-  final VoidCallback onHover;
+
+  /// The mouse moved over it. (Not the list under a still mouse, as the
+  /// arrow keys scroll it.)
+  final VoidCallback onPoint;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final c = context.clarity;
+    final mark = TextStyle(
+      fontWeight: FontWeight.w600,
+      color: c.text,
+      backgroundColor: c.amber.bg,
+    );
+    final title = tr(result.title);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Material(
-        color: highlighted ? scheme.surfaceContainerHigh : Colors.transparent,
-        borderRadius: BorderRadius.circular(Dt.rSm),
-        child: InkWell(
+      child: MouseRegion(
+        onHover: highlighted ? null : (_) => onPoint(),
+        child: Material(
+          color: highlighted ? c.selectedBg : Colors.transparent,
           borderRadius: BorderRadius.circular(Dt.rSm),
-          onTap: onTap,
-          onHover: (inside) {
-            if (inside) onHover();
-          },
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: MediaQuery.sizeOf(context).width < 600 ? 11 : 8,
-            ),
-            child: Row(
-              children: [
-                Icon(result.icon, size: 18, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        result.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (result.subtitle != null &&
-                          result.subtitle!.isNotEmpty)
-                        Text(
-                          result.subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
+          child: Semantics(
+            selected: highlighted,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Dt.rSm),
+              hoverColor: Colors.transparent,
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: MediaQuery.sizeOf(context).width < 600 ? 11 : 8,
                 ),
-                if (result.shortcut != null)
-                  Container(
-                    margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
+                child: Row(
+                  children: [
+                    Icon(
+                      result.icon,
+                      size: 18,
+                      color: highlighted ? c.text : c.textMuted,
                     ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: scheme.outlineVariant),
-                      borderRadius: BorderRadius.circular(Dt.rTag),
-                    ),
-                    child: Text(
-                      result.shortcut!,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            _marked(title, words, mark),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (result.subtitle case final under?
+                              when under.isNotEmpty)
+                            Text.rich(
+                              _marked(under, words, mark),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  )
-                else if (highlighted)
-                  Icon(
-                    Icons.keyboard_return,
-                    size: 14,
-                    color: scheme.onSurfaceVariant,
-                  ),
-              ],
+                    if (result.shortcut case final keys?
+                        when !context.sizes.isTouch) ...[
+                      const SizedBox(width: Dt.s8),
+                      KeyMark(keys),
+                    ] else if (highlighted && !context.sizes.isTouch) ...[
+                      const SizedBox(width: Dt.s8),
+                      Icon(Icons.keyboard_return, size: 14, color: c.textMuted),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

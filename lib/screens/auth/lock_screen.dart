@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../state/app_visibility.dart';
 import '../../widgets/parts/parts.dart';
 import '../../l10n/words.dart';
+import 'front_door.dart';
 
 /// Covers the whole app, windows and menus too, while it's locked. What's
 /// under it stays as it was, out of sight and out of reach.
@@ -79,66 +80,42 @@ class _LockState extends ConsumerState<_Lock> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final name = ref.watch(currentUserProvider.select((u) => u?.fullName));
-    return Material(
+    return FrontDoor(
       key: const ValueKey('app-lock'),
-      color: c.bg,
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Dt.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: _asking
-                        ? const LogoLoading(size: 48, label: 'Waiting for you')
-                        : const LogoMark(size: 48),
-                  ),
-                  const SizedBox(height: Dt.s20),
-                  Text(
-                    '${Dt.appName} is locked',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: Dt.s4),
-                  Text(
-                    _cannot
-                        ? 'This device can’t ask who you are any more. Sign '
-                              'out, and in again with your password.'
-                        : name == null
-                        ? 'Unlock it to go on.'
-                        : 'Signed in as $name.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: c.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: Dt.s24),
-                  AppButton(
-                    'Unlock',
-                    key: const ValueKey('app-lock-open'),
-                    kind: ButtonKind.main,
-                    size: ButtonSize.large,
-                    wide: true,
-                    onPressed: _asking ? null : _ask,
-                  ),
-                  const SizedBox(height: Dt.s8),
-                  AppButton(
-                    'Sign out',
-                    key: const ValueKey('app-lock-out'),
-                    kind: ButtonKind.quiet,
-                    wide: true,
-                    onPressed: () =>
-                        ref.read(appLockProvider.notifier).giveUp(),
-                  ),
-                ],
-              ),
-            ),
+      width: 320,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('${Dt.appName} is locked', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: Dt.s4),
+          Text(
+            _cannot
+                ? 'This device can’t ask who you are any more. Sign '
+                      'out, and in again with your password.'
+                : name == null
+                ? 'Unlock it to go on.'
+                : 'Signed in as $name.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
           ),
-        ),
+          const SizedBox(height: Dt.s24),
+          AppButton(
+            _asking ? 'Waiting for you…' : 'Unlock',
+            key: const ValueKey('app-lock-open'),
+            kind: ButtonKind.main,
+            size: ButtonSize.large,
+            wide: true,
+            onPressed: _asking ? null : _ask,
+          ),
+          const SizedBox(height: Dt.s8),
+          AppButton(
+            'Sign out',
+            key: const ValueKey('app-lock-out'),
+            kind: ButtonKind.quiet,
+            wide: true,
+            onPressed: () => ref.read(appLockProvider.notifier).giveUp(),
+          ),
+        ],
       ),
     );
   }

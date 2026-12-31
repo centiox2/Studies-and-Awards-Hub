@@ -464,7 +464,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
           onAcceptWithDetails: (d) => _move(cols, d.data, col, null),
           builder: (context, candidates, _) => AnimatedContainer(
             key: ValueKey('board-tail-$col'),
-            duration: const Duration(milliseconds: 160),
+            duration: Motion.of(context, Motion.fast),
             height: _dragging ? 120 : 0,
             margin: EdgeInsets.only(top: _dragging ? gap : 0),
             decoration: BoxDecoration(

@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/daily_reports_service.dart' show reportsChangedProvider;
+import '../../services/follow_ups.dart';
 import '../../services/inbox_service.dart' show inboxCountProvider;
-import '../../services/leave_service.dart' show leaveAvailableProvider;
+import '../../services/leave_service.dart'
+    show leaveAvailableProvider, leaveVersionProvider;
+import '../../services/profile_service.dart' show staffDirectoryProvider;
 import '../../state/app_state.dart';
+import '../../state/app_visibility.dart';
 import '../../state/cloud_sync.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_layout.dart';
@@ -51,7 +56,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _active = false;
 
   void _tick() {
-    if (mounted) ref.read(homeClockProvider.notifier).tick();
+    if (!mounted) return;
+    ref.read(homeClockProvider.notifier).tick();
+    _catchUp();
+  }
+
+  /// When what Home shows was last read again.
+  DateTime _read = DateTime.now();
+
+  /// And everyone's names and photos: someone new shows without a restart.
+  DateTime _people = DateTime.now();
+
+  /// What comes with a notification is read at once. The rest (a request
+  /// taken back, a change made on another device, notifications switched
+  /// off) is picked up every few minutes while Home shows, and when it
+  /// comes back.
+  void _catchUp() {
+    final now = DateTime.now();
+    if (now.difference(_read) < const Duration(minutes: 5) ||
+        !ref.read(appVisibleProvider) ||
+        ref.read(cloudSyncProvider).phase != SyncPhase.live) {
+      return;
+    }
+    _read = now;
+    ref.read(reportsChangedProvider.notifier).bump();
+    ref.read(leaveVersionProvider.notifier).bump();
+    if (now.difference(_people) >= const Duration(hours: 1)) {
+      _people = now;
+      ref.invalidate(staffDirectoryProvider);
+    }
+    if (ref.read(availableAppTabsProvider).contains(AppTab.students)) {
+      unawaited(ref.read(myFollowUpsProvider.notifier).refresh());
+    }
   }
 
   @override

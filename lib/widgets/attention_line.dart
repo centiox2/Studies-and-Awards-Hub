@@ -76,8 +76,11 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         icon: Icons.error_outline,
         tone: PillTone.negative,
         text: sync.message ?? 'Something went wrong syncing with the team.',
-        action: 'Open settings',
-        onAction: (_, ref) => _openSettings(ref, 'data'),
+        // (Only admins have that part of Settings.)
+        action: admin ? 'Open settings' : 'Details',
+        onAction: (context, ref) => admin
+            ? _openSettings(ref, 'data/sync')
+            : showOfflineDetails(context),
       ),
     if (sync.phase == SyncPhase.offline)
       Attention(
@@ -107,8 +110,8 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         tone: PillTone.warning,
         text:
             'The online database didn’t accept ${sync.heldBack == 1 ? 'one change' : '${sync.heldBack} changes'} from this device.',
-        action: 'Open settings',
-        onAction: (_, ref) => _openSettings(ref, 'data'),
+        action: admin ? 'Open settings' : null,
+        onAction: (_, ref) => _openSettings(ref, 'data/backup'),
       ),
     if (airtable != null && airtable.enabled && airtable.failing)
       Attention(
@@ -119,9 +122,10 @@ final attentionProvider = Provider<List<Attention>>((ref) {
             ? 'Applications couldn’t be read from Airtable.'
             : 'Applications couldn’t be read from Airtable since ${when.format(airtable.lastErrorAt!)}.',
         action: 'Open settings',
-        onAction: (_, ref) => _openSettings(ref, 'connections'),
+        onAction: (_, ref) => _openSettings(ref, 'connections/airtable'),
       ),
-    if (backups.enabled &&
+    if (admin &&
+        backups.enabled &&
         backups.loaded &&
         backups.last != null &&
         DateTime.now().difference(backups.last!) > backupStaleAfter)
@@ -132,7 +136,7 @@ final attentionProvider = Provider<List<Attention>>((ref) {
         text:
             'The last automatic backup on this device was ${when.format(backups.last!)}.',
         action: 'Open settings',
-        onAction: (_, ref) => _openSettings(ref, 'data'),
+        onAction: (_, ref) => _openSettings(ref, 'data/auto-backup'),
       ),
     // Downloaded already, so one click installs it. Restarts only when
     // asked to.
@@ -175,26 +179,40 @@ final attentionProvider = Provider<List<Attention>>((ref) {
 
 /// One line above the page when something needs attention; nothing
 /// otherwise.
-class AttentionLine extends ConsumerWidget {
+class AttentionLine extends ConsumerStatefulWidget {
   const AttentionLine({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AttentionLine> createState() => _AttentionLineState();
+}
+
+class _AttentionLineState extends ConsumerState<AttentionLine> {
+  /// The others too, under the first.
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
     final all = ref.watch(attentionProvider);
     final theme = Theme.of(context);
     final c = context.clarity;
     return SmoothSize(
-      duration: const Duration(milliseconds: 180),
+      duration: Motion.medium,
       alignment: Alignment.topCenter,
       child: all.isEmpty
           ? const SizedBox(width: double.infinity)
-          : _line(context, ref, all.first, all.length - 1, theme, c),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _line(context, all.first, all.length - 1, theme, c),
+                if (_all)
+                  for (final a in all.skip(1)) _line(context, a, 0, theme, c),
+              ],
+            ),
     );
   }
 
   Widget _line(
     BuildContext context,
-    WidgetRef ref,
     Attention a,
     int more,
     ThemeData theme,
@@ -220,12 +238,22 @@ class AttentionLine extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                more > 0 ? '${a.text}  (+$more more)' : a.text,
+                a.text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: c.text),
               ),
             ),
+            if (more > 0)
+              TextButton(
+                key: const ValueKey('attention-more'),
+                style: TextButton.styleFrom(
+                  foregroundColor: c.text,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => setState(() => _all = !_all),
+                child: Text(_all ? 'Show less' : '$more more'),
+              ),
             if (a.action != null)
               TextButton(
                 key: ValueKey('attention-action-${a.id}'),

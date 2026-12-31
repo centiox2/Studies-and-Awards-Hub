@@ -762,19 +762,35 @@ class WeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = _face(context);
     if (!draggable) return card;
+    // Touch (a tablet): held first, so a swipe still scrolls the page.
+    final touch = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
     return LayoutBuilder(
-      builder: (context, box) => Draggable<ActivityReport>(
-        data: task,
-        feedback: Material(
+      builder: (context, box) {
+        final feedback = Material(
           color: Colors.transparent,
           child: SizedBox(
             width: box.maxWidth,
             child: Opacity(opacity: 0.92, child: _face(context, lifted: true)),
           ),
-        ),
-        childWhenDragging: Opacity(opacity: 0.35, child: card),
-        child: card,
-      ),
+        );
+        final left = Opacity(opacity: 0.35, child: card);
+        return touch
+            ? LongPressDraggable<ActivityReport>(
+                data: task,
+                feedback: feedback,
+                childWhenDragging: left,
+                child: card,
+              )
+            : Draggable<ActivityReport>(
+                data: task,
+                feedback: feedback,
+                childWhenDragging: left,
+                child: card,
+              );
+      },
     );
   }
 
@@ -1090,7 +1106,7 @@ class TodayReportBar extends StatelessWidget {
               )
             : Row(
                 children: [
-                  info,
+                  Flexible(flex: 2, child: info),
                   const SizedBox(width: 24),
                   Expanded(child: chips),
                   const SizedBox(width: 12),

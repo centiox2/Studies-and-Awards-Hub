@@ -51,6 +51,9 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
   /// A day was tapped on the calendar (not just today, chosen to start).
   bool _dayPicked = false;
   LeaveOverview? _data;
+
+  /// The month [_data] is of.
+  DateTime? _read;
   LeaveBalances? _balances;
   String? _error;
 
@@ -80,22 +83,33 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
       if (!mounted || month != _month) return;
       setState(() {
         _data = both[0] as LeaveOverview;
+        _read = month;
         _balances = both[1] as LeaveBalances;
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = describeLeaveError(e));
+      if (mounted && month == _month) {
+        setState(() => _error = describeLeaveError(e));
+      }
     }
   }
 
+  /// Being read after a change made here.
+  bool _own = false;
+
   /// After a change: this page, and what else shows leave.
   Future<void> _changed() async {
+    _own = true;
     ref.read(leaveVersionProvider.notifier).bump();
+    _own = false;
     await _load();
   }
 
   void _showMonth(DateTime month) {
-    setState(() => _month = _firstOfMonth(month));
+    setState(() {
+      _month = _firstOfMonth(month);
+      _error = null;
+    });
     _load();
   }
 
@@ -183,6 +197,10 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
     final c = context.clarity;
     // (The calendar shows the holidays.)
     ref.watch(holidaysProvider);
+    // A request or an answer came while this is open.
+    ref.listen(leaveVersionProvider, (_, _) {
+      if (!_own) _load();
+    });
     final size = MediaQuery.sizeOf(context);
     final framed = AppLayout.sidebar(context);
     final data = _data;
@@ -301,6 +319,8 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
               month: _month,
               today: data.today,
               team: data.team,
+              known: _read == _month,
+              failed: _error != null,
               selected: _selected,
               onSelect: (d) => setState(() {
                 _selected = d;
@@ -481,7 +501,7 @@ class _MyLeave extends StatelessWidget {
 }
 
 /// The requests waiting for this person's answer, soonest first.
-class _Approvals extends StatelessWidget {
+class _Approvals extends ConsumerWidget {
   const _Approvals({
     required this.data,
     required this.busy,
@@ -492,11 +512,24 @@ class _Approvals extends StatelessWidget {
   final Set<int> busy;
   final void Function(LeaveRequest r, {required bool approve}) onDecide;
 
+  /// "Also away then: Brian, Halima": those with leave on [r]'s days.
+  static String? _alsoAway(LeaveRequest r, List<LeaveRequest>? team) {
+    final names = {
+      for (final x in team ?? const <LeaveRequest>[])
+        if (x.userId != r.userId && x.overlaps(r.start, r.end)) x.name,
+    }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    if (names.isEmpty) return null;
+    final more = names.length - 4;
+    return 'Also away then: ${names.take(more > 1 ? 4 : 5).join(', ')}'
+        '${more > 1 ? ' and $more more' : ''}';
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = context.clarity;
     final list = data.toApprove;
+    final team = list.isEmpty ? null : ref.watch(teamAwayProvider).value;
     return Column(
       key: const ValueKey('leave-approvals'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -533,6 +566,7 @@ class _Approvals extends StatelessWidget {
                       ? null
                       : _leftAfter(r),
                   extraWarn: r.left != null && r.left! - _counted(r) < 0,
+                  also: _alsoAway(r, team),
                   actions: [
                     OutlinedButton(
                       key: ValueKey('leave-decline-${r.id}'),

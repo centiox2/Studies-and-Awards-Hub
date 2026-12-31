@@ -12,6 +12,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/dispose_with.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/password_field.dart';
 
 /// Changes whenever the backup password is set, so the section redraws.
 final backupPasswordVersionProvider = NotifierProvider<_Version, int>(
@@ -60,17 +61,12 @@ Future<String?> askBackupPassword(
           children: [
             Text(message),
             const SizedBox(height: 12),
-            TextField(
+            PasswordField(
               key: const ValueKey('backup-password-field'),
               controller: controller,
               autofocus: true,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: 'Backup password',
-                errorText: error,
-              ),
+              label: 'Backup password',
+              errorText: error,
               onSubmitted: (v) => Navigator.pop(dialogContext, v),
             ),
           ],
@@ -279,8 +275,6 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration field(String label, {String? error}) =>
-        InputDecoration(labelText: label, errorText: error);
     return AppDialog(
       title: Text(
         widget.change ? 'Change backup password' : 'Set backup password',
@@ -298,31 +292,29 @@ class _PasswordDialogState extends State<_PasswordDialog> {
                   : 'Backups will open on any computer with this password. '
                         'If it’s forgotten, they can’t be opened by anyone.',
             ),
-            const SizedBox(height: 12),
-            if (widget.change)
-              TextField(
+            const SizedBox(height: Dt.s4),
+            if (widget.change) ...[
+              const SizedBox(height: Dt.s8),
+              PasswordField(
                 key: const ValueKey('backup-password-current'),
                 controller: _current,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: field('Current backup password'),
+                label: 'Current backup password',
               ),
-            TextField(
+            ],
+            const SizedBox(height: Dt.s12),
+            PasswordField(
               key: const ValueKey('backup-password-new'),
               controller: _new,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: field('New backup password'),
+              newPassword: true,
+              label: 'New backup password',
             ),
-            TextField(
+            const SizedBox(height: Dt.s12),
+            PasswordField(
               key: const ValueKey('backup-password-again'),
               controller: _again,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: field('Type it again', error: _error),
+              newPassword: true,
+              label: 'Type it again',
+              errorText: _error,
               onSubmitted: (_) => _submit(),
             ),
           ],

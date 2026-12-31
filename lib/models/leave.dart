@@ -84,6 +84,29 @@ String leaveDates(DateTime start, DateTime end, {DateTime? today}) {
   return '${DateFormat('d MMM y').format(s)} – ${DateFormat('d MMM y').format(e)}';
 }
 
+/// "Away 12 – 16 Jan", "Away until Fri 16 Jan", "Away today",
+/// "Away Mon 12 Jan, morning".
+String awayText(LeaveRequest r, DateTime today) {
+  final half = r.half == null ? '' : ', ${r.half!.label.toLowerCase()}';
+  if (r.covers(today)) {
+    return r.end == _day(today)
+        ? 'Away today$half'
+        : 'Away until ${leaveDates(r.end, r.end, today: today)}';
+  }
+  return 'Away ${leaveDates(r.start, r.end, today: today)}$half';
+}
+
+/// The first of [userId]'s leave in [team] that touches [from] to [to].
+LeaveRequest? firstAway(
+  Iterable<LeaveRequest> team,
+  int userId,
+  DateTime from,
+  DateTime to,
+) => ([
+  for (final r in team)
+    if (r.userId == userId && r.overlaps(from, to)) r,
+]..sort((a, b) => a.start.compareTo(b.start))).firstOrNull;
+
 /// 3, 1.5 (never 3.0).
 String _count(num n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
 

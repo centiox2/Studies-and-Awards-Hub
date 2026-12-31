@@ -22,6 +22,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
 import 'revenue_screen.dart' show payerOf;
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
 
 /// Opens [entry]'s receipt: numbered, previewed, then saved, shared or
 /// printed. Refunds don't get receipts.
@@ -253,7 +254,8 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
       if (mounted && run == _run) {
         setState(() {
           _pdf = null;
-          _error = 'Couldn’t make the receipt: $e';
+          _error =
+              'Couldn’t make the receipt. ${plainError('receipt preview', e)}';
         });
       }
       return false;
@@ -284,8 +286,13 @@ class _ReceiptPreviewState extends ConsumerState<ReceiptPreview> {
       await act(now, _data.fileName);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Couldn’t finish that: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Couldn’t finish that. ${plainError('receipt preview', e)}',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

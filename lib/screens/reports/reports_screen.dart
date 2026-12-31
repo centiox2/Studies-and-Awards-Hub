@@ -672,30 +672,18 @@ class _Toolbar extends ConsumerWidget {
       ReportPeriod.custom => 'period',
     };
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final segments = SegmentedButton<ReportPeriod>(
+    final segments = AppSegments<ReportPeriod>(
       key: const ValueKey('reports-period'),
-      segments: [
-        const ButtonSegment(value: ReportPeriod.day, label: TrText('Day')),
-        const ButtonSegment(value: ReportPeriod.week, label: Text('Week')),
-        const ButtonSegment(value: ReportPeriod.month, label: Text('Month')),
-        const ButtonSegment(value: ReportPeriod.year, label: Text('Year')),
-        // Phones: an icon, so five segments still fit.
-        ButtonSegment(
-          value: ReportPeriod.custom,
-          tooltip: 'Choose dates',
-          label: phone
-              ? const Icon(Icons.date_range, size: 18)
-              : const Text('Custom'),
-        ),
+      options: [
+        (ReportPeriod.day, 'Day', null),
+        (ReportPeriod.week, 'Week', null),
+        (ReportPeriod.month, 'Month', null),
+        (ReportPeriod.year, 'Year', null),
+        (ReportPeriod.custom, 'Dates', null),
       ],
-      selected: {period},
-      showSelectedIcon: false,
-      // Four segments must fit a phone: full width, equal segments.
-      expandedInsets: MediaQuery.sizeOf(context).width < 600
-          ? EdgeInsets.zero
-          : null,
-      style: MediaQuery.sizeOf(context).width < 600 ? Dt.phoneSegments : null,
-      onSelectionChanged: (s) => onPeriod(s.first),
+      selected: period,
+      expand: MediaQuery.sizeOf(context).width < 600,
+      onChanged: onPeriod,
     );
     final custom = period == ReportPeriod.custom;
     final navigator = Row(
