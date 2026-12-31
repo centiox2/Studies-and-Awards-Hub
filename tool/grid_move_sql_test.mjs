@@ -77,6 +77,7 @@ for (const m of ["20270108090000_grid_tables", "20270108100000_grid_import", "20
   "20270112100000_grid_write_back"]) await db.exec(sql(m));
 await db.exec("alter table private.grid_tables add column airtable_gone boolean not null default false");
 for (let i = 0; i < 2; i++) await db.exec(sql("20270201100000_grid_move"));
+for (let i = 0; i < 2; i++) await db.exec(sql("20270209090000_grid_move_added_once"));
 await db.exec(`create or replace function private.grid_call(p_method text, p_path text, p_body jsonb default null)
   returns jsonb language sql as $$ select private.air_answer(p_method, p_path, p_body) $$;
   create or replace function pg_catalog.pg_sleep(double precision) returns void language sql as $$ select $$;`).catch(() => {});
@@ -283,6 +284,60 @@ await db.exec("delete from private.trouble; update private.grid_moves set error 
 for (let i = 0; i < 3; i++) await next();
 assert.equal(await count("tblA"), before + 1);
 assert.equal((await status()).move.waiting, 0);
+// A run that is stopped forgets what it did, but Airtable has it: it isn't
+// added again, not even when it was changed here meanwhile.
+const stopped = async () => {
+  await db.exec("begin");
+  await next();
+  // (The stand-in is in the same database: it keeps what it was given.)
+  const { rows } = await db.query("select tbl, id, fields, made from private.air");
+  await db.exec("rollback");
+  for (const x of rows) {
+    await db.query("insert into private.air(tbl, id, fields, made) values ($1, $2, $3, $4) on conflict do nothing",
+      [x.tbl, x.id, JSON.stringify(x.fields), x.made]);
+  }
+};
+before = await count("tblA");
+for (const n of [7, 8, 9]) await call("grid_add", "t1", a, rec(n), { [F.fName]: "N" + n, [F.fStatus]: "selNew" });
+await older();
+await said();
+await stopped();
+assert.equal(await count("tblA"), before + 3);
+await save(rec(8), "fStatus", "selOld");
+await save(rec(9), "fStatus", null);
+for (let i = 0; i < 4; i++) await next();
+assert.equal((await said()).filter((x) => x.method === "POST").length, 0);
+assert.equal(await count("tblA"), before + 3);
+for (const [n, st] of [[7, "New"], [8, "Old"], [9, undefined]]) {
+  const f = await air("tblA", await idOf(a, rec(n)));
+  assert.deepEqual([f.fName, f.fStatus], ["N" + n, st]);
+}
+assert.equal((await status()).move.waiting, 0);
+assert.equal((await compare()).differences, 0);
+// Stopped before anything got there: sent when the compare has looked.
+await call("grid_add", "t1", a, rec(10), { [F.fName]: "N10" });
+await older();
+await db.exec("begin");
+await next();
+await db.exec("rollback");
+for (let i = 0; i < 4; i++) await next();
+assert.equal(await count("tblA"), before + 4);
+assert.equal((await status()).move.waiting, 0);
+// One only Airtable has could be it: nothing is added until that's clear.
+await db.exec("insert into private.trouble values (500, 'POST')");
+await call("grid_add", "t1", a, rec(15), { [F.fName]: "N15" });
+await older();
+await next();
+await db.exec("delete from private.trouble; update private.grid_moves set error = null");
+await db.query("insert into private.air(tbl, id, fields) values ('tblA', $1, '{\"fName\": \"Perhaps\"}')", [rec(78)]);
+for (let i = 0; i < 3; i++) await next();
+assert.equal(await count("tblA"), before + 5);
+assert.deepEqual((await status()).move.sample, [{ rec: rec(78), column: "only in Airtable" }]);
+await db.query("delete from private.air where id = $1", [rec(78)]);
+assert.equal((await compare()).waiting, 1);
+await next();
+assert.equal(await count("tblA"), before + 5);
+assert.equal((await compare()).waiting, 0);
 // Busy: it waits, and nothing is lost. Refused: noted with the record.
 await said();
 await db.exec("insert into private.trouble values (429, 'PATCH')");
@@ -320,7 +375,7 @@ const now = JSON.stringify((await db.query("select rec, cells, deleted_at from p
 await db.exec("begin");
 assert.ok(await scalar("select private.grid_backup_put_back($1)", [kept]) >= 3);
 for (const x of (await scalar("select body from private.grid_backups where id = $1", [kept])).rows) assert.deepEqual(await cells(a, x.rec), x.cells);
-assert.equal(await scalar("select count(*)::int from private.grid_rows where table_id = $1 and deleted_at is null", [a]), 6);
+assert.equal(await scalar("select count(*)::int from private.grid_rows where table_id = $1 and deleted_at is null", [a]), 11);
 await db.exec("rollback");
 assert.equal(JSON.stringify((await db.query("select rec, cells, deleted_at from private.grid_rows where table_id = $1 order by rec", [a])).rows), now);
 
