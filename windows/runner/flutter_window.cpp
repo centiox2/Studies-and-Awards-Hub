@@ -67,6 +67,24 @@ bool IsInstalledCopy() {
   return !installed.empty() && ::_wcsicmp(installed.c_str(), here.c_str()) == 0;
 }
 
+// A colour the app sent, 0xRRGGBB.
+std::optional<COLORREF> ColorArgument(const flutter::EncodableValue* arguments,
+                                      const char* name) {
+  const auto* map = std::get_if<flutter::EncodableMap>(arguments);
+  if (map == nullptr) {
+    return std::nullopt;
+  }
+  const auto found = map->find(flutter::EncodableValue(name));
+  if (found == map->end()) {
+    return std::nullopt;
+  }
+  const auto* value = std::get_if<int32_t>(&found->second);
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  return RGB((*value >> 16) & 0xff, (*value >> 8) & 0xff, *value & 0xff);
+}
+
 std::optional<bool> BoolArgument(const flutter::EncodableValue* arguments,
                                  const char* name) {
   const auto* map = std::get_if<flutter::EncodableMap>(arguments);
@@ -167,6 +185,21 @@ void FlutterWindow::SetUpChannel() {
               BoolArgument(call.arguments(), "startWithWindows");
           if (startup.has_value()) {
             SetStartWithWindows(*startup);
+          }
+          result->Success();
+        } else if (method == "titleBar") {
+          const auto* a = call.arguments();
+          const auto bar = ColorArgument(a, "bar");
+          const auto text = ColorArgument(a, "text");
+          const auto quiet = ColorArgument(a, "quiet");
+          const auto hover = ColorArgument(a, "hover");
+          const auto press = ColorArgument(a, "press");
+          const auto dark = BoolArgument(a, "dark");
+          if (bar && text && quiet && hover && press && dark &&
+              GetHandle() != nullptr) {
+            title_bar_.SetColors(
+                GetHandle(),
+                {*bar, *text, *quiet, *hover, *press, *dark});
           }
           result->Success();
         } else if (method == "show") {

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/material.dart' show Brightness, Color;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../design/clarity.dart';
 import '../state/app_state.dart';
 import 'app_diagnostic_log.dart';
 import 'desktop_alerts.dart';
@@ -48,6 +50,30 @@ class DesktopShell {
     } on PlatformException {
       // Windows refused (the registry, say): the window carries on.
     }
+  }
+
+  static Clarity? _bar;
+
+  /// The window's title bar (windows/runner/title_bar.cpp), in the colours
+  /// of the menu under it. Asked with every build of the app; only said when
+  /// they change.
+  static void titleBar(Clarity c, Brightness brightness) {
+    if (!enabled || identical(_bar, c)) return;
+    _bar = c;
+    int rgb(Color color) => color.toARGB32() & 0xFFFFFF;
+    unawaited(
+      channel
+          .invokeMethod<void>('titleBar', {
+            'bar': rgb(c.chrome),
+            'text': rgb(c.text),
+            'quiet': rgb(c.textMuted),
+            'hover': rgb(c.selectedBg),
+            'press': rgb(Color.alphaBlend(c.press, c.selectedBg)),
+            'dark': brightness == Brightness.dark,
+          })
+          // An older window, or Windows refused: it keeps the colours it has.
+          .catchError((Object _) {}),
+    );
   }
 
   /// In the tray: lets Windows take back memory the app isn't using.

@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -145,6 +147,7 @@ bool Win32Window::Create(const std::wstring& title,
   }
 
   UpdateTheme(window);
+  title_bar_.Attach(window);
 
   return OnCreate();
 }
@@ -178,6 +181,10 @@ Win32Window::MessageHandler(HWND hwnd,
                             UINT const message,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
+  if (const auto answered =
+          title_bar_.Handle(hwnd, message, wparam, lparam)) {
+    return *answered;
+  }
   switch (message) {
     case WM_DESTROY:
       window_handle_ = nullptr;
@@ -213,9 +220,6 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
-    case WM_DWMCOLORIZATIONCOLORCHANGED:
-      UpdateTheme(hwnd);
-      return 0;
   }
 
   return DefWindowProc(window_handle_, message, wparam, lparam);
@@ -252,6 +256,7 @@ void Win32Window::SetChildContent(HWND content) {
 RECT Win32Window::GetClientArea() {
   RECT frame;
   GetClientRect(window_handle_, &frame);
+  frame.top = std::min<LONG>(frame.bottom, TitleBar::Height(window_handle_));
   return frame;
 }
 

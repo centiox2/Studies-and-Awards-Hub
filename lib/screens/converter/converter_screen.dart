@@ -224,11 +224,8 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     final pad = clarityPagePadding(MediaQuery.sizeOf(context).width);
     final page = LayoutBuilder(
       builder: (context, box) {
-        // Before there's anything to show beside it, the tools have the
-        // whole width.
-        final wide = _wide =
-            box.maxWidth >= 1000 &&
-            (s.items.isNotEmpty || s.results.isNotEmpty);
+        // Until something is made there's nothing to show beside it.
+        final wide = _wide = box.maxWidth >= 1000 && s.results.isNotEmpty;
         final body = Form(
           key: _form,
           child: Scaffold(
@@ -574,7 +571,7 @@ String _nameOf(ConverterTool t, List<ConverterItem> items) {
     ConverterTool.pages => 'Merge or split',
     ConverterTool.shrink => 'Compress',
     ConverterTool.picture => 'Resize',
-    ConverterTool.scan => 'Clean up as a scan',
+    ConverterTool.scan => 'Clean up',
     ConverterTool.sign => 'Sign',
     ConverterTool.stamp => 'Numbers and stamps',
     ConverterTool.cover => 'Black out',

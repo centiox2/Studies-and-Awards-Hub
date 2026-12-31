@@ -7,6 +7,8 @@
 #include <memory>
 #include <string>
 
+#include "title_bar.h"
+
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
 // rendering and input handling
@@ -52,7 +54,7 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
-  // Return a RECT representing the bounds of the current client area.
+  // Where the app is: the client area under the title bar.
   RECT GetClientArea();
 
  protected:
@@ -97,6 +99,10 @@ class Win32Window {
 
   // window handle for hosted content.
   HWND child_content_ = nullptr;
+
+ protected:
+  // The app's own title bar, in place of Windows'.
+  TitleBar title_bar_;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_

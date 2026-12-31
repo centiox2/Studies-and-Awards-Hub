@@ -37,6 +37,20 @@ void main() {
     db.close();
   });
 
+  test('the title bar is told the app’s colours, once for each look', () async {
+    final light = buildAppTheme(Brightness.light).extension<Clarity>()!;
+    final dark = buildAppTheme(Brightness.dark).extension<Clarity>()!;
+    DesktopShell.titleBar(light, Brightness.light);
+    DesktopShell.titleBar(light, Brightness.light);
+    expect(calls.single.method, 'titleBar');
+    final said = calls.single.arguments as Map;
+    expect(said['bar'], light.chrome.toARGB32() & 0xFFFFFF);
+    expect(said['dark'], isFalse);
+    DesktopShell.titleBar(dark, Brightness.dark);
+    expect((calls.last.arguments as Map)['dark'], isTrue);
+    expect(calls, hasLength(2));
+  });
+
   test('on by default; "Start with Windows" only with the tray, and left '
       'alone in a developer\'s copy', () async {
     final prefs = UiPrefs(db);

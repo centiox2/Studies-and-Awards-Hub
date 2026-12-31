@@ -143,25 +143,35 @@ class _PageGridState extends ConsumerState<PageGrid> {
       onPressed: can ? onPressed : null,
       icon: Icon(icon, size: 19),
     );
-    final label = Text.rich(
-      TextSpan(
-        text: n > 0
-            ? '$n selected'
-            : s.slots.length == 1
-            ? '1 page'
-            : '${s.slots.length} pages',
-        style: theme.textTheme.titleSmall,
-        children: [
-          if (n == 0 && s.slots.length > 1)
-            TextSpan(
-              text: hold
-                  ? '  Hold a page to move it. Tap to select.'
-                  : '  Drag a page to move it. Click to select.',
-              style: theme.textTheme.bodySmall,
-            ),
-        ],
-      ),
-      maxLines: 2,
+    final pages = s.slots.length == 1 ? '1 page' : '${s.slots.length} pages';
+    // Where the files have no list of their own, one is named here.
+    final name = widget.more != null && s.items.length == 1
+        ? s.items.single.name
+        : null;
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: n > 0 ? '$n selected' : name ?? pages,
+            children: [
+              if (n == 0 && name != null)
+                TextSpan(text: '  $pages', style: theme.textTheme.bodySmall),
+            ],
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall,
+        ),
+        if (n == 0 && s.slots.length > 1)
+          Text(
+            hold
+                ? 'Hold a page to move it. Tap to select.'
+                : 'Drag a page to move it. Click to select.',
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
     );
     final buttons = [
       if (n > 0) ...[
@@ -213,10 +223,11 @@ class _PageGridState extends ConsumerState<PageGrid> {
         icon('none', 'Select none', Icons.close, () => setState(_chosen.clear)),
       ] else ...[
         if (s.arranged)
-          TextButton(
-            key: const ValueKey('converter-pages-reset'),
-            onPressed: can ? _notifier.resetPages : null,
-            child: const Text('Undo changes'),
+          icon(
+            'reset',
+            'Put the pages back as they were',
+            Icons.undo,
+            _notifier.resetPages,
           ),
         // (One page is turned on the page itself.)
         if (s.slots.length > 1)
@@ -235,8 +246,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
         constraints: const BoxConstraints(minHeight: 48),
         child: LayoutBuilder(
           // The buttons go under the words when there's no room beside them.
-          builder: (context, box) =>
-              box.maxWidth < (n > 0 || widget.more != null ? 440 : 320)
+          builder: (context, box) => box.maxWidth < (n > 0 ? 440 : 320)
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

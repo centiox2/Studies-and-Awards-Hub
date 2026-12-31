@@ -62,6 +62,77 @@ jobs:
             $g.Dispose(); $picture.Dispose()
           }
           if ($app.HasExited) { throw "It closed by itself: $($app.ExitCode)" }
+
+          # Its own title bar: what each part answers, and how it looks.
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Win {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out RECT r);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+            [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
+            [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+            [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr w);
+          }
+          '@
+          [Win]::SetProcessDPIAware() | Out-Null
+          $app.Refresh()
+          $w = $app.MainWindowHandle
+          [Win]::SetForegroundWindow($w) | Out-Null
+          $scale = [Win]::GetDpiForWindow($w) / 96
+          function Rect { $r = New-Object Win+RECT; [Win]::GetWindowRect($w, [ref]$r) | Out-Null; $r }
+          function Hit($x, $y) { [int][Win]::SendMessage($w, 0x84, [IntPtr]::Zero, [IntPtr](($y -shl 16) -bor ($x -band 0xffff))) }
+          function Shot($name) {
+            $picture = New-Object System.Drawing.Bitmap $all.Width, $all.Height
+            $g = [System.Drawing.Graphics]::FromImage($picture)
+            $g.CopyFromScreen($all.Location, [System.Drawing.Point]::Empty, $all.Size)
+            $picture.Save("shots/$name.png")
+            $g.Dispose(); $picture.Dispose()
+          }
+          function Click($x, $y) {
+            [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300
+            [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 100
+            [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
+          }
+          $r = Rect
+          $edge = [int](8 * $scale)
+          $y = $r.T + [int](18 * $scale)
+          $right = $r.R - $edge
+          $places = [ordered]@{
+            2 = @(($r.L + [int](300 * $scale)), $y)
+            8 = @(($right - [int](115 * $scale)), $y)
+            9 = @(($right - [int](69 * $scale)), $y)
+            20 = @(($right - [int](23 * $scale)), $y)
+            12 = @(($r.L + [int](300 * $scale)), ($r.T + 2))
+            10 = @(($r.L + 2), ($r.T + [int](300 * $scale)))
+            1 = @(($r.L + [int](300 * $scale)), ($r.T + [int](60 * $scale)))
+          }
+          foreach ($e in $places.GetEnumerator()) {
+            $got = Hit $e.Value[0] $e.Value[1]
+            Write-Host "at $($e.Value -join ','): $got (expected $($e.Key))"
+            if ($got -ne $e.Key) { throw "The title bar answers $got, not $($e.Key)" }
+          }
+          [Win]::SetCursorPos(($right - [int](23 * $scale)), $y) | Out-Null
+          Start-Sleep -Milliseconds 400; Shot 'bar-close'
+          [Win]::SetCursorPos(($right - [int](69 * $scale)), $y) | Out-Null
+          Start-Sleep -Milliseconds 400; Shot 'bar-maximise'
+          Click ($right - [int](69 * $scale)) $y
+          Shot 'bar-maximised'
+          if (-not [Win]::IsZoomed($w)) { throw 'The middle button did not maximise it' }
+          $r = Rect
+          $edge = [Math]::Max(0, $all.Left - $r.L)
+          Click ($r.R - $edge - [int](69 * $scale)) ($r.T + $edge + [int](18 * $scale))
+          if ([Win]::IsZoomed($w)) { throw 'The middle button did not bring it back' }
+          Click ($right - [int](115 * $scale)) $y
+          if (-not [Win]::IsIconic($w)) { throw 'The first button did not minimise it' }
+          [Win]::ShowWindow($w, 9) | Out-Null
+          Start-Sleep -Milliseconds 500; Shot 'bar-back'
           Stop-Process $app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

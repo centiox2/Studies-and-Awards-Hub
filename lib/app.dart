@@ -142,6 +142,7 @@ class ClientTrackerApp extends ConsumerWidget {
       navigatorObservers: [DiagnosticRouteObserver()],
       // Text size (Settings or the account menu), on top of the computer's.
       builder: (context, child) {
+        DesktopShell.titleBar(context.clarity, Theme.of(context).brightness);
         // Phones and tablets: everything big enough for a finger.
         // Notices: a card at the top left (widgets/app_toast.dart).
         // An admin previewing a role: the banner with the way back.

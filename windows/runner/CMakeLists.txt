@@ -12,6 +12,7 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "spell_check.cpp"
   "splash.cpp"
+  "title_bar.cpp"
   "unlock.cpp"
   "utils.cpp"
   "win32_window.cpp"
