@@ -1223,6 +1223,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       ? KeyboardLift(key: _talkKey, child: _conversation())
       : _conversation(key: _talkKey);
 
+  /// What can go with a message, as in the Inbox.
+  late final _share = chatShare(ProviderScope.containerOf(context, listen: false));
+
   Widget _conversation({Key? key}) => Column(
     key: key,
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1234,6 +1237,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           task: _task,
           meta: meta,
           admin: _admin,
+          share: _share,
         ),
       ),
     ],

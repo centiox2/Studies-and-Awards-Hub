@@ -442,11 +442,19 @@ class DailyReportsService {
     int? reply,
     List<int> files = const [],
     String? key,
+    String? card,
   }) async {
     final all = await _chat(
       reportId,
       'task_chat_send',
-      messageParams(reportId, body, reply: reply, files: files, key: key),
+      messageParams(
+        reportId,
+        body,
+        reply: reply,
+        files: files,
+        key: key,
+        card: card,
+      ),
     );
     onChanged?.call();
     return all;
@@ -458,12 +466,15 @@ class DailyReportsService {
     int? reply,
     List<int> files = const [],
     String? key,
+    String? card,
   }) => {
     'p_report': reportId,
     'p_body': body.trim(),
     'p_reply': reply,
     'p_files': files.isEmpty ? null : files,
     'p_key': key,
+    // (Only when there is one: a database from before doesn't know it.)
+    'p_card': ?card,
   };
 
   /// Puts a photo, file or voice message online, for the message that is
@@ -1033,6 +1044,8 @@ String describeReportError(Object e) {
     'bad_template' =>
       'This version of the app is out of date. Update it and try again.',
     'unknown_comment' || 'not_a_comment' => 'That message was deleted.',
+    'bad_card' => 'That can’t be shared: it’s gone, or isn’t yours to see.',
+    'nothing_to_send' => 'There’s nothing in it that can be sent on.',
     'comment_too_long' => 'Keep a message to 1,000 characters.',
     'unknown_file' => 'That file is no longer there. Attach it again.',
     'bad_emoji' =>

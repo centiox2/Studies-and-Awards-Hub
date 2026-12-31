@@ -2313,6 +2313,9 @@ void main() {
     expect(SupabaseCloudApi.codeOf('not_allowed'), 'not_allowed');
     expect(SupabaseCloudApi.codeOf('has_reports:3'), 'has_reports');
     expect(SupabaseCloudApi.codeOf('update_required'), 'needs_update');
+    for (final code in ['bad_card', 'person_left', 'comment_too_long']) {
+      expect(SupabaseCloudApi.codeOf(code), code);
+    }
     // What stops a new field in a table that is in Airtable too.
     for (final code in [
       'airtable_schema_denied',

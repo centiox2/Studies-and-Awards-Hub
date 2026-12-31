@@ -872,6 +872,14 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     icon: Icon(icon, size: 22),
   );
 
+  /// Rows of the + menu: room round the coloured tile, also in a compact
+  /// Windows menu, so the highlight goes round it.
+  static const _row = ButtonStyle(
+    visualDensity: VisualDensity.standard,
+    minimumSize: WidgetStatePropertyAll(Size(216, 44)),
+    padding: WidgetStatePropertyAll(EdgeInsets.fromLTRB(8, 8, 16, 8)),
+  );
+
   Widget _plus(Clarity c) {
     final share = widget.share?.choices ?? const [];
     Widget button(VoidCallback onPressed) => IconButton(
@@ -983,6 +991,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
           MenuItemButton(
             key: ValueKey(a.key),
             leadingIcon: PickIcon(a.icon, a.tone, size: 28),
+            style: _row,
             onPressed: a.run,
             child: Text(a.label),
           ),

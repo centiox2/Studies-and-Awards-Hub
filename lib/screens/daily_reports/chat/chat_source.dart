@@ -108,7 +108,6 @@ class TaskChatSource extends ChatSource {
       .read(editQueueProvider.notifier)
       .message(task, body, reply: reply);
 
-  // (A task's conversation has no cards: the link goes in the words.)
   @override
   Future<TaskChat> send(
     String body, {
@@ -116,7 +115,14 @@ class TaskChatSource extends ChatSource {
     List<int> files = const [],
     String? key,
     String? card,
-  }) => _service.sendMessage(id!, body, reply: reply, files: files, key: key);
+  }) => _service.sendMessage(
+    id!,
+    body,
+    reply: reply,
+    files: files,
+    key: key,
+    card: card,
+  );
 
   @override
   Future<ReportFile> addFile({
