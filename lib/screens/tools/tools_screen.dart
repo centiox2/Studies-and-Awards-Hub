@@ -78,11 +78,11 @@ class _Currencies extends StatelessWidget {
     return ListView(
       key: const ValueKey('tools-currencies'),
       padding: EdgeInsets.fromLTRB(pad, Dt.s4, pad, 28),
-      children: const [
+      children: [
         Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: Dt.contentMaxWidth),
-            child: CurrenciesView(),
+            constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
+            child: const CurrenciesView(),
           ),
         ),
       ],

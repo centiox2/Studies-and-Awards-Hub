@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 import '../../design/app_theme.dart';
-import '../../l10n/words.dart';
 import '../../services/client_files.dart';
 import '../../services/converter/converter_files.dart';
 import '../../services/converter/converter_jobs.dart' show ConvertedFile;
@@ -62,6 +61,8 @@ class _FormsViewState extends ConsumerState<FormsView> {
           title: 'Getting the form',
           work: (_) => ref.read(officeFormsServiceProvider).file(f.id),
         );
+        // (They stopped waiting for it.)
+        if (bytes == null) return;
         _read = (f.id, name, bytes);
       }
       if (mounted) await what(name, bytes);

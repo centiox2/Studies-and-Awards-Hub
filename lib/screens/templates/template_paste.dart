@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
-import '../../l10n/words.dart';
 import '../../services/message_templates.dart';
 import '../../widgets/parts/parts.dart';
 import '../tools/tool_library.dart' show TopicField;

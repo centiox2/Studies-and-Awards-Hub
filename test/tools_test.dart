@@ -1,7 +1,6 @@
 // Tools: the costs of a course, the templates and the forms, and where the
 // converter and the currencies went.
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
@@ -18,6 +17,7 @@ import 'package:client_tracker/services/office_forms.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cost_work.dart';
 import 'package:client_tracker/widgets/amount_field.dart';
+import 'package:client_tracker/widgets/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -478,7 +478,7 @@ void main() {
       expect(key('cost-sheet-2'), findsNothing);
       await tap(tester, 'cost-sheet-1');
       String total() =>
-          tester.widget<dynamic>(key('cost-total')).value as String;
+          tester.widget<AnimatedValueText>(key('cost-total')).value;
       expect(total(), 'KSh 252,050');
       // The training is put on, the ticket taken off, the visa changed.
       await tap(tester, 'cost-on-1');
