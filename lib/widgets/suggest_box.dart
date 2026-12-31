@@ -156,6 +156,8 @@ class _SuggestBoxState<T> extends State<SuggestBox<T>> {
     // Opens upwards when there isn't room for it below (a comment box at
     // the bottom of the screen).
     var up = false;
+    // A narrow field at the edge: moved in, so all of it is on the screen.
+    var side = 0.0;
     final rows = min(_matches.length * _row, _high);
     if (sized) {
       // (The keyboard's height from the screen itself: the page may have
@@ -164,7 +166,9 @@ class _SuggestBoxState<T> extends State<SuggestBox<T>> {
       final screen =
           (view.physicalSize.height - view.viewInsets.bottom) /
           view.devicePixelRatio;
-      final top = box!.localToGlobal(Offset.zero).dy;
+      final Offset(dx: left, dy: top) = box!.localToGlobal(Offset.zero);
+      final wide = view.physicalSize.width / view.devicePixelRatio;
+      side = min(0, wide - Dt.s8 - left - width);
       final below = screen - (top + box.size.height);
       final needed = rows + 16;
       up = below < needed && top > below;
@@ -176,7 +180,7 @@ class _SuggestBoxState<T> extends State<SuggestBox<T>> {
         showWhenUnlinked: false,
         targetAnchor: up ? Alignment.topLeft : Alignment.bottomLeft,
         followerAnchor: up ? Alignment.bottomLeft : Alignment.topLeft,
-        offset: Offset(0, up ? -4 : 4),
+        offset: Offset(side, up ? -4 : 4),
         child: TapRegion(
           groupId: EditableText,
           child: Material(

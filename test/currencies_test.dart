@@ -46,7 +46,7 @@ void main() {
         container: container,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(brightness),
+          theme: buildAppTheme(brightness, touch: size.width / ratio < 800),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(text)),

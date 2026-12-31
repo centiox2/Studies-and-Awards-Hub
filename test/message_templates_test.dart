@@ -1,6 +1,5 @@
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/app_user.dart';
 import 'package:client_tracker/screens/templates/fill_text.dart';
 import 'package:client_tracker/screens/templates/message_client.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -231,7 +230,7 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(brightness),
+          theme: buildAppTheme(brightness, touch: size.width < 800),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(text)),
@@ -351,7 +350,8 @@ void main() {
       refuse = null;
       await tap(tester, 'template-delete');
       await tap(tester, 'template-delete-sure');
-      expect(calls.last, ('message_template_delete', {'p_id': 5}));
+      expect(calls.last.$1, 'message_template_delete');
+      expect(calls.last.$2, {'p_id': 5});
       expect(key('template-5'), findsNothing);
     });
 
