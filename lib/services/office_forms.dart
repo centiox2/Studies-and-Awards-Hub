@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart' show currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
-import 'daily_reports_service.dart' show sentBytes;
 import 'message_templates.dart' show topicsOf, topicMost;
+import 'stored_file.dart';
 import 'students_service.dart';
 import 'uploads.dart';
 
@@ -148,8 +148,8 @@ class OfficeFormsService {
       OfficeForms.fromJson(await _call('office_form_delete', {'p_id': id}));
 
   Future<Uint8List> file(int id) async {
-    final j = await _call('office_form_get', {'p_id': id});
-    return sentBytes('${(j! as Map)['data']}');
+    final j = await _call('office_form_get', {'p_id': id, 'p_links': true});
+    return openSentFile((j! as Map).cast<String, Object?>());
   }
 }
 
@@ -201,6 +201,7 @@ String describeFormError(Object e) {
     'too_many_forms' => 'There are 200 forms already. Delete one first.',
     'forms_full' =>
       'The forms take up all the room they have (100 MB). Delete one first.',
+    'files_away' => filesAwayWords,
     'needs_update' => 'Forms need the online database update. Ask an admin.',
     _ => describeStudentsError(e),
   };

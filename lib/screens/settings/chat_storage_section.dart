@@ -27,6 +27,21 @@ class _ChatStorageSectionState extends ConsumerState<ChatStorageSection> {
 
   static String _files(int n) => '$n ${n == 1 ? 'file' : 'files'}';
 
+  /// Why files aren't moving, from the job's word for it.
+  static String _why(String word) => switch (word) {
+    'refused' =>
+      'It refused the key. Make a new one at the storage and put it in '
+          'Supabase. Nothing is lost: new files stay here until then.',
+    'no_bucket' =>
+      'The bucket wasn’t found. Check its name at the storage. Nothing is '
+          'lost: new files stay here until then.',
+    'not_set_up' =>
+      'It isn’t set up yet. Nothing is lost: new files stay here until then.',
+    _ =>
+      'It couldn’t be reached the last time. The app tries again every few '
+          'minutes, and new files stay here until then.',
+  };
+
   Future<void> _clear(({int months, int size, int files}) old) async {
     final sure = await askToDelete(
       context,
@@ -119,6 +134,28 @@ class _ChatStorageSectionState extends ConsumerState<ChatStorageSection> {
                   ].join(' · '),
             style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
           ),
+          if (s.away case final away?) ...[
+            const SizedBox(height: Dt.s4),
+            Text(
+              away.files == 0
+                  ? 'Files move to the file storage a few minutes after '
+                        'they’re sent, and then take no room here.'
+                  : '${_files(away.files)} from chats, tasks and forms '
+                        '(${ReportFile.sizeWords(away.size)}) are in the file '
+                        'storage and take no room here.',
+              key: const ValueKey('chat-storage-away'),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+            ),
+            if (away.problem case final word?) ...[
+              const SizedBox(height: Dt.s12),
+              AppNote(
+                key: const ValueKey('chat-storage-stopped'),
+                tone: Tone.amber,
+                title: 'Files aren’t moving to the file storage',
+                text: _why(word),
+              ),
+            ],
+          ],
           if (_problem case final problem?) ...[
             const SizedBox(height: Dt.s12),
             AppNote(title: problem, tone: Tone.red),

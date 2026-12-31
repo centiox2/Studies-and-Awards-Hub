@@ -294,7 +294,8 @@ both values in their respective secret stores. New installations can use
 Set `SUPABASE_URL` and `SUPABASE_KEY` as build environment variables in Vercel
 and as Actions repository secrets for the installers. If hosting the web app
 against a different Supabase project, update the `connect-src` origins in
-`vercel.json` to match.
+`vercel.json` to match. The file storage's address is in there too: see
+[docs/file-storage.md](docs/file-storage.md).
 
 Existing sessions saved by older clients require a fresh sign-in after
 upgrade. Native sign-in tokens are kept in the system credential store.

@@ -64,6 +64,12 @@ class FakeInbox {
       {'months': 6, 'size': 40 * 1024 * 1024, 'files': 95},
       {'months': 12, 'size': 0, 'files': 0},
     ],
+    'away': {
+      'on': true,
+      'problem': 'refused',
+      'size': 3435973837,
+      'files': 1204,
+    },
   };
 
   static String ago(int minutes) => DateTime.now()

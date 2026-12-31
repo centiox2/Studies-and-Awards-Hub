@@ -192,6 +192,7 @@ class InboxStorage {
     this.photos = 0,
     this.voice = 0,
     this.old = const [],
+    this.away,
   });
 
   final int limit;
@@ -202,6 +203,11 @@ class InboxStorage {
 
   /// Older than so many months: how much, in how many files.
   final List<({int months, int size, int files})> old;
+
+  /// Files (of tasks and forms too) kept in the office's file storage, which
+  /// take no room here; and, in a word, why no more go there. Null before
+  /// there is one.
+  final ({int size, int files, String? problem})? away;
 
   int get left => used > limit ? 0 : limit - used;
   double get part => limit == 0 ? 0 : (used / limit).clamp(0, 1);
@@ -218,6 +224,14 @@ class InboxStorage {
         for (final o in ((j['old'] as List?) ?? const []).map(_map))
           (months: n(o['months']), size: n(o['size']), files: n(o['files'])),
       ],
+      away: switch (j['away']) {
+        final Map a when a['on'] == true || n(a['files']) > 0 => (
+          size: n(a['size']),
+          files: n(a['files']),
+          problem: a['problem'] as String?,
+        ),
+        _ => null,
+      },
     );
   }
 }

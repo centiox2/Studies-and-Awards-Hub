@@ -96,6 +96,7 @@ class SupabaseCloudApi implements CloudApi {
     'department_in_use',
     'file_name_required',
     'file_too_big',
+    'files_away',
     'invalid_provider',
     'invalid_url',
     'job_not_configured',

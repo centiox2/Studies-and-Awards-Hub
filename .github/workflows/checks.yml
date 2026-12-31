@@ -147,12 +147,16 @@ jobs:
         run: deno check supabase/functions/link-preview/index.ts
       - name: Test the link preview
         run: deno test supabase/functions/link-preview/
+      - name: Type-check the file store
+        run: deno check supabase/functions/file-store/index.ts
+      - name: Test the file store
+        run: deno test supabase/functions/file-store/
 
       # Isolated PGlite databases with Vault/network stubs; they never
       # contact the live database or Gemini.
       - name: SQL tests
         run: |
-          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test news_sql_test account_roles_sql_test sync_groups_sql_test review_server_sql_test drive_links_sql_test visa_board_receipts_sql_test client_timeline_sql_test action_rights_sql_test leave_calendar_sql_test staff_profiles_sql_test task_templates_sql_test favourites_sql_test grid_tables_sql_test grid_import_sql_test grid_practice_sql_test grid_manage_sql_test grid_access_many_sql_test grid_links_files_sql_test grid_row_order_sql_test grid_write_back_sql_test grid_move_sql_test grid_field_add_sql_test drive_task_rights_sql_test notifications_sql_test grid_social_sql_test grid_find_sql_test grid_table_make_sql_test grid_here_sql_test task_chat_sql_test task_records_sql_test inbox_sql_test security_overview_sql_test trackers_sql_test backup_status_sql_test payment_students_sql_test follow_ups_hand_over_sql_test message_templates_sql_test tools_sql_test; do
+          for test in ai_summary_sql_test manual_ai_summary_sql_test security_audit_sql_test news_sql_test account_roles_sql_test sync_groups_sql_test review_server_sql_test drive_links_sql_test visa_board_receipts_sql_test client_timeline_sql_test action_rights_sql_test leave_calendar_sql_test staff_profiles_sql_test task_templates_sql_test favourites_sql_test grid_tables_sql_test grid_import_sql_test grid_practice_sql_test grid_manage_sql_test grid_access_many_sql_test grid_links_files_sql_test grid_row_order_sql_test grid_write_back_sql_test grid_move_sql_test grid_field_add_sql_test drive_task_rights_sql_test notifications_sql_test grid_social_sql_test grid_find_sql_test grid_table_make_sql_test grid_here_sql_test task_chat_sql_test task_records_sql_test inbox_sql_test security_overview_sql_test trackers_sql_test backup_status_sql_test payment_students_sql_test follow_ups_hand_over_sql_test message_templates_sql_test tools_sql_test file_store_sql_test; do
             echo "::group::$test"
             deno run --node-modules-dir=none --no-lock -A "tool/$test.mjs"
             echo "::endgroup::"

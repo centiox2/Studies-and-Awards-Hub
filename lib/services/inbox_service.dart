@@ -12,6 +12,7 @@ import 'cloud/cloud_api.dart';
 import 'daily_reports_service.dart';
 import 'drafts.dart';
 import 'error_reporter.dart';
+import 'stored_file.dart';
 import 'uploads.dart';
 
 /// The Inbox, read and written online as the signed-in person. Only the
@@ -276,8 +277,8 @@ class InboxService {
     ),
   );
 
-  Future<Uint8List> fileBytes(int file) async => sentBytes(
-    '${_map(await _call('inbox_file_get', {'p_file': file}))['data']}',
+  Future<Uint8List> fileBytes(int file) async => openSentFile(
+    _map(await _call('inbox_file_get', {'p_file': file, 'p_links': true})),
   );
 
   Future<TaskChat> edit(int chat, int message, String body) =>
