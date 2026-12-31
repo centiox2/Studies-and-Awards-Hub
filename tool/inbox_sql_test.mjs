@@ -42,6 +42,8 @@ begin
   if v is null then raise exception 'not_signed_in' using errcode = '28000'; end if;
   return v;
 end $$;
+create function private.token_role(p_token text) returns text language sql stable as
+  $$ select role from private.app_users where id = private.token_user(p_token) $$;
 create function private.token_pages(p_token text) returns text[] language sql stable as
   $$ select pages from private.app_users where id = private.token_user(p_token) $$;
 create function private.token_sees_money(p_token text) returns boolean language sql as
@@ -159,6 +161,8 @@ await run("20270130090000_task_cards");
 await run("20270130090000_task_cards");
 await run("20270201090000_inbox_better");
 await run("20270201090000_inbox_better");
+await run("20270203090000_inbox_more");
+await run("20270203090000_inbox_more");
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const num = async (q, args) => Number(await scalar(q, args));
@@ -597,6 +601,187 @@ await call("inbox_group_change", "t1", squad, "add", [4], null);
 things = await call("inbox_things", "t4", squad);
 assert.deepEqual([things.files, things.links], [[], []], "nothing from before they were added");
 
+// ---- Kept at the top, starred
+const top = async (who) => (await read(who, squad)).chat.pin;
+const chair = (await call("inbox_search", "t2", "blue chair", squad))[0].id;
+await call("inbox_pin", "t2", chair, true);
+assert.deepEqual([(await top("t1")).words, (await top("t1")).user_name], ["The blue chair", "Ellis Ndege"]);
+assert.equal(await top("t4"), null, "not one from before they were added");
+await call("inbox_pin", "t1", at, true);
+await call("inbox_pin", "t1", chair, false);
+assert.equal((await top("t2")).id, at, "taking off another one leaves this one");
+await fails(call("inbox_pin", "t3", chair, true), "unknown_comment");
+known = (await read("t2", squad)).stamp;
+await call("inbox_star", "t2", [chair, at], true);
+c = await read("t2", squad, { known });
+assert.deepEqual(c.messages.filter((m) => m.starred).map((m) => m.id).sort(), [chair, at].sort());
+assert.equal((await read("t1", squad)).messages.some((m) => m.starred), false, "one's own");
+assert.deepEqual((await call("inbox_starred", "t2")).map((x) => x.id).sort(), [chair, at].sort());
+await call("inbox_star", "t2", [at], false);
+assert.deepEqual((await call("inbox_starred", "t2")).map((x) => x.words), ["The blue chair"]);
+await fails(call("inbox_star", "t3", [chair], true), "unknown_comment");
+assert.deepEqual(await call("inbox_starred", "t1"), []);
+
+// ---- Several at once
+const some = [];
+for (const w of ["One", "Two", "Three"]) some.push(last(await send("t1", squad, w)).id);
+assert.equal(await call("inbox_forward_many", "t1", "chat", [some[1], some[0]], [pair], null), 2);
+assert.deepEqual((await read("t1", pair)).messages.slice(-2).map((m) => m.body), ["One", "Two"], "in the order they were said");
+await fails(call("inbox_delete_many", "t2", some), "not_allowed");
+assert.equal((await read("t2", squad)).messages.filter((m) => some.includes(m.id) && m.deleted).length, 0, "all or nothing");
+await call("inbox_star", "t2", [some[0]], true);
+await call("inbox_pin", "t1", some[0], true);
+c = await call("inbox_delete_many", "t1", some);
+assert.equal(c.messages.filter((m) => some.includes(m.id) && m.deleted).length, 3);
+assert.deepEqual([c.chat.pin, (await call("inbox_starred", "t2")).length], [null, 1], "gone from the top and the stars too");
+
+// ---- Polls
+c = await call("inbox_poll", "t1", squad, "Lunch on Friday?", ["Pilau", " ", "Chapati", "pilau"], false, "poll-1");
+const poll = last(c).id;
+assert.deepEqual([last(c).body, last(c).poll.options.map((o) => o.text), last(c).poll.many], ["Lunch on Friday?", ["Pilau", "Chapati"], false]);
+assert.equal(last(await call("inbox_poll", "t1", squad, "Lunch on Friday?", ["Pilau", "Chapati"], false, "poll-1")).id, poll, "sent twice, there once");
+assert.equal((await list("t2")).find((x) => x.id === squad).last.words, "📊 Poll: Lunch on Friday?");
+assert.deepEqual(await anywhere("Chapati"), []);
+const votes = (x) => x.messages.find((m) => m.id === poll).poll.options.map((o) => o.user_ids);
+assert.deepEqual(votes(await call("inbox_vote", "t2", poll, [0])), [[2], []]);
+assert.deepEqual(votes(await call("inbox_vote", "t2", poll, [1])), [[], [2]], "another choice takes its place");
+await fails(call("inbox_vote", "t2", poll, [0, 1]), "bad_value");
+await fails(call("inbox_vote", "t2", poll, [2]), "bad_value");
+await fails(call("inbox_vote", "t3", poll, [0]), "unknown_comment");
+await fails(call("inbox_vote", "t2", at, [0]), "bad_value");
+await fails(call("inbox_edit", "t1", poll, "Dinner?"), "not_allowed");
+await fails(call("inbox_poll", "t1", squad, "One?", ["Yes"], false), "bad_poll");
+const many = last(await call("inbox_poll", "t2", squad, "Which days?", ["Mon", "Tue", "Wed"], true)).id;
+c = await call("inbox_vote", "t5", many, [0, 2]);
+assert.deepEqual(last(c).poll.options.map((o) => o.names), [["Jem Fox"], [], ["Jem Fox"]]);
+assert.deepEqual(last(await call("inbox_vote", "t5", many, [])).poll.options.map((o) => o.names), [[], [], []]);
+await fails(call("inbox_poll_close", "t5", many), "not_allowed");
+assert.equal(last(await call("inbox_poll_close", "t1", many)).poll.closed, true, "a manager may");
+await fails(call("inbox_vote", "t5", many, [1]), "poll_closed");
+await call("inbox_forward", "t1", "chat", poll, [pair], null);
+c = await read("t2", pair);
+assert.deepEqual([last(c).body, last(c).poll], ["Lunch on Friday?\n• Pilau\n• Chapati", null]);
+c = await call("inbox_delete", "t1", poll);
+assert.equal(c.messages.find((m) => m.id === poll).poll, null);
+
+// ---- Sent later
+const soon = (min) => new Date(Date.now() + min * 60000).toISOString();
+const later = (who, body, min, o = {}) => call("inbox_later_add", who, squad, body, soon(min), null, o.files ?? null, o.key ?? null, o.card ?? null);
+const due = () => scalar("select private.inbox_later_run()").then(Number);
+const doc = (await call("inbox_file", "t1", squad, "Plan.pdf", "application/pdf", b64("plan"), null, null)).id;
+let waits = await later("t1", "Good morning", 60, { files: [doc], key: "later-1" });
+assert.deepEqual([waits.length, waits[0].body, waits[0].files[0].name], [1, "Good morning", "Plan.pdf"]);
+assert.equal((await later("t1", "Good morning", 60, { files: [doc], key: "later-1" })).length, 1, "asked twice, there once");
+assert.deepEqual(await anywhere("Good morning"), []);
+assert.deepEqual([(await read("t1", squad)).chat.later, (await read("t2", squad)).chat.later], [1, 0]);
+assert.deepEqual(await call("inbox_later", "t2", squad), [], "nobody else sees it");
+assert.equal(await due(), 0);
+await fails(later("t1", "Before", -60), "bad_time");
+await fails(call("inbox_later_change", "t2", waits[0].id, "drop"), "unknown_comment");
+await call("inbox_later_change", "t1", waits[0].id, "at", soon(120));
+// (A day later its file is still there.)
+await db.query("update private.inbox_files set created_at = now() - interval '3 days' where id = $1", [doc]);
+await call("inbox_file", "t1", squad, "x.txt", "text/plain", b64("x"), null, null);
+await db.exec("update private.inbox_later set send_at = now() - interval '1 second'");
+assert.equal(await due(), 1);
+c = await read("t2", squad);
+assert.deepEqual([last(c).body, last(c).user_id, last(c).files[0].name], ["Good morning", 1, "Plan.pdf"]);
+assert.equal((await bell("t2")).at(0).body, "📎 Plan.pdf Good morning");
+assert.equal(await due(), 0, "once");
+waits = await later("t1", "Now then", 60);
+assert.deepEqual(await call("inbox_later_change", "t1", waits[0].id, "now"), []);
+assert.equal(last(await read("t2", squad)).body, "Now then");
+waits = await later("t1", "Never", 60);
+assert.deepEqual(await call("inbox_later_change", "t1", waits[0].id, "drop"), []);
+
+// ---- A group's look
+const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200, 7)]).toString("base64");
+await call("inbox_group_look", "t1", squad, "Who does what", jpeg);
+c = (await read("t2", squad)).chat;
+assert.deepEqual([c.about, c.picture], ["Who does what", 1]);
+assert.equal(await call("inbox_group_picture", "t2", squad), jpeg);
+assert.equal((await list("t2")).find((x) => x.id === squad).picture, 1);
+assert.deepEqual(await anywhere("Who does what"), []);
+await fails(call("inbox_group_picture", "t3", squad), "unknown_chat");
+await fails(call("inbox_group_look", "t2", squad, "Mine", null), "not_allowed");
+await fails(call("inbox_group_look", "t1", squad, null, b64("x".repeat(300))), "bad_file");
+await fails(call("inbox_group_look", "t1", pair, "Us", null), "not_allowed");
+await call("inbox_group_look", "t1", squad, null, "");
+c = (await read("t2", squad)).chat;
+assert.deepEqual([c.about, c.picture], ["Who does what", null]);
+
+// ---- Here, and what they're doing
+const him = async (who) => (await read(who, pair)).chat.seen_at;
+assert.equal(await him("t1"), null);
+await call("inbox_here", "t2");
+assert.ok(await him("t1"));
+assert.equal((await read("t1", squad)).chat.seen_at, null, "only between two people");
+await call("inbox_presence_set", "t1", null, null, true);
+assert.equal(await him("t1"), null, "whoever hides theirs doesn't see it either");
+await call("inbox_here", "t1");
+assert.equal(await him("t2"), null, "hidden");
+await call("inbox_presence_set", "t1", null, null, false);
+assert.ok(await him("t2"));
+await call("inbox_presence_set", "t1", " With a  client ", soon(30), null);
+const doing = async () => (await call("inbox_staff", "t2")).find((p) => p.id === 1).status;
+assert.equal((await doing()).text, "With a client");
+assert.equal((await read("t2", pair)).people.find((p) => p.id === 1).status.text, "With a client");
+await call("inbox_presence_set", "t1", null, null, true);
+assert.equal((await call("inbox_presence", "t1")).status.text, "With a client", "the other setting leaves it");
+await db.exec("update private.inbox_presence set status_until = now() - interval '1 minute' where user_id = 1");
+assert.equal(await doing(), null, "over");
+await fails(call("inbox_presence_set", "t1", "x".repeat(61), null, null), "status_too_long");
+await fails(call("inbox_presence_set", "t1", "Out", soon(-5), null), "bad_time");
+await call("inbox_presence_set", "t1", "", null, false);
+assert.deepEqual(await call("inbox_presence", "t1"), { status: null, hide_seen: false });
+
+// ---- Office announcements
+await fails(call("inbox_office", "t1"), "not_allowed");
+const office = Number(await call("inbox_office", "t3"));
+assert.equal(Number(await call("inbox_office", "t3")), office, "there is one");
+await fails(send("t1", office, "Hello"), "admins_write");
+await send("t3", office, "Closed on Monday");
+c = await read("t1", office);
+assert.deepEqual([last(c).body, c.chat.office, c.chat.write, c.chat.manager], ["Closed on Monday", true, false, false]);
+assert.deepEqual([(await read("t3", office)).chat.write, (await read("t3", office)).chat.manager], [true, true]);
+assert.equal((await list("t4")).find((x) => x.id === office).unread, 1);
+await read("t4", office, { seen: last(c).id });
+assert.deepEqual((await read("t3", office)).people.filter((p) => p.upto >= last(c).id).map((p) => p.name), ["Ada Admin", "Devon Moss"], "who has read it");
+for (const what of ["leave", "rename", "add", "remove"]) {
+  await fails(call("inbox_group_change", "t3", office, what, [1], "X"), "not_allowed");
+}
+await fails(call("inbox_poll", "t1", office, "Eh?", ["Yes", "No"], false), "admins_write");
+await fails(call("inbox_forward", "t1", "chat", at, [office], null), "admins_write");
+await fails(call("inbox_pin", "t1", last(c).id, true), "admins_write");
+await fails(call("inbox_delete", "t1", last(c).id), "not_allowed");
+await call("inbox_react", "t1", last(c).id, "👍");
+await db.exec("insert into private.app_users(id, full_name, username, role) values (7, 'Nia New', 'nia', 'team'); insert into private.admin_tokens(token_hash, user_id) values (encode(extensions.digest('t7', 'sha256'), 'hex'), 7)");
+const fresh = (await list("t7")).find((x) => x.id === office);
+assert.deepEqual([fresh.last.words, fresh.unread], ["Closed on Monday", 0], "someone new sees the earlier ones, as seen");
+await db.exec("update private.app_users set role = 'team' where id = 3");
+assert.equal((await read("t3", office)).chat.write, false, "no longer an admin");
+await db.exec("update private.app_users set role = 'admin' where id = 3; delete from private.app_users where id = 7");
+
+// ---- Room for files
+await fails(call("inbox_storage", "t1"), "not_allowed");
+let room = await call("inbox_storage", "t3");
+assert.ok(room.used > 0 && room.limit === 250 * 1024 * 1024);
+assert.equal(room.old.find((o) => o.months === 6).files, 0);
+await db.query("update private.inbox_files set created_at = now() - interval '7 months' where id = $1", [doc]);
+room = await call("inbox_storage", "t3");
+assert.deepEqual(room.old.map((o) => [o.months, o.files, Number(o.size)]), [[3, 1, 4], [6, 1, 4], [12, 0, 0]]);
+await fails(call("inbox_storage_clear", "t1", 6), "not_allowed");
+await fails(call("inbox_storage_clear", "t3", 0), "bad_value");
+known = (await read("t2", squad)).stamp;
+const less = await call("inbox_storage_clear", "t3", 6);
+assert.equal(Number(room.used) - Number(less.used), 4);
+c = await read("t2", squad, { known });
+const cleared = c.messages.find((m) => m.files.some((f) => f.id === doc));
+assert.deepEqual([cleared.files[0].name, cleared.files[0].gone, cleared.body], ["Plan.pdf", true, "Good morning"]);
+await fails(call("inbox_file_get", "t2", doc), "unknown_file");
+await call("inbox_forward", "t2", "chat", cleared.id, [pair], null);
+assert.deepEqual([last(await read("t2", pair)).body, last(await read("t2", pair)).files], ["Good morning", []]);
+
 // ---- Someone leaves the office
 await db.exec("update private.app_users set active = false where id = 2");
 assert.equal((await read("t1", pair)).chat.closed, true);
@@ -613,7 +798,7 @@ for (const x of open) {
   if (own) assert.ok(x.svc, x.n);
 }
 await db.exec("set role anon");
-for (const t of ["chats", "members", "messages", "files", "reactions"]) {
+for (const t of ["chats", "members", "messages", "files", "reactions", "votes", "stars", "later", "presence"]) {
   await fails(db.query(`select * from private.inbox_${t}`), "permission denied");
 }
 assert.equal((await db.query("select id from public.inbox_ping")).rows.length, 2);
