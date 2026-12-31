@@ -124,7 +124,10 @@ void main() {
 
   test('moving a file keeps what was done with the pages', () async {
     final c = ProviderContainer(
-      overrides: [currentUserProvider.overrideWith(_Me.new)],
+      overrides: [
+        currentUserProvider.overrideWith(_Me.new),
+        accountsEnabledProvider.overrideWithValue(true),
+      ],
     );
     addTearDown(c.dispose);
     final sub = c.listen(converterProvider, (_, _) {});

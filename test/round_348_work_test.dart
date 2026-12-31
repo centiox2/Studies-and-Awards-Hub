@@ -218,6 +218,8 @@ void main() {
       expect(find.textContaining('told when it’s finished'), findsOneWidget);
 
       await tapKey(tester, 'detail-row-after');
+      await tester.ensureVisible(byKey('detail-after-clear'));
+      await tester.pumpAndSettle();
       await tapKey(tester, 'detail-after-clear');
       expect(sent('report_start_after'), {'p_report': 7, 'p_after': null});
     });
