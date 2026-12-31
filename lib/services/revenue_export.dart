@@ -51,6 +51,7 @@ void addRevenueSheets(
     'Type',
     'For',
     'Note',
+    'Student',
   ], style: _header);
   for (final e in entries) {
     _row(tx, r++, [
@@ -60,6 +61,7 @@ void addRevenueSheets(
       e.isRefund ? 'Refund' : 'Payment',
       e.purpose,
       e.note,
+      e.student.name,
     ]);
   }
   final total = entries.fold<int>(0, (s, e) => s + e.amountCents);
@@ -70,11 +72,13 @@ void addRevenueSheets(
     '${entries.length} transactions',
     '',
     '',
+    '',
   ], style: _total);
   tx.setColumnWidth(0, 14);
   tx.setColumnWidth(2, 16);
   tx.setColumnWidth(4, 18);
   tx.setColumnWidth(5, 60);
+  tx.setColumnWidth(6, 26);
 
   final byDay = excel['Revenue by day'];
   r = 0;

@@ -299,6 +299,23 @@ void main() {
       final byDay = excel['Revenue by day'];
       expect(byDay.rows[1][3]?.value.toString(), '2');
     });
+
+    test('the student a payment is for is in the workbook', () {
+      final repo = RevenueRepository(db);
+      final day = DateTime(2026, 11, 2);
+      repo.add(day, 100000, student: const PaymentStudent('r1', 'Jane Doe'));
+      final excel = Excel.createExcel();
+      addRevenueSheets(
+        excel,
+        repo.entriesBetween(day, day),
+        from: day,
+        to: day,
+        currency: 'KSh',
+      );
+      final rows = excel['Revenue'].rows;
+      final at = rows.first.indexWhere((c) => c?.value.toString() == 'Student');
+      expect(rows[1][at]?.value.toString(), 'Jane Doe');
+    });
   });
 
   group('12: same-name students keep their own history', () {

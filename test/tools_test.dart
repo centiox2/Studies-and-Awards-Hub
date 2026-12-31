@@ -223,6 +223,7 @@ class _Office {
           'money': p['p_money'],
           'lines': jsonDecode(jsonEncode(p['p_lines'])),
           'office': p['p_office'],
+          'extra': p['p_extra'],
         });
       case 'cost_sheet_delete':
         sheets = without(sheets);
@@ -531,6 +532,36 @@ void main() {
       expect(find.text('Your saved costs'), findsOne);
       expect(find.text('Diploma of baking'), findsOne);
       expect(find.text('Wren Hale'), findsOne);
+    });
+
+    testWidgets('the rate and the bank’s figures are kept with them', (
+      tester,
+    ) async {
+      final container = await pump(tester, ToolsView.costs);
+      container.read(costClientProvider.notifier).ask('Wren Hale');
+      await tester.pumpAndSettle();
+      expect(key('cost-for-client'), findsOne);
+      await tap(tester, 'cost-sheet-1');
+      expect(container.read(costWorkProvider)!.sheet.client, 'Wren Hale');
+      await type(tester, 'cost-rate', '80');
+      await type(tester, 'bank-living', '30000');
+      await tap(tester, 'bank-too');
+      await tap(tester, 'cost-keep');
+      await tap(tester, 'cost-save-it');
+      expect(office.calls.last.$2['p_extra'], {
+        'rate': 80.0,
+        'show': true,
+        'bank': {'living': 30000.0},
+      });
+      // Nothing to lose now, and it opens again as it was left.
+      await tap(tester, 'cost-back');
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(key('cost-for-client'), findsNothing);
+      await tap(tester, 'cost-sheet-90');
+      final w = container.read(costWorkProvider)!;
+      expect((w.rate, w.bankToo, w.typed['living']), (80, true, 30000));
+      await tap(tester, 'cost-back');
+      expect(key('cost-list'), findsOne);
     });
 
     testWidgets('a course is changed for everyone, or deleted', (tester) async {

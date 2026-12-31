@@ -148,6 +148,45 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
     setState(() => _use(t));
   }
 
+  /// Without a template: an empty message to write.
+  void _own() {
+    setState(() => _use(const MessageTemplate(id: 0, name: '', body: '')));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  /// The templates, and writing one's own above them.
+  Widget _choices() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppButton(
+          'Write your own',
+          key: const ValueKey('message-own'),
+          kind: ButtonKind.quiet,
+          icon: AppIcons.change,
+          onPressed: _chosen?.id == 0
+              ? null
+              : () async {
+                  if (_text.text == _made || _text.text.trim().isEmpty) {
+                    return _own();
+                  }
+                  // What's written already stays: it's theirs now.
+                  setState(() {
+                    _chosen = const MessageTemplate(id: 0, name: '', body: '');
+                  });
+                  _focus.requestFocus();
+                },
+        ),
+      ),
+      const SizedBox(height: Dt.s8),
+      MessageTemplateList(chosen: _chosen?.id, onChoose: _choose),
+    ],
+  );
+
   void _next() {
     if (_text.toNextBlank()) _focus.requestFocus();
   }
@@ -227,20 +266,14 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 264,
-                  child: MessageTemplateList(
-                    chosen: _chosen?.id,
-                    onChoose: _choose,
-                  ),
-                ),
+                SizedBox(width: 264, child: _choices()),
                 const SizedBox(width: Dt.s24),
                 Expanded(child: writing ? _message() : const _ChooseOne()),
               ],
             )
           : writing
           ? _message(others: alone == null)
-          : MessageTemplateList(chosen: _chosen?.id, onChoose: _choose),
+          : _choices(),
     );
   }
 

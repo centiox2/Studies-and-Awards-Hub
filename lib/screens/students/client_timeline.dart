@@ -9,12 +9,11 @@ import '../../services/drive_service.dart';
 import '../../services/student_documents.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
-import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show driveIcon, openDriveFile;
-import '../revenue/payment_links.dart' show openLinkedTask;
+import '../revenue/payment_links.dart' show openLinkedTask, showPaymentDetails;
 import 'student_documents_section.dart' show expiryTone;
 import '../../l10n/words.dart';
 
@@ -363,7 +362,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
       case final StudentColumn col:
         widget.onEditStep?.call(col);
       case final RevenueEntry p:
-        await _showPayment(p);
+        await showPaymentDetails(context, p);
       default:
         // A note: shown whole, or folded again.
         setState(
@@ -372,55 +371,13 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
     }
   }
 
-  Future<void> _showPayment(RevenueEntry p) {
-    final currency = ref.read(currencyProvider);
-    return showAppDialog<void>(
-      context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final muted = theme.textTheme.bodySmall?.copyWith(
-          color: context.clarity.textMuted,
-        );
-        Widget line(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(width: 96, child: Text(label, style: muted)),
-              Expanded(child: SelectableText(value)),
-            ],
-          ),
-        );
-        return AppDialog(
-          key: const ValueKey('timeline-payment'),
-          title: Text(p.isRefund ? 'Refund' : 'Payment'),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                line('Amount', formatMoney(p.amountCents, currency)),
-                line('Day', DateFormat('EEEE d MMMM y').format(p.date)),
-                if (p.purpose.isNotEmpty) line('For', p.purpose),
-                if (p.note.isNotEmpty) line('Payer', p.note),
-              ],
-            ),
-          ),
-          actions: [
-            DismissButton('Close', onPressed: () => Navigator.pop(context)),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final today = DateUtils.dateOnly(DateTime.now());
+    final currency = ref.watch(currencyProvider);
     final repo = ref.read(applicationRepositoryProvider);
     final t = buildTimeline(
       today: today,
@@ -474,6 +431,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
                 last: i == entries.length - 1,
                 open: _open.contains(e.id),
                 busy: _busy.contains(e.item),
+                currency: currency,
                 onTap: _canOpen(e) ? () => _tap(e) : null,
               ),
           ],
@@ -581,6 +539,7 @@ class _Line extends StatelessWidget {
     required this.last,
     required this.open,
     required this.busy,
+    required this.currency,
     required this.onTap,
   });
 
@@ -589,6 +548,7 @@ class _Line extends StatelessWidget {
   final bool last;
   final bool open;
   final bool busy;
+  final String currency;
   final VoidCallback? onTap;
 
   @override
@@ -631,6 +591,13 @@ class _Line extends StatelessWidget {
       final StudentDocument d => StatusPill(
         d.when(today),
         tone: expiryTone(d.level(today)),
+      ),
+      final RevenueEntry p => Text(
+        formatMoney(p.amountCents, currency),
+        style: Dt.tab(theme.textTheme.bodyMedium!).copyWith(
+          fontWeight: FontWeight.w600,
+          color: p.isRefund ? c.negativeFg : c.text,
+        ),
       ),
       _ => null,
     };

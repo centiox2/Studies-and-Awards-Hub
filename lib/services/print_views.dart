@@ -467,7 +467,10 @@ Future<Uint8List> revenueToPdf(
             e.note.isEmpty ? (e.isRefund ? 'Refund' : 'Payment') : e.note,
             DateFormat('d MMM y').format(e.date),
             DateFormat('HH:mm').format(e.createdAt),
-            e.purpose,
+            [
+              if (e.purpose.isNotEmpty) e.purpose,
+              if (!e.student.isNone) e.student.name,
+            ].join('\n'),
             money(e.amountCents),
           ],
         if (entries.isNotEmpty) ['Total', '', '', '', money(paid - refunded)],

@@ -370,6 +370,8 @@ In the table's Airtable window (its ⋯ menu), **Move it to the app**
   minute, a record at a time. `grid_mirror` holds what Airtable is known to have, and the
   id it gave a record made here. Nothing is ever deleted there. A new record that got no
   answer isn't sent again until the compare has looked whether it's there.
+  The same after a run that was stopped half way: it forgets what it added, so additions
+  are counted outside it (`20270209090000_grid_move_added_once.sql`).
 - **The compare** (`grid_mirror_check`, at night or when asked for) reads all of it and
   changes nothing on either side.
 - **Back** (`grid_move_back`) once nothing waits, nothing differs, and nothing was made

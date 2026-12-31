@@ -209,30 +209,56 @@ class _CompareViewState extends ConsumerState<_CompareView> {
   late DateSpan _a;
   late DateSpan _b;
 
+  /// How each was chosen (null: by its dates). "This month" is this month
+  /// again when the page opens next month, and "the period just before"
+  /// follows the first one.
+  ComparePreset? _byA;
+  ComparePreset? _byB;
+
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
     final saved = (ref.read(uiPrefProvider).get(_pref) ?? '').split('|');
-    final dates = [for (final s in saved) DateTime.tryParse(s)];
+    final dates = [for (final s in saved.take(4)) DateTime.tryParse(s)];
     if (dates.length == 4 && dates.every((d) => d != null)) {
       _a = (dates[0]!, dates[1]!);
       _b = (dates[2]!, dates[3]!);
+      ComparePreset? preset(int i) => ComparePreset.values
+          .where((p) => p.name == saved.elementAtOrNull(i))
+          .firstOrNull;
+      _byA = preset(4);
+      _byB = preset(5);
     } else {
-      _a = comparePresetSpan(ComparePreset.thisMonth, now, (now, now));
-      _b = spanBefore(_a);
+      _byA = ComparePreset.thisMonth;
+      _byB = ComparePreset.justBefore;
+      _a = _b = (now, now);
     }
+    _follow(now);
   }
 
-  void _set({DateSpan? a, DateSpan? b}) {
+  /// The dates of those chosen by name, as of [now].
+  void _follow(DateTime now) {
+    if (_byA case final p? when !p.relative) _a = comparePresetSpan(p, now, _a);
+    if (_byB case final p?) _b = comparePresetSpan(p, now, _a);
+  }
+
+  void _set(VoidCallback change) {
     setState(() {
-      _a = a ?? _a;
-      _b = b ?? _b;
+      change();
+      _follow(DateTime.now());
     });
     final f = DateFormat('yyyy-MM-dd');
     ref
         .read(uiPrefProvider)
-        .set(_pref, [_a.$1, _a.$2, _b.$1, _b.$2].map(f.format).join('|'));
+        .set(
+          _pref,
+          [
+            ...[_a.$1, _a.$2, _b.$1, _b.$2].map(f.format),
+            _byA?.name ?? '',
+            _byB?.name ?? '',
+          ].join('|'),
+        );
   }
 
   Future<void> _pick(bool first) async {
@@ -260,11 +286,11 @@ class _CompareViewState extends ConsumerState<_CompareView> {
       ],
     );
     if (!mounted || choice == null) return;
-    final preset = ComparePreset.values.where((p) => p.name == choice);
-    DateSpan? span;
-    if (preset.isNotEmpty) {
-      span = comparePresetSpan(preset.first, now, _a);
-    } else {
+    final preset = ComparePreset.values
+        .where((p) => p.name == choice)
+        .firstOrNull;
+    var span = current;
+    if (preset == null) {
       final today = _day(now);
       final picked = await showDateRangePicker(
         context: context,
@@ -280,7 +306,13 @@ class _CompareViewState extends ConsumerState<_CompareView> {
       if (picked == null || !mounted) return;
       span = (_day(picked.start), _day(picked.end));
     }
-    first ? _set(a: span) : _set(b: span);
+    _set(() {
+      if (first) {
+        (_a, _byA) = (span, preset);
+      } else {
+        (_b, _byB) = (span, preset);
+      }
+    });
   }
 
   final _keyA = GlobalKey();
@@ -438,7 +470,11 @@ class _CompareViewState extends ConsumerState<_CompareView> {
             child: IconButton(
               key: const ValueKey('compare-swap'),
               tooltip: 'Swap the periods',
-              onPressed: () => _set(a: _b, b: _a),
+              // (One that followed the first keeps its dates now.)
+              onPressed: () => _set(() {
+                (_a, _b) = (_b, _a);
+                (_byA, _byB) = (_byB?.relative ?? false ? null : _byB, _byA);
+              }),
               icon: Icon(
                 widget.compact ? Icons.swap_vert : Icons.swap_horiz,
                 color: c.textMuted,

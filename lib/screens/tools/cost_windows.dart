@@ -229,6 +229,7 @@ class _CostSaveState extends ConsumerState<_CostSave> {
               client: _office ? '' : _client.text.trim(),
               money: s.money,
               lines: s.lines,
+              extra: s.extra,
             ),
             office: _office,
           );

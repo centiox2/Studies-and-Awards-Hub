@@ -273,9 +273,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         }
       : switch (_period) {
           ReportPeriod.day => 'previous day',
-          ReportPeriod.week => 'last week',
-          ReportPeriod.month => 'last month',
-          ReportPeriod.year => 'last year',
+          // (Looking back at October, "last month" would mean September.)
+          ReportPeriod.week => _isCurrent ? 'last week' : 'the week before',
+          ReportPeriod.month => _isCurrent ? 'last month' : 'the month before',
+          ReportPeriod.year => _isCurrent ? 'last year' : 'the year before',
           ReportPeriod.custom => 'the $_customDays days before',
         };
 
