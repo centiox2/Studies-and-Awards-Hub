@@ -1,5 +1,4 @@
 import '../../widgets/app_dialog.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/section_tabs.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/mentions.dart';
@@ -44,6 +43,8 @@ import '../../services/spell_check.dart';
 import '../open_link.dart';
 import '../visa_board/visa_board.dart' show VisaBoardButton, showVisaBoard;
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -2596,7 +2597,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         bytes: bytes,
       );
     } catch (e) {
-      if (mounted) _snack(context, 'Couldn’t make the report: $e');
+      if (mounted) {
+        _snack(
+          context,
+          'Couldn’t make the report. ${plainError('daily reports', e)}',
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -2668,7 +2674,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         bytes: bytes,
       );
     } catch (e) {
-      if (mounted) _snack(context, 'Couldn’t make the report: $e');
+      if (mounted) {
+        _snack(
+          context,
+          'Couldn’t make the report. ${plainError('daily reports', e)}',
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -3130,29 +3141,15 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   /// and the exports.
   Widget _reporting(ThemeData theme, Clarity c, TextStyle? muted) {
     final summary = _summary;
-    final periodPills = SegmentedButton<_Period>(
-      segments: [
+    final periodPills = AppSegments<_Period>(
+      options: [
         for (final p in _Period.values)
-          ButtonSegment(
-            value: p,
-            label: Text(p.label, key: ValueKey('period-${p.name}')),
-          ),
+          (p, p.label, ValueKey('period-${p.name}')),
       ],
-      selected: {_period},
-      showSelectedIcon: false,
-      expandedInsets: widget.phone ? EdgeInsets.zero : null,
-      style: widget.phone ? Dt.phoneSegments : null,
-      // Tapping Dates… again picks other dates; the others stay chosen.
-      emptySelectionAllowed: true,
-      onSelectionChanged: (s) {
-        if (s.isNotEmpty) {
-          _setPeriod(s.first);
-        } else if (_period == _Period.custom) {
-          _setPeriod(_Period.custom);
-        } else {
-          setState(() {});
-        }
-      },
+      selected: _period,
+      expand: widget.phone,
+      // (Dates… again picks other dates.)
+      onChanged: _setPeriod,
     );
     final export = MenuAnchor(
       menuChildren: [

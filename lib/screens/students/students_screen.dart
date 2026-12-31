@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/buttons.dart' show AppIconButton;
-import '../../widgets/parts/choices.dart' show AppChip;
+import '../../widgets/parts/choices.dart' show AppChip, AppSegments;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
 import '../../design/airtable_tags.dart';
@@ -1379,24 +1379,15 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ],
     );
 
-    final viewSwitch = SegmentedButton<_View>(
+    final viewSwitch = AppSegments<_View>(
       key: const ValueKey('students-view'),
-      showSelectedIcon: false,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      segments: [
-        const ButtonSegment(
-          value: _View.list,
-          icon: Icon(Icons.view_agenda_outlined, size: 16),
-          label: TrText('List'),
-        ),
-        const ButtonSegment(
-          value: _View.table,
-          icon: Icon(Icons.table_chart_outlined, size: 16),
-          label: TrText('Table'),
-        ),
-      ],
-      selected: {_view},
-      onSelectionChanged: (v) => setState(() => _view = v.first),
+      options: const [(_View.list, 'List', null), (_View.table, 'Table', null)],
+      icons: const {
+        _View.list: Icons.view_agenda_outlined,
+        _View.table: Icons.table_chart_outlined,
+      },
+      selected: _view,
+      onChanged: (v) => setState(() => _view = v),
     );
 
     return AppPanel(

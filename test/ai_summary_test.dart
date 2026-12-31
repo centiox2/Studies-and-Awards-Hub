@@ -8,6 +8,7 @@ import 'test_helpers.dart';
 import 'package:client_tracker/widgets/clarity.dart';
 
 import 'package:client_tracker/services/ai_summary_service.dart';
+import 'package:client_tracker/widgets/parts/password_field.dart';
 import 'package:client_tracker/screens/ai_summary/ai_summary_screen.dart';
 import 'package:client_tracker/screens/settings/ai_summary_settings.dart';
 import 'package:client_tracker/design/app_theme.dart';
@@ -515,7 +516,7 @@ void main() {
     await tester.tap(find.text('Replace key'));
     await tester.pumpAndSettle();
     final replacement = find.byKey(const ValueKey('gemini-api-key'));
-    expect(tester.widget<TextField>(replacement).controller!.text, isEmpty);
+    expect(tester.widget<PasswordField>(replacement).controller.text, isEmpty);
     await tester.enterText(replacement, 'discarded-replacement');
     await tester.tap(find.text('Cancel replacement'));
     await tester.pumpAndSettle();

@@ -7,7 +7,6 @@ import '../../services/news_service.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
-import '../../widgets/parts/password_field.dart';
 import '../../widgets/parts/parts.dart';
 
 /// Admin: which AI researches the news (Gemini, or a model on OpenRouter

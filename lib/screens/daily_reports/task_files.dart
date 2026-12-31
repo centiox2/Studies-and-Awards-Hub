@@ -28,6 +28,7 @@ import 'file_actions.dart';
 import 'file_preview.dart';
 import 'report_editor.dart' show reportSnack;
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
 
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
@@ -389,7 +390,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
         setState(
           () => _error = e is CloudException
               ? describeReportError(e)
-              : 'Couldn’t open ${f.name}: $e',
+              : 'Couldn’t open ${f.name}. ${plainError('task files', e)}',
         );
       }
     } finally {

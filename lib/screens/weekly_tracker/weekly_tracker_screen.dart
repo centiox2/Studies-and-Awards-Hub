@@ -26,6 +26,7 @@ import 'new_week_dialog.dart';
 import 'time_off_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
+import '../../widgets/section_tabs.dart';
 
 /// "Now" for the tracker's today column (tests set it).
 @visibleForTesting
@@ -1888,7 +1889,12 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, Dt.s12, pad, Dt.s4),
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            narrowTextLayout ? Dt.s12 : SectionTabs.top,
+            pad,
+            Dt.s4,
+          ),
           child: narrowTextLayout
               ? AppSelect<int>(
                   key: ValueKey(day.day.id),

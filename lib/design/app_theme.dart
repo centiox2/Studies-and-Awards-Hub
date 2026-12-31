@@ -118,12 +118,6 @@ abstract final class Dt {
     'monospace',
   ];
 
-  /// Segmented buttons on a phone: tighter, so several segments fit.
-  static const ButtonStyle phoneSegments = ButtonStyle(
-    visualDensity: VisualDensity.compact,
-    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
-  );
-
   /// Monospace with tabular figures (codes, references).
   static TextStyle mono(
     BuildContext context, {
@@ -478,35 +472,6 @@ ThemeData buildAppTheme(
         minimumSize: WidgetStatePropertyAll(Size.square(z.control)),
         shape: WidgetStatePropertyAll(rounded(z.radius)),
         side: focusRing,
-      ),
-    ),
-
-    // A grey track with the chosen part raised in it. Its letters keep
-    // their weight, so nothing moves.
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        visualDensity: VisualDensity.standard,
-        elevation: const WidgetStatePropertyAll(0),
-        side: WidgetStatePropertyAll(BorderSide(color: c.neutralBg, width: 3)),
-        shape: WidgetStatePropertyAll(rounded(z.radius)),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => on(s) ? (light ? c.surface : c.borderStrong) : c.neutralBg,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => on(s) ? c.text : c.textMuted,
-        ),
-        overlayColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.focused)
-              ? c.focus
-              : s.contains(WidgetState.pressed)
-              ? c.press
-              : null,
-        ),
-        textStyle: WidgetStatePropertyAll(button),
-        minimumSize: WidgetStatePropertyAll(Size(0, z.control)),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 12),
-        ),
       ),
     ),
 

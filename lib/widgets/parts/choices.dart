@@ -53,6 +53,8 @@ class _AppSegmentsState<T> extends State<AppSegments<T>> {
       for (final (value, _, _) in options)
         _places.putIfAbsent(value, GlobalKey.new),
     ];
+    Widget fit(Widget child) =>
+        expand ? FittedBox(fit: BoxFit.scaleDown, child: child) : child;
     Widget option(int i) {
       final (value, label, key) = options[i];
       final on = value == selected;
@@ -74,27 +76,31 @@ class _AppSegmentsState<T> extends State<AppSegments<T>> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: sizes.control - 2 * inset),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                // (Sharing a phone's width, a word gets all there is, and
+                // is made smaller before it's cut.)
+                padding: EdgeInsets.symmetric(horizontal: expand ? 6 : 12),
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icons[value] case final icon?) ...[
-                        Icon(icon, size: 16, color: color),
-                        const SizedBox(width: Dt.s6),
-                      ],
-                      Flexible(
-                        child: TrText(
-                          label,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: words.copyWith(color: color),
+                  child: fit(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icons[value] case final icon?) ...[
+                          Icon(icon, size: 16, color: color),
+                          const SizedBox(width: Dt.s6),
+                        ],
+                        Flexible(
+                          child: TrText(
+                            label,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: words.copyWith(color: color),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

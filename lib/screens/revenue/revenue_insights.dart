@@ -13,6 +13,7 @@ import '../../widgets/panels.dart';
 import 'revenue_download.dart';
 import '../../widgets/chart_tip.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/parts.dart';
 
 /// The period Insights looks at.
 enum InsightsPeriod { week, month, year, custom }
@@ -294,24 +295,22 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<InsightsPeriod>(
+        AppSegments<InsightsPeriod>(
           key: const ValueKey('insights-period'),
-          segments: const [
-            ButtonSegment(value: InsightsPeriod.week, label: Text('Week')),
-            ButtonSegment(value: InsightsPeriod.month, label: Text('Month')),
-            ButtonSegment(value: InsightsPeriod.year, label: Text('Year')),
-            ButtonSegment(value: InsightsPeriod.custom, label: Text('Dates')),
+          options: const [
+            (InsightsPeriod.week, 'Week', null),
+            (InsightsPeriod.month, 'Month', null),
+            (InsightsPeriod.year, 'Year', null),
+            (InsightsPeriod.custom, 'Dates', null),
           ],
-          selected: {_period},
-          showSelectedIcon: false,
-          style: phone ? Dt.phoneSegments : null,
-          onSelectionChanged: (s) {
-            if (s.first == InsightsPeriod.custom) {
+          selected: _period,
+          onChanged: (s) {
+            if (s == InsightsPeriod.custom) {
               _pickCustom();
               return;
             }
             setState(() {
-              _period = s.first;
+              _period = s;
               _offset = 0;
             });
           },
