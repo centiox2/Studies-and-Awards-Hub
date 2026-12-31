@@ -377,7 +377,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             IconButton(
               key: const ValueKey('reports-refresh'),
               tooltip: 'Refresh',
-              onPressed: () => ref.read(reportStartProvider.notifier).refresh(),
+              onPressed: () => ref.read(reportStartProvider.notifier).reload(),
               icon: const Icon(Icons.refresh, size: 20),
             ),
           if (!phone && meta.canAssign) assignButton,
@@ -464,7 +464,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         final scroller = WithPhoneFab(
           fab: fab,
           page: RefreshIndicator(
-            onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
+            onRefresh: () => ref.read(reportStartProvider.notifier).reload(),
             child: SingleChildScrollView(
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),

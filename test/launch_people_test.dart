@@ -7,9 +7,12 @@ import 'dart:io';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/daily_reports/report_editor.dart';
 import 'package:client_tracker/screens/daily_reports/task_detail.dart';
+import 'package:client_tracker/screens/todo/quick_todo.dart';
+import 'package:client_tracker/screens/todo/todo_send.dart' show sentLabel;
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/leave_service.dart';
+import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -252,6 +255,67 @@ void main() {
     });
   });
 
+  test('Refresh reads the team’s tasks again too', () async {
+    start(_Online());
+    final told = <int>[];
+    container
+      ..listen(reportsChangedProvider, (_, n) => told.add(n))
+      ..listen(reportStartProvider, (_, _) {});
+    final tasks = container.read(reportStartProvider.notifier);
+    await tasks.refresh();
+    await pumpEventQueue();
+    expect(told, isEmpty);
+    final before = online.of('report_start').length;
+    await tasks.reload();
+    await pumpEventQueue();
+    expect(told, hasLength(1));
+    // Once, not twice.
+    expect(online.of('report_start'), hasLength(before + 1));
+  });
+
+  test(
+    'a to-do sent while offline follows its task once it’s online',
+    () async {
+      start(_Online());
+      container.listen(todoListProvider, (_, _) {});
+      await pumpEventQueue();
+      final list = container.read(todoListProvider.notifier);
+      final item = list.add(const TodoItem(id: 0, title: 'Call the school'));
+      online.up = false;
+      final o = await outbox().save(
+        const ActivityReport(description: 'Call the school'),
+      );
+      list.markSent(item.key, waitingSentId(o.task.clientOp!));
+      expect(sentLabel(list.byKey(item.key)!), 'Waiting to send');
+      online.up = true;
+      await outbox().flush();
+      await pumpEventQueue();
+      final id = online.tasks.values.last['id']! as int;
+      expect(list.byKey(item.key)!.sentId, id);
+    },
+  );
+
+  testWidgets('an article’s title is only words in a to-do', (tester) async {
+    start(_Online());
+    await pump(
+      tester,
+      (context) => showQuickTodo(context, title: 'Read: Fees go up on Monday'),
+    );
+    container.listen(todoListProvider, (_, _) {});
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-todo-input')),
+      'Read: Fees go up on Monday tomorrow',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tomorrow'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('quick-todo-add')));
+    await tester.pumpAndSettle();
+    final made = container.read(todoListProvider).single;
+    expect(made.title, 'Read: Fees go up on Monday');
+    final today = todoToday();
+    expect(made.day, DateTime(today.year, today.month, today.day + 1));
+  });
+
   group('a change on an older copy', () {
     test('whoever gave it changes the day: the doer’s status stays', () async {
       start(_Online(_given));
@@ -491,6 +555,7 @@ void main() {
     expect(find.text('Call the embassy'), findsWidgets);
     online.tasks[12] = _row(
       _given.copyWith(description: 'Call the embassy again'),
+      at: DateTime(2027, 1, 4, 9),
     );
     container.read(reportsChangedProvider.notifier).bump();
     await tester.pumpAndSettle();

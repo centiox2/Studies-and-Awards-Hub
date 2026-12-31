@@ -7333,8 +7333,15 @@ void main() {
         isA<CloudException>().having((e) => e.code, 'code', 'set_by_assigner'),
       ),
     );
-    await service.save(given.copyWith(details: 'Two quotes so far'));
-    expect(cloud.reports[96]!['details'], 'Two quotes so far');
+    // What was asked for too; the counts and the status are hers.
+    await expectLater(
+      service.save(given.copyWith(details: 'Two quotes so far')),
+      throwsA(
+        isA<CloudException>().having((e) => e.code, 'code', 'set_by_assigner'),
+      ),
+    );
+    await service.save(given.copyWith(status: ReportStatus.inProgress));
+    expect(cloud.reports[96]!['status'], 'in_progress');
     container.dispose();
   });
 

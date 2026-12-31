@@ -14,7 +14,9 @@ import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/phone_alerts.dart';
 import '../../services/todo_service.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/people.dart';
+import '../leave/away_note.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, taskDay;
 import '../../state/app_state.dart' show uiPrefProvider;
 import '../settings/notifications_section.dart' show todoRemindersOn;
@@ -264,7 +266,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       firstDate: today,
       lastDate: DateTime(today.year + 2),
     );
-    if (d != null) {
+    if (d != null && mounted) {
       setState(() {
         _day = d;
         _later = false;
@@ -280,7 +282,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
       firstDate: DateTime(today.year - 1),
       lastDate: DateTime(today.year + 2),
     );
-    if (d == null) return;
+    if (d == null || !mounted) return;
     setState(() {
       _due = _dueTime && _due != null
           ? DateTime(d.year, d.month, d.day, _due!.hour, _due!.minute)
@@ -296,7 +298,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
           ? TimeOfDay.fromDateTime(_due!)
           : const TimeOfDay(hour: 17, minute: 0),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
       _due = DateTime(base.year, base.month, base.day, time.hour, time.minute);
       _dueTime = true;
@@ -949,6 +951,10 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _load() {
     ref
         .read(todoListProvider.notifier)
         .people()
@@ -1001,9 +1007,29 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
             const SizedBox(height: 6),
             Expanded(
               child: _error != null
-                  ? Center(child: Text(describeReportError(_error!)))
+                  ? EmptyMessage(
+                      compact: true,
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Your colleagues couldn’t be read',
+                      text: describeReportError(_error!),
+                      actions: [
+                        AppButton(
+                          'Try again',
+                          onPressed: () {
+                            setState(() => _error = null);
+                            _load();
+                          },
+                        ),
+                      ],
+                    )
                   : _people == null
                   ? const AppLoading()
+                  : people.isEmpty
+                  ? const EmptyMessage(
+                      compact: true,
+                      icon: Icons.person_search_outlined,
+                      title: 'No one by that name',
+                    )
                   : ListView(
                       children: [
                         for (final p in people)
@@ -1012,9 +1038,13 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
                             dense: true,
                             leading: PersonFace(p.name),
                             title: Text(p.name),
-                            subtitle: p.department == null
-                                ? null
-                                : Text(p.department!),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (p.department case final d?) Text(d),
+                                AwayLine(p.id),
+                              ],
+                            ),
                             onTap: () => Navigator.pop(context, p),
                           ),
                       ],

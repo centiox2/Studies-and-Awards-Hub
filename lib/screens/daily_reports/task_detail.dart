@@ -384,8 +384,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   void _load() {
     final id = _task.id;
     if (id == null || !_task.isSaved) return;
-    // The list it was opened from may be a while old.
-    if (!_task.pending) unawaited(_readAgain(id));
     // Given to you and opened for the first time: no longer new. The
     // reviewer opening it sent: it can't be taken back from then.
     if (_task.isNewFor(meta.myId) ||

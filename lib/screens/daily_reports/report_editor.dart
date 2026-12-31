@@ -25,7 +25,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
-import '../../models/task_rights.dart' show TaskRole;
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/task_records.dart' show maxTaskRecords;

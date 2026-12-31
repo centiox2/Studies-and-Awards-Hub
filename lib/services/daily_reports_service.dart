@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/task_rights.dart' show TaskRole;
 import '../state/app_state.dart';
 import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
@@ -805,7 +804,9 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
       _heard = null;
       unawaited(_fromDisk(me));
     }
-    if (online != null) unawaited(refresh());
+    final own = _own;
+    _own = false;
+    if (online != null && !own) unawaited(_read(told: true));
     final now = stateOrNull;
     return now != null && now.meta.myId == me ? now : null;
   }
@@ -824,9 +825,28 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
     }
   }
 
+  /// The change just told ([reportsChangedProvider]) came from here: it's
+  /// read already.
+  bool _own = false;
+
+  void _tell() {
+    _own = true;
+    ref.read(reportsChangedProvider.notifier).bump();
+  }
+
   /// Reads the latest; keeps what's shown if it can't. Anything saved on
-  /// this device while offline is sent first.
-  Future<void> refresh() async {
+  /// this device while offline is sent first. News in it is told to
+  /// whatever else shows tasks.
+  Future<void> refresh() => _read();
+
+  /// Refresh, pressed or pulled: everything that shows tasks reads them
+  /// again, the team's board too.
+  Future<void> reload() {
+    _tell();
+    return _read(told: true);
+  }
+
+  Future<void> _read({bool told = false}) async {
     final seq = ++_seq;
     final me = ref.read(_reportsPerson);
     try {
@@ -839,8 +859,10 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
       if (seq != _seq || ref.read(_reportsPerson) != me) return;
       _error = null;
       state = start;
+      final had = _heard;
       _heard = start.badge;
       badge.set(start.badge, asked: asked);
+      if (!told && had != null && start.badge.workSince(had)) _tell();
       final prefs = await SharedPreferences.getInstance();
       final key = _key(start.meta.myId), text = jsonEncode(start.toJson());
       // Saving writes all of the settings file: only when there's news.
@@ -1490,6 +1512,10 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
           break;
         }
         sent = true;
+        final op = q.report.clientOp, id = saved.id;
+        if (op != null && id != null && !q.report.isSaved) {
+          ref.read(reportSentAsProvider.notifier).add(op, id);
+        }
         final had = state.any((x) => x.report.id == q.report.id);
         state = [
           for (final x in state)
@@ -1559,6 +1585,19 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     for (final q in state)
       if (q.error != null && q.report.id != null) q.report.id!: q.error!,
   };
+}
+
+/// New tasks that waited on this device and are online now: the id each got,
+/// by the name it was made with ([ActivityReport.clientOp]).
+final reportSentAsProvider = NotifierProvider<ReportSentAs, Map<String, int>>(
+  ReportSentAs.new,
+);
+
+class ReportSentAs extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => const {};
+
+  void add(String op, int id) => state = {...state, op: id};
 }
 
 /// Tasks deleted a moment ago, hidden while their Undo is offered.

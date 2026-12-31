@@ -87,6 +87,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
     _dirty.clear();
     _pushTimer?.cancel();
     ref.onDispose(() => _pushTimer?.cancel());
+    ref.listen(reportSentAsProvider, (_, sent) => _sentAs(sent));
     unawaited(_load(_owner));
     return const [];
   }
@@ -138,6 +139,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
     await ref.read(todoPrefsProvider.notifier).ready;
     if (!ref.mounted || owner != _owner) return;
     _loaded = true;
+    _sentAs(ref.read(reportSentAsProvider));
     _tidy();
     ref.notifyListeners();
     if (_online) unawaited(refresh());
@@ -575,6 +577,20 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
   void markSent(String key, int reportId) =>
       edit([key], (t) => t.copyWith(sentId: reportId));
 
+  /// Items sent while offline, now that their tasks are online: they go on
+  /// with their task, like those sent at once.
+  void _sentAs(Map<String, int> sent) {
+    if (!_loaded || sent.isEmpty) return;
+    for (final MapEntry(key: op, value: id) in sent.entries) {
+      final waiting = waitingSentId(op);
+      final keys = [
+        for (final t in state)
+          if (t.sentId == waiting) t.key,
+      ];
+      if (keys.isNotEmpty) edit(keys, (t) => t.copyWith(sentId: id));
+    }
+  }
+
   /// Given items, now seen.
   void markSeen() {
     final keys = [
@@ -873,6 +889,11 @@ List<TodoItem> dueReminders(
 ]..sort((a, b) => a.due!.compareTo(b.due!));
 
 String dueReminderId(TodoItem t) => '${t.key}@${t.due!.toIso8601String()}';
+
+/// What stands for the task of an item sent while offline until it has its
+/// number: a negative one of its own, from the name it's made with ([op]).
+int waitingSentId(String op) =>
+    -2 - op.codeUnits.fold(7, (h, c) => (h * 31 + c) % 1000000007);
 
 /// Keeps a stored value that couldn’t be read under `KEY.unreadable`, so
 /// the next save can't silently replace the only copy.

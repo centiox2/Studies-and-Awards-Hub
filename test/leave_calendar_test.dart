@@ -921,9 +921,11 @@ void main() {
       expect(find.byKey(const ValueKey('overview-soon-23')), findsOne);
       expect(find.text('2 requests waiting for your answer'), findsOne);
       // Read from today for four weeks.
+      // (Nairobi's day, whatever the device's clock is set to.)
+      final day = nairobiToday();
       expect(cloud.last('leave_list'), {
-        'p_from': _iso(_today),
-        'p_to': _iso(_in(28)),
+        'p_from': _iso(day),
+        'p_to': _iso(DateTime(day.year, day.month, day.day + 28)),
       });
       await tester.tap(find.byKey(const ValueKey('overview-leave-waiting')));
       await tester.pumpAndSettle();
