@@ -308,9 +308,11 @@ class _CompareViewState extends ConsumerState<_CompareView> {
     }
     _set(() {
       if (first) {
-        (_a, _byA) = (span, preset);
+        _a = span;
+        _byA = preset;
       } else {
-        (_b, _byB) = (span, preset);
+        _b = span;
+        _byB = preset;
       }
     });
   }
@@ -472,8 +474,11 @@ class _CompareViewState extends ConsumerState<_CompareView> {
               tooltip: 'Swap the periods',
               // (One that followed the first keeps its dates now.)
               onPressed: () => _set(() {
-                (_a, _b) = (_b, _a);
-                (_byA, _byB) = (_byB?.relative ?? false ? null : _byB, _byA);
+                final (a, b, byA, byB) = (_a, _b, _byA, _byB);
+                _a = b;
+                _b = a;
+                _byA = byB?.relative ?? false ? null : byB;
+                _byB = byA;
               }),
               icon: Icon(
                 widget.compact ? Icons.swap_vert : Icons.swap_horiz,

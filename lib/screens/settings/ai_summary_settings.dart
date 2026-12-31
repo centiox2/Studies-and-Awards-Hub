@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/messages.dart';
 import '../../widgets/parts/password_field.dart';
 
 class AiSummarySettings extends ConsumerStatefulWidget {
@@ -105,16 +106,10 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                 .watch(aiSummarySettingsProvider)
                 .when(
                   loading: () => const Skeleton(lines: 4),
-                  error: (_, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Unable to load AI settings.'),
-                      TextButton(
-                        onPressed: () =>
-                            ref.invalidate(aiSummarySettingsProvider),
-                        child: const Text('Retry'),
-                      ),
-                    ],
+                  error: (_, _) => LoadFailed(
+                    'Unable to load AI settings.',
+                    onRetry: () async =>
+                        ref.invalidate(aiSummarySettingsProvider),
                   ),
                   data: (data) {
                     final users = (data['users'] as List? ?? []).cast<Map>();

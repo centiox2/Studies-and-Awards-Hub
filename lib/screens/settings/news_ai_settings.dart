@@ -123,15 +123,9 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
               .watch(newsAiSettingsProvider)
               .when(
                 loading: () => const Skeleton(lines: 4),
-                error: (error, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(newsErrorMessage(error)),
-                    TextButton(
-                      onPressed: () => ref.invalidate(newsAiSettingsProvider),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+                error: (error, _) => LoadFailed(
+                  newsErrorMessage(error),
+                  onRetry: () async => ref.invalidate(newsAiSettingsProvider),
                 ),
                 data: (data) {
                   if (!_seeded) {
