@@ -21,10 +21,12 @@ import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/keyboard_lift.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_source.dart';
 import 'chat/chat_style.dart' show ChatColors, ChatWords;
+import 'chat/forward_dialog.dart' show pickTask;
 import 'chat/task_conversation.dart';
 import 'checklist.dart';
 import 'checklist_links.dart';
@@ -33,6 +35,7 @@ import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'student_refs_field.dart';
+import 'task_copy.dart';
 import 'task_countries.dart';
 import 'choice_bar.dart';
 import 'visa_panel.dart';
@@ -741,6 +744,33 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (saved != null && mounted) {
       _changed = true;
       _snack(savedMessage(saved));
+    }
+  }
+
+  Future<void> _duplicate() async {
+    final saved = await duplicateTask(context, meta: meta, task: _task);
+    if (saved != null && mounted) {
+      _changed = true;
+      _snack(savedMessage(saved));
+    }
+  }
+
+  /// Asks which task this one starts after.
+  Future<void> _pickAfter() async {
+    final picked = await pickTask(
+      context,
+      title: 'Start after',
+      existing: true,
+      except: _task.id,
+    );
+    final id = picked?.task?.id;
+    if (id != null && mounted) await _startAfter(id);
+  }
+
+  Future<void> _startAfter(int? id) async {
+    final service = ref.read(dailyReportsProvider);
+    if (await _run(() => service.startAfter(_task.id!, id)) && mounted) {
+      setState(() => _edits = true);
     }
   }
 
@@ -1466,12 +1496,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             PopupMenuButton<String>(
               key: const ValueKey('detail-copy-ref'),
               tooltip: mayShareToChat(ref)
-                  ? 'Copy or share this task'
-                  : 'Copy a link or the task number',
+                  ? 'Copy, share or duplicate this task'
+                  : 'Copy or duplicate this task',
               style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
               icon: Icon(Icons.link_rounded, size: 19, color: c.textMuted),
               onSelected: (what) {
-                if (what == 'share') {
+                if (what == 'duplicate') {
+                  _duplicate();
+                } else if (what == 'share') {
                   shareToChat(context, taskCard(t));
                 } else if (what == 'link') {
                   copyAppLink(AppLink.task(id));
@@ -1500,6 +1532,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   key: const ValueKey('copy-task-ref'),
                   value: 'ref',
                   child: Text('Copy task number (${t.ref})'),
+                ),
+                const PopupMenuItem(
+                  key: ValueKey('duplicate-task'),
+                  value: 'duplicate',
+                  child: Text('Duplicate this task…'),
                 ),
               ],
             ),
@@ -3124,6 +3161,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               : null,
         ),
       ?_recordsRow(theme, c),
+      ?_afterRow(theme, c),
     ];
     return rows.isEmpty
         ? const []
@@ -3133,6 +3171,70 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             const SizedBox(height: 4),
             ...rows,
           ];
+  }
+
+  /// "Starts after  #12 Book the flights": the task it waits for.
+  Widget? _afterRow(ThemeData theme, Clarity c) {
+    final t = _task;
+    final after = t.after;
+    final mayChange =
+        t.isSaved && !t.pending && t.status.isOpen && _rights.editContent;
+    if (after == null) {
+      if (!mayChange) return null;
+      return _fact(
+        theme,
+        c,
+        'after',
+        'Starts after',
+        'Nothing',
+        empty: true,
+        action: (Icons.add_rounded, _busy ? () {} : _pickAfter),
+      );
+    }
+    return _fact(
+      theme,
+      c,
+      'after',
+      'Starts after',
+      after.title,
+      after: after.ref,
+      lead: after.waits
+          ? null
+          : Icon(
+              Icons.check_circle,
+              size: 16,
+              color: c.positiveFg,
+              semanticLabel: 'Finished',
+            ),
+      note: !t.status.isOpen
+          ? ''
+          : after.waits
+          ? '${_mine ? 'You’re' : '${_first(t.userName)} is'} told when it’s '
+                'finished. This one isn’t late until then.'
+          : 'Finished: this one can start.',
+      editor: mayChange
+          ? () => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AppButton(
+                  'Pick another',
+                  key: const ValueKey('detail-after-change'),
+                  kind: ButtonKind.second,
+                  size: ButtonSize.small,
+                  onPressed: _busy ? null : _pickAfter,
+                ),
+                AppButton(
+                  'Don’t wait',
+                  key: const ValueKey('detail-after-clear'),
+                  kind: ButtonKind.quiet,
+                  size: ButtonSize.small,
+                  onPressed: _busy ? null : () => _startAfter(null),
+                ),
+              ],
+            )
+          : null,
+    );
   }
 
   /// "Records  None +": those it has are a part of their own.

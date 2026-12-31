@@ -121,6 +121,7 @@ class TaskBoard extends StatefulWidget {
     this.onApprove,
     this.onReturn,
     this.onPin,
+    this.onDuplicate,
     this.canDelete,
     this.onDelete,
     this.busy = const {},
@@ -186,6 +187,9 @@ class TaskBoard extends StatefulWidget {
 
   /// Pins a task to the top of this person's board ([on] false: unpins).
   final void Function(ActivityReport task, bool on)? onPin;
+
+  /// Opens New task filled as a copy of a card's.
+  final ValueChanged<ActivityReport>? onDuplicate;
 
   /// Whether this person may delete [task]; [onDelete] asks first.
   final bool Function(ActivityReport task)? canDelete;
@@ -300,6 +304,7 @@ class _TaskBoardState extends State<TaskBoard> {
       onApprove: w.onApprove,
       onReturn: w.onReturn,
       onPin: w.onPin,
+      onDuplicate: w.onDuplicate,
       canDelete: w.canDelete,
       onDelete: w.onDelete,
       busy: w.busy,
@@ -425,6 +430,7 @@ class _Column extends StatelessWidget {
     this.onApprove,
     this.onReturn,
     this.onPin,
+    this.onDuplicate,
     this.canDelete,
     this.onDelete,
     this.headerAction,
@@ -457,6 +463,7 @@ class _Column extends StatelessWidget {
   final ValueChanged<ActivityReport>? onApprove;
   final ValueChanged<ActivityReport>? onReturn;
   final void Function(ActivityReport task, bool on)? onPin;
+  final ValueChanged<ActivityReport>? onDuplicate;
   final bool Function(ActivityReport task)? canDelete;
   final ValueChanged<ActivityReport>? onDelete;
   final Set<int> busy;
@@ -986,6 +993,7 @@ class _Column extends StatelessWidget {
             ? () => onPin!(t, !t.isPinnedBy(meta.myId))
             : null,
         pinned: t.isPinnedBy(meta.myId),
+        onDuplicate: onDuplicate == null ? null : () => onDuplicate!(t),
         today: meta.today,
         onSnooze:
             onSnooze != null &&
@@ -1179,6 +1187,15 @@ class _Card extends StatelessWidget {
               : Icons.checklist,
           strong: t.checkedCount == checks && !finished ? c.positiveFg : null,
           key: ValueKey('board-checklist-${t.id}'),
+        ),
+      if (column.isOpen && t.startsLater)
+        Tooltip(
+          message: 'It can start once “${t.after!.title}” is finished',
+          child: _Label(
+            'Starts after ${t.after!.ref}',
+            strong: violet.fg,
+            key: ValueKey('board-after-${t.id}'),
+          ),
         ),
       if (t.pending)
         _Label(
@@ -1781,6 +1798,7 @@ class _CardMenu extends StatefulWidget {
     this.onReturn,
     this.onPin,
     this.pinned = false,
+    this.onDuplicate,
     this.onDelete,
     this.onSnooze,
     this.today,
@@ -1803,6 +1821,7 @@ class _CardMenu extends StatefulWidget {
   final VoidCallback? onReturn;
   final VoidCallback? onPin;
   final bool pinned;
+  final VoidCallback? onDuplicate;
   final VoidCallback? onDelete;
 
   @override
@@ -1833,6 +1852,7 @@ class _CardMenuState extends State<_CardMenu> {
   VoidCallback? get onReturn => widget.onReturn;
   VoidCallback? get onPin => widget.onPin;
   bool get pinned => widget.pinned;
+  VoidCallback? get onDuplicate => widget.onDuplicate;
   VoidCallback? get onDelete => widget.onDelete;
   ValueChanged<DateTime>? get onSnooze => widget.onSnooze;
   DateTime? get today => widget.today;
@@ -1953,6 +1973,13 @@ class _CardMenuState extends State<_CardMenu> {
             ),
             onPressed: onPin,
             child: Text(pinned ? 'Unpin' : 'Pin to top'),
+          ),
+        if (onDuplicate != null)
+          MenuItemButton(
+            key: ValueKey('board-duplicate-${t.id}'),
+            leadingIcon: const Icon(Icons.copy_all_outlined, size: 18),
+            onPressed: onDuplicate,
+            child: const Text('Duplicate…'),
           ),
         if (onDelete != null) ...[
           const Divider(height: 8),

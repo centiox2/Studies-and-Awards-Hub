@@ -7,6 +7,7 @@ import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/screens/daily_reports/chat/chat_style.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/voice.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
@@ -258,6 +259,12 @@ void main() {
           reportViewProvider.overrideWithValue(sampleReportsStart()),
           voiceRecorderProvider.overrideWithValue(() => recorder),
           voicePlayerProvider.overrideWithValue(() => player),
+          inboxServiceProvider.overrideWithValue(
+            InboxService((name, [p]) async {
+              calls.add((name, p));
+              return const <String, Object?>{};
+            }),
+          ),
           dailyReportsProvider.overrideWithValue(
             DailyReportsService((name, [p]) async {
               calls.add((name, p));
@@ -372,15 +379,20 @@ void main() {
       final sent = Completer<Object?>();
       final before = msg(1, 2, 'Before', at(0, 0, 1));
       var checks = 0;
+      final old = chatReply([before]);
+      final all = chatReply([before, msg(2, 1, 'After', at(0, 0, 2))]);
       final service = DailyReportsService((name, [p]) {
         if (name == 'task_chat_send') return sent.future;
-        return ++checks == 1 ? Future.value(chatReply([before])) : check.future;
+        return switch (++checks) {
+          1 => Future.value(old),
+          2 => check.future,
+          // Asked again after it was sent: it's there.
+          _ => Future.value(all),
+        };
       });
       await service.chat(1);
       final sending = service.sendMessage(1, 'After');
       final checking = service.chat(1);
-      final old = chatReply([before]);
-      final all = chatReply([before, msg(2, 1, 'After', at(0, 0, 2))]);
       if (checkFirst) {
         check.complete(old);
         await checking;

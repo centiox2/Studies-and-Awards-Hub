@@ -31,6 +31,7 @@ class HomeWidget {
             t.userId == meta.myId &&
             t.isOpen &&
             t.dueDate != null &&
+            !t.startsLater &&
             !t.isSnoozedOn(meta.today))
           t,
     ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));

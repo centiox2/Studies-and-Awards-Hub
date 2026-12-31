@@ -15,6 +15,7 @@ import '../../models/account_role.dart';
 import '../../models/staff.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/hand_over.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
@@ -23,6 +24,7 @@ import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
 import '../people/welcome_checklist.dart' show OnboardingProgressChip;
 import 'action_rights_field.dart';
+import 'hand_over_window.dart';
 import 'roles_dialog.dart';
 import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
@@ -388,6 +390,28 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
           : '${user.fullName}’s account is switched off',
     );
     await _load();
+    if (active || !mounted) return;
+    // What they leave behind is offered to someone else right away.
+    try {
+      final left = await ref.read(handOverProvider).look(user.id);
+      if (!left.isEmpty && mounted) await _handOver(user);
+    } catch (_) {
+      // Not set up online yet, or offline: it's in the account's menu.
+    }
+  }
+
+  Future<void> _handOver(AppUser user) async {
+    final to = await showHandOver(
+      context,
+      from: user,
+      colleagues: [
+        for (final u in _users ?? const <AppUser>[])
+          if (u.active && u.id != user.id) u,
+      ],
+    );
+    if (to == null || !mounted) return;
+    ref.read(reportsChangedProvider.notifier).bump();
+    _snack('${to.fullName} has ${user.fullName}’s work now');
   }
 
   /// The admin ticks which suggested links are right; those are saved.
@@ -610,6 +634,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                   onEdit: () => _edit(u),
                   onReset: () => _resetPassword(u),
                   onActive: (v) => _setActive(u, v),
+                  onHandOver: () => _handOver(u),
                   onDelete: () => _delete(u),
                 ),
             ],
@@ -656,6 +681,7 @@ class _UserRow extends ConsumerWidget {
     required this.onEdit,
     required this.onReset,
     required this.onActive,
+    required this.onHandOver,
     required this.onDelete,
   });
 
@@ -669,6 +695,7 @@ class _UserRow extends ConsumerWidget {
   final VoidCallback onEdit;
   final VoidCallback onReset;
   final ValueChanged<bool> onActive;
+  final VoidCallback onHandOver;
   final VoidCallback onDelete;
 
   @override
@@ -769,6 +796,7 @@ class _UserRow extends ConsumerWidget {
                   'reset' => onReset(),
                   'off' => onActive(false),
                   'on' => onActive(true),
+                  'hand-over' => onHandOver(),
                   'delete' => onDelete(),
                   _ => null,
                 },
@@ -796,6 +824,11 @@ class _UserRow extends ConsumerWidget {
                       value: 'reset',
                       child: Text('Reset password'),
                     ),
+                  const PopupMenuItem(
+                    height: Dt.menuRow,
+                    value: 'hand-over',
+                    child: Text('Hand over work…'),
+                  ),
                   if (!isMe)
                     PopupMenuItem(
                       height: Dt.menuRow,

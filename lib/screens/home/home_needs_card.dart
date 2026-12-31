@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/follow_ups.dart';
 import '../../services/students_service.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
@@ -81,6 +82,42 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
     if (open && mounted) await openNotification(context, ref, item);
   });
 
+  Future<void> _called(HomeNeed n) => _once(n, () async {
+    final messenger = ScaffoldMessenger.of(context);
+    final mine = ref.read(myFollowUpsProvider.notifier);
+    final rec = n.studentId!;
+    final today = DateUtils.dateOnly(homeNow());
+    final was = ref
+        .read(myFollowUpsProvider)
+        ?.where((f) => f.rec == rec)
+        .firstOrNull;
+    Future<void> set(DateTime? day, String note) async {
+      try {
+        await mine.set(rec, day, note: note);
+      } catch (e) {
+        reportSnack(messenger, describeFollowUpError(e));
+        rethrow;
+      }
+    }
+
+    try {
+      await set(null, '');
+    } catch (_) {
+      return;
+    }
+    reportSnack(
+      messenger,
+      'Done: ${n.title}',
+      // (A day gone by can't be set again: today does.)
+      onUndo: was == null
+          ? null
+          : () => set(
+              was.day.isBefore(today) ? today : was.day,
+              was.note,
+            ).ignore(),
+    );
+  });
+
   void _toStudents(StudentsFocus focus) {
     ref.read(studentsFocusProvider.notifier).request(focus);
     ref.read(appActionsProvider).selectTab(AppTab.students);
@@ -107,7 +144,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
         showLeaveDialog(context, tab: LeaveTab.approvals);
       case HomeNeedKind.mention:
         _read(n, open: true);
-      case HomeNeedKind.document:
+      case HomeNeedKind.document || HomeNeedKind.callAgain:
         _toStudents(StudentsFocus(studentId: n.studentId));
       case HomeNeedKind.followUp:
         _toStudents(StudentsFocus(followUps: true, studentId: n.studentId));
@@ -121,6 +158,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
     HomeNeedKind.review => (Icons.rate_review_outlined, Tone.purple),
     HomeNeedKind.leave => (Icons.luggage_outlined, Tone.purple),
     HomeNeedKind.mention => (Icons.alternate_email, Tone.blue),
+    HomeNeedKind.callAgain => (Icons.phone_callback_outlined, Tone.blue),
     HomeNeedKind.document => (Icons.event_busy_outlined, Tone.amber),
     HomeNeedKind.followUp => (Icons.person_search_outlined, Tone.neutral),
   };
@@ -161,6 +199,11 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
           message: 'Mark as read',
           child: button('read', 'Read', () => _read(n)),
         );
+      case HomeNeedKind.callAgain:
+        return Tooltip(
+          message: 'Called: take it off',
+          child: button('called', 'Done', () => _called(n)),
+        );
       default:
         return button('open', 'Open', () => _open(n));
     }
@@ -173,6 +216,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
     HomeNeedKind.dueToday => 'To finish',
     HomeNeedKind.review || HomeNeedKind.leave => 'To approve',
     HomeNeedKind.mention ||
+    HomeNeedKind.callAgain ||
     HomeNeedKind.document ||
     HomeNeedKind.followUp => 'To look at',
   };

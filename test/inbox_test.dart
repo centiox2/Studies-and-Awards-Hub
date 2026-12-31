@@ -106,7 +106,12 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String k) async {
-    await tester.ensureVisible(key(k).first);
+    final here = key(k).evaluate().isNotEmpty;
+    await tester.ensureVisible(
+      // One just past the edge of the list too.
+      (here ? key(k) : find.byKey(ValueKey(k), skipOffstage: false)).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(key(k).first);
     await tester.pumpAndSettle();
   }
@@ -1039,6 +1044,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    // The app goes first: a scope can't change what it overrides.
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

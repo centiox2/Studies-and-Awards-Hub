@@ -428,6 +428,29 @@ List<String> cleanCountries(Iterable<String> ids) {
   ];
 }
 
+/// The task another one waits for: it can start once this is finished.
+class TaskAfter {
+  const TaskAfter({required this.id, required this.title, this.waits = true});
+
+  final int id;
+  final String title;
+
+  /// Not finished yet.
+  final bool waits;
+
+  String get ref => '#$id';
+
+  static TaskAfter? fromJson(Object? json) => json is Map && json['id'] is num
+      ? TaskAfter(
+          id: (json['id'] as num).toInt(),
+          title: '${json['title'] ?? ''}',
+          waits: json['waits'] as bool? ?? false,
+        )
+      : null;
+
+  Map<String, Object?> toJson() => {'id': id, 'title': title, 'waits': waits};
+}
+
 class ActivityReport {
   const ActivityReport({
     this.id,
@@ -475,6 +498,7 @@ class ActivityReport {
     this.paymentIds = const [],
     this.newRecords = const [],
     this.visa,
+    this.after,
   });
 
   final int? id;
@@ -599,6 +623,13 @@ class ActivityReport {
   /// A visa task's client, visa and Drive folder; null: not a visa task.
   final TaskVisa? visa;
 
+  /// The task it starts after (null: it doesn't wait for one).
+  final TaskAfter? after;
+
+  /// Its turn hasn't come: the one it starts after isn't finished. Nothing
+  /// says it's late meanwhile.
+  bool get startsLater => status.isOpen && (after?.waits ?? false);
+
   /// [me] was asked to help on it.
   bool isHelper(int? me) => me != null && helpers.any((h) => h.id == me);
 
@@ -651,11 +682,14 @@ class ActivityReport {
 
   /// Open and due on [today].
   bool isDueToday(DateTime today) =>
-      status.isOpen && dueDate != null && dueDate == today;
+      status.isOpen && !startsLater && dueDate != null && dueDate == today;
 
   /// Open and past its due date (on [today]).
   bool isOverdue(DateTime today) =>
-      status.isOpen && dueDate != null && dueDate!.isBefore(today);
+      status.isOpen &&
+      !startsLater &&
+      dueDate != null &&
+      dueDate!.isBefore(today);
 
   int get totalOutput => outputs.values.fold(0, (a, b) => a + b);
 
@@ -730,6 +764,7 @@ class ActivityReport {
     visa: json['visa'] is Map
         ? TaskVisa.fromJson((json['visa'] as Map).cast<String, Object?>())
         : null,
+    after: TaskAfter.fromJson(json['after']),
   );
 
   /// The reviewers after the first: named ones from the online database,
@@ -819,6 +854,7 @@ class ActivityReport {
     if (newRecords.isNotEmpty)
       'records': [for (final r in newRecords) r.toJson()],
     if (visa != null) 'visa': visa!.toJson(),
+    'after': ?after?.toJson(),
   };
 
   ActivityReport copyWith({
@@ -911,6 +947,7 @@ class ActivityReport {
     paymentIds: paymentIds ?? this.paymentIds,
     newRecords: newRecords,
     visa: identical(visa, _unset) ? this.visa : visa as TaskVisa?,
+    after: after,
   );
 
   /// The same task with another status (one-tap status changes).

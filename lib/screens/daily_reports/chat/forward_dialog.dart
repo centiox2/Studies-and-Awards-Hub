@@ -53,11 +53,13 @@ Future<({int id, String name})?> pickChat(
   return id == null ? null : (id: id, name: picked.single.name);
 }
 
-/// Asks for one task: one there is (`task`), or a new one (null in it).
-/// Null: cancelled.
+/// Asks for one task: one there is (`task`), or a new one (null in it,
+/// unless [existing]: only open ones, and not [except]). Null: cancelled.
 Future<({ActivityReport? task})?> pickTask(
   BuildContext context, {
   required String title,
+  bool existing = false,
+  int? except,
 }) async {
   final service = ProviderScope.containerOf(
     context,
@@ -69,21 +71,27 @@ Future<({ActivityReport? task})?> pickTask(
     hint: 'Search tasks',
     keys: 'pick-task',
     describe: describeReportError,
-    first: const PickRow(
-      (task: null),
-      id: 'new',
-      title: 'New task',
-      second: 'Write it now; what was shared goes with it',
-      leading: ChatFace.task(size: 32),
-    ),
+    first: existing
+        ? null
+        : const PickRow(
+            (task: null),
+            id: 'new',
+            title: 'New task',
+            second: 'Write it now; what was shared goes with it',
+            leading: ChatFace.task(size: 32),
+          ),
     load: (words) async => [
       (
         'Tasks',
         [
           for (final t in await service.list(
-            ReportFilter(search: words, openOnly: words.isEmpty, limit: 40),
+            ReportFilter(
+              search: words,
+              openOnly: existing || words.isEmpty,
+              limit: 40,
+            ),
           ))
-            if (t.isSaved)
+            if (t.isSaved && t.id != except)
               PickRow(
                 (task: t),
                 id: '${t.id}',

@@ -49,7 +49,9 @@ final pageSublineProvider = Provider.autoDispose
 String? tasksSubline(ReportsStart? s, DateTime today) {
   if (s == null) return null;
   final open = s.tasks.where((t) => t.isOpen);
-  final late = open.where((t) => t.dueAt?.isBefore(today) ?? false).length;
+  final late = open
+      .where((t) => !t.startsLater && (t.dueAt?.isBefore(today) ?? false))
+      .length;
   final review = s.badge.toReview;
   final parts = [
     if (open.isNotEmpty) '${open.length} to do',

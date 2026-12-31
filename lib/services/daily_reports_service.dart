@@ -296,6 +296,17 @@ class DailyReportsService {
     return saved;
   }
 
+  /// Task [id] starts once task [after] is finished (null: right away).
+  Future<ActivityReport> startAfter(int id, int? after) async {
+    final saved = ActivityReport.fromJson(
+      _map(
+        await _call('report_start_after', {'p_report': id, 'p_after': after}),
+      ),
+    );
+    onChanged?.call();
+    return saved;
+  }
+
   /// Every transaction ↔ task link this person may see (the tasks they
   /// can open), for the Revenue page.
   Future<List<PaymentTaskLink>> paymentLinks() async => [
@@ -988,6 +999,12 @@ String describeReportError(Object e) {
     'description_required' => 'Give the task a title.',
     'blocker_required' => 'Say what is blocking it, so someone can help.',
     'waiting_required' => 'Say who or what it’s waiting on.',
+    'after_finished' =>
+      'That task is finished already, so there’s nothing '
+          'to wait for.',
+    'after_ring' =>
+      'That task waits for this one, so they’d both wait '
+          'forever. Pick another.',
     'bad_snooze' => 'Pick a day after today, within a year.',
     'too_many' => 'Too many tasks to reorder at once.',
     'comment_required' =>

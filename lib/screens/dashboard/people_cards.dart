@@ -197,6 +197,7 @@ class MyDayPanel extends ConsumerWidget {
         // (Snoozed ones are off the board until their day, and off this.)
         if (t.isOpen &&
             !t.isSnoozedOn(today) &&
+            !t.startsLater &&
             t.dueDate != null &&
             !DateUtils.dateOnly(t.dueDate!).isAfter(today))
           t,

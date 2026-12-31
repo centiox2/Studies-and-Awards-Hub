@@ -53,6 +53,7 @@ import '../drive/drive_files.dart' show StudentDriveFiles, showDriveSearch;
 import '../../services/student_documents.dart';
 import '../../repositories/application_repository.dart' show Application;
 import 'client_timeline.dart';
+import 'client_follow_up.dart';
 import 'student_documents_section.dart';
 import '../../widgets/parts/messages.dart';
 import '../inbox/share_things.dart';
@@ -3292,6 +3293,8 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     onEdit: mayChange ? _editStep : null,
                   ),
                 ],
+                // The day to call them again (kept in the app).
+                if (s.full) ClientFollowUpSection(rec: s.id, name: s.name),
                 // Passport, visa… and when each expires (kept in the app).
                 if (s.full)
                   StudentDocumentsSection(

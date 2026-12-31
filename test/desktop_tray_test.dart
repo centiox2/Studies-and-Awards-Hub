@@ -95,7 +95,8 @@ void main() {
     addTearDown(container.dispose);
     container.read(desktopShellProvider);
     await Future<void>.delayed(Duration.zero);
-    expect(calls.single.method, 'configure');
+    // (The taskbar icon's number too.)
+    expect(calls.map((c) => c.method), ['configure', 'badge']);
 
     Future<void> hidden() async {
       final message = DesktopShell.channel.codec.encodeMethodCall(

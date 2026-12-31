@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/follow_ups.dart';
 import '../../services/grid_tables.dart';
 import '../../services/leave_service.dart';
 import '../../services/news_service.dart' show newsHighlightsProvider;
@@ -69,6 +70,9 @@ enum HomeNeedKind {
   review,
   leave,
   mention,
+
+  /// The day set to call a client again has come.
+  callAgain,
   document,
   followUp,
 }
@@ -128,6 +132,7 @@ List<HomeNeed> homeNeeds({
   List<LeaveRequest> leave = const [],
   List<ReportNotification> mentions = const [],
   List<StudentDocument> documents = const [],
+  List<FollowUp> calls = const [],
   List<Student> followUps = const [],
   Map<String, String> names = const {},
 }) {
@@ -153,7 +158,7 @@ List<HomeNeed> homeNeeds({
       continue;
     }
     final at = t.dueAt;
-    if (at == null) continue;
+    if (at == null || t.startsLater) continue;
     final day = DateUtils.dateOnly(at);
     final timed = t.dueMinute != null;
     if (day.isBefore(today) || (timed && at.isBefore(now))) {
@@ -236,6 +241,25 @@ List<HomeNeed> homeNeeds({
         detail: n.detail,
         at: n.createdAt,
         notification: n,
+      ),
+    );
+  }
+  for (final f in calls) {
+    if (f.day.isAfter(today)) continue;
+    out.add(
+      HomeNeed(
+        kind: HomeNeedKind.callAgain,
+        id: f.rec,
+        title: 'Call ${names[f.rec] ?? 'a client'}',
+        detail: [
+          f.day == today
+              ? 'For today'
+              : 'Was for ${DateFormat('d MMM').format(f.day)}',
+          if (f.note.isNotEmpty) f.note,
+        ].join(' · '),
+        at: f.day,
+        late: f.day.isBefore(today),
+        studentId: f.rec,
       ),
     );
   }
@@ -387,6 +411,16 @@ final _homeDocumentsProvider = FutureProvider.autoDispose<void>((ref) async {
   await ref.read(expiringDocumentsProvider.notifier).refresh();
 });
 
+/// Reads one's own follow-ups once online, if they haven't been.
+final _homeCallsProvider = FutureProvider.autoDispose<void>((ref) async {
+  ref.watch(currentUserProvider.select((u) => u?.id));
+  if (!ref.watch(cloudSyncProvider.select((s) => s.phase == SyncPhase.live))) {
+    return;
+  }
+  if (ref.read(myFollowUpsProvider) != null) return;
+  await ref.read(myFollowUpsProvider.notifier).refresh();
+});
+
 /// The to-dos for today: overdue first, then starred, then by day.
 final homeTodosProvider = Provider.autoDispose<List<TodoItem>>((ref) {
   if (!ref.watch(availableAppTabsProvider).contains(AppTab.todo)) {
@@ -451,11 +485,14 @@ final homeDayProvider = Provider.autoDispose<HomeDay>((ref) {
 
   StudentsData? students;
   var documents = const <StudentDocument>[];
+  var calls = const <FollowUp>[];
   if (tabs.contains(AppTab.students)) {
     ref.watch(overviewStudentsProvider);
     ref.watch(_homeDocumentsProvider);
     students = ref.watch(studentsCacheProvider);
     documents = ref.watch(expiringDocumentsProvider) ?? const [];
+    ref.watch(_homeCallsProvider);
+    calls = ref.watch(myFollowUpsProvider) ?? const [];
   }
   // Their own students' documents; everyone's for someone who looks after
   // none (they are told of them all).
@@ -476,9 +513,11 @@ final homeDayProvider = Provider.autoDispose<HomeDay>((ref) {
         for (final d in documents)
           if (mine.isEmpty ? names.containsKey(d.rec) : mine.contains(d.rec)) d,
     ],
+    calls: calls,
     followUps: [
       for (final s in students?.mine ?? const <Student>[])
-        if (needsFollowUp(s, today)) s,
+        // (One with a day to call has been thought of.)
+        if (needsFollowUp(s, today) && !calls.any((f) => f.rec == s.id)) s,
     ],
     names: names,
   );
@@ -561,6 +600,7 @@ Future<void> refreshHome(WidgetRef ref) async {
     ref.read(gridTablesProvider.notifier).refresh(),
     if (tabs.contains(AppTab.students)) ...[
       ref.read(expiringDocumentsProvider.notifier).refresh(),
+      ref.read(myFollowUpsProvider.notifier).refresh(),
       ref
           .read(studentsCacheProvider.notifier)
           .load(ref.read(studentsProvider))

@@ -35,6 +35,7 @@ import 'team_people.dart';
 import 'week_view.dart';
 import 'side_panel.dart';
 import 'task_board.dart';
+import 'task_copy.dart';
 import 'task_detail.dart';
 import 'week_summary.dart';
 import 'wrap_up.dart';
@@ -1608,6 +1609,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
             onStatus: _setStatus,
             onDone: _done,
             onPin: _pin,
+            onDuplicate: (t) => _duplicateTask(context, ref, meta, t),
             canDelete: (t) => canDeleteTask(
               meta,
               t,
@@ -1669,6 +1671,20 @@ Future<void> _pinTask(
   } catch (e) {
     if (context.mounted) _snack(context, describeReportError(e));
   }
+}
+
+/// Opens New task as a copy of [t], and says it was added.
+Future<void> _duplicateTask(
+  BuildContext context,
+  WidgetRef ref,
+  ReportsMeta meta,
+  ActivityReport t,
+) async {
+  final actions = TaskActions(context, ref);
+  final saved = await duplicateTask(context, meta: meta, task: t);
+  if (saved == null) return;
+  final o = (task: saved, queued: saved.pending);
+  saved.isSubmitted ? actions.submitted(o, created: true) : actions.added(o);
 }
 
 /// Asks first, then deletes [t] (with Undo while the note shows).
@@ -3089,6 +3105,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             onApprove: _approve,
             onReturn: _return,
             onPin: (t, on) => _pinTask(context, ref, t, on),
+            onDuplicate: (t) => _duplicateTask(context, ref, meta, t),
             canDelete: (t) => canDeleteTask(
               meta,
               t,
