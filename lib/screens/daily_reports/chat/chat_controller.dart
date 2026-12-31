@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
     show ImageProvider, MemoryImage, ResizeImage, ResizeImagePolicy;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../models/daily_report.dart';
 import '../../../services/cloud/connection_error.dart';
 import '../../../models/notify_settings.dart';
 import '../../../services/alert_sound.dart';
+import '../../../services/app_diagnostic_log.dart';
 import '../../../services/inbox_service.dart' show leftChat;
 import '../../../services/kept_notify_settings.dart';
 import '../../../services/voice.dart';
@@ -38,10 +41,20 @@ class ChatFile {
 
 /// A message on its way: shown at once, with a clock.
 class Outgoing {
-  Outgoing({required this.body, this.reply, this.files = const [], this.card});
+  Outgoing({
+    required this.body,
+    this.reply,
+    this.files = const [],
+    this.card,
+    String? key,
+    DateTime? at,
+    this.problem,
+  }) : key = key ?? newKey(),
+       at = at ?? DateTime.now();
 
-  final String key = newKey();
-  final DateTime at = DateTime.now();
+  /// Tried again after a lost answer, it's there once.
+  final String key;
+  final DateTime at;
   final String body;
   final int? reply;
   final List<ChatFile> files;
@@ -51,6 +64,9 @@ class Outgoing {
 
   /// Why it hasn't gone (null: it's going).
   String? problem;
+
+  /// Handed to the edits that wait on this device, which keep it.
+  bool handed = false;
 
   /// Only words: with no connection they wait on this device.
   bool get onlyWords => files.isEmpty && card == null;
@@ -62,18 +78,38 @@ class Outgoing {
   ].join();
 }
 
+/// A key for something that is asked for once: the same until what is
+/// asked changes, or it's [done].
+class OnceKey {
+  String? _what;
+  String _key = '';
+
+  String of(String what) {
+    if (what != _what) (_what, _key) = (what, Outgoing.newKey());
+    return _key;
+  }
+
+  void done() => _what = null;
+}
+
 /// The messages on their way or refused, by conversation: kept while the app
 /// is open, also when the conversation isn't, so a photo that didn't go is
-/// still there to try again.
+/// still there to try again. Their words are kept on this device too.
 final chatOutboxProvider = Provider<ChatOutbox>((ref) {
   // Each person their own.
-  ref.watch(currentUserProvider.select((u) => u?.id));
-  final box = ChatOutbox();
+  final box = ChatOutbox(ref.watch(currentUserProvider.select((u) => u?.id)));
   ref.onDispose(box.dispose);
   return box;
 });
 
 class ChatOutbox extends ChangeNotifier {
+  ChatOutbox(this.user) {
+    unawaited(_load());
+  }
+
+  /// Whose messages these are.
+  final int? user;
+
   final _by = <String, List<Outgoing>>{};
   bool _closed = false;
 
@@ -92,14 +128,94 @@ class ChatOutbox extends ChangeNotifier {
   }
 
   void changed() {
-    if (!_closed) notifyListeners();
+    if (_closed) return;
+    // (Most are gone before that: then nothing is written.)
+    _writing ??= Timer(const Duration(milliseconds: 300), _write);
+    notifyListeners();
+  }
+
+  // ---- On this device, so words aren't lost when the app closes ----
+
+  String get _key => 'chat_unsent_$user';
+  Timer? _writing;
+  String? _written;
+
+  /// Its files stay behind: what is kept is only words.
+  static const _lost = 'the app closed first, and only its words were kept';
+
+  Future<void> _load() async {
+    if (user == null) return;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      _written = raw;
+      if (raw == null || _closed) return;
+      final kept = (jsonDecode(raw) as Map).cast<String, Object?>();
+      for (final MapEntry(key: chat, :value) in kept.entries) {
+        _by[chat] = [
+          for (final m in (value! as List).cast<Map>())
+            Outgoing(
+              key: '${m['key']}',
+              at: DateTime.tryParse('${m['at']}'),
+              body: '${m['body']}',
+              reply: (m['reply'] as num?)?.toInt(),
+              problem: m['more'] == true ? _lost : 'the app closed first',
+            ),
+          ...of(chat),
+        ];
+      }
+      notifyListeners();
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Unsent messages not read', e, s);
+    }
+  }
+
+  void _write() {
+    _writing = null;
+    final kept = {
+      for (final MapEntry(key: chat, value: all) in _by.entries)
+        if ([
+              for (final o in all)
+                if (!o.handed && o.body.isNotEmpty)
+                  {
+                    'key': o.key,
+                    'at': o.at.toIso8601String(),
+                    'body': o.body,
+                    'reply': ?o.reply,
+                    if (!o.onlyWords || o.problem == _lost) 'more': true,
+                  },
+            ]
+            case final words when words.isNotEmpty)
+          chat: words,
+    };
+    final text = kept.isEmpty ? null : jsonEncode(kept);
+    if (user == null || text == _written) return;
+    _written = text;
+    unawaited(_store(text));
+  }
+
+  Future<void> _store(String? text) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await (text == null ? prefs.remove(_key) : prefs.setString(_key, text));
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Unsent messages not kept', e, s);
+    }
   }
 
   @override
   void dispose() {
+    if (_writing != null) {
+      _writing!.cancel();
+      _write();
+    }
     _closed = true;
     super.dispose();
   }
+}
+
+/// Someone else signed in while it was on its way.
+class _SomeoneElse implements Exception {
+  const _SomeoneElse();
 }
 
 /// What a voice message being played is up to.
@@ -484,6 +600,7 @@ class ChatController extends ChangeNotifier {
   /// Files chosen for a message that is sent later, put online first.
   Future<List<int>> filesOnline(List<ChatFile> files) async {
     for (final f in files) {
+      if (!_mine) throw const _SomeoneElse();
       f.id ??= (await source.addFile(
         name: f.name,
         bytes: f.bytes,
@@ -506,23 +623,37 @@ class ChatController extends ChangeNotifier {
     return run;
   }
 
+  /// Whoever wrote here is still the one signed in. (What waits in line
+  /// may not go under the next person's name: its words are kept for them.)
+  bool get _mine => container.read(currentUserProvider)?.id == _outbox.user;
+
   Future<void> _sendNow(Outgoing out) async {
+    if (!_mine) return;
     try {
       if (out.onlyWords) {
+        out.handed = true;
         // Null: it waits on this device, and shows as "Waiting to send".
-        return _gone(out, await source.sendWords(out.body, reply: out.reply));
+        return _gone(
+          out,
+          await source.sendWords(out.body, reply: out.reply, key: out.key),
+        );
       }
+      final files = await filesOnline(out.files);
+      if (!_mine) return;
       _gone(
         out,
         await source.send(
           out.body,
           reply: out.reply,
-          files: await filesOnline(out.files),
+          files: files,
           key: out.key,
           card: out.card?.link,
         ),
       );
+    } on _SomeoneElse {
+      // Theirs to try again.
     } catch (e) {
+      out.handed = false;
       _left(e);
       out.problem = isConnectionError(e) ? 'No connection' : source.describe(e);
       _outbox.changed();
@@ -547,14 +678,32 @@ class ChatController extends ChangeNotifier {
   Future<void> edit(ReportComment m, String body) async =>
       _set(await source.edit(m.id, body));
 
-  Future<void> delete(Iterable<ReportComment> all) async =>
+  Future<void> delete(Iterable<ReportComment> all) async {
+    try {
       _set(await source.delete([for (final m in all) m.id]));
+    } catch (_) {
+      // Some of them may be gone already.
+      unawaited(refresh());
+      rethrow;
+    }
+  }
 
   Future<void> forward(
     Iterable<ReportComment> all, {
     List<int> chats = const [],
     List<int> tasks = const [],
-  }) => source.forward([for (final m in all) m.id], chats: chats, tasks: tasks);
+  }) async {
+    final messages = [for (final m in all) m.id];
+    await source.forward(
+      messages,
+      chats: chats,
+      tasks: tasks,
+      key: _forwarding.of('$messages $chats $tasks'),
+    );
+    _forwarding.done();
+  }
+
+  final _forwarding = OnceKey();
 
   Future<Uint8List> fileBytes(ReportFile f) => source.fileBytes(f.id);
 

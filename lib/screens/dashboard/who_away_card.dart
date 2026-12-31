@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../models/holidays.dart';
 import '../../services/leave_service.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/empty_state.dart';
@@ -100,10 +102,8 @@ class WhoAwayPanel extends ConsumerWidget {
                 key: ValueKey('overview-away-${r.id}'),
                 request: r,
                 detail: r.end == today
-                    // Leave ends on a Friday (or a weekend): back Monday.
-                    ? (today.weekday >= DateTime.friday
-                          ? 'Back on Monday'
-                          : 'Back tomorrow')
+                    // (Over a weekend and the holidays after it.)
+                    ? _backOn(today)
                     : 'Until ${leaveDates(r.end, r.end, today: today)}',
               ),
           if (away.length > 4) _More(away.length - 4, onTap: open),
@@ -238,4 +238,20 @@ class _More extends StatelessWidget {
       child: Text('$n more'),
     ),
   );
+}
+
+/// "Back tomorrow", "Back on Monday", "Back on Tue 29 Dec": the first
+/// working day after [today].
+String _backOn(DateTime today) {
+  final day = HolidayBook.nextWorkday(today);
+  final away = DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  return away == 1
+      ? 'Back tomorrow'
+      : away < 7
+      ? 'Back on ${DateFormat('EEEE').format(day)}'
+      : 'Back on ${DateFormat('EEE d MMM').format(day)}';
 }

@@ -227,11 +227,12 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   final _going = <(int?, QueuedEdit)>[];
 
   void _write(int? user, List<QueuedEdit> waiting) {
-    final all = [
-      for (final (whose, q) in _going)
-        if (whose == user && !waiting.any((w) => w.id == q.id)) q,
-      ...waiting,
-    ];
+    final all = [...waiting];
+    for (final (whose, q) in _going) {
+      if (whose != user || waiting.any((w) => w.id == q.id)) continue;
+      final later = all.indexWhere((w) => w.at.isAfter(q.at));
+      all.insert(later < 0 ? all.length : later, q);
+    }
     _storing = _storing.then((_) => _store(user, all)).catchError((_) {});
   }
 
@@ -350,36 +351,40 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   }) async {
     // Whose edit it is, should someone else sign in while it's on its way.
     final me = _user;
-    await _loading;
-    final resting = _resting[area]?.isAfter(DateTime.now()) ?? false;
-    // Older edits go first, so they arrive in the order they were made.
-    if (resting) {
-      // Just asked to wait: this one does too.
-    } else if (state.any((q) => q.area == area)) {
-      await flush();
-    } else if (state.isNotEmpty) {
-      // Of something else: no need to wait for those.
-      flush().ignore();
-    }
-    final edit = QueuedEdit(
+    final at = DateTime.now();
+    QueuedEdit made(Map<String, Object?> params) => QueuedEdit(
       id: _newId(),
       area: area,
       rpc: rpc,
-      params: (_user == me ? fresh?.call() : null) ?? params,
+      params: params,
       key: key ?? '${area.name}:$rpc:${_newId()}',
       target: target,
       label: label,
-      at: DateTime.now(),
+      at: at,
     );
-    if (_user != me || resting || waitingFor(area, target).any(_holds)) {
-      _add(edit, me);
-      return null;
-    }
+    await _loading;
+    // Written down before the older ones go, which can take a while.
+    var edit = made(params);
     if (keep) {
       _going.add((me, edit));
       _write(me, state);
     }
     try {
+      final resting = _resting[area]?.isAfter(DateTime.now()) ?? false;
+      // Older edits go first, so they arrive in the order they were made.
+      if (resting) {
+        // Just asked to wait: this one does too.
+      } else if (state.any((q) => q.area == area)) {
+        await flush();
+      } else if (state.isNotEmpty) {
+        // Of something else: no need to wait for those.
+        flush().ignore();
+      }
+      if (fresh != null && _user == me) edit = made(fresh());
+      if (_user != me || resting || waitingFor(area, target).any(_holds)) {
+        _add(edit, me);
+        return null;
+      }
       return await online();
     } on CloudException catch (e) {
       // Nothing wrong with the edit: what was typed isn't thrown away. Sent
@@ -623,9 +628,14 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   /// the conversation comes back (null: waiting on this device). It has a
   /// key of its own, so one that did arrive before the connection went
   /// isn't there twice.
-  Future<TaskChat?> message(ActivityReport t, String body, {int? reply}) {
+  Future<TaskChat?> message(
+    ActivityReport t,
+    String body, {
+    int? reply,
+    String? key,
+  }) {
     _saved(t);
-    final key = _newId();
+    key ??= _newId();
     return run(
       area: EditArea.reports,
       rpc: 'task_chat_send',
@@ -650,8 +660,9 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     String name,
     String body, {
     int? reply,
+    String? key,
   }) {
-    final key = _newId();
+    key ??= _newId();
     return run(
       area: EditArea.inbox,
       rpc: 'inbox_send',

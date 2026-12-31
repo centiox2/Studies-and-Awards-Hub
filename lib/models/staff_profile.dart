@@ -114,6 +114,7 @@ class StaffProfile {
     this.startDate,
     this.photoVersion,
     this.lastActive,
+    this.lastActiveHidden = false,
     this.canEdit = false,
     this.canEditStart = false,
     this.openTasks,
@@ -134,6 +135,9 @@ class StaffProfile {
 
   /// Their last sign-in, or the last time a device of theirs checked in.
   final DateTime? lastActive;
+
+  /// They hide it (from everyone but themselves and the admins).
+  final bool lastActiveHidden;
 
   /// The viewer may change the work basics (their own, or as an admin).
   final bool canEdit;
@@ -170,6 +174,7 @@ class StaffProfile {
     startDate: _day(j['start_date']),
     photoVersion: _int(j['photo_version']),
     lastActive: _time(j['last_active']),
+    lastActiveHidden: j['last_active_hidden'] == true,
     canEdit: j['can_edit'] == true,
     canEditStart: j['can_edit_start'] == true,
     openTasks: _int(j['open_tasks']),

@@ -19,7 +19,18 @@ create table private.audit_seen(table_name text, op text);
 create function private.audit_row() returns trigger language plpgsql as $$
 begin
   insert into private.audit_seen values (tg_table_name, tg_op);
+  perform case tg_table_name when 'day_notes' then 'day_id' else 'id' end;
   return null;
+end $$;
+create function private.patch_function(p_function regprocedure, p_edits text[])
+returns void language plpgsql set search_path to '' as $$
+declare src text := pg_get_functiondef(p_function); i int;
+begin
+  for i in 1 .. array_length(p_edits, 1) loop
+    if position(p_edits[i][1] in src) = 0 then raise exception 'patch % of % no longer matches', i, p_function; end if;
+    src := replace(src, p_edits[i][1], p_edits[i][2]);
+  end loop;
+  execute src;
 end $$;
 create table private.app_users(
   id bigint primary key, full_name text, active boolean default true,

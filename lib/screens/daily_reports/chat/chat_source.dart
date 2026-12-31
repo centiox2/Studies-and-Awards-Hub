@@ -44,7 +44,8 @@ abstract class ChatSource {
   Future<TaskChat> older() => read();
 
   /// Sends words. Null: there's no connection, so they wait here.
-  Future<TaskChat?> sendWords(String body, {int? reply});
+  /// [key]: tried again with the same one, it's there once.
+  Future<TaskChat?> sendWords(String body, {int? reply, String? key});
 
   Future<TaskChat> send(
     String body, {
@@ -66,8 +67,14 @@ abstract class ChatSource {
   Future<TaskChat> delete(List<int> messages);
   Future<TaskChat> react(int message, String emoji);
 
-  /// Sends messages on to other chats and tasks.
-  Future<void> forward(List<int> messages, {List<int> chats, List<int> tasks});
+  /// Sends messages on to other chats and tasks ([key]: asked again with
+  /// the same one, they're there once).
+  Future<void> forward(
+    List<int> messages, {
+    List<int> chats,
+    List<int> tasks,
+    String? key,
+  });
 
   Future<Uint8List> fileBytes(int file);
   Future<Uint8List?> linkPicture(int message);
@@ -108,9 +115,10 @@ class TaskChatSource extends ChatSource {
       _service.chat(id!, seen: seen, typing: typing);
 
   @override
-  Future<TaskChat?> sendWords(String body, {int? reply}) => container
-      .read(editQueueProvider.notifier)
-      .message(task, body, reply: reply);
+  Future<TaskChat?> sendWords(String body, {int? reply, String? key}) =>
+      container
+          .read(editQueueProvider.notifier)
+          .message(task, body, reply: reply, key: key);
 
   @override
   Future<TaskChat> send(
@@ -165,11 +173,19 @@ class TaskChatSource extends ChatSource {
     List<int> messages, {
     List<int> chats = const [],
     List<int> tasks = const [],
-  }) => chats.isEmpty && messages.length == 1
-      ? _service.forwardMessage(messages.single, tasks)
-      : container
-            .read(inboxServiceProvider)
-            .forward(messages, fromTask: true, chats: chats, tasks: tasks);
+    String? key,
+  }) async {
+    await container
+        .read(inboxServiceProvider)
+        .forward(
+          messages,
+          fromTask: true,
+          chats: chats,
+          tasks: tasks,
+          key: key,
+        );
+    _service.onChanged?.call();
+  }
 
   @override
   Future<Uint8List> fileBytes(int file) => _service.fileBytes(file);
@@ -210,9 +226,10 @@ class InboxChatSource extends ChatSource {
   Future<TaskChat> older() => service.older(id);
 
   @override
-  Future<TaskChat?> sendWords(String body, {int? reply}) => container
-      .read(editQueueProvider.notifier)
-      .chatMessage(id, name, body, reply: reply);
+  Future<TaskChat?> sendWords(String body, {int? reply, String? key}) =>
+      container
+          .read(editQueueProvider.notifier)
+          .chatMessage(id, name, body, reply: reply, key: key);
 
   @override
   Future<TaskChat> send(
@@ -254,7 +271,14 @@ class InboxChatSource extends ChatSource {
     List<int> messages, {
     List<int> chats = const [],
     List<int> tasks = const [],
-  }) => service.forward(messages, fromTask: false, chats: chats, tasks: tasks);
+    String? key,
+  }) => service.forward(
+    messages,
+    fromTask: false,
+    chats: chats,
+    tasks: tasks,
+    key: key,
+  );
 
   @override
   Future<Uint8List> fileBytes(int file) => service.fileBytes(file);

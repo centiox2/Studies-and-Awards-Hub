@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../design/app_theme.dart';
-import '../../models/daily_report.dart';
 import '../../services/app_links.dart';
 import '../../services/inbox_service.dart';
 import '../../state/app_state.dart';
-import '../../state/mobile_navigation.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';

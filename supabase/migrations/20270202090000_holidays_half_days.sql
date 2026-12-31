@@ -532,6 +532,15 @@ grant execute on function public.holiday_save(text, date, text) to anon, authent
 grant execute on function public.holiday_remove(text, date) to anon, authenticated;
 grant execute on function public.leave_request(text, text, date, date, text, text) to anon, authenticated;
 
+-- The activity log names a holiday by its day.
+do $do$
+begin
+  if position('holidays' in pg_get_functiondef('private.audit_row()'::regprocedure)) = 0 then
+    perform private.patch_function('private.audit_row()'::regprocedure, array[
+      array[$a$when 'day_notes' then 'day_id'$a$, $a$when 'day_notes' then 'day_id' when 'holidays' then 'day'$a$]]);
+  end if;
+end $do$;
+
 drop trigger if exists audit_row on private.holidays;
 create trigger audit_row after insert or update or delete on private.holidays
   for each row execute function private.audit_row();

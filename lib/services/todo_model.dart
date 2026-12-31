@@ -43,8 +43,18 @@ enum TodoRepeat {
   static TodoRepeat named(String? name) =>
       values.where((r) => r.name == name).firstOrNull ?? none;
 
-  /// The next day after [from].
-  DateTime next(DateTime from) {
+  /// The day of the month a monthly item keeps to: [kept] while [from] is
+  /// only there because its month is shorter (28 February for the 31st).
+  static int monthDay(DateTime from, int? kept) {
+    final last = DateTime(from.year, from.month + 1, 0).day;
+    return kept != null && kept > from.day && from.day == last
+        ? kept
+        : from.day;
+  }
+
+  /// The next day after [from]. [dayOfMonth]: the one a monthly item keeps
+  /// to, when [from] is in a month too short for it.
+  DateTime next(DateTime from, {int? dayOfMonth}) {
     final d = dateOnly(from);
     switch (this) {
       case none:
@@ -56,7 +66,8 @@ enum TodoRepeat {
         return DateTime(d.year, d.month, d.day + 7);
       case monthly:
         final last = DateTime(d.year, d.month + 2, 0).day;
-        return DateTime(d.year, d.month + 1, d.day > last ? last : d.day);
+        final day = monthDay(d, dayOfMonth);
+        return DateTime(d.year, d.month + 1, day > last ? last : day);
     }
   }
 }
@@ -98,6 +109,7 @@ class TodoItem {
     this.starred = false,
     this.pos,
     this.repeat = TodoRepeat.none,
+    this.monthDay,
     this.steps = const [],
     this.outputs = const {},
     this.clientKey,
@@ -152,6 +164,9 @@ class TodoItem {
   /// Its place in the list (smaller first).
   final double? pos;
   final TodoRepeat repeat;
+
+  /// Every month: the day it keeps to, though this month may be shorter.
+  final int? monthDay;
   final List<TodoStep> steps;
 
   /// Counts sent with it to Daily reports.
@@ -255,6 +270,7 @@ class TodoItem {
     starred: starred ?? this.starred,
     pos: pos == _unset ? this.pos : pos as double?,
     repeat: repeat ?? this.repeat,
+    monthDay: monthDay,
     steps: steps ?? this.steps,
     outputs: outputs ?? this.outputs,
     clientKey: clientKey == _unset ? this.clientKey : clientKey as String?,
@@ -278,6 +294,7 @@ class TodoItem {
     if (starred) 'starred': true,
     if (pos != null) 'pos': pos,
     if (repeat != TodoRepeat.none) 'repeat': repeat.name,
+    if (repeat == TodoRepeat.monthly && monthDay != null) 'month_day': monthDay,
     if (steps.isNotEmpty) 'steps': [for (final s in steps) s.toJson()],
     if (outputs.isNotEmpty) 'outputs': outputs,
     if (clientKey != null)
@@ -337,6 +354,7 @@ class TodoItem {
       starred: _bool(x['starred']),
       pos: (x['pos'] is num) ? (x['pos'] as num).toDouble() : null,
       repeat: TodoRepeat.named(_str(x['repeat'])),
+      monthDay: _int(x['month_day']),
       steps: [
         if (x['steps'] is List)
           for (final s in x['steps'] as List)

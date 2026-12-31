@@ -1740,17 +1740,10 @@ class _DayTable extends StatelessWidget {
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-/// Today, or the previous Friday at the weekend (the day view's default).
-DateTime _lastWeekday(DateTime d) {
-  final day = DateTime(d.year, d.month, d.day);
-  if (day.weekday == DateTime.saturday) {
-    return day.subtract(const Duration(days: 1));
-  }
-  if (day.weekday == DateTime.sunday) {
-    return day.subtract(const Duration(days: 2));
-  }
-  return day;
-}
+/// Today, or the working day before on a day off (the day view's default).
+DateTime _lastWeekday(DateTime d) => HolidayBook.isWorkday(d)
+    ? DateTime(d.year, d.month, d.day)
+    : HolidayBook.nextWorkday(d, step: -1);
 
 /// The period before, for comparisons. A period still in progress is
 /// compared with the same point in the previous one (this week so far vs
@@ -1822,13 +1815,13 @@ DateTime _lastWeekday(DateTime d) {
   };
 }
 
-/// Moves [delta] working days, skipping Saturdays and Sundays.
+/// Moves [delta] working days, over weekends and holidays.
 DateTime _stepWeekday(DateTime d, int delta) {
   var day = d;
   var left = delta.abs();
   while (left > 0) {
-    day = day.add(Duration(days: delta.sign));
-    if (day.weekday <= DateTime.friday) left--;
+    day = HolidayBook.nextWorkday(day, step: delta.sign);
+    left--;
   }
   return day;
 }

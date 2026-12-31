@@ -496,8 +496,11 @@ void main() {
     await tester.tap(other.first);
     await tester.pumpAndSettle();
     await tap(tester, 'forward-send');
-    expect(last('task_chat_forward')['p_comment'], 49);
-    expect(last('task_chat_forward')['p_reports'], hasLength(1));
+    final sent = last('inbox_forward_many');
+    expect(sent['p_from'], 'task');
+    expect(sent['p_messages'], [49]);
+    expect(sent['p_tasks'], hasLength(1));
+    expect(sent['p_key'], hasLength(24));
     expect(find.textContaining('Forwarded to'), findsOne);
     expect(tester.takeException(), isNull);
   });

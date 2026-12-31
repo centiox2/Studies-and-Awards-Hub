@@ -134,6 +134,9 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       // Unreadable: keep the original aside before anything overwrites it.
       await keepUnreadable(_key(owner), raw);
     }
+    // Clearing goes by what this person chose, so that is read first.
+    await ref.read(todoPrefsProvider.notifier).ready;
+    if (!ref.mounted || owner != _owner) return;
     _loaded = true;
     _tidy();
     ref.notifyListeners();
@@ -515,9 +518,10 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
         final base = t.planned ?? todoToday();
         // Done late: the next one still to come, on its own day of the week
         // or month ("every Friday" ticked on Monday is Friday again).
-        var day = t.repeat.next(base);
+        final onDay = TodoRepeat.monthDay(base, t.monthDay);
+        var day = t.repeat.next(base, dayOfMonth: onDay);
         while (!day.isAfter(todoToday())) {
-          day = t.repeat.next(day);
+          day = t.repeat.next(day, dayOfMonth: onDay);
         }
         final shift = day.difference(dateOnly(base));
         final copy = TodoItem(
@@ -531,6 +535,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
           dueTime: t.dueTime,
           starred: t.starred,
           repeat: t.repeat,
+          monthDay: t.repeat == TodoRepeat.monthly ? onDay : null,
           steps: [for (final s in t.steps) s.copyWith(done: false)],
           clientKey: t.clientKey,
           clientName: t.clientName,
@@ -759,10 +764,13 @@ class TodoPrefsNotifier extends Notifier<TodoPrefs> {
 
   @override
   TodoPrefs build() {
-    _owner = ref.watch(currentUserProvider)?.id;
-    unawaited(_load(_owner));
+    _owner = ref.watch(currentUserProvider.select((u) => u?.id));
+    ready = _load(_owner);
     return const TodoPrefs();
   }
+
+  /// What was saved has been read (until then: the usual choices).
+  late Future<void> ready;
 
   Future<void> _load(int? owner) async {
     try {

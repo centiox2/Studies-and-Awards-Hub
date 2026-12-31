@@ -291,8 +291,10 @@ class _ProfileBody extends ConsumerWidget {
               key: const ValueKey('person-profile-active'),
               icon: Icons.schedule_outlined,
               label: 'Last active',
-              value: lastActiveText(p.lastActive),
-              empty: '',
+              value: p.lastActive == null && p.lastActiveHidden
+                  ? ''
+                  : lastActiveText(p.lastActive),
+              empty: 'Hidden',
             ),
           ],
         ),

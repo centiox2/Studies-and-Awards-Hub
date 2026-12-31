@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
-import '../../models/daily_report.dart';
 import '../../services/inbox_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart' show Skeleton;

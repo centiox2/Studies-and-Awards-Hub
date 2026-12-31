@@ -185,6 +185,8 @@ class MainActivity : FlutterActivity() {
 
     private fun readShare(intent: Intent?, initial: Boolean) {
         if (intent == null) return
+        // Opened again from the recent apps: that share was taken before.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val type = intent.type ?: return
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND ->

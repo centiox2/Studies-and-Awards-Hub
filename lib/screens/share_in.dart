@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
-import '../models/daily_report.dart';
 import '../services/app_links.dart';
 import '../services/daily_reports_service.dart';
 import '../services/converter/converter_state.dart';
@@ -200,13 +199,17 @@ Future<void> _toTask(
     );
     if (made == null || !context.mounted) return;
     task = made;
-    if (items.files.isEmpty) return reportSnack(messenger, 'Added to Tasks');
+    if (items.files.isEmpty) {
+      reportSnack(messenger, 'Added to Tasks');
+      return;
+    }
     if (task.id == null) {
       // Offline: it has no conversation to put them in yet.
-      return reportSnack(
+      reportSnack(
         messenger,
         'The task is added when you’re online. Share the files again then.',
       );
+      return;
     }
   }
   final files = await _read(items, messenger);

@@ -32,10 +32,9 @@ class TrendSeries {
       for (var i = 0; i < months.length; i++)
         if (!months[i].isBefore(start)) i,
     ];
-    var firstWorking = start;
-    while (firstWorking.weekday > DateTime.friday) {
-      firstWorking = firstWorking.add(const Duration(days: 1));
-    }
+    final firstWorking = HolidayBook.isWorkday(start)
+        ? start
+        : HolidayBook.nextWorkday(start);
     final partial = DateTime(
       since.year,
       since.month,

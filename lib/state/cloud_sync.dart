@@ -429,6 +429,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     AppDiagnosticLog.record(DiagnosticEvent.syncFailed, e.code);
     if (!ref.mounted) return;
     if (_accounts && e.code == 'not_signed_in') {
+      // The answer to a question asked with a sign-in from before this one.
+      if (token != null && token != _userToken) return;
       // Ended online: signed out elsewhere, a new role or password set by
       // an admin, or the account switched off.
       unawaited(

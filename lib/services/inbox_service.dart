@@ -298,15 +298,15 @@ class InboxService {
     required bool fromTask,
     List<int> chats = const [],
     List<int> tasks = const [],
+    String? key,
   }) async {
-    final to = {
+    await _call('inbox_forward_many', {
       'p_from': fromTask ? 'task' : 'chat',
+      'p_messages': messages,
       'p_chats': chats,
       'p_tasks': tasks,
-    };
-    await (messages.length == 1
-        ? _call('inbox_forward', {...to, 'p_message': messages.single})
-        : _call('inbox_forward_many', {...to, 'p_messages': messages}));
+      'p_key': key,
+    });
     onChanged?.call();
   }
 

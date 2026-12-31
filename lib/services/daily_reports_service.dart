@@ -519,12 +519,6 @@ class DailyReportsService {
   Future<TaskChat> reactMessage(int reportId, int id, String emoji) =>
       _chat(reportId, 'task_chat_react', {'p_comment': id, 'p_emoji': emoji});
 
-  /// Sends a message on to [reports] (5 at most).
-  Future<void> forwardMessage(int id, List<int> reports) async {
-    await _call('task_chat_forward', {'p_comment': id, 'p_reports': reports});
-    onChanged?.call();
-  }
-
   /// The picture of the page a message links to.
   Future<Uint8List?> linkPicture(int id) async {
     final data = await _call('task_chat_picture', {'p_comment': id});

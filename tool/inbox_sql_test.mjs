@@ -86,6 +86,18 @@ create table private.report_comment_reactions(comment_id bigint, user_id bigint,
 create function private.comment_reactions_json(bigint) returns jsonb language sql as $$ select '[]'::jsonb $$;
 create function private.report_file_json(f public.report_files) returns jsonb language sql stable as
   $$ select jsonb_build_object('id', f.id, 'name', f.name, 'mime', f.mime, 'size', f.size) $$;
+create function private.staff_profile_json(p_viewer bigint, p_user bigint) returns jsonb language plpgsql as $$
+declare
+  u private.app_users;
+  v_admin boolean := (select role from private.app_users where id = p_viewer) = 'admin';
+begin
+  select * into u from private.app_users where id = p_user;
+  return jsonb_build_object(
+    'last_active', greatest(null::timestamptz,
+                            (select max(now()) from private.admin_tokens t
+                              where t.user_id = u.id)),
+    'id', u.id);
+end $$;
 create function private.risky_file_name(p_name text) returns boolean language sql immutable as $$ select p_name like '%.exe' $$;
 create function private.patch_function(p_function regprocedure, p_edits text[])
 returns void language plpgsql set search_path to '' as $$
@@ -625,7 +637,8 @@ assert.deepEqual(await call("inbox_starred", "t1"), []);
 // ---- Several at once
 const some = [];
 for (const w of ["One", "Two", "Three"]) some.push(last(await send("t1", squad, w)).id);
-assert.equal(await call("inbox_forward_many", "t1", "chat", [some[1], some[0]], [pair], null), 2);
+assert.equal(await call("inbox_forward_many", "t1", "chat", [some[1], some[0]], [pair], null, "on-1"), 2);
+assert.equal(await call("inbox_forward_many", "t1", "chat", [some[1], some[0]], [pair], null, "on-1"), 0, "asked twice, sent once");
 assert.deepEqual((await read("t1", pair)).messages.slice(-2).map((m) => m.body), ["One", "Two"], "in the order they were said");
 await fails(call("inbox_delete_many", "t2", some), "not_allowed");
 assert.equal((await read("t2", squad)).messages.filter((m) => some.includes(m.id) && m.deleted).length, 0, "all or nothing");
@@ -673,6 +686,12 @@ let waits = await later("t1", "Good morning", 60, { files: [doc], key: "later-1"
 assert.deepEqual([waits.length, waits[0].body, waits[0].files[0].name], [1, "Good morning", "Plan.pdf"]);
 assert.equal((await later("t1", "Good morning", 60, { files: [doc], key: "later-1" })).length, 1, "asked twice, there once");
 assert.deepEqual(await anywhere("Good morning"), []);
+// Changed before it was asked again: the one that waits is that one now.
+const doc2 = (await call("inbox_file", "t1", squad, "New plan.pdf", "application/pdf", b64("new"), null, null)).id;
+waits = await later("t1", "Good evening", 90, { files: [doc2], key: "later-1" });
+assert.deepEqual([waits.length, waits[0].body, waits[0].files.map((f) => f.name)], [1, "Good evening", ["New plan.pdf"]]);
+const doc3 = (await call("inbox_file", "t1", squad, "Plan.pdf", "application/pdf", b64("plan"), null, null)).id;
+waits = await later("t1", "Good morning", 60, { files: [doc3], key: "later-1" });
 assert.deepEqual([(await read("t1", squad)).chat.later, (await read("t2", squad)).chat.later], [1, 0]);
 assert.deepEqual(await call("inbox_later", "t2", squad), [], "nobody else sees it");
 assert.equal(await due(), 0);
@@ -680,7 +699,7 @@ await fails(later("t1", "Before", -60), "bad_time");
 await fails(call("inbox_later_change", "t2", waits[0].id, "drop"), "unknown_comment");
 await call("inbox_later_change", "t1", waits[0].id, "at", soon(120));
 // (A day later its file is still there.)
-await db.query("update private.inbox_files set created_at = now() - interval '3 days' where id = $1", [doc]);
+await db.query("update private.inbox_files set created_at = now() - interval '3 days' where id = $1", [doc3]);
 await call("inbox_file", "t1", squad, "x.txt", "text/plain", b64("x"), null, null);
 await db.exec("update private.inbox_later set send_at = now() - interval '1 second'");
 assert.equal(await due(), 1);
@@ -688,6 +707,7 @@ c = await read("t2", squad);
 assert.deepEqual([last(c).body, last(c).user_id, last(c).files[0].name], ["Good morning", 1, "Plan.pdf"]);
 assert.equal((await bell("t2")).at(0).body, "📎 Plan.pdf Good morning");
 assert.equal(await due(), 0, "once");
+assert.deepEqual(await later("t1", "Good morning", 60, { key: "later-1" }), [], "it went already");
 waits = await later("t1", "Now then", 60);
 assert.deepEqual(await call("inbox_later_change", "t1", waits[0].id, "now"), []);
 assert.equal(last(await read("t2", squad)).body, "Now then");
@@ -720,6 +740,9 @@ await call("inbox_presence_set", "t1", null, null, true);
 assert.equal(await him("t1"), null, "whoever hides theirs doesn't see it either");
 await call("inbox_here", "t1");
 assert.equal(await him("t2"), null, "hidden");
+const profile = (viewer) => scalar(`select private.staff_profile_json(${viewer}, 1)`);
+assert.deepEqual([(await profile(2)).last_active, (await profile(2)).last_active_hidden], [null, true], "on the profile too");
+assert.ok((await profile(1)).last_active && (await profile(3)).last_active, "their own, and an admin");
 await call("inbox_presence_set", "t1", null, null, false);
 assert.ok(await him("t2"));
 await call("inbox_presence_set", "t1", " With a  client ", soon(30), null);
@@ -767,7 +790,7 @@ await fails(call("inbox_storage", "t1"), "not_allowed");
 let room = await call("inbox_storage", "t3");
 assert.ok(room.used > 0 && room.limit === 250 * 1024 * 1024);
 assert.equal(room.old.find((o) => o.months === 6).files, 0);
-await db.query("update private.inbox_files set created_at = now() - interval '7 months' where id = $1", [doc]);
+await db.query("update private.inbox_files set created_at = now() - interval '7 months' where id = $1", [doc3]);
 room = await call("inbox_storage", "t3");
 assert.deepEqual(room.old.map((o) => [o.months, o.files, Number(o.size)]), [[3, 1, 4], [6, 1, 4], [12, 0, 0]]);
 await fails(call("inbox_storage_clear", "t1", 6), "not_allowed");
@@ -776,9 +799,9 @@ known = (await read("t2", squad)).stamp;
 const less = await call("inbox_storage_clear", "t3", 6);
 assert.equal(Number(room.used) - Number(less.used), 4);
 c = await read("t2", squad, { known });
-const cleared = c.messages.find((m) => m.files.some((f) => f.id === doc));
+const cleared = c.messages.find((m) => m.files.some((f) => f.id === doc3));
 assert.deepEqual([cleared.files[0].name, cleared.files[0].gone, cleared.body], ["Plan.pdf", true, "Good morning"]);
-await fails(call("inbox_file_get", "t2", doc), "unknown_file");
+await fails(call("inbox_file_get", "t2", doc3), "unknown_file");
 await call("inbox_forward", "t2", "chat", cleared.id, [pair], null);
 assert.deepEqual([last(await read("t2", pair)).body, last(await read("t2", pair)).files], ["Good morning", []]);
 

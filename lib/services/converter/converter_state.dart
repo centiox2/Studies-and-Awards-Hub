@@ -1085,14 +1085,14 @@ class ConverterNotifier extends Notifier<ConverterState> {
   }
 
   /// Every page again, in the files' own order.
-  void resetPages() => setSlots([
-    for (final i in state.items)
-      if (i.kind == FileKind.pdf)
-        for (var p = 0; p < i.pages.length; p++)
-          PageSlot(_next++, i.id, page: p)
-      else if (i.kind.picture || i.whole)
-        PageSlot(_next++, i.id),
-  ]);
+  void resetPages() => setSlots([for (final i in state.items) ..._pagesOf(i)]);
+
+  List<PageSlot> _pagesOf(ConverterItem i) => [
+    if (i.kind == FileKind.pdf)
+      for (var p = 0; p < i.pages.length; p++) PageSlot(_next++, i.id, page: p)
+    else if (i.kind.picture || i.whole)
+      PageSlot(_next++, i.id),
+  ];
 
   // ---- Pictures ----
 
@@ -1175,7 +1175,12 @@ class ConverterNotifier extends Notifier<ConverterState> {
     if (i < 0 || to < 0 || to >= list.length) return;
     list.insert(to, list.removeAt(i));
     state = state.copyWith(items: list);
-    resetPages();
+    // Its pages go with it, as they were turned, left out and put in order.
+    setSlots([
+      for (final x in list)
+        for (final s in state.slots)
+          if (s.item == x.id) s,
+    ]);
   }
 
   /// Pages from the phone's scanner: cut out and straight already.
@@ -1266,7 +1271,21 @@ class ConverterNotifier extends Notifier<ConverterState> {
       ],
       options: state.options.copyWith(takeOff: true),
     );
-    resetPages();
+    // Its pages come after those of the files before it; what was done with
+    // the others stays.
+    final before = {
+      for (final i in state.items.takeWhile((i) => i.id != id)) i.id,
+    };
+    final others = [
+      for (final s in state.slots)
+        if (s.item != id) s,
+    ];
+    final at = others.lastIndexWhere((s) => before.contains(s.item)) + 1;
+    setSlots([
+      ...others.take(at),
+      ..._pagesOf(state.item(id)!),
+      ...others.skip(at),
+    ]);
     if (state.tool == null) {
       final tools = state.tools;
       final next = tools.contains(_wanted) ? _wanted : _suggested(tools);

@@ -267,7 +267,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [chat_bubble.dart](../lib/screens/daily_reports/chat/chat_bubble.dart) | What a [ChatBubble] shows and what can be done with it. | ChatTick, ChatQuote, ChatBubble, FileEnding, fileKind(), ChatVoice, WavePainter |
 | [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ShareChoice, ChatComposer, ChatComposerState |
-| [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, chatOutboxProvider, ChatOutbox, VoiceState, ChatController |
+| [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, OnceKey, chatOutboxProvider, ChatOutbox, VoiceState, ChatController |
 | [chat_motion.dart](../lib/screens/daily_reports/chat/chat_motion.dart) | A message that has just come (or been sent) grows into its place from its writer's side. Without [play] it's only the child. | Arrive, PopIn, SwapPop, RowGlide, TypingDots, SwipeToReply |
 | [chat_poll.dart](../lib/screens/daily_reports/chat/chat_poll.dart) | A poll in a message: its question, the answers with how many chose each, and who did. A press votes; pressed again it's taken back. | votesText(), ChatPollCard, showPollVotes(), showPollMaker() |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
@@ -997,7 +997,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_edit` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_file` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_file_get` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |  |
 | `inbox_forward_many` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group_change` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) | [inbox_service.dart](../lib/services/inbox_service.dart) |
@@ -1121,7 +1121,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `task_chat_delete` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_edit` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_file` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `task_chat_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_chat_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |  |
 | `task_chat_picture` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) | [20270125090000_files_without_line_breaks.sql](../supabase/migrations/20270125090000_files_without_line_breaks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_react` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_send` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
@@ -1191,7 +1191,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `applications_note` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `apply_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `audit_clean` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
-| `audit_row` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
+| `audit_row` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |
 | `backup_check` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  |
 | `backup_done` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  |
 | `bump_ping` | [20261104130000_secure_reads_step1.sql](../supabase/migrations/20261104130000_secure_reads_step1.sql) |  |
@@ -1344,6 +1344,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_event` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_file_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_group_name` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_hides` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_key` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_later_post` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_later_run` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
@@ -1427,7 +1428,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `staff_is_admin` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `staff_onboarding_begin` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `staff_onboarding_json` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
-| `staff_profile_json` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
+| `staff_profile_json` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
 | `staff_sees_tasks` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `stamp_count_editor` | [20261208090000_count_editor.sql](../supabase/migrations/20261208090000_count_editor.sql) |  |
 | `step_records_link` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
@@ -1547,6 +1548,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.holidays` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |
 | `private.inbox_chats` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
 | `private.inbox_files` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
+| `private.inbox_forwards` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
 | `private.inbox_later` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
 | `private.inbox_members` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
 | `private.inbox_messages` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
@@ -1895,6 +1897,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [review2_fixes_test.dart](../test/review2_fixes_test.dart) | Fixes from the second code review. |
 | [review_fixes_test.dart](../test/review_fixes_test.dart) | Fixes from the security and bug review. |
 | [round2_test.dart](../test/round2_test.dart) | Tests: figures count up; a figure with one number in it is read with its words; it counts with its commas and ends on the exact text |
+| [round_348_fixes_test.dart](../test/round_348_fixes_test.dart) | What the two bug hunts for 3.48 found. |
 | [round_348_money_test.dart](../test/round_348_money_test.dart) | Revenue in 3.48: the student a payment is for, the currency converter, and Insights compared like for like. |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |

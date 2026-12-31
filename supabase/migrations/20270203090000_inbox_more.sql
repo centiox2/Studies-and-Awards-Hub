@@ -477,21 +477,29 @@ begin
   if p_at is null or p_at < now() - interval '2 minutes' or p_at > now() + interval '1 year' then
     raise exception 'bad_time' using errcode = '22023';
   end if;
-  if (select count(*) from private.inbox_later where user_id = m.user_id) >= 50 then
+  -- It went already, and only the answer got lost.
+  if exists (select 1 from private.inbox_messages where user_id = m.user_id and sent_key = left(p_key, 64)) then
+    return public.inbox_later(p_token, p_chat);
+  end if;
+  if (select count(*) from private.inbox_later
+       where user_id = m.user_id and sent_key is distinct from left(p_key, 64)) >= 50 then
     raise exception 'too_many_later' using errcode = '22023';
   end if;
   insert into private.inbox_later (chat_id, user_id, body, card, parent_id, sent_key, send_at)
     values (p_chat, m.user_id, private.inbox_seal(v_body, k), private.inbox_seal(v_card, k), p_reply,
             nullif(left(p_key, 64), ''), p_at)
-    on conflict (user_id, sent_key) where sent_key is not null do nothing returning id into v_id;
-  if v_id is not null then
-    update private.inbox_files set later_id = v_id
-     where id = any (v_files) and chat_id = p_chat and user_id = m.user_id
-       and message_id is null and later_id is null;
-    get diagnostics v_n = row_count;
-    if v_n <> cardinality(v_files) then
-      raise exception 'unknown_file' using errcode = '22023';
-    end if;
+    -- Asked again because the answer got lost, perhaps after a change.
+    on conflict (user_id, sent_key) where sent_key is not null
+      do update set body = excluded.body, card = excluded.card, parent_id = excluded.parent_id,
+                    send_at = excluded.send_at
+    returning id into v_id;
+  delete from private.inbox_files where later_id = v_id and id <> all (v_files);
+  update private.inbox_files set later_id = v_id
+   where id = any (v_files) and chat_id = p_chat and user_id = m.user_id
+     and message_id is null and (later_id is null or later_id = v_id);
+  get diagnostics v_n = row_count;
+  if v_n <> cardinality(v_files) then
+    raise exception 'unknown_file' using errcode = '22023';
   end if;
   return public.inbox_later(p_token, p_chat);
 end $$;
@@ -717,15 +725,32 @@ end $$;
 
 -- ---- Several at once ------------------------------------------------------
 
+-- What was sent on lately: asked again because the answer got lost, it
+-- isn't there twice.
+create table if not exists private.inbox_forwards (
+  user_id bigint not null references private.app_users (id) on delete cascade,
+  key text not null,
+  at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table private.inbox_forwards enable row level security;
+revoke all on private.inbox_forwards from public, anon, authenticated;
+
 create or replace function public.inbox_forward_many(p_token text, p_from text, p_messages bigint[],
-  p_chats bigint[] default null, p_tasks bigint[] default null)
+  p_chats bigint[] default null, p_tasks bigint[] default null, p_key text default null)
 returns int language plpgsql security definer set search_path = '' as $$
 declare
+  me bigint := private.token_user(p_token);
   v_one bigint;
   n int := 0;
 begin
   if coalesce(cardinality(p_messages), 0) not between 1 and 30 then
     raise exception 'bad_value' using errcode = '22023';
+  end if;
+  if p_key <> '' then
+    delete from private.inbox_forwards where user_id = me and at < now() - interval '2 days';
+    insert into private.inbox_forwards (user_id, key) values (me, left(p_key, 64)) on conflict do nothing;
+    if not found then return 0; end if;
   end if;
   -- In the order they were said.
   for v_one in select distinct x from unnest(p_messages) x order by x loop
@@ -998,6 +1023,23 @@ begin
     end if;
   end loop;
 end $$;
+
+-- Hides when they were last here.
+create or replace function private.inbox_hides(p_user bigint)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.inbox_presence where user_id = p_user and hide_seen);
+$$;
+
+-- On the profile too, then (they and the admins still see it).
+do $do$
+begin
+  if position('inbox_hides' in pg_get_functiondef('private.staff_profile_json(bigint,bigint)'::regprocedure)) = 0 then
+    perform private.patch_function('private.staff_profile_json(bigint,bigint)'::regprocedure, array[
+      array[$a$'last_active', greatest($a$,
+            $a$'last_active_hidden', private.inbox_hides(u.id), 'last_active', case when p_viewer = u.id or v_admin or not private.inbox_hides(u.id) then greatest($a$],
+      array[$a$where t.user_id = u.id)),$a$, $a$where t.user_id = u.id)) end,$a$]]);
+  end if;
+end $do$;
 
 -- ---- Who may call what ----------------------------------------------------
 

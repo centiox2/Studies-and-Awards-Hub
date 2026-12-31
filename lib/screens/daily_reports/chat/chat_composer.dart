@@ -338,6 +338,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       unawaited(_draft.done());
       await _chat.refresh();
     } catch (e) {
+      // It may be there all the same: then it's shown, and sending again
+      // changes that one.
+      unawaited(_chat.refresh());
       if (mounted) setState(() => _problem = inbox.describe(e));
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -350,19 +353,26 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   Future<void> _poll() async {
     final inbox = _inbox;
     if (inbox == null) return;
-    final key = Outgoing.newKey();
+    final key = OnceKey();
     await showPollMaker(
       context,
       describe: inbox.describe,
-      send: (question, options, many) async => _chat.show(
-        await inbox.service.poll(
-          inbox.id,
-          question,
-          options,
-          many: many,
-          key: key,
-        ),
-      ),
+      send: (question, options, many) async {
+        try {
+          _chat.show(
+            await inbox.service.poll(
+              inbox.id,
+              question,
+              options,
+              many: many,
+              key: key.of('$question $options $many'),
+            ),
+          );
+        } catch (_) {
+          unawaited(_chat.refresh());
+          rethrow;
+        }
+      },
     );
     if (mounted) widget.onSent?.call();
   }
