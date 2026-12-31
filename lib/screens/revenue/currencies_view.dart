@@ -89,7 +89,10 @@ class _CurrenciesViewState extends ConsumerState<CurrenciesView> {
     final pair = (prefs.get('rates.pair') ?? '').split('-');
     _from = Money.of(pair.first) ?? Money.kes;
     _to = Money.of(pair.last) ?? Money.aud;
-    if (_from == _to) (_from, _to) = (Money.kes, Money.aud);
+    if (_from == _to) {
+      _from = Money.kes;
+      _to = Money.aud;
+    }
     _span = prefs.pick('rates.span', RateSpan.values, RateSpan.quarter);
     _follow(ref.read(ratesProvider(RateReach.year)).rates);
   }
