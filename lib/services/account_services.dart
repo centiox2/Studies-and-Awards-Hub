@@ -228,6 +228,70 @@ final securityOverviewProvider = FutureProvider.autoDispose<SecurityOverview>(
   retry: (_, _) => null,
 );
 
+// ------------------------------------------------------------- backup ---
+
+/// One night's copy of the online database.
+class BackupNight {
+  const BackupNight({
+    required this.at,
+    this.ok = true,
+    this.tables,
+    this.records,
+    this.bytes,
+  });
+
+  final DateTime at;
+  final bool ok;
+  final int? tables;
+  final int? records;
+  final int? bytes;
+
+  static BackupNight? fromJson(Map<String, Object?> j) {
+    final at = _time(j['at']);
+    if (at == null) return null;
+    return BackupNight(
+      at: at,
+      ok: j['ok'] != false,
+      tables: (j['tables'] as num?)?.toInt(),
+      records: (j['records'] as num?)?.toInt(),
+      bytes: (j['bytes'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// How the nightly copies are going. Admins only.
+class BackupStatus {
+  const BackupStatus({this.lastGood, this.late = false, this.runs = const []});
+
+  final BackupNight? lastGood;
+
+  /// A night went by without a good one.
+  final bool late;
+
+  /// The last nights, newest first.
+  final List<BackupNight> runs;
+
+  static BackupStatus fromJson(Map<String, Object?> j) => BackupStatus(
+    lastGood: j['last_good'] is Map
+        ? BackupNight.fromJson(_map(j['last_good']))
+        : null,
+    late: j['late'] == true,
+    runs: [
+      for (final r in j['runs'] as List? ?? const [])
+        ?BackupNight.fromJson(_map(r)),
+    ],
+  );
+}
+
+final backupStatusProvider = FutureProvider.autoDispose<BackupStatus>(
+  (ref) async => BackupStatus.fromJson(
+    _map(
+      await ref.read(cloudSyncProvider.notifier).callAsUser('backup_status'),
+    ),
+  ),
+  retry: (_, _) => null,
+);
+
 // ------------------------------------------------------- notifications ---
 
 class NotifyPrefsService {

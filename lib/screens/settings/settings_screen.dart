@@ -58,6 +58,7 @@ import 'updates_section.dart';
 import 'users_section.dart';
 import 'navigation_section.dart';
 import 'notifications_section.dart';
+import 'online_backup_section.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/detail_pane.dart' show isTouchDevice;
 
@@ -341,6 +342,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'daily schedule folder automatic restore',
         _AutoBackupSection(onRestore: _busy ? null : _restoreAuto),
       ),
+      if (admin && accounts)
+        const _Entry(
+          'online-backup',
+          'Nightly online backup',
+          'backup online cloud night server copy database restore failed',
+          OnlineBackupSection(),
+        ),
       if (admin)
         const _Entry(
           'backup-password',
