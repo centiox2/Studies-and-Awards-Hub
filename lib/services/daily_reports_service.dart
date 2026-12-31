@@ -17,6 +17,7 @@ import 'edit_queue.dart';
 import 'error_reporter.dart';
 import 'inbox_service.dart' show inboxChangedProvider, inboxServiceProvider;
 import 'phone_alerts.dart';
+import 'stored_file.dart';
 import 'uploads.dart';
 
 /// What Daily reports opens with (see [DailyReportsService.start]).
@@ -61,11 +62,6 @@ class ReportsStart {
     'submissions': [for (final s in submissions) s.toJson()],
   };
 }
-
-/// The contents of a file as the server sends them. Postgres breaks long
-/// base64 into lines, which [base64Decode] refuses.
-Uint8List sentBytes(String data) =>
-    base64Decode(data.replaceAll(RegExp(r'\s'), ''));
 
 /// Daily reports, read and written online as the signed-in person. The
 /// online database decides what each person may see and change.
@@ -404,8 +400,8 @@ class DailyReportsService {
   }
 
   /// A file's contents.
-  Future<Uint8List> fileBytes(int fileId) async => sentBytes(
-    '${_map(await _call('report_file_get', {'p_file': fileId}))['data']}',
+  Future<Uint8List> fileBytes(int fileId) async => openSentFile(
+    _map(await _call('report_file_get', {'p_file': fileId, 'p_links': true})),
   );
 
   Future<void> deleteFile(int fileId) async {
@@ -1083,6 +1079,7 @@ String describeReportError(Object e) {
     'nothing_to_send' => 'There’s nothing in it that can be sent on.',
     'comment_too_long' => 'Keep a message to 1,000 characters.',
     'unknown_file' => 'That file is no longer there. Attach it again.',
+    'files_away' => filesAwayWords,
     'bad_emoji' =>
       'This version of the app is out of date. Update it and try again.',
     'not_signed_in' =>

@@ -1062,6 +1062,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(key('chat-storage-full'), findsOne);
     expect(key('chat-storage-old-12'), findsNothing);
+    expect(find.textContaining('1204 files from chats, tasks'), findsOne);
+    expect(find.textContaining('3.2 GB'), findsOne);
+    expect(key('chat-storage-stopped'), findsOne);
     await tap(tester, 'chat-storage-clear-6');
     expect(inbox.calls.where((c) => c.$1 == 'inbox_storage_clear'), isEmpty);
     await tester.tap(find.text('Clear 95 files'));
@@ -1215,6 +1218,29 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, 'chat-who');
       await shot('group');
+      // Settings, Data: the room its files take.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inboxServiceProvider.overrideWith(
+              (ref) => InboxService(inbox.call),
+            ),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(brightness),
+            home: const Scaffold(
+              body: SingleChildScrollView(
+                padding: EdgeInsets.all(16),
+                child: ChatStorageSection(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await shot('storage');
     });
   }
 }

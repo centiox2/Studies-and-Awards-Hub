@@ -609,7 +609,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [client_files_none.dart](../lib/services/client_files_none.dart) | The browser can't put files on the clipboard. | copyFileOut(), copyPictureOut() |
 | [cost_sheets.dart](../lib/services/cost_sheets.dart) | What a cost is for, in the order they're shown. | CostGroup, CostLine, CostSheet, CostFigures, CostSheets, BankNeeds, CostSheetsService, costSheetsServiceProvider, costSheetsProvider, CostSheetsNotifier, describeCostError() |
 | [daily_report_export.dart](../lib/services/daily_report_export.dart) | One exported operations report: the period, the filters it was made with, the dashboard's figures and every entry. Every figure comes from submitted reports; nothing is estimated. | OperationsReport, operationsReportToExcel(), operationsReportToPdf() |
-| [daily_reports_service.dart](../lib/services/daily_reports_service.dart) | Daily reports, read and written online as the signed-in person. The online database decides what each person may see and change. | ReportsStart, sentBytes(), DailyReportsService, dailyReportsProvider, reportsChangedProvider, ReportsChangedNotifier, reportStartProvider, ReportStartNotifier, reportBadgeProvider, ReportBadgeNotifier, reportNotificationsProvider, ReportNotificationsLoader, describeReportError(), QueuedTask +20 more |
+| [daily_reports_service.dart](../lib/services/daily_reports_service.dart) | Daily reports, read and written online as the signed-in person. The online database decides what each person may see and change. | ReportsStart, DailyReportsService, dailyReportsProvider, reportsChangedProvider, ReportsChangedNotifier, reportStartProvider, ReportStartNotifier, reportBadgeProvider, ReportBadgeNotifier, reportNotificationsProvider, ReportNotificationsLoader, describeReportError(), QueuedTask, newClientOp() +19 more |
 | [database_key_store.dart](../lib/services/database_key_store.dart) | This device's database key: 32 random bytes (as 64 hex digits) kept in the system's secure storage (on Windows, protected by DPAPI for this Windows user; on Android, by a key in the Android Keystore). | DatabaseKeyStore |
 | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) | Something new to say in the app itself (app.dart shows it for a few seconds): one notification, or how many. | desktopToasterProvider, desktopAlertsOn(), AppAlert, appAlertProvider, AppAlerts, desktopAlertsProvider, DesktopAlerts, phoneAlertsProvider, PhoneAlertsNotifier |
 | [desktop_shell.dart](../lib/services/desktop_shell.dart) | Windows: the tray icon, closing to the tray and starting with Windows. The work is done by the app's window (windows/runner/flutter_window.cpp) over this channel. | keepInTrayOn(), startWithWindowsOn(), DesktopShell, desktopShellProvider |
@@ -685,6 +685,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [spell_check.dart](../lib/services/spell_check.dart) | Spelling in the app's writing fields (task titles and details, comments, notes): misspelled words get a red wavy underline, and a right-click (or long press) on one offers corrections. Windows: | AppSpellCheck, WindowsSpellCheckService, spellCheckMenu() |
 | [spreadsheet_text.dart](../lib/services/spreadsheet_text.dart) |  | spreadsheetText() |
 | [statistics_service.dart](../lib/services/statistics_service.dart) | Facade over the repositories for all statistics. Every number is derived from the underlying client-count rows at call time — the app never stores calculated totals as a source of truth. | StatisticsService |
+| [stored_file.dart](../lib/services/stored_file.dart) | The contents of a file as the server sends them. Postgres breaks long base64 into lines, which [base64Decode] refuses. | sentBytes(), openSentFile() |
 | [student_documents.dart](../lib/services/student_documents.dart) | A client's documents and tasks, read online as the signed-in person. The online database checks they may see the client. | DocKind, ExpiryLevel, StudentDocument, ClientTask, StudentDocumentsService, studentDocumentsProvider, expiringDocumentsProvider, ExpiringDocuments, documentsByClient(), describeDocumentError() |
 | [student_history.dart](../lib/services/student_history.dart) | How many students were at each stage on one day, as recorded by the server each time it reads Student tracker from Airtable. Airtable keeps only the current status, so the history starts when recording began. | StudentStageDay, studentStageHistoryProvider, stageHistoryPoints() |
 | [student_undo.dart](../lib/services/student_undo.dart) | Puts a client's status or step days back, after checking Airtable still has what this change set (fresh, not the list on screen). | undoStudentChange() |
@@ -998,6 +999,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `error_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `favourite_set` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
 | `favourites_list` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |  | [favourites_service.dart](../lib/services/favourites_service.dart) |
+| `file_store_done` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |  |
+| `file_store_erased` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |  |
+| `file_store_gone` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |  |
+| `file_store_next` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |  |
+| `file_store_report` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |  |
 | `grid_about` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  | [grid_search.dart](../lib/services/grid_search.dart) |
 | `grid_access_all` | [20270120090000_grid_access_many.sql](../supabase/migrations/20270120090000_grid_access_many.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_access_give` | [20270120090000_grid_access_many.sql](../supabase/migrations/20270120090000_grid_access_many.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
@@ -1081,8 +1087,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_staff` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_star` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_starred` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_storage` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_storage_clear` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_storage` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_storage_clear` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_things` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_typing` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_vote` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
@@ -1310,6 +1316,17 @@ first (`p_token`) and checks access with `private.` helpers.
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `easter` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `emoji_ok` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
+| `file_link` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_marker` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_out` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_room` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_source` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_store_check` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_store_sweep` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_store_wake` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `file_token` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `files_to_move` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
+| `files_waiting` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
 | `first_link` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `grid_add_airtable` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) | [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql) |
 | `grid_airtable_field` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
@@ -1498,6 +1515,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `require_action` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `risky_file_name` | [20270113090300_file_types.sql](../supabase/migrations/20270113090300_file_types.sql) |  |
 | `role_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
+| `s3_link` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `search_hit` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
 | `search_key` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
@@ -1571,6 +1589,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `tracker_version` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `trackers_refresh` | [20270131100000_trackers_never_wait.sql](../supabase/migrations/20270131100000_trackers_never_wait.sql) |  |
 | `upsert_rows` | [20270202110000_payment_students.sql](../supabase/migrations/20270202110000_payment_students.sql) |  |
+| `uri_text` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |  |
 | `user_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `visa_found` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
@@ -1607,6 +1626,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.error_reports` | [schema.sql](../supabase/schema.sql) |
 | `private.favourites` | [20270107100000_favourites.sql](../supabase/migrations/20270107100000_favourites.sql) |
+| `private.file_places` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |
+| `private.file_store_config` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |
 | `private.grid_access` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_backups` | [20270201100000_grid_move.sql](../supabase/migrations/20270201100000_grid_move.sql) |
 | `private.grid_checks` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |
@@ -1667,6 +1688,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.staff_onboarding` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
 | `private.staff_photos` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
 | `private.staff_profiles` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
+| `private.stored_files` | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) |
 | `private.student_app_links` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |
 | `private.student_config` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
 | `private.student_contacts` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |
@@ -1850,12 +1872,14 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql): 3.48: a message's ticks. One while whoever it's for is offline, two once they're online, two in colour when they've opened it.
 - [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql): 3.49: message templates: words kept to send again, to a client (WhatsApp, email) or in a chat. What's in square brackets is filled in by the app ([first name]) or by whoever sends it ([day]).
 - [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql): 3.50: the Tools page. 1. Message templates get a group ("Visa"), may be longer (they're what's sent to clients on WhatsApp), and several can be added at once. 2. Forms: files and links the office sends to clients. 3.
+- [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql): Files kept outside the database, in a private bucket: photos, voice messages, files on tasks and forms. The database is small (500 MB); pictures would fill it. Sending a file works as before:
 
 ## Edge functions (`supabase/functions/`)
 
 | Function | What it does | Files |
 | --- | --- | --- |
 | [daily-ai-summary](../supabase/functions/daily-ai-summary/index.ts) | Answers an admin's or manager's question about the business from figures only. The database already leaves out every list that names someone (and revenue for those who may not see it); | ask.ts, ask_test.ts, generate.ts, generate_test.ts, index.ts, report_template.ts, report_template_test.ts, summary.ts, summary_test.ts |
+| [file-store](../supabase/functions/file-store/index.ts) | file-store: woken by the database (private.file_store_wake) when files wait to be taken out of it. Copies them to the office's private bucket (any S3 storage), already locked, with links the database signs. | index.ts, run.ts, run_test.ts |
 | [google-drive](../supabase/functions/google-drive/index.ts) | google-drive: the office's Google Drive, for the app. An admin connects the office Google account once (Settings › Google Drive); Google's key stays in the database vault and never reaches the app. | drive.ts, drive_test.ts, index.ts |
 | [link-preview](../supabase/functions/link-preview/index.ts) | link-preview: reads the page a message in a task or the Inbox links to, so its title and picture show under the message. The app never visits the site. Each request carries the person's own sign-in token; | index.ts, preview.ts, preview_test.ts, public_fetch.ts |
 | [news-ai](../supabase/functions/news-ai/index.ts) | The News AI. Called by the database (twice a day, or an admin's "Research now") with the job token; never by the app. The token is checked against Vault by news_ai_claim. | check.ts, generate.ts, index.ts, openrouter.ts, openrouter_test.ts, public_fetch.ts, research.ts, research_test.ts |
@@ -2003,6 +2027,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
 | [stale_applications_test.dart](../test/stale_applications_test.dart) | "No change in 14+ days" on Applications: anything the team did counts as work, so an application someone is working on is never flagged. |
+| [stored_file_test.dart](../test/stored_file_test.dart) | Opening a file kept in the file storage (docs/file-storage.md). |
 | [students_test.dart](../test/students_test.dart) | The whole notes, as students_notes sends them. |
 | [style_check_test.dart](../test/style_check_test.dart) | The check that keeps pages in the design system (tool/style_check.dart). |
 | [sweep/daily_sweep_test.dart](../test/sweep/daily_sweep_test.dart) | A bug sweep of Daily reports: every button on each view is pressed (in |
@@ -2048,6 +2073,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
+| [file_store_sql_test.mjs](../tool/file_store_sql_test.mjs) | Files outside the database (20270208090000_file_store.sql): the links it |
 | [follow_ups_hand_over_sql_test.mjs](../tool/follow_ups_hand_over_sql_test.mjs) | 3.48's 20270204090000_follow_ups_hand_over.sql: when to call a client |
 | [grid_access_many_sql_test.mjs](../tool/grid_access_many_sql_test.mjs) | Table access for many tables at once: admins only, whoever else has a |
 | [grid_field_add_sql_test.mjs](../tool/grid_field_add_sql_test.mjs) | Adding a field to a table Airtable is in charge of: made there first, kept |
@@ -2108,6 +2134,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [daily-reports-review-2026-12.md](../docs/daily-reports-review-2026-12.md): Daily reports: review for staff and managers (December 2026)
 - [daily-reports.md](../docs/daily-reports.md): Daily reports
 - [design-system.md](../docs/design-system.md): The design system in short
+- [file-storage.md](../docs/file-storage.md): Where files are kept
 - [inbox.md](../docs/inbox.md): Inbox
 - [languages.md](../docs/languages.md): Languages
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android

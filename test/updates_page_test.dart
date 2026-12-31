@@ -170,7 +170,7 @@ void main() {
       true,
       const UpdateState(
         phase: UpdatePhase.downloading,
-        version: '3.50.0',
+        version: '3.51.0',
         progress: .6,
       ),
     ),
@@ -180,7 +180,7 @@ void main() {
       2.0,
       1.0,
       false,
-      const UpdateState(phase: UpdatePhase.ready, version: '3.50.0'),
+      const UpdateState(phase: UpdatePhase.ready, version: '3.51.0'),
     ),
     (
       'phone',
@@ -190,7 +190,7 @@ void main() {
       false,
       const UpdateState(
         phase: UpdatePhase.available,
-        version: '3.50.0',
+        version: '3.51.0',
         size: 24600000,
       ),
     ),

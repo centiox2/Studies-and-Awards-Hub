@@ -823,6 +823,50 @@ await fails(call("inbox_file_get", "t2", doc3), "unknown_file");
 await call("inbox_forward", "t2", "chat", cleared.id, [pair], null);
 assert.deepEqual([last(await read("t2", pair)).body, last(await read("t2", pair)).files], ["Good morning", []]);
 
+// ---- Files outside the database (20270208090000_file_store.sql): sending,
+// opening and forwarding work the same with one that's in storage. (The
+// job itself: file_store_sql_test. Tasks' and forms' ways are stand-ins.)
+await db.exec(`
+create table private.office_forms(id bigint primary key, size int, updated_at timestamptz);
+create table private.office_form_files(form_id bigint primary key, data bytea);
+create function public.office_form_save(text, p_id bigint, text, text, text, text, text, text, text) returns bigint language sql as
+  $$select (select coalesce(sum(size), 0) from private.office_forms where id is distinct from p_id)$$;
+create function public.office_form_get(p_token text, p_id bigint, p_links boolean) returns jsonb language sql as $$select null::jsonb$$;
+set check_function_bodies = off;
+create function public.report_file_get(p_token text, p_file bigint, p_links boolean) returns jsonb language sql as
+  $$select private.file_out(data, p_links) from public.report_files where id = p_file$$;
+`);
+await run("20270208090000_file_store");
+await run("20270208090000_file_store");
+await db.exec(`insert into private.file_places values ('backblaze', 's3.eu-central-003.backblazeb2.com', 'eu-central-003', 'made-up-bucket');
+update private.file_store_config set place = 'backblaze', on_now = true;
+select vault.create_secret('keyid', 'files_backblaze_key_id'); select vault.create_secret('secret', 'files_backblaze_key')`);
+const jobToken = await scalar("select decrypted_secret from vault.secrets where name = 'file_store_job_token'");
+const shotData = Buffer.alloc(9000, "photo ").toString("base64");
+const beach = await call("inbox_file", "t2", squad, "Beach.jpg", "image/jpeg", shotData, null, null);
+await call("inbox_send", "t2", squad, "Look", null, [beach.id], "away-1", null, 60);
+const wasUsed = Number((await call("inbox_storage", "t3")).used);
+for (let n; (n = await call("file_store_next", jobToken));) {
+  const { createHash } = await import("node:crypto");
+  const back = createHash("sha256").update(Buffer.from(n.body, "base64")).digest("hex");
+  assert.equal(await call("file_store_done", jobToken, n.id, back), true);
+}
+assert.equal(wasUsed - Number((await call("inbox_storage", "t3")).used) >= 9000, true);
+const shot = last(await read("t1", squad));
+assert.deepEqual([shot.files[0].name, shot.files[0].size, shot.files[0].gone], ["Beach.jpg", 9000, false]);
+const inBucket = await call("inbox_file_get", "t1", beach.id, true);
+await fails(call("inbox_file_get", "t1", beach.id), "update_required");
+const nameOf = (x) => /files\/([0-9a-f-]{36})/.exec(x.link)[1];
+await call("inbox_forward", "t2", "chat", shot.id, [pair], [10]);
+const sentOn = last(await read("t2", pair)).files[0];
+assert.equal(nameOf(await call("inbox_file_get", "t2", sentOn.id, true)), nameOf(inBucket), "one file, in both chats");
+const onTask = await scalar("select max(id) from public.report_files");
+assert.equal(nameOf(await call("report_file_get", "t2", onTask, true)), nameOf(inBucket), "and on the task");
+await call("inbox_forward", "t2", "task", await scalar("select comment_id from public.report_files where id = $1", [onTask]), [pair], null);
+const andBack = last(await read("t2", pair)).files[0];
+assert.notEqual(andBack.id, sentOn.id);
+assert.equal(nameOf(await call("inbox_file_get", "t2", andBack.id, true)), nameOf(inBucket), "and back again");
+
 // ---- Someone leaves the office
 await db.exec("update private.app_users set active = false where id = 2");
 assert.equal((await read("t1", pair)).chat.closed, true);
