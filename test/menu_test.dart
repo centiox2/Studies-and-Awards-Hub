@@ -626,7 +626,11 @@ void main() {
       await tester.enterText(key('quick-search-field'), typed);
       await tester.pumpAndSettle();
       final row = find.descendant(
-        of: key('quick-search'),
+        // (A line that's pressed, not a heading of the same name.)
+        of: find.descendant(
+          of: key('quick-search'),
+          matching: find.byType(InkWell),
+        ),
         matching: find.text(found),
       );
       expect(row, findsWidgets, reason: typed);

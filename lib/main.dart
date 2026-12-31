@@ -38,6 +38,7 @@ import 'state/providers.dart';
 import 'widgets/detail_pane.dart';
 import 'widgets/typed_text.dart';
 import 'services/spell_check.dart';
+import 'widgets/parts/password_field.dart';
 
 /// From launch: how long the database and the first screen took (noted in
 /// the device log, Settings › Problems).
@@ -397,15 +398,12 @@ class _LockedDatabaseAppState extends State<_LockedDatabaseApp> {
                     ),
                     const SizedBox(height: Dt.s16),
                     if (recoverable) ...[
-                      TextField(
+                      PasswordField(
                         key: const ValueKey('locked-password'),
                         controller: _password,
-                        obscureText: true,
                         enabled: !_busy,
-                        decoration: InputDecoration(
-                          labelText: 'Backup password',
-                          errorText: _error,
-                        ),
+                        label: 'Backup password',
+                        errorText: _error,
                         onSubmitted: (_) => _unlock(),
                       ),
                       const SizedBox(height: 12),

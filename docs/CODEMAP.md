@@ -208,7 +208,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [front_door.dart](../lib/screens/auth/front_door.dart) | What everyone meets first, whoever they are: the office's navy with its logo being drawn, and beside it (under it on a phone) what opens the app. | FrontDoor |
 | [lock_screen.dart](../lib/screens/auth/lock_screen.dart) | Covers the whole app, windows and menus too, while it's locked. What's under it stays as it was, out of sight and out of reach. | AppLockCover, AppLockSwitch |
-| [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, PasswordField, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
+| [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
 | [sign_in_screen.dart](../lib/screens/auth/sign_in_screen.dart) | Admin sign-in for the workspace. The first time (no admin password yet) it asks you to create one instead. | showAdminSignIn(), SignInScreen |
 
@@ -908,6 +908,7 @@ Shared widgets used across pages.
 | [logo_loading.dart](../lib/widgets/parts/logo_loading.dart) | Something is being fetched or worked on: the company's logo, with its gold line running through the letters, over and over. The same movement as the opening screens. In place of a round spinner everywhere. | LogoLoading, LogoMark, LogoLoadingPainter |
 | [messages.dart](../lib/widgets/parts/messages.dart) | Something true for the whole page or window until it changes (offline, a file that couldn't be read), above what it's about. A calm tint; only its icon has the full colour. At most one on a page. | AppNote, EmptyMessage, AppLoading, LoadFailed |
 | [parts.dart](../lib/widgets/parts/parts.dart) | Every part of the design system, for a page to import at once. Settings › Help › Design system shows them. |  |
+| [password_field.dart](../lib/widgets/parts/password_field.dart) | A password field with a show/hide button. | PasswordField |
 | [people.dart](../lib/widgets/parts/people.dart) | Several people, overlapping, with how many more there are. | personLetters(), PersonFace, PeopleStack |
 | [tags.dart](../lib/widgets/parts/tags.dart) | One or two words on a tint. In lists and tables keep it for what stops until a person acts (blocked, returned, not entered); the usual states there are a [StatusWord]. | AppTag, StatusWord, DateWord, CountBadge, UrgencyBars, ProgressLine, FilledBar |
 | [windows.dart](../lib/widgets/parts/windows.dart) | A window over the page: its title and a cross, what it holds (the only part that scrolls), and its buttons at the bottom right: [extra] on the left, a quiet Cancel, then the main one. | AppWindow, askToDelete(), WorkingWindow |

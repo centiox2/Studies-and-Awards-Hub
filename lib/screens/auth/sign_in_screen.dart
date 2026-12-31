@@ -12,7 +12,7 @@ import '../../state/cloud_sync.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
 import 'front_door.dart';
-import 'login_screen.dart' show PasswordField;
+import '../../widgets/parts/password_field.dart';
 
 /// Opens the admin sign-in over the Reports view. Returns when the admin
 /// signs in (the workspace then shows) or goes back.

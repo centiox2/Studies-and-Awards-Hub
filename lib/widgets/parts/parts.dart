@@ -8,6 +8,7 @@ export 'fields.dart';
 export 'lists.dart';
 export 'logo_loading.dart';
 export 'messages.dart';
+export 'password_field.dart';
 export 'people.dart';
 export 'tags.dart';
 export 'windows.dart';

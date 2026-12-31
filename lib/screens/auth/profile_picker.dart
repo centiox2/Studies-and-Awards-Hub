@@ -73,7 +73,6 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = Dt.textMuted(theme);
     final auth = ref.read(authRepositoryProvider);
     final width = MediaQuery.sizeOf(context).width;
     final twoColumns = width >= 640;

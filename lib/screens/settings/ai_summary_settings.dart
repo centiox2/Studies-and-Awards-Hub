@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/password_field.dart';
 
 class AiSummarySettings extends ConsumerStatefulWidget {
   const AiSummarySettings({super.key});
@@ -185,16 +186,12 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                           ),
                         if (!configured || replacing) ...[
                           const SizedBox(height: 8),
-                          TextField(
+                          PasswordField(
                             key: const ValueKey('gemini-api-key'),
                             controller: keyInput,
                             enabled: !busy,
-                            obscureText: true,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            decoration: const InputDecoration(
-                              labelText: 'New API key',
-                            ),
+                            what: 'key',
+                            label: 'New API key',
                           ),
                         ],
                         const SizedBox(height: 16),

@@ -20,6 +20,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/password_field.dart';
 import 'front_door.dart';
 
 /// The first screen when nobody is signed in: username, password and
@@ -161,96 +162,6 @@ class _Card extends StatelessWidget {
 
 Widget _spinnerOr(bool busy, String label) =>
     busy ? const LogoLoading() : Text(label);
-
-/// A password field with a show/hide button.
-class PasswordField extends StatefulWidget {
-  const PasswordField({
-    super.key,
-    required this.controller,
-    required this.label,
-    this.errorText,
-    this.autofocus = false,
-    this.enabled = true,
-    this.newPassword = false,
-    this.onSubmitted,
-    this.focusNode,
-  });
-
-  final TextEditingController controller;
-  final FocusNode? focusNode;
-  final String label;
-  final String? errorText;
-  final bool autofocus;
-  final bool enabled;
-
-  /// A password being chosen (not typed in to sign in).
-  final bool newPassword;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  State<PasswordField> createState() => _PasswordFieldState();
-}
-
-class _PasswordFieldState extends State<PasswordField> {
-  bool _show = false;
-
-  /// Caps Lock is on: said under the field, since a password typed in
-  /// capitals is the commonest "wrong password".
-  bool _capsLock = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _capsLock = _capsOn;
-    HardwareKeyboard.instance.addHandler(_onKey);
-  }
-
-  @override
-  void dispose() {
-    HardwareKeyboard.instance.removeHandler(_onKey);
-    super.dispose();
-  }
-
-  static bool get _capsOn => HardwareKeyboard.instance.lockModesEnabled
-      .contains(KeyboardLockMode.capsLock);
-
-  bool _onKey(KeyEvent event) {
-    final on = _capsOn;
-    if (on != _capsLock && mounted) setState(() => _capsLock = on);
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) => TextField(
-    controller: widget.controller,
-    focusNode: widget.focusNode,
-    autofocus: widget.autofocus,
-    enabled: widget.enabled,
-    obscureText: !_show,
-    autocorrect: false,
-    enableSuggestions: false,
-    autofillHints: [
-      widget.newPassword ? AutofillHints.newPassword : AutofillHints.password,
-    ],
-    onSubmitted: widget.onSubmitted,
-    decoration: InputDecoration(
-      labelText: widget.label,
-      errorText: widget.errorText,
-      errorMaxLines: 4,
-      helperText: _capsLock && widget.errorText == null
-          ? 'Caps Lock is on'
-          : null,
-      suffixIcon: IconButton(
-        tooltip: _show ? 'Hide password' : 'Show password',
-        icon: Icon(
-          _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-          size: 18,
-        ),
-        onPressed: () => setState(() => _show = !_show),
-      ),
-    ),
-  );
-}
 
 /// Usernames are typed in lower case.
 final _usernameFormatter = TextInputFormatter.withFunction(
@@ -447,9 +358,12 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.username],
           inputFormatters: [_usernameFormatter],
-          decoration: const InputDecoration(
-            labelText: 'Username',
+          decoration: InputDecoration(
+            labelText: tr('Username'),
             hintText: 'e.g. mary.wanjiku',
+            // As high as the password's box, which has a button.
+            suffixIcon: const SizedBox.shrink(),
+            suffixIconConstraints: PasswordField.endSize(context),
           ),
         ),
         const SizedBox(height: Dt.s12),
@@ -472,6 +386,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                 : (v) => setState(() => _remember = v ?? false),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
+            horizontalTitleGap: Dt.s4,
             dense: true,
             title: const TrText('Remember me'),
             subtitle: const TrText(

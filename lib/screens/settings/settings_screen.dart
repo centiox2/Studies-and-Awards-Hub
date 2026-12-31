@@ -28,7 +28,7 @@ import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/sync_status.dart';
 import '../../widgets/motion.dart';
-import '../auth/login_screen.dart' show PasswordField, showChangeOwnPassword;
+import '../auth/login_screen.dart' show showChangeOwnPassword;
 import '../history/change_history_dialog.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
 import '../staff_management/staff_management_screen.dart';

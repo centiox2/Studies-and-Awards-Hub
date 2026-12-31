@@ -7,6 +7,7 @@ import '../../services/news_service.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/password_field.dart';
 
 /// Admin: which AI researches the news (Gemini, or a model on OpenRouter
 /// such as Perplexity's Sonar), its key, model and the daily research.
@@ -240,22 +241,18 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                       ),
                       if (!configured || _replacing) ...[
                         const SizedBox(height: 8),
-                        TextField(
+                        PasswordField(
                           key: const ValueKey('news-ai-key'),
                           controller: _key,
                           enabled: !_busy,
-                          obscureText: true,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          decoration: InputDecoration(
-                            labelText: 'New API key',
-                            helperText: _openRouter
-                                ? 'From openrouter.ai/keys. It is kept on the '
-                                      'server and never shown again.'
-                                : 'Use a key with Google Search grounding. '
-                                      'It is kept on the server and never '
-                                      'shown again.',
-                          ),
+                          what: 'key',
+                          label: 'New API key',
+                          helperText: _openRouter
+                              ? 'From openrouter.ai/keys. It is kept on the '
+                                    'server and never shown again.'
+                              : 'Use a key with Google Search grounding. '
+                                    'It is kept on the server and never '
+                                    'shown again.',
                         ),
                       ],
                       const SizedBox(height: 16),

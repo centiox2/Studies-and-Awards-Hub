@@ -1031,7 +1031,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                   for (final (key, does) in const [
                     ('↑ ↓', 'Move'),
                     ('Enter', 'Open'),
-                    ('>', 'Commands'),
+                    ('>', 'Commands only'),
                     ('Esc', 'Close'),
                   ])
                     DefaultTextStyle(
@@ -1244,10 +1244,11 @@ class _ResultRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (result.shortcut case final keys?) ...[
+                    if (result.shortcut case final keys?
+                        when !context.sizes.isTouch) ...[
                       const SizedBox(width: Dt.s8),
                       KeyMark(keys),
-                    ] else if (highlighted) ...[
+                    ] else if (highlighted && !context.sizes.isTouch) ...[
                       const SizedBox(width: Dt.s8),
                       Icon(Icons.keyboard_return, size: 14, color: c.textMuted),
                     ],

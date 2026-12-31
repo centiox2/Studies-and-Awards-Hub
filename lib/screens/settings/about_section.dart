@@ -70,7 +70,6 @@ class TextSizePicker extends ConsumerWidget {
           key: const ValueKey('text-size'),
           value: scale,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Text size'),
           items: [
             for (final (value, label) in TextScaleNotifier.sizes)
               DropdownMenuItem(value: value, child: Text(label)),
