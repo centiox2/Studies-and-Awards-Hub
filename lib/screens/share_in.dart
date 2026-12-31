@@ -22,6 +22,7 @@ import 'inbox/pick_things.dart' show PickIcon;
 import 'open_link.dart';
 import 'revenue/scan_payments.dart' show isPhotoFile;
 import 'todo/quick_todo.dart' show showQuickTodo;
+import 'tools/tools_view.dart';
 
 /// Where something shared into the app can go.
 enum ShareGoes {
@@ -141,7 +142,7 @@ Future<void> takeShared(
             ),
         ];
         if (!context.mounted) return;
-        ref.read(appActionsProvider).selectTab(AppTab.converter);
+        openTool(ref, ToolsView.converter);
         await ref.read(converterProvider.notifier).add(files);
       case ShareGoes.revenue:
         kept = true;

@@ -22,6 +22,7 @@ import '../dashboard/overview_cards.dart' show NewsHeadlinesPanel;
 import '../dashboard/starred_card.dart';
 import 'home_actions.dart';
 import 'home_chats_card.dart';
+import 'home_clocks.dart';
 import 'home_data.dart';
 import 'home_day_card.dart';
 import 'home_hero.dart';
@@ -125,6 +126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
     final extras = [
       if (startable.isNotEmpty) const BoardExtra('actions', 'Quick actions'),
+      const BoardExtra('clocks', 'World clocks'),
     ];
     void customise() => showBoardCardPicker(
       context,
@@ -150,6 +152,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 actions: actions,
                 trailing: sidebar ? _PageButtons(onCustomise: customise) : null,
               ),
+              if (!boardHidden(prefs, HomeScreen.boardKey, 'clocks'))
+                const HomeClocks(),
               const MenuMovedNote(),
               SizedBox(height: sidebar ? Dt.s20 : Dt.s16),
               CardBoard(

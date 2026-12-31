@@ -315,8 +315,10 @@ enum AppTab {
   aiSummary('AI summary', Icons.auto_awesome_outlined),
   news('News', Icons.newspaper_outlined),
 
-  /// Files changed on the device itself; nothing is sent anywhere.
-  converter('File converter', Icons.transform, 'Convert'),
+  /// Tools: the file converter, costs, templates, forms and currencies. It
+  /// began as the converter, and its name is stored online in accounts and
+  /// roles, so it stays "converter".
+  converter('Tools', Icons.handyman_outlined),
   settings('Settings', Icons.settings_outlined);
 
   const AppTab(this.label, this.icon, [String? shortLabel])

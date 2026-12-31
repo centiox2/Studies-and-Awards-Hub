@@ -5,43 +5,67 @@ import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
 import '../../services/message_templates.dart';
 import '../../widgets/parts/parts.dart';
+import '../tools/tool_library.dart' show TopicField;
 import 'fill_text.dart';
 
-/// Makes a message template, or changes [now]. [body]: words to begin with.
+/// Makes a message template, or changes [now]. [like]: one to begin from;
+/// [topic]: the group to begin in.
 Future<void> showTemplateEditor(
   BuildContext context, {
   MessageTemplate? now,
-  String body = '',
+  MessageTemplate? like,
+  String? topic,
 }) => showAppWindow<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _TemplateEditor(now: now, body: body),
+  builder: (_) => _TemplateEditor(now: now, like: like, topic: topic),
 );
 
+/// Whether they're sure [t] can go.
+Future<bool> askToDeleteTemplate(BuildContext context, MessageTemplate t) =>
+    askToDelete(
+      context,
+      title: 'Delete “${t.name}”?',
+      what: t.office
+          ? 'Nobody in the office can use it any more. This can’t be undone.'
+          : 'This can’t be undone.',
+      action: 'Delete template',
+      actionKey: const ValueKey('template-delete-sure'),
+    );
+
 class _TemplateEditor extends ConsumerStatefulWidget {
-  const _TemplateEditor({this.now, required this.body});
+  const _TemplateEditor({this.now, this.like, this.topic});
 
   final MessageTemplate? now;
-  final String body;
+  final MessageTemplate? like;
+  final String? topic;
 
   @override
   ConsumerState<_TemplateEditor> createState() => _TemplateEditorState();
 }
 
 class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
-  late final _name = TextEditingController(text: widget.now?.name);
-  late final _body = FillController()..text = widget.now?.body ?? widget.body;
+  late final MessageTemplate? _from = widget.now ?? widget.like;
+  late final _name = TextEditingController(text: _from?.name);
+  late final _topic = TextEditingController(text: _from?.topic ?? widget.topic);
+  late final _body = FillController()..text = _from?.body ?? '';
   final _words = FocusNode();
-  late bool _office = widget.now?.office ?? false;
+  // (Someone who may gives a new one to everyone, unless they say.)
+  late bool _office =
+      widget.now?.office ??
+      ref.read(messageTemplatesProvider).value?.mayShare ??
+      false;
   bool _busy = false;
   String? _wrongName;
   String? _wrongBody;
+  String? _wrongTopic;
   String? _error;
 
   @override
   void dispose() {
     _name.dispose();
     _body.dispose();
+    _topic.dispose();
     _words.dispose();
     super.dispose();
   }
@@ -82,6 +106,7 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
 
   Future<void> _save() async {
     final name = _name.text.trim(), body = _body.text.trim();
+    final topic = _topic.text.trim();
     setState(() {
       _wrongName = name.isEmpty
           ? 'Give it a name.'
@@ -93,24 +118,24 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
           : body.length > templateBodyMost
           ? 'Keep the message under $templateBodyMost characters.'
           : null;
+      _wrongTopic = topic.length > topicMost
+          ? 'Keep the group under $topicMost characters.'
+          : null;
     });
-    if (_wrongName != null || _wrongBody != null) return;
+    if ((_wrongName ?? _wrongBody ?? _wrongTopic) != null) return;
     await _do(
-      (n) =>
-          n.save(id: widget.now?.id, name: name, body: body, office: _office),
+      (n) => n.save(
+        id: widget.now?.id,
+        name: name,
+        body: body,
+        topic: topic,
+        office: _office,
+      ),
     );
   }
 
   Future<void> _delete(MessageTemplate t) async {
-    final sure = await askToDelete(
-      context,
-      title: 'Delete “${t.name}”?',
-      what: t.office
-          ? 'Nobody in the office can use it any more. This can’t be undone.'
-          : 'This can’t be undone.',
-      action: 'Delete template',
-      actionKey: const ValueKey('template-delete-sure'),
-    );
+    final sure = await askToDeleteTemplate(context, t);
     if (sure && mounted) await _do((n) => n.delete(t.id));
   }
 
@@ -118,8 +143,8 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = widget.now;
-    final mayShare =
-        ref.watch(messageTemplatesProvider).value?.mayShare ?? false;
+    final all = ref.watch(messageTemplatesProvider).value;
+    final mayShare = all?.mayShare ?? false;
     return AppWindow(
       key: const ValueKey('template-editor'),
       title: now == null ? 'New template' : 'Change template',
@@ -157,6 +182,12 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
             example: 'Documents we still need',
             error: _wrongName,
             autofocus: now == null && !context.sizes.isTouch,
+          ),
+          const SizedBox(height: Dt.s16),
+          TopicField(
+            controller: _topic,
+            topics: all?.topics ?? const [],
+            error: _wrongTopic,
           ),
           const SizedBox(height: Dt.s16),
           AppTextField(

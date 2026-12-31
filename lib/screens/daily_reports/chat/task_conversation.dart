@@ -983,14 +983,22 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       return;
     }
     await WidgetsBinding.instance.endOfFrame;
-    // Perhaps below what's on screen: looked for from the newest up.
-    if (mounted && _spots[id]?.currentContext == null && _scroll.hasClients) {
+    // Perhaps below what's on screen: looked for from the newest up. (Not
+    // when all that's there is newer: it goes on up from here.)
+    final seen = [
+      for (final m in _chat.messages)
+        if (_spots[m.id]?.currentContext != null) m.id,
+    ];
+    if (mounted &&
+        _spots[id]?.currentContext == null &&
+        !(seen.isNotEmpty && seen.every((s) => s > id)) &&
+        _scroll.hasClients) {
       _scroll.jumpTo(0);
       await WidgetsBinding.instance.endOfFrame;
     }
     for (var i = 0; i < 400 && mounted; i++) {
       if (!mounted) return;
-      final time = Motion.of(context, Motion.medium);
+      final time = Motion.of(context, Motion.slow);
       final spot = _spots[id]?.currentContext;
       if (spot != null && spot.mounted) {
         await Scrollable.ensureVisible(
@@ -1004,10 +1012,18 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       if (!_scroll.hasClients) return;
       final p = _scroll.position;
       if (p.pixels >= p.maxScrollExtent) return;
-      _scroll.jumpTo(
-        (p.pixels + p.viewportDimension).clamp(0, p.maxScrollExtent),
-      );
-      await WidgetsBinding.instance.endOfFrame;
+      final up = (p.pixels + p.viewportDimension).clamp(0.0, p.maxScrollExtent);
+      // The first two screens go past, to see which way it went.
+      if (i < 2 && time != Duration.zero) {
+        await _scroll.animateTo(
+          up,
+          duration: Motion.fast,
+          curve: i == 0 ? Curves.easeIn : Curves.linear,
+        );
+      } else {
+        _scroll.jumpTo(up);
+        await WidgetsBinding.instance.endOfFrame;
+      }
     }
     if (!mounted) return;
     setState(() => _lit = id);

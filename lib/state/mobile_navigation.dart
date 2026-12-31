@@ -66,7 +66,8 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           tab == AppTab.aiSummary ||
           tab == AppTab.tables ||
           // Everyone's, whatever pages they were given: so nobody takes
-          // a client's passport to a converter site.
+          // a client's passport to a converter site,
+          // and everyone writes to clients.
           tab == AppTab.converter ||
           // Everyone can be written to, so everyone can answer.
           tab == AppTab.inbox ||

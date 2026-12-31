@@ -21,6 +21,7 @@ import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/chat/chat_motion.dart';
 import '../daily_reports/chat/chat_bubble.dart' show ChatTick;
+import '../daily_reports/chat/chat_style.dart' show ChatColors;
 import '../daily_reports/chat/chat_ticks.dart';
 import 'chat_face.dart';
 import 'chat_pane.dart';
@@ -391,13 +392,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     )
                   else if (pane == null)
                     Expanded(
-                      child: KeyboardLift(moves: false, child: _list(context)),
+                      child: SideIn(
+                        key: const ValueKey('inbox-back'),
+                        from: -18,
+                        child: KeyboardLift(
+                          moves: false,
+                          child: _list(context),
+                        ),
+                      ),
                     ),
                   if (both) VerticalDivider(width: 1, color: c.border),
                   if (both || pane != null)
                     Expanded(
                       key: const ValueKey('inbox-pane'),
-                      child: pane ?? const _NothingOpen(),
+                      child: pane == null
+                          ? const _NothingOpen()
+                          : SideIn(key: ValueKey('pane-$open'), child: pane),
                     ),
                 ],
               ),
@@ -481,7 +491,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           child: switch (list) {
             AsyncValue(value: final all?) => RefreshIndicator(
               onRefresh: ref.read(inboxListProvider.notifier).refresh,
-              child: _rows(context, all, edge),
+              // Another part of the list comes in as a whole, from its top.
+              child: FadeSlideIn(
+                key: ValueKey((_filter, _archive)),
+                child: _rows(context, all, edge),
+              ),
             ),
             AsyncValue(:final error?) => Center(
               child: SingleChildScrollView(
@@ -596,7 +610,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ),
           place: i,
           turn: (_filter, _archive, words),
-          child: _row(r),
+          child: Glow(
+            count: r is InboxChat && ref.watch(openChatProvider) == r.id
+                ? 0
+                : r.unread,
+            color: context.clarity.selectedBg,
+            child: _row(r),
+          ),
         ),
       if (found.isNotEmpty) ...[
         heading('Messages'),
@@ -778,13 +798,15 @@ class _NothingOpen extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: context.clarity.bg,
     child: const Center(
-      child: EmptyMessage(
-        key: ValueKey('inbox-nothing-open'),
-        icon: Icons.forum_outlined,
-        title: 'Pick a chat',
-        text:
-            'Messages and files are stored encrypted, and only the people '
-            'in a chat can open it.',
+      child: FadeSlideIn(
+        child: EmptyMessage(
+          key: ValueKey('inbox-nothing-open'),
+          icon: Icons.forum_outlined,
+          title: 'Pick a chat',
+          text:
+              'Messages and files are stored encrypted, and only the people '
+              'in a chat can open it.',
+        ),
       ),
     ),
   );
@@ -916,8 +938,8 @@ class _InboxTile extends StatelessWidget {
     );
     return Semantics(
       selected: selected,
-      child: Material(
-        color: selected ? c.selectedBg : Colors.transparent,
+      child: _Chosen(
+        selected,
         child: InkWell(
           onTap: onTap,
           // Touch: held. A mouse: the right button.
@@ -990,12 +1012,7 @@ class _InboxTile extends StatelessWidget {
                             const SizedBox(width: 4),
                           ],
                           Expanded(
-                            child: AnimatedSwitcher(
-                              duration: Motion.of(context, Motion.fast),
-                              layoutBuilder: (now, before) => Stack(
-                                alignment: Alignment.centerLeft,
-                                children: [...before, ?now],
-                              ),
+                            child: SwapLine(
                               child: typing == null && draft != null
                                   ? Text.rich(
                                       TextSpan(
@@ -1020,17 +1037,34 @@ class _InboxTile extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: small,
                                     )
-                                  : Text(
-                                      typing ?? line,
-                                      key: ValueKey(typing != null),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: typing == null
-                                          ? small
-                                          : small?.copyWith(
+                                  : typing != null
+                                  ? Row(
+                                      key: const ValueKey('typing'),
+                                      children: [
+                                        TypingDots(
+                                          color: c.tone(Tone.green).fg,
+                                          size: 4,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            typing!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: small?.copyWith(
                                               color: c.tone(Tone.green).fg,
                                               fontWeight: FontWeight.w600,
                                             ),
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      line,
+                                      key: ValueKey(line),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: small,
                                     ),
                             ),
                           ),
@@ -1095,6 +1129,52 @@ class _InboxTile extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The row of the open chat: its colour comes and goes softly, with a gold
+/// line that grows at its side.
+class _Chosen extends StatelessWidget {
+  const _Chosen(this.on, {required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: on ? 1 : 0),
+      duration: Motion.of(context, Motion.medium),
+      curve: Motion.curve,
+      child: Pressed(to: .985, child: child),
+      builder: (context, t, child) => Material(
+        color: c.selectedBg.withValues(alpha: c.selectedBg.a * t),
+        child: Stack(
+          children: [
+            child!,
+            if (t > 0)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 3,
+                child: FractionallySizedBox(
+                  heightFactor: .64 * t,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ChatColors.of(context).gold,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(Dt.rTag),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

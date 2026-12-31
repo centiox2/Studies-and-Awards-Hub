@@ -30,6 +30,16 @@ Future<void> showMessageClient(
   builder: (_) => _MessageClient(student: student, data: data),
 );
 
+/// Uses [template] for someone who isn't chosen here: filled in, then copied
+/// or opened in WhatsApp. The template itself stays as it is.
+Future<void> showUseTemplate(BuildContext context, MessageTemplate template) =>
+    showAppWindow<void>(
+      context: context,
+      width: WindowWidth.medium,
+      barrierDismissible: false,
+      builder: (_) => _MessageClient(template: template),
+    );
+
 /// The chat with [number] (WhatsApp's own form; null: they choose who) with
 /// [words] in its box.
 Uri whatsAppUri(String? number, String words) => Uri.parse(
@@ -45,10 +55,15 @@ Uri emailUri(String? to, String subject, String words) => Uri.parse(
 );
 
 class _MessageClient extends ConsumerStatefulWidget {
-  const _MessageClient({required this.student, required this.data});
+  const _MessageClient({this.student, this.data, this.template})
+    : assert((student == null) == (data == null)),
+      assert((student == null) != (template == null));
 
-  final Student student;
-  final StudentsData data;
+  final Student? student;
+  final StudentsData? data;
+
+  /// The one being used, when there's no list to choose from.
+  final MessageTemplate? template;
 
   @override
   ConsumerState<_MessageClient> createState() => _MessageClientState();
@@ -65,16 +80,44 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
   /// Tried to send with something still to be filled in.
   bool _unfinished = false;
 
-  late final String? _phone = clientPhones(
-    widget.data,
-    widget.student,
-  ).map(gridWhatsApp).nonNulls.firstOrNull;
-  late final String? _email = clientEmails(widget.data, widget.student)
-      .map(
-        (e) => RegExp(r'[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+').stringMatch(e),
-      )
-      .nonNulls
-      .firstOrNull;
+  late final String? _phone = switch ((widget.data, widget.student)) {
+    (final data?, final s?) => clientPhones(
+      data,
+      s,
+    ).map(gridWhatsApp).nonNulls.firstOrNull,
+    _ => null,
+  };
+  late final String? _email =
+      switch ((widget.data, widget.student)) {
+            (final data?, final s?) => clientEmails(data, s),
+            _ => const <String>[],
+          }
+          .map(
+            (e) =>
+                RegExp(r'[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+').stringMatch(e),
+          )
+          .nonNulls
+          .firstOrNull;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.template case final t?) _use(t);
+  }
+
+  void _use(MessageTemplate t) {
+    _text.fill(
+      t.body,
+      templateFills(
+        s: widget.student,
+        data: widget.data,
+        me: ref.read(currentUserProvider)?.fullName,
+      ),
+    );
+    _chosen = t;
+    _made = _text.text;
+    _unfinished = false;
+  }
 
   @override
   void dispose() {
@@ -102,19 +145,7 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
       );
       if (sure != true || !mounted) return;
     }
-    _text.fill(
-      t.body,
-      templateFills(
-        s: widget.student,
-        data: widget.data,
-        me: ref.read(currentUserProvider)?.fullName,
-      ),
-    );
-    setState(() {
-      _chosen = t;
-      _made = _text.text;
-      _unfinished = false;
-    });
+    setState(() => _use(t));
   }
 
   void _next() {
@@ -163,16 +194,17 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
 
   @override
   Widget build(BuildContext context) {
+    final alone = widget.template;
     final wide =
+        alone == null &&
         MediaQuery.sizeOf(context).width >= 720 &&
         MediaQuery.textScalerOf(context).scale(14) <= 20;
-    final list = MessageTemplateList(chosen: _chosen?.id, onChoose: _choose);
     final writing = _chosen != null;
     return AppWindow(
       key: const ValueKey('message-client'),
-      title: 'Message ${widget.student.name}',
+      title: alone?.name ?? 'Message ${widget.student!.name}',
       typed: true,
-      width: WindowWidth.large,
+      width: alone == null ? WindowWidth.large : WindowWidth.medium,
       cancel: 'Close',
       extra: writing
           ? AppButton(
@@ -195,14 +227,20 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 264, child: list),
+                SizedBox(
+                  width: 264,
+                  child: MessageTemplateList(
+                    chosen: _chosen?.id,
+                    onChoose: _choose,
+                  ),
+                ),
                 const SizedBox(width: Dt.s24),
                 Expanded(child: writing ? _message() : const _ChooseOne()),
               ],
             )
           : writing
-          ? _message(others: true)
-          : list,
+          ? _message(others: alone == null)
+          : MessageTemplateList(chosen: _chosen?.id, onChoose: _choose),
     );
   }
 
@@ -268,7 +306,9 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
             children: [
               Expanded(
                 child: Text(
-                  phone == null
+                  widget.student == null
+                      ? tr('You choose who it goes to in WhatsApp.')
+                      : phone == null
                       ? tr(
                           'No phone number on their record: you choose them '
                           'in WhatsApp.',

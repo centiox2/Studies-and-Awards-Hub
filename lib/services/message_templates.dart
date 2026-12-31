@@ -15,6 +15,7 @@ class MessageTemplate {
     required this.id,
     required this.name,
     required this.body,
+    this.topic = '',
     this.office = false,
     this.mayEdit = false,
   });
@@ -22,6 +23,9 @@ class MessageTemplate {
   final int id;
   final String name;
   final String body;
+
+  /// The group it's kept in ("Visa"); empty: in none.
+  final String topic;
 
   /// Everyone may use it; else it's one's own.
   final bool office;
@@ -32,6 +36,7 @@ class MessageTemplate {
           id: (j['id'] as num).toInt(),
           name: '${j['name'] ?? ''}',
           body: '${j['body'] ?? ''}',
+          topic: '${j['topic'] ?? ''}',
           office: j['office'] == true,
           mayEdit: j['may_edit'] == true,
         )
@@ -66,14 +71,66 @@ class MessageTemplates {
       for (final t in all)
         if (has(t.name)) t,
       for (final t in all)
-        if (!has(t.name) && has('${t.name} ${t.body}')) t,
+        if (!has(t.name) && has('${t.name} ${t.topic} ${t.body}')) t,
     ];
   }
+
+  /// The groups there are, by name.
+  List<String> get topics => topicsOf(all.map((t) => t.topic));
 }
 
-/// The longest name and message kept.
+/// Each group of [topics] once, by name; those in none have none.
+List<String> topicsOf(Iterable<String> topics) => {
+  for (final t in topics)
+    if (t.isNotEmpty) t,
+}.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+/// The longest name, message and group kept.
 const templateNameMost = 60;
-const templateBodyMost = 1000;
+const templateBodyMost = 4000;
+const topicMost = 40;
+
+/// One read from words pasted in, not kept yet.
+typedef NewTemplate = ({String name, String body});
+
+/// Several messages pasted at once, as they're kept in a document: apart by
+/// a line of dashes (or stars, or equals signs), or, where there is none, by
+/// two empty lines. The first line is the name when it's short and more
+/// follows; else the message's own first words are.
+List<NewTemplate> splitTemplates(String text) {
+  final all = text.replaceAll(RegExp(r'\r\n?'), '\n');
+  final line = RegExp(r'^[ \t]*[-–—_=*]{3,}[ \t]*$', multiLine: true);
+  final parts = all.split(
+    line.hasMatch(all) ? line : RegExp(r'\n[ \t]*\n[ \t]*\n\s*'),
+  );
+  String short(String words) {
+    final one = words.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return one.length <= templateNameMost
+        ? one
+        : '${one.substring(0, templateNameMost - 1).trimRight()}…';
+  }
+
+  return [
+    for (final part in parts)
+      if (part.trim() case final words when words.isNotEmpty)
+        if (words.indexOf('\n') case final end
+            when end > 0 &&
+                end <= templateNameMost &&
+                // A greeting begins the message; it isn't its name.
+                !RegExp(
+                  r'^(hello|hi|hey|dear|good (morning|afternoon|evening)|habari|jambo)\b',
+                  caseSensitive: false,
+                ).hasMatch(words))
+          (
+            name: short(
+              words.substring(0, end).replaceAll(RegExp(r'[*:]'), ''),
+            ),
+            body: words.substring(end).trim(),
+          )
+        else
+          (name: short(words), body: words),
+  ];
+}
 
 class MessageTemplatesService {
   MessageTemplatesService(this._call);
@@ -89,12 +146,29 @@ class MessageTemplatesService {
     int? id,
     required String name,
     required String body,
+    required String topic,
     required bool office,
   }) async => MessageTemplates.fromJson(
     await _call('message_template_save', {
       'p_id': id,
       'p_name': name,
       'p_body': body,
+      'p_office': office,
+      'p_topic': topic,
+    }),
+  );
+
+  /// Adds all of [templates], or none when one can't be kept.
+  Future<MessageTemplates> add(
+    List<NewTemplate> templates, {
+    required String topic,
+    required bool office,
+  }) async => MessageTemplates.fromJson(
+    await _call('message_templates_add', {
+      'p_templates': [
+        for (final t in templates)
+          {'name': t.name, 'body': t.body, 'topic': topic},
+      ],
       'p_office': office,
     }),
   );
@@ -145,8 +219,17 @@ class MessageTemplatesNotifier extends AsyncNotifier<MessageTemplates> {
     int? id,
     required String name,
     required String body,
+    required String topic,
     required bool office,
-  }) => _change((s) => s.save(id: id, name: name, body: body, office: office));
+  }) => _change(
+    (s) => s.save(id: id, name: name, body: body, topic: topic, office: office),
+  );
+
+  Future<void> add(
+    List<NewTemplate> templates, {
+    required String topic,
+    required bool office,
+  }) => _change((s) => s.add(templates, topic: topic, office: office));
 
   Future<void> delete(int id) => _change((s) => s.delete(id));
 
@@ -165,15 +248,17 @@ String describeTemplateError(Object e) {
   final code = e is CloudException ? e.code : '$e';
   return switch (code) {
     'unknown_template' => 'That template isn’t there any more.',
-    'not_allowed' => 'Only an admin, or whoever made it, can change this.',
+    'not_allowed' =>
+      'Only admins and heads of department can change the office’s.',
     'template_name_required' => 'Give it a name.',
     'template_name_too_long' =>
       'Keep the name under $templateNameMost characters.',
     'template_words_required' => 'Write the message.',
     'template_too_long' =>
       'Keep the message under $templateBodyMost characters.',
+    'topic_too_long' => 'Keep the group under $topicMost characters.',
     'too_many_templates' =>
-      'You have 100 templates already. Delete one you don’t use.',
+      'That’s too many: 100 at once, and 300 for each person.',
     'needs_update' || 'PGRST202' =>
       'Message templates need the online database update. Ask an admin.',
     _ => describeStudentsError(e),

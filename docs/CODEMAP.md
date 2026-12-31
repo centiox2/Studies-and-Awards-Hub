@@ -70,7 +70,7 @@ Each `AppTab` (`lib/state/app_state.dart`) and the screen `HomeShell._page` in `
 | `reports` | Reports | `ReportsScreen` | [lib/screens/reports/reports_screen.dart](../lib/screens/reports/reports_screen.dart) |
 | `aiSummary` | AI summary | `AiSummaryScreen` | [lib/screens/ai_summary/ai_summary_screen.dart](../lib/screens/ai_summary/ai_summary_screen.dart) |
 | `news` | News | `NewsScreen` | [lib/screens/news/news_screen.dart](../lib/screens/news/news_screen.dart) |
-| `converter` | File converter | `ConverterScreen` | [lib/screens/converter/converter_screen.dart](../lib/screens/converter/converter_screen.dart) |
+| `converter` | Tools | `ToolsScreen` | [lib/screens/tools/tools_screen.dart](../lib/screens/tools/tools_screen.dart) |
 
 ## App source (`lib/`)
 
@@ -277,7 +277,7 @@ Reading and writing the device database.
 | [chat_bubble.dart](../lib/screens/daily_reports/chat/chat_bubble.dart) | What a [ChatBubble] shows and what can be done with it. | ChatTick, ChatQuote, ChatBubble, FileEnding, fileKind(), ChatVoice, WavePainter |
 | [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ShareChoice, ChatComposer, ChatComposerState |
 | [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, OnceKey, chatOutboxProvider, ChatOutbox, VoiceState, ChatController |
-| [chat_motion.dart](../lib/screens/daily_reports/chat/chat_motion.dart) | A message that has just come (or been sent) grows into its place from its writer's side. Without [play] it's only the child. | Arrive, PopIn, SwapPop, RowGlide, TypingDots, SwipeToReply |
+| [chat_motion.dart](../lib/screens/daily_reports/chat/chat_motion.dart) | A message that has just come (or been sent) grows into its place from its writer's side. Without [play] it's only the child. | Arrive, PopIn, SwapPop, RowGlide, Glow, SideIn, SwapLine, Pressed, TypingDots, SwipeToReply |
 | [chat_poll.dart](../lib/screens/daily_reports/chat/chat_poll.dart) | A poll in a message: its question, the answers with how many chose each, and who did. A press votes; pressed again it's taken back. | votesText(), ChatPollCard, showPollVotes(), showPollMaker() |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | draftKeyOf(), ChatSource, TaskChatSource, InboxChatSource |
@@ -319,6 +319,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [home_actions.dart](../lib/screens/home/home_actions.dart) | What can be started from Home, by what the person may do. The phone's Home button offers the same when held. | homeActionsProvider, writeTodaysReport(), addTableRecord() |
 | [home_chats_card.dart](../lib/screens/home/home_chats_card.dart) | "Unread chats": who wrote, and what they last said. Only there while there are some. | HomeChatsCard |
+| [home_clocks.dart](../lib/screens/home/home_clocks.dart) | The time where the clients and universities are, in a strip that goes on by one place every few seconds, round and round. | HomeClocks |
 | [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
 | [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
 | [home_hero.dart](../lib/screens/home/home_hero.dart) | The top of Home, in the office's navy and gold: hello, the day in a line, and what to start. One gold button for what matters most now, the next two beside it, the rest under More. | HomeHero |
@@ -410,7 +411,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [currencies_view.dart](../lib/screens/revenue/currencies_view.dart) | Revenue › Currencies: one amount turned from one currency into another, how that rate has moved, and the same amount in all the others. | RateSpan, MoneyFlag, rateChange(), CurrenciesView, RateChangeTag |
+| [currencies_view.dart](../lib/screens/revenue/currencies_view.dart) | Tools › Currencies: one amount turned from one currency into another, how that rate has moved, and the same amount in all the others. | RateSpan, MoneyFlag, rateChange(), CurrenciesView, RateChangeTag |
 | [payment_links.dart](../lib/screens/revenue/payment_links.dart) | The tasks a payment is linked to, as small chips (tap one to open it). | paymentLinksProvider, openLinkedTask(), paymentLabel(), LinkedTaskChips, showLinkTaskDialog(), TaskPaymentsField, pickPayment() |
 | [pipeline_forecast.dart](../lib/screens/revenue/pipeline_forecast.dart) | What the open applications should bring in: each one's chance of a COE (from how earlier applications ended), when (from how long it took them), and the money a COE has brought in over the last year. | ForecastStage, PipelineForecast, pipelineForecast(), PipelineForecastPanel |
 | [rate_chart.dart](../lib/screens/revenue/rate_chart.dart) | A rate over time: a line over a soft tint, with the day and the rate wherever the pointer or a finger is. | rateText(), niceSteps(), RateChart, ratePath(), rateStroke(), RateSpark |
@@ -527,9 +528,10 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [fill_text.dart](../lib/screens/templates/fill_text.dart) | A message made from a template: what the app filled in is tinted blue, what's still to be filled in yellow. | FillController |
-| [message_client.dart](../lib/screens/templates/message_client.dart) | Writes to a client from a template: their details filled in, then opened in WhatsApp or an email, where it's sent. | showMessageClient(), whatsAppUri(), emailUri() |
-| [template_editor.dart](../lib/screens/templates/template_editor.dart) | Makes a message template, or changes [now]. [body]: words to begin with. | showTemplateEditor() |
-| [template_list.dart](../lib/screens/templates/template_list.dart) | The templates this person may use, found as they type; a press chooses one. The pencil changes those they may change. | MessageTemplateList, pickTemplate() |
+| [message_client.dart](../lib/screens/templates/message_client.dart) | Writes to a client from a template: their details filled in, then opened in WhatsApp or an email, where it's sent. | showMessageClient(), showUseTemplate(), whatsAppUri(), emailUri() |
+| [template_editor.dart](../lib/screens/templates/template_editor.dart) | Makes a message template, or changes [now]. [like]: one to begin from; [topic]: the group to begin in. | showTemplateEditor(), askToDeleteTemplate() |
+| [template_list.dart](../lib/screens/templates/template_list.dart) | The templates this person may use, found as they type; a press chooses one. The pencil changes those they may change. | MessageTemplateList |
+| [template_paste.dart](../lib/screens/templates/template_paste.dart) | Adds several templates at once, pasted from the document they're in. | showTemplatePaste() |
 
 ### `lib/screens/todo/`
 
@@ -541,6 +543,20 @@ Reading and writing the device database.
 | [todo_row.dart](../lib/screens/todo/todo_row.dart) | One to-do on the page. | todoDueLabel(), TodoAction, TodoRow |
 | [todo_screen.dart](../lib/screens/todo/todo_screen.dart) | The to-do page: your own list (the same on all your devices when signed in) and your department's shared list. Items go to Daily reports only when you send them. | TodoScreen |
 | [todo_send.dart](../lib/screens/todo/todo_send.dart) | Whether this person can send to-dos to Daily reports (signed in, with the Daily reports page). | canSendTodos(), sentLabel(), openSentTask(), showSendTodos() |
+
+### `lib/screens/tools/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [cost_slip.dart](../lib/screens/tools/cost_slip.dart) | What the client gets: the costs that are on, under their headings, and the total. Always in light colours and at its own size, however the app looks, because it's sent as a picture. | CostSlip, slipPicture(), slipPdf(), slipName() |
+| [cost_windows.dart](../lib/screens/tools/cost_windows.dart) | Writes a new cost, or changes [now]. [money]: what the course is paid in. | showCostLine(), showCostSave(), showCostFigures() |
+| [costs_view.dart](../lib/screens/tools/costs_view.dart) | Tools › Costs: what a course costs a client. A course is chosen, its costs are put on, taken off or changed, and the client gets a clean copy. | CostsView |
+| [form_editor.dart](../lib/screens/tools/form_editor.dart) | Adds a form, or changes [now]. [topic]: the group to begin in. | showFormEditor() |
+| [forms_view.dart](../lib/screens/tools/forms_view.dart) | Tools › Forms: the forms the office sends to clients, looked at here and sent on WhatsApp. | FormsView |
+| [templates_view.dart](../lib/screens/tools/templates_view.dart) | Tools › Templates: the messages the office sends to clients again and again, in groups. Copied with one press, or filled in first. | TemplatesView |
+| [tool_library.dart](../lib/screens/tools/tool_library.dart) | Things kept in groups, to be found and used: the search and what can be added on top, a chip for each group, then the cards under their group's name. Only the cards in sight are built. | ToolLibrary, ToolCard, TopicField |
+| [tools_screen.dart](../lib/screens/tools/tools_screen.dart) | Tools: what helps with the work and belongs to no other page. Everyone has it, whatever pages they were given. | ToolsScreen |
+| [tools_view.dart](../lib/screens/tools/tools_view.dart) | The tabs of the Tools page. (The names are kept: which was open last.) | ToolsView, toolsViewProvider, ToolsViewNotifier, openTool() |
 
 ### `lib/screens/visa_board/`
 
@@ -588,6 +604,10 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [camera_photo_stub.dart](../lib/services/camera_photo_stub.dart) | No files to delete here. | deletePhotoFile() |
 | [change_history.dart](../lib/services/change_history.dart) | The part of the app a change was made in (for the icon and the filter in Recent changes). | ChangeArea, UndoOutcome, UndoHandler, RecentChange, changeHistoryProvider, ChangeHistory, undoMessage() |
 | [chat_book.dart](../lib/services/chat_book.dart) | The conversations read so far, by their id: a task's, or a chat of the Inbox. Answers can come back in another order than they were asked for; it keeps the newest. | ChatBook |
+| [client_files.dart](../lib/services/client_files.dart) | Puts a file or a picture on its way to a client. Tests give their own. | ClientFiles, sendToClient() |
+| [client_files_io.dart](../lib/services/client_files_io.dart) | Copies a file, as File Explorer does: pasting it in a chat attaches it. (The clipboard keeps where it is, so the copy stays until the next one.) | copyFileOut(), copyPictureOut() |
+| [client_files_none.dart](../lib/services/client_files_none.dart) | The browser can't put files on the clipboard. | copyFileOut(), copyPictureOut() |
+| [cost_sheets.dart](../lib/services/cost_sheets.dart) | What a cost is for, in the order they're shown. | CostGroup, CostLine, CostSheet, CostFigures, CostSheets, BankNeeds, CostSheetsService, costSheetsServiceProvider, costSheetsProvider, CostSheetsNotifier, describeCostError() |
 | [daily_report_export.dart](../lib/services/daily_report_export.dart) | One exported operations report: the period, the filters it was made with, the dashboard's figures and every entry. Every figure comes from submitted reports; nothing is estimated. | OperationsReport, operationsReportToExcel(), operationsReportToPdf() |
 | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) | Daily reports, read and written online as the signed-in person. The online database decides what each person may see and change. | ReportsStart, sentBytes(), DailyReportsService, dailyReportsProvider, reportsChangedProvider, ReportsChangedNotifier, reportStartProvider, ReportStartNotifier, reportBadgeProvider, ReportBadgeNotifier, reportNotificationsProvider, ReportNotificationsLoader, describeReportError(), QueuedTask +20 more |
 | [database_key_store.dart](../lib/services/database_key_store.dart) | This device's database key: 32 random bytes (as 64 hex digits) kept in the system's secure storage (on Windows, protected by DPAPI for this Windows user; on Android, by a key in the Android Keystore). | DatabaseKeyStore |
@@ -630,10 +650,11 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [kept_notify_settings.dart](../lib/services/kept_notify_settings.dart) | A person's notification settings as last seen on this device: for quiet hours and what may pop up while there's no internet (null: never seen). | keptNotifySettings(), keepNotifySettings() |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
-| [message_templates.dart](../lib/services/message_templates.dart) | Words kept to send again, to a client or in a chat. What's in square brackets is filled in: by the app ([templateFills]) or by whoever sends it. | MessageTemplate, MessageTemplates, MessageTemplatesService, messageTemplatesServiceProvider, messageTemplatesProvider, MessageTemplatesNotifier, describeTemplateError(), TemplateFill, firstNameOf(), templateFills(), clientPhones(), clientEmails() |
+| [message_templates.dart](../lib/services/message_templates.dart) | Words kept to send again, to a client or in a chat. What's in square brackets is filled in: by the app ([templateFills]) or by whoever sends it. | MessageTemplate, MessageTemplates, topicsOf(), NewTemplate, splitTemplates(), MessageTemplatesService, messageTemplatesServiceProvider, messageTemplatesProvider, MessageTemplatesNotifier, describeTemplateError(), TemplateFill, firstNameOf(), templateFills(), clientPhones() +1 more |
 | [news_digest.dart](../lib/services/news_digest.dart) | The day's news brief. | NewsImpact, NewsTopic, DigestItem, NewsDigest, NewsToday, newsAiErrorMessage(), newsTodayProvider, newsDigestDayProvider, NewsDigestDayNotifier, newsAiSettingsProvider |
 | [news_reader.dart](../lib/services/news_reader.dart) | The in-app reader: the official page is downloaded when someone opens it, and only its readable part (headings, paragraphs, lists, pictures) is shown. Nothing is stored or sent anywhere; | ReaderBlockKind, ReaderBlock, ReaderPage, ReaderException, downloadNewsPage(), extractArticle() |
 | [news_service.dart](../lib/services/news_service.dart) | The countries the News Centre follows, in display order. | NewsCountry, NewsCategory, SourceKind, NewsHighlight, ChangeStatus, NewsArticle, newsPictureUrl(), NewsQuery, NewsView, NewsPage, NewsSource, NewsRun, newsErrorMessage(), sourceErrorLabel() +12 more |
+| [office_forms.dart](../lib/services/office_forms.dart) | A form the office sends to clients: a file, or a page they fill in. | OfficeForm, OfficeForms, formLink(), OfficeFormsService, officeFormsServiceProvider, officeFormsProvider, OfficeFormsNotifier, describeFormError() |
 | [os_version.dart](../lib/services/os_version.dart) | Exports os_version_stub.dart. |  |
 | [os_version_io.dart](../lib/services/os_version_io.dart) | The system's name and version, e.g. "Windows 11 Pro 10.0 (Build 26300)", shortened. | osVersion() |
 | [os_version_stub.dart](../lib/services/os_version_stub.dart) | The system's name and version (none in a browser). | osVersion() |
@@ -688,6 +709,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [voice_files_io.dart](../lib/services/voice_files_io.dart) | Where the next voice message is recorded, in the system's temporary files. Any left behind (the app closed while recording) go first. | newVoiceFile(), takeVoiceFile(), dropVoiceFile() |
 | [voice_files_stub.dart](../lib/services/voice_files_stub.dart) | Browsers record into memory: no file of ours to name or delete. | newVoiceFile(), takeVoiceFile(), dropVoiceFile() |
 | [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, windowsPowerShell(), WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
+| [world_clocks.dart](../lib/services/world_clocks.dart) | When a place's clocks go forward by an hour. | SummerTime, CallTime, WorldClock, callTime() |
 
 ### `lib/services/cloud/`
 
@@ -809,6 +831,7 @@ App-wide Riverpod providers.
 | [app_state.dart](../lib/state/app_state.dart) | App-wide providers: the open page (AppTab, navTabProvider), the session and role, data version, staff list. | dataVersionProvider, DataVersionNotifier, newPaymentRequestProvider, staffListProvider, accountsEnabledProvider, currentUserProvider, CurrentUserNotifier, rolePreviewProvider, RolePreviewNotifier, blockedActionsProvider, mayDoProvider, linkedStaffProvider, phoneSettingsPartProvider, PhoneSettingsPart +67 more |
 | [app_visibility.dart](../lib/state/app_visibility.dart) | Whether the app's window can be seen: false while it is minimised or hidden (or the phone app is in the background). | appVisibleProvider, AppVisibility, appInFrontProvider, AppInFront |
 | [cloud_sync.dart](../lib/state/cloud_sync.dart) | The connection to the online database: signing in, syncing the device data, and calling online functions as the signed-in person (CloudSyncController.callAsUser). | SyncPhase, CloudLink, CloudSyncState, cloudApiFactoryProvider, cloudSyncProvider, CloudSyncController, inboxRingProvider, inboxTypingRingProvider, InboxRing |
+| [cost_work.dart](../lib/state/cost_work.dart) | The costs being worked out: a course as it was opened, and what has been changed for this client. The course itself stays as it is. | CostWork, costWorkProvider, CostWorkNotifier |
 | [menu_pages.dart](../lib/state/menu_pages.dart) | The menu's headings. Home and the Inbox stand above them and Settings at the foot. | MenuGroup, MenuPage, menuPageOf(), MenuEntry, menuEntriesFor(), menuEntriesProvider, menuEntryOf(), openMenuEntry(), SectionTab, sectionTabsProvider, openSectionTab(), starredTableRef(), starredTablesProvider, openStarredTable() |
 | [mobile_navigation.dart](../lib/state/mobile_navigation.dart) | The same access rules drive the sidebar, bottom bar and its editor. | availableAppTabsProvider, mobileNavigationProvider, MobileNavigationNotifier, mobileBarProvider, suggestedMobileBar(), mobileNavigationAskedProvider, markMobileNavigationAsked() |
 | [page_subline.dart](../lib/state/page_subline.dart) | What stands under a page's title: one short fact about the page itself, from what's already on this device (nothing is asked for it). Without one, the day; so the line is always there and the tabs never move. | pageSublineProvider, tasksSubline() |
@@ -822,6 +845,7 @@ Shared widgets used across pages.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [amount_field.dart](../lib/widgets/amount_field.dart) | An amount in a row of figures: its currency in front, all of it chosen when it's pressed, so typing takes its place. | amountText(), AmountFormatter, AmountField |
 | [app_dialog.dart](../lib/widgets/app_dialog.dart) | A window with a title, what it holds and its buttons: Flutter's [AlertDialog], except on a phone where it was opened as a page of its own (`showAppDialog(page: true)`). There it's a [PhonePageFrame]. | PhonePageScope, PhonePageBar, OwnPhoneBar, PhonePageFrame, PhoneBackButton, AppDialog, DismissButton |
 | [app_layout.dart](../lib/widgets/app_layout.dart) | Where the app's frame changes: a sidebar (desktops and tablets) or a phone's bars along the top and bottom. | AppLayout |
 | [app_page_header.dart](../lib/widgets/app_page_header.dart) | The page title, a line about the page ([pageSublineProvider]), and its toolbar — the sync status first, then [actions] (at most one primary button, last). | AppPageHeader, WeekRangeButton |
@@ -944,6 +968,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `backup_status` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `client_follow_up_set` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
+| `cost_figures_save` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
+| `cost_sheet_delete` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
+| `cost_sheet_save` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
+| `cost_sheets` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_folders_taken` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  |  |
@@ -1068,8 +1096,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `link_preview_ask` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
 | `link_preview_save` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
 | `message_template_delete` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
-| `message_template_save` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
+| `message_template_save` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
 | `message_templates` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
+| `message_templates_add` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
 | `my_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
 | `news_ai_settings` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
@@ -1077,6 +1106,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `news_highlights` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_store` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  |  |
 | `news_today` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
+| `office_form_delete` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
+| `office_form_get` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
+| `office_form_save` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
+| `office_forms` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
 | `onboarding_mark` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `onboarding_status` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `profile_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
@@ -1264,6 +1297,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `clock_text` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `comment_reactions_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `comment_words` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
+| `cost_lines` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
+| `cost_sheet_held` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
+| `cost_sheets_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `default_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `delete_rows` | [schema.sql](../supabase/schema.sql) |  |
 | `digest_line` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
@@ -1413,6 +1449,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `is_holiday` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `is_reviewer` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `keep_step_meta` | [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql) |  |
+| `keeps_office` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `kenya_now_text` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `known_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `leave_allowance` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
@@ -1432,8 +1469,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `make_reminders` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `may_see_student` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `may_sync` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
-| `message_template_held` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  |
-| `message_templates_json` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  |
+| `message_template_held` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
+| `message_templates_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `new_token` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `new_user_token` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `news_ai_scheduled` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |
@@ -1448,6 +1485,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `notify_review` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `notify_step_mentions` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `off_today` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  |
+| `office_forms_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `on_leave` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `patch_function` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `push_wake` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
@@ -1513,6 +1551,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `throttle_check` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `throttle_fail` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `throttle_ok` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
+| `tidy_line` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `today` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `todo_extra` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `token_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
@@ -1561,6 +1600,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.backup_runs` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |
 | `private.chat_got` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |
 | `private.client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
+| `private.cost_figures` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
+| `private.cost_sheets` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.drive_account` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
@@ -1614,6 +1655,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.news_runs` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
 | `private.news_sources` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
 | `private.notification_kinds` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |
+| `private.office_form_files` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
+| `private.office_forms` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.payment_receipts` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
 | `private.profile_secret` | [schema.sql](../supabase/schema.sql) |
 | `private.push_config` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
@@ -1806,6 +1849,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql): 3.48: when to call a client again, tasks that start after another one, handing over the work of someone who leaves, and items that come back every month on the day they began on (the 31st stays the 31st after February).
 - [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql): 3.48: a message's ticks. One while whoever it's for is offline, two once they're online, two in colour when they've opened it.
 - [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql): 3.49: message templates: words kept to send again, to a client (WhatsApp, email) or in a chat. What's in square brackets is filled in by the app ([first name]) or by whoever sends it ([day]).
+- [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql): 3.50: the Tools page. 1. Message templates get a group ("Visa"), may be longer (they're what's sent to clients on WhatsApp), and several can be added at once. 2. Forms: files and links the office sends to clients. 3.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1869,6 +1913,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [bugfixes_test.dart](../test/bugfixes_test.dart) | Tests: migration adds show-zeros column to an existing weeks table; week containment; midnight timestamps of the end date are inside the week |
 | [change_history_test.dart](../test/change_history_test.dart) | Recent changes: the person's own last changes on this device, each with Undo, refused when someone changed it again since. |
 | [chat_book_test.dart](../test/chat_book_test.dart) | Tests: an answer that comes after signing out is not kept |
+| [chat_motion_test.dart](../test/chat_motion_test.dart) | How the Inbox and conversations move: once, only when something happens, |
 | [chat_wallpaper_test.dart](../test/chat_wallpaper_test.dart) | Tests: every drawing is used, and stays on its sheet; no two drawings are over each other, across the edges too; drawn once it’s there, in light and dark, and let go |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
@@ -1877,7 +1922,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
 | [converter_screen_test.dart](../test/converter_screen_test.dart) | The File converter page: adding files, choosing, converting, the results |
 | [converter_tools_test.dart](../test/converter_tools_test.dart) | The converter's newer tools: passwords, stamps, tables, scans, forms, |
-| [currencies_test.dart](../test/currencies_test.dart) | Revenue › Currencies: the rates, the converter and the graph. |
+| [currencies_test.dart](../test/currencies_test.dart) | Tools › Currencies: the rates, the converter and the graph. |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
 | [daily_reports_review_fixes_test.dart](../test/daily_reports_review_fixes_test.dart) | Fixes from the daily reports code review. |
@@ -1914,7 +1959,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [memory_saver_test.dart](../test/memory_saver_test.dart) | A page that counts how often it's built and shows the provider's value. |
 | [mention_menu_test.dart](../test/mention_menu_test.dart) | The @mention menu in every Daily reports writing box: it opens on "@", narrows as you type, stays on screen (above the comment box at the bottom, inside a phone's width) and a tap puts the @name in and closes. |
 | [menu_test.dart](../test/menu_test.dart) | The menu: which pages it has for whom, the tabs that hold what used to be |
-| [message_templates_test.dart](../test/message_templates_test.dart) | Message templates: filled in for a client, and in a chat. |
+| [message_templates_test.dart](../test/message_templates_test.dart) | Message templates: filled in for a client. |
 | [mobile_navigation_test.dart](../test/mobile_navigation_test.dart) | Tests: each role is offered its own four pages; first sign-in on a phone: choose the bottom bar, once; desktop never asks about the bottom bar |
 | [motion_test.dart](../test/motion_test.dart) | Changing page fades the old one out. It must keep the old page as it is while it fades: |
 | [news_reader_test.dart](../test/news_reader_test.dart) | Shaped like a GOV.UK news page (the layout USCIS and WordPress pages share in spirit): navigation, a header, the article, related links and a footer. |
@@ -1971,12 +2016,14 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [time_off_test.dart](../test/time_off_test.dart) | Data-layer tests for the time-off feature: marks hide numbers from every statistic but never delete them, and un-marking restores them. |
 | [todo_model_test.dart](../test/todo_model_test.dart) | Tests: typing a to-do; plain text stays as it is; a day and a time |
 | [todo_page_access_test.dart](../test/todo_page_access_test.dart) | Tests: without the To-do page the list stays on the device; with the To-do page (or every page) the list goes online |
+| [tools_test.dart](../test/tools_test.dart) | Tools: the costs of a course, the templates and the forms, and where the |
 | [update_test.dart](../test/update_test.dart) | Updating: what a release offers, downloading and checking it, installing it with one click, and what's said meanwhile. The installer's side runs for real in .github/workflows/windows-update-check.yml. |
 | [updates_page_test.dart](../test/updates_page_test.dart) | Settings › Updates: the version, what's new in it, who makes the app and |
 | [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
 | [word_engine_test.dart](../test/word_engine_test.dart) | The converter's own Word engine: made-up documents laid out page by page, |
+| [world_clocks_test.dart](../test/world_clocks_test.dart) | The time around the world on Home: the summer-time rules, whether to ring, |
 
 ### `integration_test/`
 
@@ -2032,6 +2079,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [task_chat_sql_test.mjs](../tool/task_chat_sql_test.mjs) | A task's conversation on its own: files and voice messages, answers, |
 | [task_records_sql_test.mjs](../tool/task_records_sql_test.mjs) | Records of the Tables page linked to tasks (20270123090000_task_records.sql): |
 | [task_templates_sql_test.mjs](../tool/task_templates_sql_test.mjs) | Task templates, and reactions and replies on comments, on their own: the |
+| [tools_sql_test.mjs](../tool/tools_sql_test.mjs) | 3.50's 20270207090000_tools.sql: template groups, forms and cost sheets; |
 | [trackers_sql_test.mjs](../tool/trackers_sql_test.mjs) | Applications and Student tracker are filled from the app's own tables: |
 | [visa_board_receipts_sql_test.mjs](../tool/visa_board_receipts_sql_test.mjs) | The visa board and receipt numbers: the helpers they use are stand-ins |
 
@@ -2064,3 +2112,4 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [languages.md](../docs/languages.md): Languages
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
+- [tools.md](../docs/tools.md): Tools

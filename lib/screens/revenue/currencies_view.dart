@@ -64,7 +64,7 @@ class MoneyFlag extends StatelessWidget {
 double rateChange(List<RatePoint> points) =>
     points.isEmpty ? 0 : points.last.rate / points.first.rate - 1;
 
-/// Revenue › Currencies: one amount turned from one currency into another,
+/// Tools › Currencies: one amount turned from one currency into another,
 /// how that rate has moved, and the same amount in all the others.
 class CurrenciesView extends ConsumerStatefulWidget {
   const CurrenciesView({super.key});

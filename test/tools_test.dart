@@ -1,0 +1,761 @@
+// Tools: the costs of a course, the templates and the forms, and where the
+// converter and the currencies went.
+import 'dart:convert';
+
+import 'package:client_tracker/database/database.dart';
+import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/tools/cost_slip.dart';
+import 'package:client_tracker/screens/tools/form_editor.dart';
+import 'package:client_tracker/screens/tools/tools_screen.dart';
+import 'package:client_tracker/screens/tools/tools_view.dart';
+import 'package:client_tracker/services/client_files.dart';
+import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/services/cost_sheets.dart';
+import 'package:client_tracker/services/exchange_rates.dart' show Money;
+import 'package:client_tracker/services/message_templates.dart';
+import 'package:client_tracker/services/office_forms.dart';
+import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/cost_work.dart';
+import 'package:client_tracker/widgets/amount_field.dart';
+import 'package:client_tracker/widgets/motion.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
+import 'test_helpers.dart';
+
+class _Me extends CurrentUserNotifier {
+  @override
+  AppUser? build() => const AppUser(
+    id: 1,
+    username: 'amina',
+    fullName: 'Amina Wanjiku',
+    role: UserRole.admin,
+  );
+}
+
+/// What went out to a client.
+class _Out extends ClientFiles {
+  final sent = <(String, int)>[];
+  int opened = 0;
+
+  @override
+  bool get shares => false;
+  @override
+  bool get copies => true;
+  @override
+  Future<bool> copyFile(String name, Uint8List bytes) async {
+    sent.add((name, bytes.length));
+    return true;
+  }
+
+  @override
+  Future<bool> copyPicture(Uint8List png) async {
+    sent.add(('picture', png.length));
+    return true;
+  }
+
+  @override
+  Future<bool> openWhatsApp() async {
+    opened++;
+    return true;
+  }
+}
+
+/// The online part, in memory. (Made-up courses and prices.)
+class _Office {
+  bool heads = true;
+  String? refuse;
+  final calls = <(String, Map<String, Object?>)>[];
+
+  List<Map<String, Object?>> sheets = [
+    {
+      'id': 1,
+      'name': 'Diploma of baking',
+      'place': 'Harbour College, Sydney',
+      'client': '',
+      'money': 'AUD',
+      'office': true,
+      'may_edit': true,
+      'lines': [
+        {
+          'n': 'Registration',
+          'to': 'Our office',
+          'g': 'ours',
+          'a': 2000,
+          'c': 'KES',
+        },
+        {
+          'n': 'English training',
+          'to': 'Our office',
+          'g': 'ours',
+          'a': 3000,
+          'c': 'KES',
+          'off': true,
+        },
+        {
+          'n': 'Tuition, one semester',
+          'to': 'The college',
+          'g': 'school',
+          'a': 1000,
+          'c': 'AUD',
+          't': true,
+        },
+        {
+          'n': 'Health cover',
+          'to': 'The insurer',
+          'g': 'school',
+          'a': 400.5,
+          'c': 'AUD',
+        },
+        {
+          'n': 'Visa fee',
+          'to': 'The embassy',
+          'g': 'visa',
+          'a': 50000,
+          'c': 'KES',
+        },
+        {
+          'n': 'Air ticket',
+          'to': 'The airline',
+          'g': 'living',
+          'a': 60000,
+          'c': 'KES',
+        },
+      ],
+    },
+    for (var i = 2; i < 12; i++)
+      {
+        'id': i,
+        'name': 'Certificate $i in gardening',
+        'place': 'Hill College, Perth',
+        'client': '',
+        'money': 'AUD',
+        'office': true,
+        'may_edit': true,
+        'lines': [
+          {'n': 'Tuition', 'g': 'school', 'a': 100 * i, 'c': 'AUD', 't': true},
+        ],
+      },
+  ];
+  Map<String, Object?> figures = {
+    'rates': {'AUD': 100},
+    'bank': {'living': 5000, 'travel': 500, 'cover': 200},
+  };
+  List<Map<String, Object?>> templates = [
+    {
+      'id': 1,
+      'name': 'Documents we need',
+      'body':
+          'Hello [first name],\n\nPlease send:\n• Passport\n• Certificates'
+          '\n\nThank you,\n[my name]',
+      'topic': 'Documents',
+      'office': true,
+      'may_edit': true,
+    },
+    {
+      'id': 2,
+      'name': 'Visa approved',
+      'body': 'Good news: your visa is approved.',
+      'topic': 'Visa',
+      'office': true,
+      'may_edit': true,
+    },
+    {
+      'id': 3,
+      'name': 'My greeting',
+      'body': 'Good morning',
+      'topic': '',
+      'office': false,
+      'may_edit': true,
+    },
+  ];
+  List<Map<String, Object?>> forms = [
+    {
+      'id': 1,
+      'name': 'Client details form',
+      'topic': 'New clients',
+      'note': 'Filled in at the first meeting.',
+      'link': null,
+      'file_name': 'client-details.pdf',
+      'size': 220000,
+    },
+    {
+      'id': 2,
+      'name': 'Visa questions',
+      'topic': 'Visa',
+      'note': '',
+      'link': 'https://example.com/visa-questions',
+      'file_name': null,
+      'size': 0,
+    },
+  ];
+
+  Future<Object?> call(String name, [Map<String, Object?>? params]) async {
+    final p = params ?? const <String, Object?>{};
+    calls.add((name, p));
+    if (refuse case final why?) throw CloudException(why);
+    var saved = 0;
+    List<Map<String, Object?>> put(
+      List<Map<String, Object?>> all,
+      Map<String, Object?> one,
+    ) {
+      saved = (p['p_id'] as int?) ?? 90;
+      return [
+        for (final x in all)
+          if (x['id'] != saved) x,
+        {...one, 'id': saved, 'may_edit': true},
+      ];
+    }
+
+    List<Map<String, Object?>> without(List<Map<String, Object?>> all) => [
+      for (final x in all)
+        if (x['id'] != p['p_id']) x,
+    ];
+    switch (name) {
+      case 'cost_sheet_save':
+        sheets = put(sheets, {
+          'name': p['p_name'],
+          'place': p['p_place'],
+          'client': p['p_client'],
+          'money': p['p_money'],
+          'lines': jsonDecode(jsonEncode(p['p_lines'])),
+          'office': p['p_office'],
+        });
+      case 'cost_sheet_delete':
+        sheets = without(sheets);
+      case 'cost_figures_save':
+        figures = (p['p_figures']! as Map).cast();
+      case 'message_template_save':
+        templates = put(templates, {
+          'name': p['p_name'],
+          'body': p['p_body'],
+          'topic': p['p_topic'],
+          'office': p['p_office'],
+        });
+      case 'message_templates_add':
+        for (final (i, t) in (p['p_templates']! as List).indexed) {
+          templates = [
+            ...templates,
+            {
+              ...(t as Map).cast(),
+              'id': 100 + i,
+              'office': p['p_office'],
+              'may_edit': true,
+            },
+          ];
+        }
+      case 'message_template_delete':
+        templates = without(templates);
+      case 'office_form_save':
+        forms = put(forms, {
+          'name': p['p_name'],
+          'topic': p['p_topic'],
+          'note': p['p_note'],
+          'link': p['p_link'],
+          'file_name': p['p_file_name'],
+          'size': 3,
+        });
+      case 'office_form_delete':
+        forms = without(forms);
+      case 'office_form_get':
+        return {
+          'name': 'client-details.pdf',
+          'mime': 'application/pdf',
+          'data': base64Encode(utf8.encode('%PDF-1.4 made up')),
+        };
+    }
+    return switch (name) {
+      _ when name.startsWith('cost') => {
+        'may_share': heads,
+        'sheets': sheets,
+        'figures': figures,
+        'saved': saved,
+      },
+      _ when name.startsWith('office_form') => {
+        'may_edit': heads,
+        'forms': forms,
+      },
+      _ => {'may_share': heads, 'templates': templates},
+    };
+  }
+}
+
+void main() {
+  setUpAll(loadShotFonts);
+
+  late AppDatabase db;
+  late _Office office;
+  late _Out out;
+  setUp(() {
+    db = openWorkspaceTestDatabase();
+    office = _Office();
+    clientFilesNow = out = _Out();
+  });
+  tearDown(() {
+    clientFilesNow = const ClientFiles();
+    db.close();
+  });
+
+  Finder key(String k) => find.byKey(ValueKey(k));
+  Finder box(String k) => find.descendant(
+    of: key(k),
+    matching: find.byType(EditableText),
+    matchRoot: true,
+  );
+
+  Future<ProviderContainer> pump(
+    WidgetTester tester,
+    ToolsView view, {
+    Size size = const Size(1440, 1400),
+    double ratio = 1,
+    double text = 1,
+    Brightness brightness = Brightness.light,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = ratio;
+    addTearDown(tester.view.reset);
+    UiPrefs(db).set('tools.view', view.name);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        currentUserProvider.overrideWith(_Me.new),
+        adminSessionProvider.overrideWith(SignedInSession.new),
+        accountsEnabledProvider.overrideWithValue(true),
+        costSheetsServiceProvider.overrideWithValue(
+          CostSheetsService(office.call),
+        ),
+        officeFormsServiceProvider.overrideWithValue(
+          OfficeFormsService(office.call),
+        ),
+        messageTemplatesServiceProvider.overrideWithValue(
+          MessageTemplatesService(office.call),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(brightness, touch: size.width / ratio < 800),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(text)),
+            child: child!,
+          ),
+          home: const Scaffold(body: ToolsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  Future<void> tap(WidgetTester tester, String k) async {
+    await tester.ensureVisible(key(k));
+    await tester.pumpAndSettle();
+    await tester.tap(key(k));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> type(WidgetTester tester, String k, String words) async {
+    await tester.ensureVisible(box(k));
+    await tester.pumpAndSettle();
+    await tester.enterText(box(k), words);
+    await tester.pumpAndSettle();
+  }
+
+  group('The maths', () {
+    final baking = CostSheets.fromJson({'sheets': _Office().sheets}).all.first;
+
+    test('only what’s ticked counts, in whole shillings', () {
+      // 2,000 + 100,000 + 40,050 + 50,000 + 60,000.
+      expect(baking.total(100), 252050);
+      expect(baking.total(0), 112000);
+      expect(baking.lines[3].shillings(99.99), 40046);
+    });
+
+    test('a line keeps everything it has', () {
+      for (final l in baking.lines) {
+        expect(CostLine.fromJson(jsonDecode(jsonEncode(l.toJson()))), l);
+      }
+      expect(CostLine.fromJson({'n': 'No amount'}), isNull);
+      expect(
+        CostLine.fromJson({'n': 'x', 'g': 'odd', 'a': 1})!.group,
+        CostGroup.other,
+      );
+    });
+
+    test('what the bank needs', () {
+      const figures = CostFigures(living: 5000, travel: 500, cover: 200);
+      var w = CostWork.open(baking).copyWith(years: 1.5);
+      // A year's tuition is two semesters; the one paid needn't be there.
+      expect(w.bank(figures, 100).total, 5000 + 500 + 300 + 2000 - 1000);
+      // Not paid yet: all of it has to be.
+      w = w.copyWith(
+        sheet: baking.copyWith(
+          lines: [
+            for (final l in baking.lines) l.tuition ? l.copyWith(on: false) : l,
+          ],
+        ),
+      );
+      expect(w.bank(figures, 100).paid, 0);
+      expect(w.bank(figures, 100).total, 7800);
+      // Typed: it stays. The office's own are Australia's only.
+      w = w.copyWith(
+        typed: {'living': 1},
+        sheet: w.sheet.copyWith(money: Money.gbp),
+      );
+      expect(w.bank(figures, 100).living, 1);
+      expect(w.bank(figures, 100).travel, 0);
+      expect(const BankNeeds(paid: 10).total, 0);
+    });
+
+    test('amounts get their commas as they’re typed', () {
+      TextEditingValue put(String text, [int? at]) =>
+          const AmountFormatter().formatEditUpdate(
+            const TextEditingValue(text: 'old'),
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: at ?? text.length),
+            ),
+          );
+      expect(put('1234567').text, '1,234,567');
+      expect(put('007').text, '7');
+      expect(put('.5').text, '0.5');
+      expect(put('12.3456').text, '12.34');
+      expect(put('KSh 1,20 0').text, '1,200');
+      expect(put('1234567890').text, 'old');
+      // The cursor stays after the 2.
+      final mid = put('1234', 2);
+      expect(mid.text.substring(0, mid.selection.end), '1,2');
+      expect(amountOf('1,234.5'), 1234.5);
+      expect(amountOf(''), isNull);
+      expect(amountText(1482840), '1,482,840');
+      expect(amountText(0, blank: true), '');
+    });
+  });
+
+  group('Pasted templates', () {
+    test('are parted by lines of dashes, or empty lines', () {
+      final all = splitTemplates(
+        'Documents needed\nPlease send your passport.\n\nThank you.\n---\n'
+        'Hello,\nyour visa is ready.\n-----\n\n',
+      );
+      expect(all.map((t) => t.name), [
+        'Documents needed',
+        'Hello, your visa is ready.',
+      ]);
+      expect(all.first.body, 'Please send your passport.\n\nThank you.');
+      expect(all.last.body, 'Hello,\nyour visa is ready.');
+      expect(splitTemplates('One.\n\n\nTwo.').map((t) => t.body), [
+        'One.',
+        'Two.',
+      ]);
+      expect(splitTemplates('One.\n\nStill one.'), hasLength(1));
+      expect(splitTemplates('  \n'), isEmpty);
+    });
+  });
+
+  test('a form’s link', () {
+    expect(formLink('example.com/form'), 'https://example.com/form');
+    expect(formLink('http://example.com'), 'http://example.com');
+    expect(formLink('javascript:alert(1)'), isNull);
+    expect(formLink('file:///c:/form.pdf'), isNull);
+    expect(formLink('two words.com'), isNull);
+    expect(formLink(''), isNull);
+  });
+
+  group('Costs', () {
+    testWidgets('are worked out for a client and sent', (tester) async {
+      await pump(tester, ToolsView.costs);
+      expect(find.text('KSh 252,050'), findsOne);
+      await type(tester, 'cost-search', 'baking harbour');
+      expect(key('cost-sheet-2'), findsNothing);
+      await tap(tester, 'cost-sheet-1');
+      String total() =>
+          tester.widget<AnimatedValueText>(key('cost-total')).value;
+      expect(total(), 'KSh 252,050');
+      // The training is put on, the ticket taken off, the visa changed.
+      await tap(tester, 'cost-on-1');
+      await tap(tester, 'cost-on-5');
+      await type(tester, 'cost-amount-4', '55000');
+      expect(total(), 'KSh 200,050');
+      await type(tester, 'cost-rate', '90');
+      expect(total(), 'KSh 186,045');
+      await type(tester, 'cost-client', 'Wren Hale');
+      final slip = find.byType(CostSlip);
+      Finder on(String words) =>
+          find.descendant(of: slip, matching: find.text(words));
+      expect(on('Cost estimate for Wren Hale'), findsOne);
+      expect(on('English training'), findsOne);
+      expect(on('Air ticket'), findsNothing);
+      expect(on('KSh 186,045'), findsOne);
+      expect(on('Needed in the bank'), findsNothing);
+      await tap(tester, 'bank-too');
+      expect(on('Needed in the bank'), findsOne);
+
+      // The picture is drawn for real.
+      await tester.ensureVisible(key('cost-send'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(key('cost-send'));
+        for (var i = 0; i < 40 && out.sent.isEmpty; i++) {
+          await tester.pump();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(out.sent.single.$1, 'picture');
+      expect(out.sent.single.$2, greaterThan(5000));
+      expect(out.opened, 1);
+    });
+
+    testWidgets('kept for a client leave the course as it was', (tester) async {
+      final container = await pump(tester, ToolsView.costs);
+      await tap(tester, 'cost-sheet-1');
+      await type(tester, 'cost-client', 'Wren Hale');
+      await tap(tester, 'cost-keep');
+      await tap(tester, 'cost-save-it');
+      final (name, p) = office.calls.last;
+      expect(name, 'cost_sheet_save');
+      expect(p['p_id'], isNull);
+      expect(p['p_office'], isFalse);
+      expect(p['p_client'], 'Wren Hale');
+      expect(container.read(costWorkProvider)!.changed, isFalse);
+      await tap(tester, 'cost-back');
+      expect(find.text('Your saved costs'), findsOne);
+      expect(find.text('Diploma of baking'), findsOne);
+      expect(find.text('Wren Hale'), findsOne);
+    });
+
+    testWidgets('a course is changed for everyone, or deleted', (tester) async {
+      await pump(tester, ToolsView.costs);
+      await tap(tester, 'cost-sheet-1');
+      await tap(tester, 'cost-add');
+      await tap(tester, 'cost-line-done');
+      expect(find.text('Write what it’s for.'), findsOne);
+      await type(tester, 'cost-line-name', 'Medical');
+      await type(tester, 'cost-line-amount', '7000');
+      await tap(tester, 'cost-line-done');
+      await tap(tester, 'cost-keep');
+      expect(
+        find.text('This takes the place of the one you opened.'),
+        findsOne,
+      );
+      await tap(tester, 'cost-save-it');
+      expect(office.calls.last.$2['p_id'], 1);
+      expect((office.calls.last.$2['p_lines']! as List), hasLength(7));
+      await tap(tester, 'cost-back');
+      expect(find.text('KSh 259,050'), findsOne);
+      await tap(tester, 'cost-delete-1');
+      await tap(tester, 'cost-delete-sure');
+      expect(key('cost-sheet-1'), findsNothing);
+    });
+
+    testWidgets('leaving asks first, and a mistake can be taken back', (
+      tester,
+    ) async {
+      final container = await pump(tester, ToolsView.costs);
+      await tap(tester, 'cost-sheet-1');
+      await type(tester, 'cost-amount-0', '9');
+      await tap(tester, 'cost-again');
+      expect(container.read(costWorkProvider)!.changed, isFalse);
+      expect(find.text('KSh 252,050'), findsWidgets);
+      final first = container.read(costWorkProvider)!.ids.first;
+      await type(tester, 'cost-amount-$first', '9');
+      await tap(tester, 'cost-back');
+      expect(find.text('Leave without saving?'), findsOne);
+      await tap(tester, 'cost-leave-sure');
+      expect(key('cost-list'), findsOne);
+    });
+
+    testWidgets('the office’s figures are changed', (tester) async {
+      await pump(tester, ToolsView.costs);
+      await tap(tester, 'cost-figures-open');
+      await type(tester, 'figure-aud', '90');
+      await tap(tester, 'figures-save');
+      expect(office.figures['rates'], {'AUD': 90.0});
+      expect(find.text('KSh 238,045'), findsOne);
+    });
+
+    testWidgets('are only used by the others', (tester) async {
+      office.heads = false;
+      await pump(tester, ToolsView.costs);
+      expect(key('cost-figures-open'), findsNothing);
+    });
+
+    testWidgets('say why they can’t be read', (tester) async {
+      office.refuse = 'needs_update';
+      await pump(tester, ToolsView.costs);
+      expect(find.textContaining('online database update'), findsOne);
+      office.refuse = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(key('cost-sheet-1'), findsOne);
+    });
+  });
+
+  group('Templates', () {
+    testWidgets('are copied, found and put in groups', (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (m) async {
+          if (m.method == 'Clipboard.setData') {
+            copied = (m.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      await pump(tester, ToolsView.templates);
+      await tap(tester, 'template-copy-1');
+      expect(copied, startsWith('Hello [first name],'));
+      expect(copied, endsWith('Amina'));
+      expect(find.textContaining('Fill in what’s in [brackets]'), findsOne);
+      await tap(tester, 'topic-Visa');
+      expect(key('template-card-1'), findsNothing);
+      expect(key('template-card-2'), findsOne);
+      await tap(tester, 'topic-all');
+      await type(tester, 'tool-search', 'passport');
+      expect(key('template-card-1'), findsOne);
+      expect(key('template-card-2'), findsNothing);
+    });
+
+    testWidgets('several are pasted at once', (tester) async {
+      await pump(tester, ToolsView.templates);
+      await tap(tester, 'templates-paste');
+      await type(tester, 'paste-words', 'First\nOne.\n---\nSecond\nTwo.');
+      expect(find.text('Add 2 templates'), findsOne);
+      await type(tester, 'topic-field', 'Visa');
+      await tap(tester, 'paste-add');
+      expect(office.calls.last.$1, 'message_templates_add');
+      expect(office.calls.last.$2['p_office'], isTrue);
+      expect(office.calls.last.$2['p_templates'], [
+        {'name': 'First', 'body': 'One.', 'topic': 'Visa'},
+        {'name': 'Second', 'body': 'Two.', 'topic': 'Visa'},
+      ]);
+      expect(key('template-card-101'), findsOne);
+    });
+  });
+
+  group('Forms', () {
+    testWidgets('go to a client', (tester) async {
+      await pump(tester, ToolsView.forms);
+      expect(find.text('example.com'), findsOne);
+      await tap(tester, 'form-send-1');
+      expect(out.sent.single.$1, 'client-details.pdf');
+      expect(out.opened, 1);
+      // Not read again to send it once more.
+      await tap(tester, 'form-send-1');
+      expect(
+        office.calls.where((c) => c.$1 == 'office_form_get'),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('are added as a file or a link', (tester) async {
+      await pump(tester, ToolsView.forms);
+      final was = pickFormFile;
+      addTearDown(() => pickFormFile = was);
+      await tap(tester, 'forms-new');
+      await tap(tester, 'form-save-it');
+      expect(find.text('Choose the file.'), findsOne);
+      pickFormFile = () async => ('run.exe', Uint8List(3));
+      await tap(tester, 'form-file');
+      expect(find.textContaining('Programs and scripts'), findsOne);
+      pickFormFile = () async => ('Leave_form.pdf', Uint8List(3));
+      await tap(tester, 'form-file');
+      expect(
+        tester.widget<EditableText>(box('form-name')).controller.text,
+        'Leave form',
+      );
+      await tap(tester, 'form-save-it');
+      expect(office.calls.last.$2['p_file_name'], 'Leave_form.pdf');
+      expect(key('form-card-90'), findsOne);
+
+      await tap(tester, 'forms-new');
+      await tap(tester, 'form-is-link');
+      await type(tester, 'form-link', 'example.com/new');
+      await type(tester, 'form-name', 'New page');
+      await tap(tester, 'form-save-it');
+      expect(office.calls.last.$2['p_link'], 'https://example.com/new');
+    });
+
+    testWidgets('are only looked at and sent by the others', (tester) async {
+      office.heads = false;
+      await pump(tester, ToolsView.forms);
+      expect(key('forms-new'), findsNothing);
+      await tap(tester, 'form-more-1');
+      expect(key('form-save'), findsOne);
+      expect(key('form-remove'), findsNothing);
+    });
+  });
+
+  for (final (name, size, text, ratio, brightness) in [
+    ...shotModes,
+    ('phone-large', const Size(375, 812), 1.6, 1.0, Brightness.light),
+  ]) {
+    testWidgets('fits and pictures $name', (tester) async {
+      Future<void> shot(String what) async {
+        expect(tester.takeException(), isNull, reason: what);
+        if (!captureShots) return;
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('../tool/shots/review/tools-$name-$what.png'),
+        );
+      }
+
+      late ProviderContainer container;
+      Future<void> open(ToolsView view) async {
+        container = await pump(
+          tester,
+          view,
+          size: size,
+          ratio: ratio,
+          text: text,
+          brightness: brightness,
+        );
+      }
+
+      await open(ToolsView.costs);
+      await shot('courses');
+      container.read(costWorkProvider.notifier)
+        ..open(CostSheets.fromJson({'sheets': office.sheets}).all.first)
+        ..client('Wren Hale')
+        ..bankToo(true);
+      await tester.pumpAndSettle();
+      await shot('costs');
+      await tester.ensureVisible(key('bank-too'));
+      await tester.pumpAndSettle();
+      await shot('bank');
+      await tester.ensureVisible(key('cost-send'));
+      await tester.pumpAndSettle();
+      await shot('copy');
+      await tap(tester, 'cost-add');
+      await shot('add-cost');
+      await tester.tapAt(Offset.zero);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await open(ToolsView.templates);
+      await shot('templates');
+      await tap(tester, 'templates-paste');
+      await type(tester, 'paste-words', 'First\nOne.\n---\nSecond\nTwo.');
+      await shot('paste');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await open(ToolsView.forms);
+      await shot('forms');
+      await tap(tester, 'forms-new');
+      await shot('add-form');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await open(ToolsView.currencies);
+      await shot('currencies');
+    });
+  }
+}

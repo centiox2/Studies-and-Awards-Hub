@@ -100,7 +100,7 @@ void main() {
           'Revenue',
           'Reports',
           'News',
-          'File converter',
+          'Tools',
           'Settings',
         ],
       );

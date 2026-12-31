@@ -81,8 +81,12 @@ const pageHowTos = <AppTab, List<String>>{
     'Study and visa news by country. Save an article, or add it to your to-do or a task.',
   ],
   AppTab.converter: [
-    'Drop files here (or choose them): Word to PDF, photos and scans to one PDF, merge or split PDFs, get under a portal’s size limit, passport photo sizes.',
-    'Everything happens on this device: no file is sent to a website. The original is never changed.',
+    'Converter: drop files here (or choose them): Word to PDF, photos and scans to one PDF, merge or split PDFs, get under a portal’s size limit, passport photo sizes.',
+    'Everything in the Converter happens on this device: no file is sent to a website. The original is never changed.',
+    'Costs: choose a course, tick what counts for this client, and send them their own copy on WhatsApp. The course itself doesn’t change until you save it.',
+    'Templates: press Copy, or press a template to fill it in first. Paste several adds many at once from a document.',
+    'Forms: look at a form and send it on WhatsApp. On a computer it’s copied: open the client’s chat and press Ctrl+V.',
+    'Currencies: one amount in another currency, and how the rate has moved.',
   ],
   AppTab.settings: [
     'Your account, notifications, text size and theme, the bottom bar on phones, backups and help.',
