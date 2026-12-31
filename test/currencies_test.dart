@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'app_fixtures.dart';
 import 'flutter_test_config.dart' show testRates;
 import 'grid_fake.dart' show captureShots, loadShotFonts;
 import 'test_helpers.dart';

@@ -21,13 +21,16 @@ import 'rate_chart.dart';
 
 /// How long the graph goes back.
 enum RateSpan {
-  month('Month', 'in a month', 30),
-  quarter('3 months', 'in 3 months', 91),
-  year('Year', 'in a year', 365),
-  years('5 years', 'in 5 years', null);
+  month('Month', '1 mo', 'in a month', 30),
+  quarter('3 months', '3 mo', 'in 3 months', 91),
+  year('Year', '1 yr', 'in a year', 365),
+  years('5 years', '5 yr', 'in 5 years', null);
 
-  const RateSpan(this.label, this.words, this.days);
+  const RateSpan(this.label, this.short, this.words, this.days);
   final String label;
+
+  /// Where [label] has no room (a phone).
+  final String short;
   final String words;
   final int? days;
 }
@@ -400,14 +403,23 @@ class _CurrenciesViewState extends ConsumerState<CurrenciesView> {
               ],
             ),
             const SizedBox(height: Dt.s12),
-            AppSegments<RateSpan>(
-              expand: true,
-              options: [
-                for (final s in RateSpan.values)
-                  (s, s.label, ValueKey('rate-span-${s.name}')),
-              ],
-              selected: _span,
-              onChanged: _setSpan,
+            LayoutBuilder(
+              builder: (context, box) {
+                final room = MediaQuery.textScalerOf(context).scale(420);
+                return AppSegments<RateSpan>(
+                  expand: true,
+                  options: [
+                    for (final s in RateSpan.values)
+                      (
+                        s,
+                        box.maxWidth < room ? s.short : s.label,
+                        ValueKey('rate-span-${s.name}'),
+                      ),
+                  ],
+                  selected: _span,
+                  onChanged: _setSpan,
+                );
+              },
             ),
             const SizedBox(height: Dt.s16),
             if (ready) ...[
@@ -647,7 +659,12 @@ class _MoneyBoxState extends State<_MoneyBox> {
                       key: ValueKey('converter-${widget.name}'),
                       controller: widget.controller,
                       focusNode: _focus,
-                      style: Dt.tab(theme.textTheme.headlineSmall!),
+                      // Large text on a phone: smaller, so an amount fits.
+                      style: Dt.tab(
+                        MediaQuery.textScalerOf(context).scale(14) > 20
+                            ? theme.textTheme.titleMedium!
+                            : theme.textTheme.headlineSmall!,
+                      ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -658,6 +675,7 @@ class _MoneyBoxState extends State<_MoneyBox> {
                       decoration: const InputDecoration(
                         filled: false,
                         isCollapsed: true,
+                        contentPadding: EdgeInsets.zero,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
