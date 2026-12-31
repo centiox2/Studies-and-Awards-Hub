@@ -91,6 +91,9 @@ abstract class VoicePlayer {
   Future<void> pause();
   Future<void> resume();
   Future<void> seek(Duration to);
+
+  /// How fast it plays (1: as it was said), while it's playing.
+  Future<void> speed(double rate);
   Future<void> dispose();
 }
 
@@ -209,6 +212,8 @@ class DevicePlayer implements VoicePlayer {
   Future<void> resume() => _player.resume();
   @override
   Future<void> seek(Duration to) => _player.seek(to);
+  @override
+  Future<void> speed(double rate) => _player.setPlaybackRate(rate);
   @override
   Future<void> dispose() => _player.dispose();
 }

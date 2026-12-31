@@ -63,6 +63,8 @@ class _Speaker implements VoicePlayer {
   @override
   Future<void> seek(Duration to) async {}
   @override
+  Future<void> speed(double rate) async {}
+  @override
   Future<void> dispose() => at.close();
 }
 

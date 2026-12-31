@@ -408,10 +408,11 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void _onRemote(CloudChange change) {
     if (change.table == CloudChange.inbox) {
       if (!ref.mounted) return;
-      // Its second row: someone began or stopped writing.
-      final typing = '${change.row['id']}' == '2';
       ref
-          .read((typing ? inboxTypingRingProvider : inboxRingProvider).notifier)
+          .read(
+            (change.typing ? inboxTypingRingProvider : inboxRingProvider)
+                .notifier,
+          )
           .ring();
       return;
     }

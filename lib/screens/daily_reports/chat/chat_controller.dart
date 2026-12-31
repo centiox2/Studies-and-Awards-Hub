@@ -82,17 +82,19 @@ class VoiceState {
 class ChatController extends ChangeNotifier {
   ChatController({required this.source, required this.me, required this.say}) {
     _chat = source.cached;
-    // The Inbox's bells: something new, or someone writing, perhaps here.
-    if (source is InboxChatSource) {
-      for (final bell in [inboxRingProvider, inboxTypingRingProvider]) {
-        _heard.add(
-          container.listen(bell, (_, _) {
-            if (_shown && container.read(appVisibleProvider)) {
-              unawaited(refresh());
-            }
-          }),
-        );
-      }
+    // The bells: something new in the Inbox, or someone writing, there or
+    // on a task; perhaps here.
+    for (final bell in [
+      if (source is InboxChatSource) inboxRingProvider,
+      inboxTypingRingProvider,
+    ]) {
+      _heard.add(
+        container.listen(bell, (_, _) {
+          if (_shown && container.read(appVisibleProvider)) {
+            unawaited(refresh());
+          }
+        }),
+      );
     }
     // Back in front of it: now it's seen.
     _heard.add(
@@ -639,6 +641,7 @@ class ChatController extends ChangeNotifier {
         voice.value = VoiceState(f.id, now.at);
       } else {
         await _player?.resume();
+        await _player?.speed(voiceSpeed.value);
         voice.value = VoiceState(f.id, now.at, playing: true);
       }
       return;
@@ -651,6 +654,7 @@ class ChatController extends ChangeNotifier {
       // Another one was pressed meanwhile, or it was closed.
       if (_closed || voice.value?.file != f.id) return;
       await player.play(bytes);
+      if (voiceSpeed.value != 1) await player.speed(voiceSpeed.value);
       if (_closed || voice.value?.file != f.id) return;
       voice.value = VoiceState(f.id, Duration.zero, playing: true);
     } catch (e) {
@@ -662,6 +666,20 @@ class ChatController extends ChangeNotifier {
             : 'This voice message couldn’t be played.',
       );
     }
+  }
+
+  /// How fast voice messages play, until the app is closed.
+  static final voiceSpeed = ValueNotifier<double>(1);
+
+  /// 1×, 1.5×, 2× and back.
+  Future<void> nextVoiceSpeed() async {
+    voiceSpeed.value = switch (voiceSpeed.value) {
+      1 => 1.5,
+      1.5 => 2,
+      _ => 1,
+    };
+    // (Setting it on one that's paused would start it on some phones.)
+    if (voice.value?.playing ?? false) await _player?.speed(voiceSpeed.value);
   }
 
   VoicePlayer _makePlayer() {

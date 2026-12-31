@@ -28,8 +28,12 @@ class FakeInbox {
   final chats = <int, Map<String, Object?>>{};
   final tasks = <Map<String, Object?>>[];
 
-  /// Who is writing, by chat.
+  /// Who is writing, by chat, and by task.
   final writing = <int, List<int>>{};
+  final writingTasks = <int, List<int>>{};
+
+  /// Chats with something new that names this person.
+  final named = <int>{};
   int _next = 900;
 
   static String ago(int minutes) => DateTime.now()
@@ -112,6 +116,7 @@ class FakeInbox {
     'muted': c['muted'],
     'archived': c['archived'],
     'marked': c['marked'],
+    'named': named.contains(c['id']),
     'closed': false,
   };
 
@@ -199,6 +204,12 @@ class FakeInbox {
               'chat': key,
               'names': [for (final id in value) staff[id]],
             },
+          if (p['p_tasks'] == true)
+            for (final MapEntry(:key, :value) in writingTasks.entries)
+              {
+                'task': key,
+                'names': [for (final id in value) staff[id]],
+              },
         ];
       case 'inbox_direct':
         final other = p['p_user']! as int;
@@ -254,7 +265,8 @@ class FakeInbox {
         return [
           for (final c in chats.values)
             for (final m in _messages(c))
-              if ('${m['body']}'.toLowerCase().contains(words))
+              if ((p['p_chat'] ?? c['id']) == c['id'] &&
+                  '${m['body']}'.toLowerCase().contains(words))
                 {
                   'chat': c['id'],
                   'id': m['id'],
@@ -264,6 +276,42 @@ class FakeInbox {
                   'words': m['body'],
                 },
         ];
+      case 'inbox_things':
+        final all = _messages(_chat(p['p_chat']));
+        return {
+          'files': [
+            for (final m in all.reversed)
+              for (final f in (m['files'] as List?) ?? const [])
+                {
+                  ...(f as Map).cast<String, Object?>(),
+                  'message': m['id'],
+                  'user_name': m['user_name'],
+                },
+          ],
+          'links': [
+            for (final m in all.reversed)
+              if (RegExp(r'https?://\S+').stringMatch('${m['body']}')
+                  case final url?)
+                {
+                  'message': m['id'],
+                  'at': m['created_at'],
+                  'url': url,
+                  'title': '',
+                  'user_name': m['user_name'],
+                },
+          ],
+        };
+      case 'inbox_react':
+        final c = _of(p['p_message']);
+        final m = _messages(c).firstWhere((m) => m['id'] == p['p_message']);
+        m['reactions'] = [
+          {
+            'emoji': p['p_emoji'],
+            'user_ids': [me],
+            'names': [staff[me]],
+          },
+        ];
+        return _reply(c);
       case 'inbox_chat':
         final c = _chat(p['p_chat']);
         if (p['p_seen'] case final int seen) {

@@ -9,6 +9,7 @@ import '../../../widgets/parts/logo_loading.dart';
 import '../../../widgets/parts/people.dart';
 import '../comment_reactions.dart' show reactedBy;
 import 'chat_controller.dart';
+import 'chat_motion.dart';
 import 'chat_shared_card.dart';
 import 'chat_style.dart';
 
@@ -117,6 +118,18 @@ class _ChatBubbleState extends State<ChatBubble> {
   bool _over = false;
   bool _focused = false;
 
+  /// The reactions it had when it was first built: later ones spring up.
+  late final _had = {
+    for (final r in widget.message?.reactions ?? const <CommentReaction>[])
+      r.emoji,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _had;
+  }
+
   /// Others' initials sit in this much room.
   static const _gutter = 42.0;
 
@@ -206,7 +219,12 @@ class _ChatBubbleState extends State<ChatBubble> {
         if (!f.isPhoto && !f.isVoice) f,
     ];
     final wide = math.min(widest, 300.0) - 12;
-    final sending = [for (final f in w.outgoing) _outgoing(f, base, soft, c)];
+    final sending = [
+      for (final f in w.outgoing)
+        f.isPhoto
+            ? _GoingPhoto(file: f, width: wide, soft: soft)
+            : _outgoing(f, base, soft, c),
+    ];
     final words = w.deleted != null
         ? Row(
             mainAxisSize: MainAxisSize.min,
@@ -489,14 +507,16 @@ class _ChatBubbleState extends State<ChatBubble> {
         Text(_time, style: style),
         if (icon != null) ...[
           const SizedBox(width: 4),
-          Icon(
-            icon,
-            key: widget.message == null
-                ? null
-                : ValueKey('tick-${widget.tick.name}-${widget.message!.id}'),
-            size: _tickWidth - 4,
-            color: color,
-            semanticLabel: words,
+          SwapPop(
+            child: Icon(
+              icon,
+              key: ValueKey(
+                'tick-${widget.tick.name}-${widget.message?.id ?? 'going'}',
+              ),
+              size: _tickWidth - 4,
+              color: color,
+              semanticLabel: words,
+            ),
           ),
         ],
       ],
@@ -565,40 +585,44 @@ class _ChatBubbleState extends State<ChatBubble> {
           runSpacing: 4,
           children: [
             for (final r in all)
-              Tooltip(
-                message: meta == null ? '' : reactedBy(r, meta),
-                triggerMode: TooltipTriggerMode.longPress,
-                child: Material(
-                  color: c.chip,
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: meta != null && r.userIds.contains(meta.myId)
-                          ? c.gold
-                          : c.paper,
-                      width: 1.2,
-                    ),
-                  ),
-                  child: InkWell(
-                    key: ValueKey('reaction-$id-${r.emoji}'),
-                    customBorder: const StadiumBorder(),
-                    onTap: widget.onReact == null
-                        ? null
-                        : () => widget.onReact!(r.emoji),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 3,
+              PopIn(
+                key: ValueKey('pop-${r.emoji}'),
+                play: !_had.contains(r.emoji),
+                child: Tooltip(
+                  message: meta == null ? '' : reactedBy(r, meta),
+                  triggerMode: TooltipTriggerMode.longPress,
+                  child: Material(
+                    color: c.chip,
+                    shape: StadiumBorder(
+                      side: BorderSide(
+                        color: meta != null && r.userIds.contains(meta.myId)
+                            ? c.gold
+                            : c.paper,
+                        width: 1.2,
                       ),
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: r.emoji, style: emojiFont),
-                            if (r.count > 1) TextSpan(text: ' ${r.count}'),
-                          ],
+                    ),
+                    child: InkWell(
+                      key: ValueKey('reaction-$id-${r.emoji}'),
+                      customBorder: const StadiumBorder(),
+                      onTap: widget.onReact == null
+                          ? null
+                          : () => widget.onReact!(r.emoji),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
                         ),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: c.chipText,
-                          fontWeight: FontWeight.w600,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: r.emoji, style: emojiFont),
+                              if (r.count > 1) TextSpan(text: ' ${r.count}'),
+                            ],
+                          ),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: c.chipText,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -688,8 +712,6 @@ class _ChatBubbleState extends State<ChatBubble> {
         Icon(
           f.voice != null
               ? Icons.mic_rounded
-              : f.isPhoto
-              ? Icons.image_outlined
               : Icons.insert_drive_file_outlined,
           size: 20,
           color: base.color,
@@ -706,6 +728,39 @@ class _ChatBubbleState extends State<ChatBubble> {
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// A photo on its way: seen at once, paler until it's there.
+class _GoingPhoto extends StatelessWidget {
+  const _GoingPhoto({
+    required this.file,
+    required this.width,
+    required this.soft,
+  });
+
+  final ChatFile file;
+  final double width;
+  final Color soft;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(Dt.rMd),
+    child: Container(
+      color: soft,
+      width: width,
+      height: width * .66,
+      child: Image.memory(
+        file.bytes,
+        cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        opacity: const AlwaysStoppedAnimation(.55),
+        semanticLabel: 'Photo: ${file.name}, being sent',
+        errorBuilder: (_, _, _) =>
+            Icon(Icons.image_outlined, color: ChatColors.of(context).mineMuted),
+      ),
     ),
   );
 }
@@ -1044,13 +1099,51 @@ class ChatVoice extends StatelessWidget {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              const SizedBox(width: 4),
+              // Once it plays: how fast.
+              if (on == null)
+                const SizedBox(width: 4)
+              else
+                _VoiceSpeed(controller: controller, color: muted),
             ],
           ),
         );
       },
     );
   }
+}
+
+/// "1.5×": how fast voice messages play; a press makes it faster.
+class _VoiceSpeed extends StatelessWidget {
+  const _VoiceSpeed({required this.controller, required this.color});
+
+  final ChatController controller;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: ChatController.voiceSpeed,
+    builder: (context, rate, _) {
+      final text = rate == rate.roundToDouble() ? '${rate.round()}×' : '$rate×';
+      return Tooltip(
+        message: 'How fast it plays',
+        child: InkWell(
+          key: const ValueKey('voice-speed'),
+          borderRadius: BorderRadius.circular(Dt.rPill),
+          onTap: controller.nextVoiceSpeed,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
+            alignment: Alignment.center,
+            child: Text(
+              text,
+              semanticsLabel: 'Plays at $text',
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(fontWeight: FontWeight.w600, color: color),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// How loud a voice message is along the way, as bars; what has been

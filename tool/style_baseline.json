@@ -53,7 +53,7 @@
     "letters": 13
   },
   "lib/screens/daily_reports/chat/chat_composer.dart": {
-    "letters": 3,
+    "letters": 2,
     "corner": 2
   },
   "lib/screens/daily_reports/chat/chat_style.dart": {

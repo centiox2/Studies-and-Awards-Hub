@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
@@ -10,6 +10,7 @@ import '../state/cloud_sync.dart';
 import 'chat_book.dart';
 import 'cloud/cloud_api.dart';
 import 'daily_reports_service.dart';
+import 'drafts.dart';
 import 'error_reporter.dart';
 import 'uploads.dart';
 
@@ -65,14 +66,10 @@ class InboxService {
       ? _staff
       : staff();
 
-  /// Who is writing in this person's chats now, by first name.
-  Future<Map<int, List<String>>> typing() async => {
-    for (final t in (await _call('inbox_typing')) as List)
-      (_map(t)['chat']! as num).toInt(): [
-        for (final n in _map(t)['names']! as List)
-          '$n'.trim().split(RegExp(r'\s+')).first,
-      ],
-  };
+  /// Who is writing in this person's chats and tasks now.
+  Future<InboxWriting> typing() async => InboxWriting.fromJson(
+    (await _call('inbox_typing', {'p_tasks': true})) as List,
+  );
 
   /// The chat with [user], made the first time.
   Future<int> direct(int user) async =>
@@ -122,10 +119,18 @@ class InboxService {
     onChanged?.call();
   }
 
-  Future<List<InboxFound>> search(String words) async => [
-    for (final f in (await _call('inbox_search', {'p_words': words})) as List)
+  /// Messages with [words] in them, in [chat] or in all of them.
+  Future<List<InboxFound>> search(String words, {int? chat}) async => [
+    for (final f in (await _call('inbox_search', {
+      'p_words': words,
+      'p_chat': chat,
+    })) as List)
       InboxFound.fromJson(_map(f)),
   ];
+
+  /// The photos, files and links of [chat].
+  Future<ChatThings> things(int chat) async =>
+      ChatThings.fromJson(_map(await _call('inbox_things', {'p_chat': chat})));
 
   // --------------------------------------------------------------- A chat ---
 
@@ -420,29 +425,34 @@ class InboxListNotifier extends AsyncNotifier<InboxList> {
   }
 }
 
-/// Who is writing, by chat: read while the Inbox's list is on screen, when
-/// someone begins or stops, and every few seconds as long as anyone does.
+/// Who is writing: read as the Inbox's list comes on screen, when someone
+/// begins or stops, and every few seconds as long as anyone does.
 final inboxTypingProvider =
-    NotifierProvider.autoDispose<InboxTyping, Map<int, List<String>>>(
-      InboxTyping.new,
-    );
+    NotifierProvider.autoDispose<InboxTyping, InboxWriting>(InboxTyping.new);
 
-class InboxTyping extends Notifier<Map<int, List<String>>> {
+class InboxTyping extends Notifier<InboxWriting> {
   static const every = Duration(seconds: 5);
   Timer? _timer;
   bool _reading = false;
   bool _again = false;
 
   @override
-  Map<int, List<String>> build() {
+  InboxWriting build() {
     ref.watch(currentUserProvider.select((u) => u?.id));
-    ref.listen(inboxTypingRingProvider, (_, _) => unawaited(_read()));
+    ref.listen(inboxTypingRingProvider, (_, _) => look());
     ref.listen(appVisibleProvider, (_, on) {
-      if (on && state.isNotEmpty) unawaited(_read());
+      if (on) look();
     });
     ref.onDispose(() => _timer?.cancel());
-    return const {};
+    // Someone may have been writing for a while.
+    scheduleMicrotask(() {
+      if (ref.mounted) look();
+    });
+    return const InboxWriting();
   }
+
+  /// Someone began or stopped, perhaps: read it now.
+  void look() => unawaited(_read());
 
   Future<void> _read() async {
     if (!ref.read(appVisibleProvider)) return;
@@ -454,23 +464,48 @@ class InboxTyping extends Notifier<Map<int, List<String>>> {
     _timer?.cancel();
     final me = ref.read(currentUserProvider)?.id;
     try {
+      if (me == null) return;
       final now = await ref.read(inboxServiceProvider).typing();
       if (!ref.mounted || ref.read(currentUserProvider)?.id != me) return;
-      if (now.isNotEmpty || state.isNotEmpty) state = now;
+      if (!now.isEmpty || !state.isEmpty) state = now;
     } catch (_) {
       // Offline, or an online database from before this: nobody shows.
-      if (ref.mounted && state.isNotEmpty) state = const {};
+      if (ref.mounted && !state.isEmpty) state = const InboxWriting();
     } finally {
       _reading = false;
       if (ref.mounted) {
         if (_again) {
           _again = false;
-          unawaited(_read());
-        } else if (state.isNotEmpty) {
-          _timer = Timer(every, () => unawaited(_read()));
+          look();
+        } else if (!state.isEmpty) {
+          _timer = Timer(every, look);
         }
       }
     }
+  }
+}
+
+/// What was typed in a chat's or a task's message box and not sent, by its
+/// draft's key ("chat-2", "comment-10"): while the Inbox's list shows.
+final inboxDraftsProvider =
+    NotifierProvider.autoDispose<InboxDrafts, Map<String, String>>(
+      InboxDrafts.new,
+    );
+
+class InboxDrafts extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() {
+    final store = ref.watch(draftsProvider);
+    void read() => unawaited(() async {
+      final all = await store.bodies(const ['chat-', 'comment-']);
+      if (ref.mounted && !mapEquals(all, state)) state = all;
+    }());
+    DraftStore.changes.addListener(read);
+    ref.onDispose(() => DraftStore.changes.removeListener(read));
+    scheduleMicrotask(() {
+      if (ref.mounted) read();
+    });
+    return const {};
   }
 }
 

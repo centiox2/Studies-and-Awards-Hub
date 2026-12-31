@@ -19,11 +19,14 @@ import '../../../services/small_photo.dart';
 import '../../../services/spell_check.dart';
 import '../../../services/voice.dart';
 import '../../../widgets/draft_line.dart';
+import '../../../widgets/emoji_sheet.dart';
 import '../../../widgets/mentions.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/parts/logo_loading.dart';
 import '../../inbox/pick_things.dart' show PickIcon;
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
 import 'chat_controller.dart';
+import 'chat_motion.dart';
 import 'chat_shared_card.dart' show sharedTitle;
 import 'chat_source.dart';
 import 'chat_style.dart';
@@ -70,6 +73,7 @@ class ChatComposer extends ConsumerStatefulWidget {
     required this.meta,
     required this.nameOf,
     this.onSent,
+    this.onEditLast,
     this.share,
   });
 
@@ -81,6 +85,9 @@ class ChatComposer extends ConsumerStatefulWidget {
 
   /// A message is on its way: the conversation goes to its end.
   final VoidCallback? onSent;
+
+  /// Up, with nothing in the box: their last message is changed.
+  final VoidCallback? onEditLast;
   final ChatShare? share;
 
   @override
@@ -556,51 +563,61 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_restored && _editing == null)
-            Padding(
-              padding: const EdgeInsets.only(left: 10, bottom: 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: DraftRestoredLine(
-                  keyPrefix: 'comment-draft',
-                  onDiscard: _discard,
-                ),
-              ),
+          // What the message is about comes and goes smoothly.
+          SmoothSize(
+            alignment: Alignment.bottomCenter,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_restored && _editing == null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 10, bottom: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: DraftRestoredLine(
+                        keyPrefix: 'comment-draft',
+                        onDiscard: _discard,
+                      ),
+                    ),
+                  ),
+                if (_editing case final m?)
+                  _over(
+                    theme,
+                    c,
+                    key: const ValueKey('chat-editing'),
+                    title: 'Changing your message',
+                    words: m.body,
+                    closeKey: const ValueKey('chat-edit-cancel'),
+                    onClose: stopEditing,
+                  )
+                else if (_reply case final id?)
+                  _replyBar(theme, c, id),
+                if (_card case final card? when _editing == null)
+                  _over(
+                    theme,
+                    c,
+                    key: const ValueKey('chat-sharing'),
+                    title: sharedName(card),
+                    words: sharedTitle(card),
+                    closeKey: const ValueKey('chat-sharing-cancel'),
+                    onClose: () => setState(() => _card = null),
+                  ),
+                if (_files.isNotEmpty || _reading > 0) _chosen(theme, clarity),
+                if (_problem != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 4, 6),
+                    child: Text(
+                      _problem!,
+                      key: const ValueKey('chat-problem'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: clarity.negativeFg,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          if (_editing case final m?)
-            _over(
-              theme,
-              c,
-              key: const ValueKey('chat-editing'),
-              title: 'Changing your message',
-              words: m.body,
-              closeKey: const ValueKey('chat-edit-cancel'),
-              onClose: stopEditing,
-            )
-          else if (_reply case final id?)
-            _replyBar(theme, c, id),
-          if (_card case final card? when _editing == null)
-            _over(
-              theme,
-              c,
-              key: const ValueKey('chat-sharing'),
-              title: sharedName(card),
-              words: sharedTitle(card),
-              closeKey: const ValueKey('chat-sharing-cancel'),
-              onClose: () => setState(() => _card = null),
-            ),
-          if (_files.isNotEmpty || _reading > 0) _chosen(theme, clarity),
-          if (_problem != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 4, 6),
-              child: Text(
-                _problem!,
-                key: const ValueKey('chat-problem'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: clarity.negativeFg,
-                ),
-              ),
-            ),
+          ),
           if (_recording) _recordingBar(theme, c, clarity) else _box(theme, c),
         ],
       ),
@@ -697,33 +714,38 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final (i, f) in _files.indexed)
-          InputChip(
-            key: ValueKey('chat-chosen-$i'),
-            avatar: Icon(
-              f.voice != null
-                  ? Icons.mic_rounded
-                  : f.isPhoto
-                  ? Icons.image_outlined
-                  : Icons.insert_drive_file_outlined,
-              size: 17,
-              color: c.textSecondary,
-            ),
-            label: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 180),
-              child: Text(
-                f.voice == null
-                    ? f.name
-                    : 'Voice message · ${clockText(Duration(milliseconds: f.voice!.ms))}',
-                overflow: TextOverflow.ellipsis,
+          if (f.isPhoto)
+            _ChosenPhoto(
+              key: ValueKey('chat-chosen-$i'),
+              file: f,
+              onRemove: () => setState(() => _files.removeAt(i)),
+            )
+          else
+            InputChip(
+              key: ValueKey('chat-chosen-$i'),
+              avatar: Icon(
+                f.voice != null
+                    ? Icons.mic_rounded
+                    : Icons.insert_drive_file_outlined,
+                size: 17,
+                color: c.textSecondary,
               ),
+              label: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Text(
+                  f.voice == null
+                      ? f.name
+                      : 'Voice message · ${clockText(Duration(milliseconds: f.voice!.ms))}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              backgroundColor: c.surface,
+              side: BorderSide(color: c.border),
+              shape: const StadiumBorder(),
+              visualDensity: VisualDensity.compact,
+              deleteButtonTooltipMessage: 'Take it off',
+              onDeleted: () => setState(() => _files.removeAt(i)),
             ),
-            backgroundColor: c.surface,
-            side: BorderSide(color: c.border),
-            shape: const StadiumBorder(),
-            visualDensity: VisualDensity.compact,
-            deleteButtonTooltipMessage: 'Take it off',
-            onDeleted: () => setState(() => _files.removeAt(i)),
-          ),
         if (_reading > 0)
           const Padding(padding: EdgeInsets.all(8), child: LogoLoading()),
       ],
@@ -806,6 +828,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               if (_keyboard) ...{
                 const SingleActivator(LogicalKeyboardKey.enter): _send,
                 const SingleActivator(LogicalKeyboardKey.numpadEnter): _send,
+                if (_empty && !editing && widget.onEditLast != null)
+                  const SingleActivator(LogicalKeyboardKey.arrowUp):
+                      widget.onEditLast!,
               },
               if (photoPasteSupported && _keyboard && !editing)
                 const SingleActivator(LogicalKeyboardKey.keyV, control: true):
@@ -869,7 +894,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       minimumSize: const Size.square(44),
     ),
     onPressed: onPressed,
-    icon: Icon(icon, size: 22),
+    icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 22)),
   );
 
   /// Rows of the + menu: room round the coloured tile, also in a compact
@@ -1090,6 +1115,76 @@ class _LivePainter extends CustomPainter {
       old.count != count || old.color != color;
 }
 
+/// A photo that goes with the message, small, with a way to take it off.
+class _ChosenPhoto extends StatelessWidget {
+  const _ChosenPhoto({super.key, required this.file, required this.onRemove});
+
+  final ChatFile file;
+  final VoidCallback onRemove;
+
+  static const _side = 64.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Tooltip(
+      message: file.name,
+      child: SizedBox.square(
+        dimension: _side + 8,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Dt.rSm),
+                child: Image.memory(
+                  file.bytes,
+                  width: _side,
+                  height: _side,
+                  // No larger in memory than it shows.
+                  cacheWidth: (_side * MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  semanticLabel: 'Photo: ${file.name}',
+                  errorBuilder: (_, _, _) => Container(
+                    width: _side,
+                    height: _side,
+                    color: c.neutralBg,
+                    child: Icon(Icons.image_outlined, color: c.textSecondary),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Material(
+                color: c.text,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onRemove,
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 15,
+                      color: c.surface,
+                      semanticLabel: 'Take it off',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The smiley: a small sheet of emoji put where the cursor is.
 class _EmojiButton extends StatelessWidget {
   const _EmojiButton({required this.color, required this.onPick});
@@ -1097,46 +1192,10 @@ class _EmojiButton extends StatelessWidget {
   final Color color;
   final ValueChanged<String> onPick;
 
-  static const _all = [
-    '😀', '😄', '😂', '🙂', '😉', '😊', '😍', '😘', //
-    '😎', '🤔', '😅', '😇', '🙃', '😴', '😢', '😭',
-    '😮', '😬', '😡', '🥳', '🤝', '👍', '👎', '👌',
-    '👏', '🙌', '🙏', '💪', '👋', '✌️', '👀', '🫶',
-    '❤️', '🔥', '⭐', '🎉', '✅', '❌', '⚠️', '❓',
-    '📌', '📎', '📅', '⏰', '📞', '✈️', '🎓', '💰',
-  ];
-
   @override
   Widget build(BuildContext context) => MenuAnchor(
     alignmentOffset: const Offset(0, 6),
-    menuChildren: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: SizedBox(
-          width: 8 * 38,
-          child: Wrap(
-            children: [
-              for (final e in _all)
-                InkWell(
-                  key: ValueKey('emoji-$e'),
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  onTap: () => onPick(e),
-                  child: SizedBox.square(
-                    dimension: 38,
-                    child: Center(
-                      child: Text(
-                        e,
-                        textScaler: TextScaler.noScaling,
-                        style: emojiFont.copyWith(fontSize: 21),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ],
+    menuChildren: [EmojiSheet(onPick: onPick)],
     builder: (_, menu, _) => IconButton(
       key: const ValueKey('chat-emoji'),
       tooltip: 'Emoji',

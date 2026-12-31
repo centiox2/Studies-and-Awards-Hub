@@ -60,6 +60,28 @@ class DraftStore {
   /// The draft kept under [key], if any and not too old.
   Future<Draft?> read(String key) => _serial(() => _read(key));
 
+  /// Goes up when a draft was kept or forgotten (whose doesn't matter: who
+  /// listens reads their own again).
+  static final changes = ValueNotifier<int>(0);
+
+  /// The words of every draft whose key begins with one of [kinds], by key.
+  Future<Map<String, String>> bodies(List<String> kinds) => _serial(() async {
+    try {
+      final all = await _all(await SharedPreferences.getInstance());
+      final now = _clock();
+      return {
+        for (final MapEntry(:key, :value) in all.entries)
+          if (kinds.any(key.startsWith))
+            if (Draft._from(value) case final d?
+                when !d.isOlderThan(now, maxAge) && d['body'].trim().isNotEmpty)
+              key: d['body'].trim(),
+      };
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Drafts not read', e, s);
+      return const {};
+    }
+  });
+
   Future<Draft?> _read(String key) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -108,6 +130,7 @@ class DraftStore {
         }
       }
       await _write(prefs, all);
+      changes.value++;
     } catch (e, s) {
       AppDiagnosticLog.noteHandled('Draft not kept', e, s);
     }

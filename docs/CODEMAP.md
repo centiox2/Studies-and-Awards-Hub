@@ -132,7 +132,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | [action_rights.dart](../lib/models/action_rights.dart) | The groups [ActionRight]s are shown in. | ActionGroup, ActionRight |
 | [app_user.dart](../lib/models/app_user.dart) | One person's account: they sign in with [username] and their own password. Accounts live in the online database; only an admin creates them, resets passwords and gives out roles. | AppUser |
 | [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +21 more |
-| [inbox.dart](../lib/models/inbox.dart) | A line of the Inbox: a chat, or a task's conversation. | SharedKind, SharedCard, ChatInfo, LastMessage, InboxRow, InboxChat, InboxTask, InboxList, InboxFound |
+| [inbox.dart](../lib/models/inbox.dart) | A line of the Inbox: a chat, or a task's conversation. | SharedKind, SharedCard, ChatInfo, LastMessage, InboxRow, InboxChat, InboxTask, InboxList, InboxWriting, ChatThing, ChatLink, ChatThings, InboxFound |
 | [leave.dart](../lib/models/leave.dart) | The kinds of leave. | LeaveType, LeaveStatus, leaveWorkingDays(), leaveWorkingDaysIn(), leaveDates(), workingDaysText(), daysText(), leaveAfterText(), LeaveRequest, LeaveBalance, LeaveBalances, LeaveOverview, PersonAllowance, LeaveAllowances |
 | [models.dart](../lib/models/models.dart) | Exports staff.dart, app_user.dart, user_role.dart, daily_report.dart. |  |
 | [notification_kind.dart](../lib/models/notification_kind.dart) | Every kind of notification this version knows, in the order Settings lists them: its icon and colour, what it's called in Settings, and whether it pops up. ADDING A KIND. | NotificationTopic, NotificationKind |
@@ -266,11 +266,13 @@ Reading and writing the device database.
 | [chat_bubble.dart](../lib/screens/daily_reports/chat/chat_bubble.dart) | What a [ChatBubble] shows and what can be done with it. | ChatTick, ChatQuote, ChatBubble, FileEnding, fileKind(), ChatVoice, WavePainter |
 | [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ShareChoice, ChatComposer, ChatComposerState |
 | [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, VoiceState, ChatController |
+| [chat_motion.dart](../lib/screens/daily_reports/chat/chat_motion.dart) | A message that has just come (or been sent) grows into its place from its writer's side. Without [play] it's only the child. | Arrive, PopIn, SwapPop, RowGlide, TypingDots, SwipeToReply |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
 | [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath(), NavyPanel |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat() |
+| [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, and who hasn't yet. | showMessageInfo() |
 | [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | Who is in the conversation, and who is typing. | namesText(), typingText(), groupEventText(), ChatHeader, ChatAction, ChatConversation |
 
 ### `lib/screens/dashboard/`
@@ -318,6 +320,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [chat_face.dart](../lib/screens/inbox/chat_face.dart) | A chat's round picture: the other person's, or a group's people. | ChatFace |
 | [chat_pane.dart](../lib/screens/inbox/chat_pane.dart) | One chat of the Inbox: who it's with, what can be done with it, and the conversation, as on a task. Beside the list, or a phone's whole page. | ChatPane, lastLine(), seenColor() |
+| [chat_things.dart](../lib/screens/inbox/chat_things.dart) | Looks for words in one chat. The message picked, or null. | findInChat(), showChatThings() |
 | [group_window.dart](../lib/screens/inbox/group_window.dart) | Asks which colleagues, by name. Null: cancelled. | pickPeople(), personRow(), askGroupName(), leaveGroup(), showGroupWindow() |
 | [inbox_screen.dart](../lib/screens/inbox/inbox_screen.dart) | The office's chats: between two people, in groups, and those of tasks. The list, and the open chat beside it where there's room. | startChat(), InboxFilter, InboxScreen |
 | [pick_things.dart](../lib/screens/inbox/pick_things.dart) | One thing to pick, as a row. | PickRow, PickTab, PickIcon, PickGroup |
@@ -583,7 +586,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [grid_view_config.dart](../lib/services/grid_view_config.dart) | What a filter asks of a cell. | GridOp, GridFilter, GridSort, GridRowHeight, GridViewConfig, GridWords, gridMatches(), GridGroup, gridSearchTerms(), gridCellHas(), gridFoundHidden(), gridFoundCells() |
 | [grid_words.dart](../lib/services/grid_words.dart) | What the records of a table are called, by their id. Null while they aren't read, or can't be. | gridNamesProvider, gridNames(), gridLinkedTables(), gridWordsProvider |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
-| [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, openChatProvider, OpenChat, ChatRequest, chatRequestProvider, ChatRequests, leftChat() +2 more |
+| [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, inboxDraftsProvider, InboxDrafts, openChatProvider, OpenChat, ChatRequest, chatRequestProvider +4 more |
 | [kept_notify_settings.dart](../lib/services/kept_notify_settings.dart) | A person's notification settings as last seen on this device: for quiet hours and what may pop up while there's no internet (null: never seen). | keptNotifySettings(), keepNotifySettings() |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
@@ -791,6 +794,7 @@ Shared widgets used across pages.
 | [detail_pane.dart](../lib/widgets/detail_pane.dart) | Set by main() on Android and iPhone/iPad builds (tests turn it on themselves): this device has a touch screen. | TouchScreen, isTouchTablet(), usesDetailPane(), detailPaneWidthProvider, DetailPaneWidth |
 | [dispose_with.dart](../lib/widgets/dispose_with.dart) | Disposes [notifier] (e.g. a dialog's text controller) when [child] leaves the screen: after a dialog has finished closing, not when its answer arrives (the closing dialog still shows the text field then). | DisposeWith |
 | [draft_line.dart](../lib/widgets/draft_line.dart) | "Draft restored · Discard": a quiet line over a form that was filled from text kept on this device. Discard empties it. | DraftRestoredLine |
+| [emoji_sheet.dart](../lib/widgets/emoji_sheet.dart) | All of [appEmoji], eight in a row. | EmojiSheet |
 | [empty_state.dart](../lib/widgets/empty_state.dart) | A whole page with nothing in it: what would be here, and the button that starts it. | EmptyState, InlineEmpty, PanelEmpty |
 | [kept_pages.dart](../lib/widgets/kept_pages.dart) | Shows one page at a time, and keeps the last few visited pages alive (hidden, not painted, not focusable, animations stopped), so going back to one is instant and keeps its scroll position, filters and loaded data. | PageActivity, KeptPages |
 | [keyboard_lift.dart](../lib/widgets/keyboard_lift.dart) | Keeps [child] over the phone's keyboard, without laying it out at every step of the keyboard's way (long conversations were behind it, and it showed). | KeyboardLift |
@@ -968,16 +972,17 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group_change` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_list` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_list` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_mine` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_page_ask` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |  |
 | `inbox_page_picture` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_page_save` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |  |
-| `inbox_react` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_search` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_react` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_search` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_send` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_staff` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_typing` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_things` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_typing` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1010,7 +1015,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_collaborators_set` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_comment_add` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_comment_delete` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
-| `report_comment_react` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |  |
+| `report_comment_react` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |  |
 | `report_comment_reply` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_comments` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart) |
 | `report_days` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -1066,7 +1071,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
-| `task_chat` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_chat` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_delete` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_edit` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_file` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -1181,6 +1186,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `due_alerts` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `due_at` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
+| `emoji_ok` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `first_link` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `grid_add_airtable` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) | [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql) |
 | `grid_airtable_field` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
@@ -1283,7 +1289,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_ring_typing` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_seal` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_seal_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_tell` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_tell` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `inbox_told` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_touch` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_unescape` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -1656,6 +1662,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql): What is shared, after the Inbox's first days. * A payment's number is made on the device and has 16 digits: a link to one took 15 at most, so no payment could be shared.
 - [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql): Applications and Student tracker come from the app's own tables. Until now each asked Airtable by itself, every five minutes and again in full, for records the Tables page already keeps.
 - [20270131100000_trackers_never_wait.sql](../supabase/migrations/20270131100000_trackers_never_wait.sql): The trackers' minute and the tables' reading of Airtable start at the same second and mark the same two rows, in either order:
+- [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql): The Inbox, so that it can take WhatsApp's place. * Who is writing shows in the list for the conversations of tasks too. * Any of the app's emoji can be a reaction, not only six.
 
 ## Edge functions (`supabase/functions/`)
 

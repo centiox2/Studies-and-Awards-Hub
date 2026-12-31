@@ -19,6 +19,7 @@ import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/task_detail.dart' show showReportDetails;
+import '../daily_reports/chat/chat_motion.dart';
 import 'chat_face.dart';
 import 'chat_pane.dart';
 import 'group_window.dart';
@@ -534,7 +535,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           text: 'Archived',
           onTap: () => setState(() => _archive = false),
         ),
-      for (final r in rows) _row(r),
+      for (final (i, r) in rows.indexed)
+        RowGlide(
+          key: ValueKey(
+            'inbox-row-${r is InboxTask ? 'task' : 'chat'}-${r.id}',
+          ),
+          place: i,
+          turn: (_filter, _archive, words),
+          child: _row(r),
+        ),
       if (found.isNotEmpty) ...[
         heading('Messages'),
         for (final f in found)
@@ -568,8 +577,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ),
       );
     }
+    final places = <Key, int>{
+      for (final (i, line) in lines.indexed) ?line.key: i,
+    };
     return ListView.builder(
       key: const ValueKey('inbox-list'),
+      // A chat that moves up stays itself, and is seen to move.
+      findChildIndexCallback: (key) => places[key],
       physics: const AlwaysScrollableScrollPhysics(),
       // Clear of the button on a phone.
       padding: EdgeInsets.only(bottom: edge ? 8 : 88),
@@ -622,13 +636,25 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
+  /// "Grace is typing…"; null: nobody is.
+  static String? _writes(List<String>? who, {required bool group}) =>
+      who == null || who.isEmpty
+      ? null
+      : !group
+      ? 'typing…'
+      : who.length == 1
+      ? '${who.single} is typing…'
+      : '${namesText(who)} are typing…';
+
   Widget _row(InboxRow r) {
     final me = _me;
     final last = r.last;
     switch (r) {
       case InboxChat():
         final group = r.isGroup;
-        final writing = ref.watch(inboxTypingProvider.select((t) => t[r.id]));
+        final writing = ref.watch(
+          inboxTypingProvider.select((w) => w.chats[r.id]),
+        );
         // What comes in the chat being read isn't new.
         final here =
             ref.watch(openChatProvider.select((open) => open == r.id)) &&
@@ -638,13 +664,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           face: ChatFace.of(r, me),
           title: r.title(me),
           line: last == null ? '' : lastLine(last, me, group: group),
-          typing: writing == null || writing.isEmpty
+          typing: _writes(writing, group: group),
+          draft: here
               ? null
-              : !group
-              ? 'typing…'
-              : writing.length == 1
-              ? '${writing.single} is typing…'
-              : '${namesText(writing)} are typing…',
+              : ref.watch(inboxDraftsProvider.select((d) => d['chat-${r.id}'])),
+          named: !here && r.named,
           at: r.at,
           tick:
               last != null &&
@@ -666,6 +690,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           face: const ChatFace.task(),
           title: r.title,
           line: last == null ? '' : lastLine(last, me, group: true),
+          typing: _writes(
+            ref.watch(inboxTypingProvider.select((w) => w.tasks[r.id])),
+            group: true,
+          ),
+          draft: ref.watch(
+            inboxDraftsProvider.select((d) => d['comment-${r.id}']),
+          ),
           at: r.at,
           unread: r.unread,
           isNew: r.isNew,
@@ -753,6 +784,8 @@ class _InboxTile extends StatelessWidget {
     required this.onTap,
     this.tick,
     this.typing,
+    this.draft,
+    this.named = false,
     this.unread = 0,
     this.isNew = false,
     this.muted = false,
@@ -772,6 +805,12 @@ class _InboxTile extends StatelessWidget {
 
   /// Who is writing: in place of the last line.
   final String? typing;
+
+  /// What they began to write here and haven't sent.
+  final String? draft;
+
+  /// Something new names them with an @.
+  final bool named;
   final int unread;
   final bool isNew;
   final bool muted;
@@ -855,12 +894,16 @@ class _InboxTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          if (tick case final seen? when typing == null) ...[
-                            Icon(
-                              Icons.done_all_rounded,
-                              size: 16,
-                              color: seen ? seenColor(context) : c.textMuted,
-                              semanticLabel: seen ? 'Seen' : 'Sent',
+                          if (tick case final seen?
+                              when typing == null && draft == null) ...[
+                            SwapPop(
+                              child: Icon(
+                                Icons.done_all_rounded,
+                                key: ValueKey(seen),
+                                size: 16,
+                                color: seen ? seenColor(context) : c.textMuted,
+                                semanticLabel: seen ? 'Seen' : 'Sent',
+                              ),
                             ),
                             const SizedBox(width: 4),
                           ],
@@ -871,18 +914,42 @@ class _InboxTile extends StatelessWidget {
                                 alignment: Alignment.centerLeft,
                                 children: [...before, ?now],
                               ),
-                              child: Text(
-                                typing ?? line,
-                                key: ValueKey(typing != null),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: typing == null
-                                    ? small
-                                    : small?.copyWith(
-                                        color: c.tone(Tone.green).fg,
-                                        fontWeight: FontWeight.w600,
+                              child: typing == null && draft != null
+                                  ? Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: 'Draft: ',
+                                            style: TextStyle(
+                                              color: c.tone(Tone.amber).fg,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: draft!.replaceAll(
+                                              RegExp(r'\s+'),
+                                              ' ',
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                              ),
+                                      key: const ValueKey('draft'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: small,
+                                    )
+                                  : Text(
+                                      typing ?? line,
+                                      key: ValueKey(typing != null),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: typing == null
+                                          ? small
+                                          : small?.copyWith(
+                                              color: c.tone(Tone.green).fg,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                    ),
                             ),
                           ),
                           if (muted) ...[
@@ -903,26 +970,41 @@ class _InboxTile extends StatelessWidget {
                               semanticLabel: 'Kept at the top',
                             ),
                           ],
-                          if (unread > 0) ...[
+                          if (named) ...[
                             const SizedBox(width: 6),
                             Semantics(
-                              label: 'New messages',
-                              child: CountBadge(unread, forYou: !muted),
-                            ),
-                          ] else if (isNew) ...[
-                            const SizedBox(width: 6),
-                            Semantics(
-                              label: 'Marked as unread',
-                              child: Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: muted ? c.textMuted : c.accent,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
+                              label: 'You were named',
+                              child: const _Named(),
                             ),
                           ],
+                          SwapPop(
+                            child: unread > 0
+                                ? Padding(
+                                    key: ValueKey(unread),
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: Semantics(
+                                      label: 'New messages',
+                                      child: CountBadge(unread, forYou: !muted),
+                                    ),
+                                  )
+                                : isNew
+                                ? Padding(
+                                    key: const ValueKey('marked'),
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: Semantics(
+                                      label: 'Marked as unread',
+                                      child: Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: muted ? c.textMuted : c.accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                         ],
                       ),
                     ],
@@ -933,6 +1015,23 @@ class _InboxTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "@": something new in the group names them.
+class _Named extends StatelessWidget {
+  const _Named();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Container(
+      width: 18,
+      height: 18,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+      child: Icon(Icons.alternate_email_rounded, size: 12, color: c.onAccent),
     );
   }
 }

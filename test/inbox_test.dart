@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/services/alert_sound.dart';
@@ -9,8 +10,10 @@ import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/widgets/detail_pane.dart';
+import 'package:client_tracker/widgets/emoji_sheet.dart';
 import 'package:client_tracker/widgets/notification_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -412,6 +415,257 @@ void main() {
     expect(find.textContaining('typing'), findsNothing);
   });
 
+  testWidgets('the online database’s bell says someone writes, not only '
+      'that something is new', (tester) async {
+    // As it comes over the wire: the row's number tells which bell it is.
+    expect(CloudChange.bell(const {'id': 2, 'at': 'x'}).typing, isTrue);
+    expect(CloudChange.bell(const {'id': 1, 'at': 'x'}).typing, isFalse);
+    expect(CloudChange.bell(const {}).typing, isFalse);
+  });
+
+  testWidgets('who was writing before the Inbox opened shows at once, on a '
+      'task too', (tester) async {
+    final busy = sampleInbox()
+      ..writing[1] = [3, 4]
+      ..writingTasks[1] = [2];
+    await pump(tester, with_: busy);
+    expect(find.text('Grace and Brian are typing…'), findsOne);
+    expect(
+      find.descendant(
+        of: key('inbox-task-1'),
+        matching: find.text('Ellis is typing…'),
+      ),
+      findsOne,
+    );
+  });
+
+  testWidgets('in the open chat, dots where the next message will be; the '
+      'list hears of it from there too', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    expect(key('chat-typing'), findsNothing);
+    inbox.writing[2] = [2];
+    // No bell: the open chat reads every few seconds.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 1));
+    expect(key('chat-typing'), findsOne);
+    expect(
+      find.descendant(of: key('inbox-chat-2'), matching: find.text('typing…')),
+      findsOne,
+    );
+    inbox.writing.clear();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(key('chat-typing'), findsNothing);
+  });
+
+  testWidgets('what isn’t sent shows in the list as a draft', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tester.enterText(key('comment-field'), 'I’ll ask her');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Draft:', findRichText: true), findsNothing);
+    await tap(tester, 'inbox-chat-3');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: key('inbox-chat-2'),
+        matching: find.text('Draft: I’ll ask her', findRichText: true),
+      ),
+      findsOne,
+    );
+    await tap(tester, 'inbox-chat-2');
+    await tap(tester, 'comment-send');
+    await tap(tester, 'inbox-chat-3');
+    expect(find.textContaining('Draft:', findRichText: true), findsNothing);
+  });
+
+  testWidgets('a group where one was named says so', (tester) async {
+    await pump(tester, with_: sampleInbox()..named.add(1));
+    expect(find.bySemanticsLabel(RegExp('You were named')), findsOne);
+    await tap(tester, 'inbox-chat-1');
+    expect(find.bySemanticsLabel(RegExp('You were named')), findsNothing);
+  });
+
+  testWidgets('any of the app’s emoji can be a reaction', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await openMessageMenu(tester, 201);
+    await tap(tester, 'react-201-more');
+    await tap(tester, 'react-any-201-🎓');
+    expect(inbox.last('inbox_react')['p_emoji'], '🎓');
+    expect(key('reaction-201-🎓'), findsOne);
+    // The online database takes exactly those.
+    final sql = File('supabase/migrations/20270201090000_inbox_better.sql')
+        .readAsStringSync();
+    final from = sql.indexOf('function private.emoji_ok');
+    final taken = RegExp("'([^']+)'").allMatches(
+      sql.substring(sql.indexOf('array[', from), sql.indexOf(']', from)),
+    );
+    expect([for (final m in taken) m.group(1)], appEmoji);
+  });
+
+  testWidgets('who has seen a message in a group, and who hasn’t', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await openMessageMenu(tester, 104);
+    await tap(tester, 'chat-info-104');
+    expect(key('message-info'), findsOne);
+    expect(find.text('Seen'), findsOne);
+    expect(find.text('Not yet'), findsOne);
+    expect(key('seen-person-2'), findsOne);
+    expect(key('seen-person-3'), findsOne);
+    expect(key('seen-person-1'), findsNothing);
+  });
+
+  testWidgets('words are found in one chat, and gone to', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tap(tester, 'chat-more');
+    await tap(tester, 'chat-find');
+    await tester.enterText(key('chat-find-search'), 'office');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(inbox.last('inbox_search')['p_chat'], 2);
+    await tap(tester, 'chat-find-201');
+    expect(key('chat-find-search'), findsNothing);
+    expect(key('message-201'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a chat’s photos, files and links in one place', (tester) async {
+    final busy = sampleInbox();
+    Map<String, Object?> file(int id, String name, String mime) => {
+      'id': id,
+      'report_id': 6,
+      'user_id': 2,
+      'name': name,
+      'mime': mime,
+      'size': 2048,
+      'created_at': FakeInbox.ago(50),
+    };
+    busy.add(
+      6,
+      people: [1, 2],
+      messages: [
+        busy.message(
+          601,
+          2,
+          'Here they are',
+          40,
+          more: {
+            'files': [
+              file(71, 'Passport.jpg', 'image/jpeg'),
+              file(72, 'Offer.pdf', 'application/pdf'),
+            ],
+          },
+        ),
+        busy.message(602, 2, 'See https://example.com/rules', 30),
+      ],
+    );
+    await pump(tester, with_: busy);
+    await tap(tester, 'inbox-chat-6');
+    await tap(tester, 'chat-more');
+    await tap(tester, 'chat-things');
+    expect(key('thing-photo-71'), findsOne);
+    await tap(tester, 'things-files');
+    expect(key('thing-file-72'), findsOne);
+    await tap(tester, 'things-links');
+    expect(find.textContaining('example.com'), findsWidgets);
+    await tap(tester, 'thing-go-602');
+    expect(key('things-window'), findsNothing);
+    expect(key('message-602'), findsOne);
+  });
+
+  testWidgets('further up, new messages are counted and nothing jumps', (
+    tester,
+  ) async {
+    final busy = sampleInbox();
+    busy.add(
+      6,
+      people: [1, 2],
+      messages: [
+        for (var i = 0; i < 40; i++)
+          busy.message(600 + i, 2, 'Line $i of a long talk', 200 - i),
+      ],
+    );
+    await pump(tester, with_: busy);
+    await tap(tester, 'inbox-chat-6');
+    expect(key('chat-to-end'), findsNothing);
+    await tester.drag(key('chat-list'), const Offset(0, 700));
+    await tester.pump(const Duration(milliseconds: 100));
+    // The day of what's on top, while it moves.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w.key is ValueKey && '${w.key}'.contains('chat-day-'),
+      ),
+      findsOne,
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(key('chat-to-end'), findsOne);
+    final reading = find.byWidgetPredicate(
+      (w) => w.key is ValueKey && '${w.key}'.contains('message-61'),
+    );
+    final at = tester.getTopLeft(reading.first).dy;
+    for (final id in [700, 701]) {
+      (busy.chats[6]!['messages']! as List).add(
+        busy.message(id, 2, 'One more', 0),
+      );
+    }
+    container(tester).read(inboxRingProvider.notifier).ring();
+    await tester.pumpAndSettle();
+    expect(key('chat-below-2'), findsOne);
+    expect(tester.getTopLeft(reading.first).dy, closeTo(at, 2));
+    await tap(tester, 'chat-to-end');
+    expect(key('chat-to-end'), findsNothing);
+    expect(key('message-701'), findsOne);
+  });
+
+  testWidgets('with a finger, a message drawn to the side is answered', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(390, 844));
+    await tap(tester, 'inbox-chat-2');
+    await tester.drag(key('message-201'), const Offset(30, 0));
+    await tester.pumpAndSettle();
+    expect(key('reply-box'), findsNothing);
+    await tester.drag(key('message-201'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(key('reply-box'), findsOne);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('Up in an empty box changes one’s last message', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tester.tap(key('comment-field'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(key('chat-editing'), findsOne);
+    expect(find.text('Yes, until five'), findsWidgets);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('with less motion asked for, everything is there at once', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await say(tester, 'On my way');
+    expect(find.text('On my way', findRichText: true), findsWidgets);
+    inbox.writing[2] = [2];
+    container(tester).read(inboxTypingRingProvider.notifier).ring();
+    await tester.pump();
+    await tester.pump();
+    expect(key('chat-typing'), findsOne);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one window to share from: a payment is found and sent', (
     tester,
   ) async {
@@ -578,6 +832,32 @@ void main() {
       await shot('list');
       await tap(tester, 'inbox-chat-1');
       await shot('chat');
+      inbox.writing[1] = [2];
+      inbox.writingTasks[1] = [2];
+      container(tester).read(inboxTypingRingProvider.notifier).ring();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 500));
+      await shot('typing');
+      inbox.writing.clear();
+      inbox.writingTasks.clear();
+      container(tester).read(inboxTypingRingProvider.notifier).ring();
+      await tester.pumpAndSettle();
+      await openMessageMenu(tester, 104);
+      await shot('menu');
+      await tap(tester, 'chat-info-104');
+      await shot('seen-by');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await openMessageMenu(tester, 107);
+      await tap(tester, 'react-107-more');
+      await shot('all-emoji');
+      await tap(tester, 'react-any-107-🎓');
+      await shot('reaction');
+      await tap(tester, 'chat-more');
+      await tap(tester, 'chat-things');
+      await shot('things');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tap(tester, 'chat-attach');
       await shot('share');
       await tap(tester, 'chat-share-task');

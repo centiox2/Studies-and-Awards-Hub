@@ -29,11 +29,13 @@ ReportComment toggledReaction(ReportComment comment, String emoji, int me) {
   if (!found && !had) {
     out.add(CommentReaction(emoji: emoji, userIds: [me], names: const ['']));
   }
-  out.sort(
-    (a, b) => CommentReaction.set
-        .indexOf(a.emoji)
-        .compareTo(CommentReaction.set.indexOf(b.emoji)),
-  );
+  // As the server puts them: the six first, then the others.
+  int place(CommentReaction r) {
+    final i = CommentReaction.set.indexOf(r.emoji);
+    return i < 0 ? CommentReaction.set.length : i;
+  }
+
+  out.sort((a, b) => place(a).compareTo(place(b)));
   return comment.withReactions(out);
 }
 

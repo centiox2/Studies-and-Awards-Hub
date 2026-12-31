@@ -10,19 +10,23 @@ import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/edit_queue.dart';
 import '../../../widgets/app_dialog.dart';
+import '../../../widgets/emoji_sheet.dart';
 import '../../../widgets/kept_pages.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/parts/people.dart';
+import '../../../widgets/parts/tags.dart' show CountBadge;
 import '../file_actions.dart';
 import '../file_preview.dart';
 import '../report_style.dart';
 import 'chat_bubble.dart';
 import 'chat_composer.dart';
 import 'chat_controller.dart';
+import 'chat_motion.dart';
 import 'chat_source.dart';
 import 'chat_style.dart';
 import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
+import 'message_info.dart';
 import '../../../widgets/parts/messages.dart';
 
 /// "Mike", "Mike and Ian", "Mike, Ian and Ada".
@@ -267,6 +271,21 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   bool _away = false;
   bool _dragging = false;
 
+  /// The newest message there was as they scrolled away from the end.
+  int _awayFrom = 0;
+
+  // What comes while it's on screen moves into place, once.
+  int? _newest;
+  final _sent = <String>{};
+  final _fresh = <Object>{};
+
+  /// The day of what's at the top, over the messages while they're
+  /// scrolled (null: not shown).
+  final _dayOver = ValueNotifier<String?>(null);
+  Timer? _dayGone;
+  DateTime _dayAt = DateTime(0);
+  final _area = GlobalKey();
+
   /// The message just gone to.
   int? _lit;
   Timer? _dim;
@@ -285,7 +304,11 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     super.initState();
     _scroll.addListener(() {
       final away = _scroll.hasClients && _scroll.offset > 300;
-      if (away != _away) setState(() => _away = away);
+      if (away != _away) {
+        _awayFrom = _chat.messages.lastOrNull?.id ?? 0;
+        setState(() => _away = away);
+      }
+      _showDay();
       if (_scroll.hasClients) _older();
     });
     if (widget.goTo case final id?) _whenRead(() => _goTo(id));
@@ -326,12 +349,108 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   @override
   void dispose() {
     _dim?.cancel();
+    _dayGone?.cancel();
+    _dayOver.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  /// To the newest message: from far back it starts near the end, so it
+  /// never runs past everything in between.
   void _toEnd() {
-    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (!_scroll.hasClients) return;
+    final p = _scroll.position;
+    final time = Motion.of(context, Motion.slow);
+    if (time == Duration.zero || p.pixels <= 0) return _scroll.jumpTo(0);
+    final near = p.viewportDimension;
+    if (p.pixels > near) _scroll.jumpTo(near);
+    unawaited(_scroll.animateTo(0, duration: time, curve: Motion.curve));
+  }
+
+  /// Others' messages that came since they scrolled away from the end.
+  int get _below => !_away
+      ? 0
+      : _chat.messages.reversed
+            .takeWhile((m) => m.id > _awayFrom)
+            .where((m) => m.isMessage && !m.deleted && m.userId != _meta.myId)
+            .length;
+
+  /// Those of [_spots] on screen now, and how far down their top is.
+  Iterable<(int, double, double)> _onScreen() sync* {
+    final area = _area.currentContext?.findRenderObject();
+    if (area is! RenderBox || !area.hasSize) return;
+    for (final MapEntry(:key, :value) in _spots.entries) {
+      final box = value.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final top = box.localToGlobal(Offset.zero, ancestor: area).dy;
+      if (top + box.size.height < 0 || top > area.size.height) continue;
+      yield (key, top, box.size.height);
+    }
+  }
+
+  void _showDay() {
+    if (!_away) {
+      _dayGone?.cancel();
+      _dayOver.value = null;
+      return;
+    }
+    final now = DateTime.now();
+    if (now.difference(_dayAt) < const Duration(milliseconds: 80)) return;
+    _dayAt = now;
+    int? top;
+    var least = double.infinity;
+    for (final (id, at, _) in _onScreen()) {
+      if (at < least) (top, least) = (id, at);
+    }
+    final m = _chat.messages.where((m) => m.id == top).firstOrNull;
+    if (m == null) return;
+    final d = m.createdAt;
+    _dayOver.value = _day(DateTime(d.year, d.month, d.day));
+    _dayGone?.cancel();
+    _dayGone = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) _dayOver.value = null;
+    });
+  }
+
+  /// Notes what is new since the last time the list was built.
+  void _arrived() {
+    final last = _chat.messages.lastOrNull?.id ?? 0;
+    final had = _newest;
+    _newest = last > (had ?? 0) ? last : had ?? 0;
+    final sent = [
+      for (final o in _chat.outgoing)
+        if (_sent.add(o.key)) o.key,
+    ];
+    if (had == null) return;
+    final came = [
+      for (final m in _chat.messages.reversed.takeWhile((m) => m.id > had))
+        // One's own has been on screen since it was sent.
+        if (m.userId != _meta.myId) m.id,
+    ];
+    if (came.isEmpty && sent.isEmpty) return;
+    if (_away) return _stay();
+    // Many at once (back after a while): they're simply there.
+    if (came.length + sent.length > 3) return;
+    _fresh.addAll([...came, ...sent]);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fresh.clear());
+  }
+
+  /// Something came under what's being read further up: that stays where it
+  /// is on the screen.
+  void _stay() {
+    final seen = _onScreen().firstOrNull;
+    if (seen == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final area = _area.currentContext?.findRenderObject();
+      final box = _spots[seen.$1]?.currentContext?.findRenderObject();
+      if (area is! RenderBox || box is! RenderBox || !box.attached) return;
+      final moved = seen.$2 - box.localToGlobal(Offset.zero, ancestor: area).dy;
+      if (moved.abs() < 1) return;
+      _scroll.jumpTo(
+        (_scroll.offset + moved).clamp(0, _scroll.position.maxScrollExtent),
+      );
+    });
   }
 
   // ------------------------------------------------------------- People ---
@@ -599,6 +718,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             'Delete',
             color: c.negativeFg,
           ),
+        if (mine && _others > 1)
+          item('info', Icons.info_outline_rounded, 'Who has seen it'),
         if (seen.isNotEmpty) ...[
           const PopupMenuDivider(height: 9),
           PopupMenuItem(
@@ -633,11 +754,52 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         _composer.currentState?.edit(m);
       case 'delete':
         await _delete(m);
+      case 'info':
+        final by = _seenBy(m);
+        await showMessageInfo(
+          context,
+          words: _short(m),
+          seen: by,
+          notYet: [
+            for (final p in _chat.chat?.people ?? const <ChatPerson>[])
+              if (p.id != _meta.myId && !by.contains(p)) p,
+          ],
+        );
+      case _ReactRow.more:
+        final emoji = await showMenu<String>(
+          context: context,
+          useRootNavigator: true,
+          position: RelativeRect.fromRect(
+            at & Size.zero,
+            Offset.zero & area.size,
+          ),
+          constraints: const BoxConstraints(),
+          items: [_AllReactions(m.id)],
+        );
+        if (emoji != null && mounted) await _chat.react(m, emoji);
       default:
         final more = widget.actions.where((a) => a.id == picked).firstOrNull;
         if (more != null) return more.run(m);
         await _chat.react(m, picked);
     }
+  }
+
+  static String _short(ReportComment m) => shortMessage(
+    body: m.body,
+    deleted: m.deleted,
+    files: [
+      for (final f in m.files)
+        (name: f.name, photo: f.isPhoto, voiceMs: f.voiceMs),
+    ],
+    card: m.card,
+  );
+
+  /// Up in an empty message box: their last message, to put right.
+  void _editLast() {
+    final m = _chat.messages.reversed
+        .where((m) => m.isMessage && !m.deleted && m.userId == _meta.myId)
+        .firstOrNull;
+    if (m != null && !m.forwarded) _composer.currentState?.edit(m);
   }
 
   /// Goes to message [id], further up. Only what's near the screen is laid
@@ -722,23 +884,31 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
           child: ChatWallpaper(
             child: Stack(
               children: [
-                Positioned.fill(child: list),
-                if (_away)
-                  Positioned(
-                    right: 14,
-                    bottom: 12,
-                    child: FloatingActionButton.small(
-                      key: const ValueKey('chat-to-end'),
-                      heroTag: null,
-                      shape: const CircleBorder(),
-                      elevation: 2,
-                      tooltip: 'To the newest message',
-                      backgroundColor: c.chip,
-                      foregroundColor: c.chipText,
-                      onPressed: _toEnd,
-                      child: const Icon(Icons.keyboard_arrow_down_rounded),
-                    ),
+                Positioned.fill(
+                  key: _area,
+                  // (A phone's page comes in as a whole.)
+                  child: context.sizes.isTouch
+                      ? list
+                      : FadeSlideIn(child: list),
+                ),
+                Positioned(
+                  top: 6,
+                  left: 0,
+                  right: 0,
+                  child: _DayOver(_dayOver),
+                ),
+                Positioned(
+                  right: 14,
+                  bottom: 12,
+                  child: SwapPop(
+                    child: !_away
+                        ? const SizedBox.shrink()
+                        : ListenableBuilder(
+                            listenable: _chat,
+                            builder: (_, _) => _ToEnd(_below, _toEnd),
+                          ),
                   ),
+                ),
                 if (_dragging)
                   Positioned.fill(
                     child: ColoredBox(
@@ -763,6 +933,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                     meta: _meta,
                     nameOf: (m) => _who(m.userId, m.userName),
                     onSent: _toEnd,
+                    onEditLast: _editLast,
                     share: widget.share,
                   ),
           ),
@@ -818,23 +989,37 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final items = _items(waiting);
     final byId = {for (final m in _chat.messages) m.id: m};
     _spots.removeWhere((id, _) => !byId.containsKey(id));
+    _arrived();
+    final typing = _away ? null : typingText(_chat.chat);
+    final places = <Key, int>{
+      for (final (i, item) in items.indexed) ?_keyOf(item): items.length - i,
+    };
     final list = ListView.builder(
       key: const ValueKey('chat-list'),
       controller: _scroll,
       // From the newest up: it opens at the end, and stays there.
       reverse: true,
       padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
-      itemCount: items.length,
-      itemBuilder: (context, i) => switch (items[items.length - 1 - i]) {
-        final _Chip chip => _chip(theme, c, chip),
-        final _Said said => _said(said, byId),
-        _Older() => const AppLoading(
-          key: ValueKey('chat-older'),
-          what: 'Loading older messages',
-        ),
-        final _Queued q => _queued(theme, c, q, byId),
-        final _Leaving o => _leaving(theme, c, o, byId),
-      },
+      itemCount: items.length + 1,
+      // A new message moves the others along: each stays itself (its photo,
+      // what it's in the middle of).
+      findChildIndexCallback: (key) => places[key],
+      itemBuilder: (context, i) =>
+          switch (i == 0 ? null : items[items.length - i]) {
+            null => _TypingRow(
+              text: typing,
+              who: _isGroup ? _chat.chat!.typing.firstOrNull?.name : null,
+              faces: _isGroup,
+            ),
+            final _Chip chip => _chip(chip),
+            final _Said said => _said(said, byId),
+            _Older() => const AppLoading(
+              key: ValueKey('chat-older'),
+              what: 'Loading older messages',
+            ),
+            final _Queued q => _queued(theme, c, q, byId),
+            final _Leaving o => _leaving(theme, c, o, byId),
+          },
     );
     // With a mouse, words can be marked and copied (Ctrl+C); on a phone a
     // long press opens the message's menu, which has Copy.
@@ -847,28 +1032,18 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     };
   }
 
-  Widget _chip(ThemeData theme, ChatColors c, _Chip chip) {
-    final text = Text(
-      chip.text,
-      key: chip.key,
-      textAlign: TextAlign.center,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: c.chipText,
-        fontSize: 12.5,
-        fontWeight: chip.strong ? FontWeight.w600 : FontWeight.w400,
-      ),
-    );
+  /// What tells an item from the others as the list grows.
+  Key? _keyOf(_Item item) => switch (item) {
+    final _Said s => _spots.putIfAbsent(s.m.id, GlobalKey.new),
+    final _Leaving l => ValueKey('leaving-${l.out.key}'),
+    _ => null,
+  };
+
+  Widget _chip(_Chip chip) {
+    final text = _Pill(chip.text, textKey: chip.key, strong: chip.strong);
     return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
-          color: c.chip,
-          borderRadius: BorderRadius.circular(Dt.rMd),
-          boxShadow: theme.brightness == Brightness.light
-              ? const [BoxShadow(color: Color(0x14000000), blurRadius: 1.5)]
-              : null,
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
         child: chip.at == null
             ? text
             : Tooltip(message: _time.format(chip.at!), child: text),
@@ -886,15 +1061,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       mine: m == null || m.userId == _meta.myId,
       words: m == null
           ? (earlier ? 'An earlier message' : 'No longer there')
-          : shortMessage(
-              body: m.body,
-              deleted: m.deleted,
-              files: [
-                for (final f in m.files)
-                  (name: f.name, photo: f.isPhoto, voiceMs: f.voiceMs),
-              ],
-              card: m.card,
-            ),
+          : _short(m),
       onTap: m == null && !earlier ? null : () => _goTo(id),
     );
   }
@@ -904,45 +1071,60 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final mine = m.userId == _meta.myId;
     final seen = mine && _others > 0 && _seenBy(m).length == _others;
     final can = m.isMessage && !m.deleted && _chat.live;
+    final bubble = ChatBubble(
+      key: ValueKey(
+        m.isMessage
+            ? 'message-${m.id}'
+            : 'timeline-note-${m.kind.name}-${m.id}',
+      ),
+      mine: mine,
+      first: said.first,
+      faces: _isGroup,
+      name: _first(m.userName),
+      body: m.body.trim(),
+      at: m.editedAt ?? m.createdAt,
+      controller: _chat,
+      message: m,
+      meta: _meta,
+      files: m.files,
+      quote: m.deleted ? null : _quoteOf(m.parentId, byId),
+      tick: !mine || m.deleted
+          ? ChatTick.none
+          : seen
+          ? ChatTick.seen
+          : ChatTick.sent,
+      seenBy: mine && !m.deleted ? _seenText(m) : '',
+      lit: _lit == m.id,
+      deleted: !m.deleted
+          ? null
+          : m.deletedBy == _meta.myId
+          ? 'You deleted this message'
+          : m.deletedBy != null && m.deletedBy != m.userId
+          ? widget.task != null
+                ? 'An admin deleted this message'
+                : 'A manager deleted this message'
+          : 'This message was deleted',
+      onMenu: can ? (at) => _menu(m, at) : null,
+      onFile: _view,
+      onSave: _save,
+      onReact: can ? (emoji) => _chat.react(m, emoji) : null,
+    );
+    // Held and drawn to the side to answer it, with a finger.
+    final touch = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
     return KeyedSubtree(
-      key: _spots.putIfAbsent(m.id, GlobalKey.new),
-      child: ChatBubble(
-        key: ValueKey(
-          m.isMessage
-              ? 'message-${m.id}'
-              : 'timeline-note-${m.kind.name}-${m.id}',
-        ),
+      key: _keyOf(said),
+      child: Arrive(
+        play: _fresh.contains(m.id),
         mine: mine,
-        first: said.first,
-        faces: _isGroup,
-        name: _first(m.userName),
-        body: m.body.trim(),
-        at: m.editedAt ?? m.createdAt,
-        controller: _chat,
-        message: m,
-        meta: _meta,
-        files: m.files,
-        quote: m.deleted ? null : _quoteOf(m.parentId, byId),
-        tick: !mine || m.deleted
-            ? ChatTick.none
-            : seen
-            ? ChatTick.seen
-            : ChatTick.sent,
-        seenBy: mine && !m.deleted ? _seenText(m) : '',
-        lit: _lit == m.id,
-        deleted: !m.deleted
-            ? null
-            : m.deletedBy == _meta.myId
-            ? 'You deleted this message'
-            : m.deletedBy != null && m.deletedBy != m.userId
-            ? widget.task != null
-                  ? 'An admin deleted this message'
-                  : 'A manager deleted this message'
-            : 'This message was deleted',
-        onMenu: can ? (at) => _menu(m, at) : null,
-        onFile: _view,
-        onSave: _save,
-        onReact: can ? (emoji) => _chat.react(m, emoji) : null,
+        child: can && touch
+            ? SwipeToReply(
+                onReply: () => _composer.currentState?.reply(m),
+                child: bubble,
+              )
+            : bubble,
       ),
     );
   }
@@ -1037,7 +1219,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     Map<int, ReportComment> byId,
   ) {
     final o = item.out;
-    return ChatBubble(
+    final bubble = ChatBubble(
       key: ValueKey('outgoing-${o.key}'),
       mine: true,
       first: item.first,
@@ -1059,6 +1241,173 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                 ('outgoing-again', 'Try again', () => _chat.again(o)),
                 ('outgoing-drop', 'Discard', () => _chat.drop(o)),
               ],
+            ),
+    );
+    return Arrive(
+      key: _keyOf(item),
+      play: _fresh.contains(o.key),
+      mine: true,
+      child: bubble,
+    );
+  }
+}
+
+/// A few words on a small piece of paper in the middle: a day, or what
+/// happened.
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, {super.key, this.textKey, this.strong = false});
+
+  final String text;
+  final Key? textKey;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = ChatColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.chip,
+        borderRadius: BorderRadius.circular(Dt.rMd),
+        boxShadow: theme.brightness == Brightness.light
+            ? const [BoxShadow(color: Color(0x14000000), blurRadius: 1.5)]
+            : null,
+      ),
+      child: Text(
+        text,
+        key: textKey,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: c.chipText,
+          fontSize: 12.5,
+          fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+        ),
+      ),
+    );
+  }
+}
+
+/// The day of what's at the top while the messages are scrolled.
+class _DayOver extends StatelessWidget {
+  const _DayOver(this.day);
+
+  final ValueNotifier<String?> day;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ValueListenableBuilder(
+        valueListenable: day,
+        builder: (context, text, _) => AnimatedSwitcher(
+          duration: Motion.of(context, Motion.fast),
+          child: text == null
+              ? const SizedBox.shrink()
+              : _Pill(text, key: ValueKey('chat-day-$text'), strong: true),
+        ),
+      ),
+    );
+  }
+}
+
+/// Back to the newest message, with how many have come meanwhile.
+class _ToEnd extends StatelessWidget {
+  const _ToEnd(this.count, this.onPressed);
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ChatColors.of(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        FloatingActionButton.small(
+          key: const ValueKey('chat-to-end'),
+          heroTag: null,
+          shape: const CircleBorder(),
+          elevation: 2,
+          tooltip: 'To the newest message',
+          backgroundColor: c.chip,
+          foregroundColor: c.chipText,
+          onPressed: onPressed,
+          child: const Icon(Icons.keyboard_arrow_down_rounded),
+        ),
+        Positioned(
+          top: -4,
+          right: -4,
+          child: IgnorePointer(
+            child: SwapPop(
+              child: count == 0
+                  ? const SizedBox.shrink()
+                  : Semantics(
+                      key: ValueKey('chat-below-$count'),
+                      label: 'New messages',
+                      child: CountBadge(count, forYou: true),
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Under the newest message while someone writes the next one.
+class _TypingRow extends StatelessWidget {
+  const _TypingRow({
+    required this.text,
+    required this.who,
+    required this.faces,
+  });
+
+  /// "Mike is typing…" (null: nobody is).
+  final String? text;
+  final String? who;
+  final bool faces;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ChatColors.of(context);
+    return SmoothSize(
+      duration: Motion.medium,
+      alignment: Alignment.bottomLeft,
+      child: text == null
+          ? const SizedBox(width: double.infinity)
+          : Semantics(
+              label: text,
+              child: Padding(
+                key: const ValueKey('chat-typing'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: faces ? 42 : BubblePainter.point,
+                      child: faces && who != null
+                          ? Align(
+                              alignment: Alignment.topLeft,
+                              child: PersonFace(who!, size: 30),
+                            )
+                          : null,
+                    ),
+                    CustomPaint(
+                      painter: BubblePainter(
+                        color: c.theirs,
+                        mine: false,
+                        tail: true,
+                        shadow:
+                            Theme.of(context).brightness == Brightness.light,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 13),
+                        child: TypingDots(color: c.theirsMuted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
     );
   }
@@ -1088,12 +1437,40 @@ class _ClosedNote extends StatelessWidget {
   }
 }
 
-/// The six reactions, over the rest of a message's menu.
+/// All the emoji, to react with one that isn't among the six.
+class _AllReactions extends PopupMenuEntry<String> {
+  const _AllReactions(this.message);
+
+  final int message;
+
+  @override
+  double get height => 240;
+
+  @override
+  bool represents(String? value) => false;
+
+  @override
+  State<_AllReactions> createState() => _AllReactionsState();
+}
+
+class _AllReactionsState extends State<_AllReactions> {
+  @override
+  Widget build(BuildContext context) => EmojiSheet(
+    keys: 'react-any-${widget.message}',
+    onPick: (e) => Navigator.of(context).pop(e),
+  );
+}
+
+/// The six reactions used most, over the rest of a message's menu, and the
+/// way to all the others.
 class _ReactRow extends PopupMenuEntry<String> {
   const _ReactRow(this.message, this.me);
 
   final ReportComment message;
   final int me;
+
+  /// Asked for another emoji.
+  static const more = '+';
 
   @override
   double get height => 46;
@@ -1136,6 +1513,14 @@ class _ReactRowState extends State<_ReactRow> {
                 ),
               ),
             ),
+          IconButton(
+            key: ValueKey('react-${widget.message.id}-more'),
+            tooltip: 'More emoji',
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            padding: EdgeInsets.zero,
+            onPressed: () => Navigator.of(context).pop(_ReactRow.more),
+            icon: Icon(Icons.add_rounded, size: 21, color: c.textSecondary),
+          ),
         ],
       ),
     );

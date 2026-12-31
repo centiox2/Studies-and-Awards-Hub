@@ -165,6 +165,7 @@ class InboxChat extends InboxRow {
     this.muted = false,
     this.archived = false,
     this.marked = false,
+    this.named = false,
     this.closed = false,
   });
 
@@ -177,6 +178,9 @@ class InboxChat extends InboxRow {
 
   /// Marked as unread, or a group they were just added to.
   final bool marked;
+
+  /// Something new in it names them with an @.
+  final bool named;
   final bool closed;
 
   bool get isGroup => name != null;
@@ -220,6 +224,7 @@ class InboxChat extends InboxRow {
     muted: j['muted'] == true,
     archived: j['archived'] == true,
     marked: j['marked'] == true,
+    named: j['named'] == true,
     closed: j['closed'] == true,
   );
 }
@@ -280,6 +285,86 @@ class InboxList {
               InboxTask.fromJson(_map(t)),
           ],
         );
+}
+
+/// Who is writing now, by their first names: in which chats, and in the
+/// conversations of which tasks.
+class InboxWriting {
+  const InboxWriting({this.chats = const {}, this.tasks = const {}});
+
+  final Map<int, List<String>> chats;
+  final Map<int, List<String>> tasks;
+
+  bool get isEmpty => chats.isEmpty && tasks.isEmpty;
+
+  factory InboxWriting.fromJson(List<Object?> json) {
+    Map<int, List<String>> by(String what) => {
+      for (final x in json)
+        if (_map(x) case {'names': final List<Object?> names} && final t
+            when t[what] is num)
+          (t[what]! as num).toInt(): [
+            for (final n in names) '$n'.trim().split(RegExp(r'\s+')).first,
+          ],
+    };
+    return InboxWriting(chats: by('chat'), tasks: by('task'));
+  }
+}
+
+/// A photo or file sent in a chat, and in which message.
+class ChatThing {
+  const ChatThing(this.file, {required this.message, required this.userName});
+
+  final ReportFile file;
+  final int message;
+  final String userName;
+}
+
+/// A web address sent in a chat.
+class ChatLink {
+  const ChatLink({
+    required this.url,
+    required this.title,
+    required this.message,
+    required this.at,
+    required this.userName,
+  });
+
+  final String url;
+
+  /// What its page is called (blank: not known).
+  final String title;
+  final int message;
+  final DateTime at;
+  final String userName;
+}
+
+/// Everything sent in a chat that isn't words, the newest first.
+class ChatThings {
+  const ChatThings({this.files = const [], this.links = const []});
+
+  final List<ChatThing> files;
+  final List<ChatLink> links;
+
+  factory ChatThings.fromJson(Map<String, Object?> json) => ChatThings(
+    files: [
+      for (final f in (json['files'] as List?) ?? const [])
+        ChatThing(
+          ReportFile.fromJson(_map(f)),
+          message: (_map(f)['message']! as num).toInt(),
+          userName: '${_map(f)['user_name'] ?? 'Someone who left'}',
+        ),
+    ],
+    links: [
+      for (final l in ((json['links'] as List?) ?? const []).map(_map))
+        ChatLink(
+          url: '${l['url']}',
+          title: '${l['title'] ?? ''}',
+          message: (l['message']! as num).toInt(),
+          at: _at(l['at']),
+          userName: '${l['user_name'] ?? 'Someone who left'}',
+        ),
+    ],
+  );
 }
 
 /// A message found by its words.

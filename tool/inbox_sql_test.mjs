@@ -157,6 +157,8 @@ await run("20270128090000_inbox_polish");
 await run("20270128090000_inbox_polish");
 await run("20270130090000_task_cards");
 await run("20270130090000_task_cards");
+await run("20270201090000_inbox_better");
+await run("20270201090000_inbox_better");
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const num = async (q, args) => Number(await scalar(q, args));
@@ -504,6 +506,63 @@ await call("inbox_edit", "t1", web, "See https://example.com/b");
 assert.equal(last(await read("t2", pair)).link, null);
 await call("inbox_page_save", web, "https://example.com/a", "Old", "");
 assert.equal(last(await read("t2", pair)).link, null);
+
+// ---- Any of the app's emoji as a reaction
+c = await call("inbox_react", "t2", web, "🎓");
+assert.deepEqual(last(c).reactions.map((r) => [r.emoji, r.user_ids]), [["🎓", [2]]]);
+c = await call("inbox_react", "t2", web, "🎓");
+assert.deepEqual(last(c).reactions, [], "taken back");
+for (const bad of ["🤡", "ok", "", null]) await fails(call("inbox_react", "t2", web, bad), "bad_value");
+
+// ---- Who is writing on a task
+const pingAt = () => scalar("select at::text from public.inbox_ping where id = 2");
+let rang = await pingAt();
+await call("task_chat", "t2", 10, null, null, true);
+assert.notEqual(await pingAt(), rang, "the bell rings when they start");
+rang = await pingAt();
+await call("task_chat", "t2", 10, null, null, true);
+await call("task_chat", "t2", 10, null, null, null);
+assert.equal(await pingAt(), rang, "said once");
+assert.deepEqual(await call("inbox_typing", "t1"), [], "an app from before is told of chats only");
+assert.deepEqual(await call("inbox_typing", "t1", true), [{ task: 10, names: ["Tori Wells"] }]);
+assert.deepEqual(await call("inbox_typing", "t2", true), [], "not oneself");
+assert.deepEqual(await call("inbox_typing", "t3", true), [], "an admin isn't on it");
+assert.deepEqual(await call("inbox_typing", "t4", true), [], "Tasks isn't one of their pages");
+await call("task_chat", "t2", 10, null, null, false);
+assert.notEqual(await pingAt(), rang, "and when they stop");
+assert.deepEqual(await call("inbox_typing", "t1", true), []);
+
+// ---- Named with an @: the list says so until it's seen
+const squad = Number(await call("inbox_group", "t1", "Named here", [2, 5]));
+const named = async (who) => (await list(who)).find((x) => x.id === squad).named;
+await send("t1", squad, "Hello all, write to tori@example.com");
+assert.equal(await named("t2"), false);
+const at = last(await send("t1", squad, "@tori can you look?")).id;
+assert.deepEqual([await named("t1"), await named("t2"), await named("t5")], [false, true, false]);
+await send("t1", squad, "Today, please");
+assert.equal(await named("t2"), true, "still, with more after it");
+await read("t2", squad, { seen: at });
+assert.equal(await named("t2"), false);
+
+// ---- Inside one chat: search, and its photos, files and links
+await send("t1", pair, "The blue folder");
+await send("t1", squad, "The blue chair");
+const words = async (...a) => (await call("inbox_search", ...a)).map((x) => x.words);
+assert.deepEqual(await words("t2", "blue"), ["The blue chair", "The blue folder"]);
+assert.deepEqual(await words("t2", "blue", pair), ["The blue folder"]);
+assert.deepEqual(await words("t3", "blue", pair), [], "not someone who isn't in it");
+const pic = (await call("inbox_file", "t1", squad, "Desk.png", "image/png", b64("png"), null, null)).id;
+const talk = (await call("inbox_file", "t1", squad, "v.m4a", "audio/mp4", b64("abc"), 2000, "{1,2}")).id;
+await send("t1", squad, "", { files: [pic] });
+await send("t1", squad, "", { files: [talk] });
+const linked = last(await send("t2", squad, "Read https://example.com/rules, please")).id;
+let things = await call("inbox_things", "t5", squad);
+assert.deepEqual(things.files.map((f) => [f.name, f.user_name, f.message > 0]), [["Desk.png", "Ellis Ndege", true]]);
+assert.deepEqual(things.links.map((l) => [l.message, l.url, l.user_name]), [[linked, "https://example.com/rules", "Tori Wells"]]);
+await fails(call("inbox_things", "t3", squad), "unknown_chat");
+await call("inbox_group_change", "t1", squad, "add", [4], null);
+things = await call("inbox_things", "t4", squad);
+assert.deepEqual([things.files, things.links], [[], []], "nothing from before they were added");
 
 // ---- Someone leaves the office
 await db.exec("update private.app_users set active = false where id = 2");

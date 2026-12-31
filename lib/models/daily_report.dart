@@ -1362,7 +1362,8 @@ class CommentReaction {
     this.names = const [],
   });
 
-  /// The reactions one can add, in order.
+  /// The reactions offered first, in order (any of the app's emoji can be
+  /// one: widgets/emoji_sheet.dart).
   static const set = ['👍', '✅', '👀', '🎉', '❤️', '🙏'];
 
   final String emoji;

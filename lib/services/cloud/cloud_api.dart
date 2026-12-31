@@ -147,6 +147,14 @@ class CloudChange {
   /// The Inbox's bell: nothing to download, only its chats to read again.
   static const inbox = 'inbox_ping';
 
+  /// The bell rang: [row] says by its number for what.
+  CloudChange.bell(Map<String, dynamic> row)
+    : this(table: inbox, deleted: false, row: Map<String, Object?>.from(row));
+
+  /// The bell's second row: someone began or stopped writing (else there's
+  /// a new message, or a chat changed).
+  bool get typing => table == inbox && '${row['id']}' == '2';
+
   final String table;
   final bool deleted;
 

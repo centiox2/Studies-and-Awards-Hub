@@ -397,18 +397,13 @@ class SupabaseCloudApi implements CloudApi {
             ),
           ),
         )
-        // "Something new in the Inbox": not in which chat, or whose.
+        // "Something new in the Inbox", or someone writing (which of the two
+        // is the row's number): not in which chat, or whose.
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',
           table: CloudChange.inbox,
-          callback: (_) => _changes.add(
-            const CloudChange(
-              table: CloudChange.inbox,
-              deleted: false,
-              row: {},
-            ),
-          ),
+          callback: (p) => _changes.add(CloudChange.bell(p.newRecord)),
         )
         .subscribe((status, _) {
           AppDiagnosticLog.record(DiagnosticEvent.realtime, status.name);

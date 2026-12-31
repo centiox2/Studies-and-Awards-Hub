@@ -21,6 +21,7 @@ import '../daily_reports/chat/task_conversation.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, showReportEditor;
 import '../todo/quick_todo.dart' show showQuickTodo;
 import 'chat_face.dart';
+import 'chat_things.dart';
 import 'group_window.dart';
 import 'share_things.dart';
 
@@ -108,8 +109,38 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
   /// Everyone else in the office, to name with an @.
   late List<ChatPerson> _staff;
 
+  /// A message gone to from here (searched for), in place of the one it was
+  /// opened at.
+  int? _jump;
+  int _jumps = 0;
+
+  Future<void> _go(Future<int?> Function() pick) async {
+    final to = await pick();
+    if (to == null || !mounted) return;
+    setState(() {
+      _jump = to;
+      _jumps++;
+    });
+  }
+
+  @override
+  void didUpdateWidget(ChatPane old) {
+    super.didUpdateWidget(old);
+    if (widget.turn != old.turn) _jump = null;
+  }
+
+  bool _wrote = false;
+
   void _named() {
     _source.name = _title;
+    // The list beside it says so too, at once.
+    final writes = _chat.chat?.typing.isNotEmpty ?? false;
+    if (writes != _wrote) {
+      _wrote = writes;
+      if (ref.exists(inboxTypingProvider)) {
+        ref.read(inboxTypingProvider.notifier).look();
+      }
+    }
     if (!_chat.gone || _toldGone) return;
     // Its last words go from the list too.
     _toldGone = true;
@@ -221,6 +252,18 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
           label: 'People and group',
           onTap: _group,
         ),
+      (
+        key: const ValueKey('chat-find'),
+        icon: AppIcons.search,
+        label: 'Search in this chat',
+        onTap: () => _go(() => findInChat(context, widget.chat)),
+      ),
+      (
+        key: const ValueKey('chat-things'),
+        icon: Icons.photo_library_outlined,
+        label: 'Photos, files and links',
+        onTap: () => _go(() => showChatThings(context, _chat)),
+      ),
       (
         key: const ValueKey('chat-mute'),
         icon: info.muted
@@ -388,8 +431,8 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
                 admin: _chat.chat?.info?.manager ?? false,
                 actions: _actions,
                 share: _share,
-                goTo: widget.message,
-                goToTurn: widget.turn,
+                goTo: _jump ?? widget.message,
+                goToTurn: widget.turn + _jumps,
               ),
             );
       if (widget.page) {

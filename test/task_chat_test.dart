@@ -66,6 +66,8 @@ class _FakePlayer implements VoicePlayer {
   @override
   Future<void> seek(Duration to) async => did.add('seek');
   @override
+  Future<void> speed(double rate) async => did.add('speed $rate');
+  @override
   Future<void> dispose() async => did.add('dispose');
 }
 
