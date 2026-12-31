@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_links.dart';
 import '../../services/students_checks.dart';
 import '../../services/students_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../open_link.dart';
 
 /// Opens a student's record in Airtable. A provider so tests can see what
 /// would be opened.
@@ -15,13 +17,18 @@ final studentLinkOpenerProvider = Provider<Future<bool> Function(Uri)>(
       (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
 );
 
-/// Opens [s] in Airtable, or says why it couldn't.
-Future<void> openStudentInAirtable(
+/// Opens [s]'s record in the app's own table; in Airtable when the online
+/// database is one from before that. Says why when it can't.
+Future<void> openStudentRecord(
   BuildContext context,
   WidgetRef ref,
   Student s,
   StudentsData data,
 ) async {
+  if (data.tableId case final table?) {
+    await openAppLink(context, ref, AppLink.table(table, s.id));
+    return;
+  }
   final url = data.airtableUrl(s);
   if (url == null) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -217,7 +224,7 @@ class _WorkloadDialog extends StatelessWidget {
 
 // ---- Data check -------------------------------------------------------------
 
-/// Likely mistakes in the Airtable tracker, for the admin to fix there.
+/// Likely mistakes in the tracker, for the admin to fix in its table.
 Future<void> showStudentDataCheck(
   BuildContext context,
   StudentsData data, {
@@ -245,7 +252,6 @@ class _DataCheckDialog extends ConsumerWidget {
     final phone = MediaQuery.sizeOf(context).width < 600;
 
     Widget student(Student s) {
-      final url = data.airtableUrl(s);
       return Padding(
         padding: const EdgeInsets.only(left: 12),
         child: Row(
@@ -268,13 +274,13 @@ class _DataCheckDialog extends ConsumerWidget {
                 ),
               ),
             ),
-            if (url != null)
+            if (data.recordOpens(s))
               IconButton(
                 key: ValueKey('students-check-open-${s.id}'),
-                tooltip: 'Open in Airtable',
+                tooltip: data.recordLabel,
                 visualDensity: VisualDensity.compact,
                 iconSize: 16,
-                onPressed: () => openStudentInAirtable(context, ref, s, data),
+                onPressed: () => openStudentRecord(context, ref, s, data),
                 icon: const Icon(Icons.open_in_new),
               ),
           ],
@@ -285,17 +291,16 @@ class _DataCheckDialog extends ConsumerWidget {
     final intro = Text(
       issues.isEmpty
           ? 'Nothing looks wrong in the ${data.students.length} '
-                'students read from Airtable.'
+                'students.'
           : 'What looks like a typo or a repeat in the '
-                '${data.students.length} students read from '
-                'Airtable${data.withFinished ? '' : ' (finished ones are checked when Finished is shown)'}. '
-                'Fix them in Airtable; this list updates after the '
-                'next read.',
+                '${data.students.length} students${data.withFinished ? '' : ' (finished ones are checked when Finished is shown)'}. '
+                'Fix them in the record; this list updates within a few '
+                'minutes.',
       style: muted,
     );
 
     return AppDialog(
-      title: const Text('Check Airtable data'),
+      title: const Text('Check the students’ data'),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,

@@ -79,7 +79,7 @@ enum _Sort {
   note('Latest note: newest first'),
   step('Latest step: newest first'),
   department('Department'),
-  airtable('As in Airtable');
+  airtable('As in the table');
 
   const _Sort(this.label);
   final String label;
@@ -387,7 +387,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     super.initState();
     _onFocus(ref.read(studentsFocusProvider));
     ref.listenManual(studentsFocusProvider, (_, f) => _onFocus(f));
-    // Changes made offline reached Airtable: read what's there now.
+    // Changes made offline were sent: read what's there now.
     ref.listenManual(editsSentProvider, (_, _) {
       if (ref
           .read(editsSentProvider.notifier)
@@ -610,9 +610,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'No students have you as their contact person (POC) in '
-                  'Airtable yet. When they do, they show here with everything '
-                  'about them.',
+                  'No students have you as their contact person (POC) yet. '
+                  'When they do, they show here with everything about them.',
                   key: const ValueKey('students-none-mine'),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
@@ -738,7 +737,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         _StageTile(
           key: const ValueKey('students-quiet'),
           label: 'No update in $studentFollowUpDays days',
-          caption: 'No note in Airtable for over a month',
+          caption: 'No dated note for over a month',
           count: quiet,
           warn: quiet > 0,
           selected: _quiet,
@@ -842,15 +841,26 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final String? line = failed
         ? 'Couldn’t refresh: $_error'
         : warn
-        ? 'Reading Airtable isn’t working'
+        ? data.ownTable
+              ? 'The list isn’t up to date'
+              : 'Reading Airtable isn’t working'
         : data.lastOkAt == null
         ? null
+        : data.ownTable
+        ? 'From the app’s own table'
         : 'Synced from Airtable ${_when(data.lastOkAt!)}';
     final updated = line == null
         ? null
         : Tooltip(
             message: warn
                 ? describeStudentsError(data.lastError!)
+                : data.ownTable
+                ? 'What changes on Tables shows here within a minute.'
+                : data.tableId != null
+                ? 'Filled from the app’s own table: what changes on Tables '
+                      'shows here within a minute. What changes in Airtable '
+                      'comes every 5 minutes, 8 am to 7 pm, Monday to '
+                      'Saturday, and in full every night.'
                 : 'Read from Airtable every 5 minutes, 8 am to 7 pm, Monday '
                       'to Saturday, and in full early every Monday. Pull down '
                       'or tap refresh to get the latest.',
@@ -1337,7 +1347,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           key: const ValueKey('students-finished'),
           avatar: const Icon(Icons.task_alt, size: 16),
           label: Text('Finished ($finishedCount)'),
-          tooltip: 'Students marked “No further tracking needed” in Airtable',
+          tooltip: 'Students marked “No further tracking needed”',
           selected: _finished,
           onSelected: (v) => _showFinished(v, data),
         ),
@@ -1687,7 +1697,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     ];
     await _bulkChange(
       title: 'Change status for ${_many(todo.length)}?',
-      message: '${_many(todo.length)} will have the status “$v” in Airtable.',
+      message: '${_many(todo.length)} will have the status “$v”.',
       skipped: chosen.length - can.length,
       already: can.length - todo.length,
       action: 'Change status',
@@ -1700,7 +1710,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         status: v,
         remember: false,
       ),
-      done: (n) => 'Status changed to $v for ${_many(n)} in Airtable',
+      done: (n) => 'Status changed to $v for ${_many(n)}',
     );
   }
 
@@ -1742,7 +1752,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     await _bulkChange(
       title: 'Set ${step.name} for ${_many(todo.length)}?',
       message:
-          '${step.name} will be $when for ${_many(todo.length)} in Airtable.'
+          '${step.name} will be $when for ${_many(todo.length)}.'
           '${replaced > 0 ? ' $replaced already ${replaced == 1 ? 'has' : 'have'} another date: it’s replaced.' : ''}',
       skipped: chosen.length - can.length,
       already: can.length - todo.length,
@@ -1948,7 +1958,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         title: const Text('Change contact person?'),
         content: Text(
           '${ids.length} ${ids.length == 1 ? 'student' : 'students'} will '
-          'have $who as their contact person in Airtable.',
+          'have $who as their contact person.',
         ),
         actions: [
           DismissButton(
@@ -1975,9 +1985,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       });
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            '$n ${n == 1 ? 'student' : 'students'} now with $who in Airtable',
-          ),
+          content: Text('$n ${n == 1 ? 'student' : 'students'} now with $who'),
         ),
       );
       await _load();
@@ -2691,7 +2699,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   bool get _hasNotes =>
       _visible.any((col) => col.isNotes && _s.text(col.name).isNotEmpty);
 
-  /// Writes a change to Airtable, then reads the list again so the page
+  /// Writes a change online, then reads the list again so the page
   /// and this window show it. Returns whether it worked.
   Future<bool> _save(
     String what,
@@ -2712,8 +2720,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
             content: Text(
-              'Saved on this device. It goes to Airtable when you’re back '
-              'online.',
+              'Saved on this device. It’s sent when you’re back online.',
             ),
             duration: Duration(seconds: 4),
           ),
@@ -2761,7 +2768,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
           context: context,
           builder: (context) => AppDialog(
             key: const ValueKey('student-save-error'),
-            title: const Text('Not saved to Airtable'),
+            title: const Text('Not saved'),
             content: Text(describeStudentsError(e)),
             actions: [
               FilledButton(
@@ -2789,7 +2796,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     if (v == null || v == _s.status || !mounted) return;
     await _save(
       'status',
-      'Status changed to $v in Airtable',
+      'Status changed to $v',
       (q) => q.student(_s.id, name: _s.name, what: 'Status: $v', status: v),
     );
   }
@@ -2807,7 +2814,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     if (v == null || v == _s.poc || !mounted) return;
     await _save(
       'contact',
-      'Contact person changed to $v in Airtable',
+      'Contact person changed to $v',
       (q) => q.student(
         _s.id,
         name: _s.name,
@@ -2831,7 +2838,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     await _save(
       step.name,
       day == null
-          ? '${step.name} cleared in Airtable'
+          ? '${step.name} cleared'
           : '${step.name} set to ${DateFormat('d MMM y').format(day)}',
       (q) => q.student(
         _s.id,
@@ -2906,7 +2913,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
 
   Future<bool> _addNote(String note) => _save(
     'note',
-    'Note added in Airtable',
+    'Note added',
     (q) => q.student(_s.id, name: _s.name, what: 'Note', note: note),
   );
 
@@ -3116,15 +3123,15 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                 ? () => shareToChat(context, studentCard(s))
                 : null,
           ),
-          if (page && s.full && data.airtableUrl(s) != null)
+          if (page && s.full && data.recordOpens(s))
             PhoneMoreMenu(
               key: const ValueKey('student-more'),
               items: [
                 (
                   key: const ValueKey('student-airtable'),
                   icon: Icons.open_in_new,
-                  label: 'Open in Airtable',
-                  onTap: () => openStudentInAirtable(context, ref, s, data),
+                  label: data.recordLabel,
+                  onTap: () => openStudentRecord(context, ref, s, data),
                 ),
               ],
             ),
@@ -3166,14 +3173,14 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                       showApplicationDetails(context, ref, a),
                 )
               else ...[
-                // Changes made offline, not in Airtable yet.
+                // Changes made offline, not sent yet.
                 QueuedEditsBox(area: EditArea.students, target: s.id),
                 field(
                   'Status',
                   left(
                     EditableTag(
                       key: const ValueKey('student-status-edit'),
-                      tooltip: 'Change the status in Airtable',
+                      tooltip: 'Change the status',
                       busy: _busy == 'status',
                       onEdit:
                           mayChange &&
@@ -3211,7 +3218,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                   left(
                     EditableTag(
                       key: const ValueKey('student-contact-edit'),
-                      tooltip: 'Change who looks after them, in Airtable',
+                      tooltip: 'Change who looks after them',
                       busy: _busy == 'contact',
                       onEdit:
                           data.manages &&
@@ -3503,12 +3510,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               child: const Text('Add note'),
             ),
         ] else ...[
-          if (s.full && data.airtableUrl(s) != null)
+          if (s.full && data.recordOpens(s))
             TextButton.icon(
               key: const ValueKey('student-airtable'),
-              onPressed: () => openStudentInAirtable(context, ref, s, data),
+              onPressed: () => openStudentRecord(context, ref, s, data),
               icon: const Icon(Icons.open_in_new, size: 16),
-              label: const Text('Open in Airtable'),
+              label: Text(data.recordLabel),
             ),
           if (todo)
             TextButton.icon(
@@ -3713,7 +3720,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
               if (contacts.isNotEmpty) ...[
                 heading(
                   'Contact names',
-                  'The contact person (POC) in Airtable and whose account it '
+                  'The contact person (POC) and whose account it '
                       'is. Names are matched by first name; change any that '
                       'are wrong.',
                 ),

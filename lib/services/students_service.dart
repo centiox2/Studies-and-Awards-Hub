@@ -413,6 +413,8 @@ class StudentsData {
     this.lastError,
     this.callsThisMonth,
     this.airtablePath,
+    this.tableId,
+    this.ownTable = false,
   });
 
   final List<StudentColumn> columns;
@@ -442,6 +444,18 @@ class StudentsData {
   /// Where the tracker is in Airtable ("appX/tblY/viwZ"), to open a
   /// student's record there.
   final String? airtablePath;
+
+  /// The app's own table the tracker is filled from (Tables); null with an
+  /// online database from before that.
+  final int? tableId;
+
+  /// That table is the app's own: Airtable has nothing to do with it.
+  final bool ownTable;
+
+  /// Whether a student's record can be opened, and what to call that.
+  bool recordOpens(Student s) => tableId != null || airtableUrl(s) != null;
+  String get recordLabel =>
+      tableId != null ? 'Open the record' : 'Open in Airtable';
 
   static final _airtablePath = RegExp(
     r'^app[A-Za-z0-9]+/tbl[A-Za-z0-9]+(/viw[A-Za-z0-9]+)?$',
@@ -488,6 +502,8 @@ class StudentsData {
     lastError: j['last_error'] as String?,
     callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
     airtablePath: j['airtable'] as String? ?? airtablePath,
+    tableId: _tableId(j) ?? tableId,
+    ownTable: j.containsKey('table') ? _ownTable(j) : ownTable,
   );
 
   factory StudentsData.fromJson(Map<String, Object?> j) => StudentsData(
@@ -505,7 +521,14 @@ class StudentsData {
     lastError: j['last_error'] as String?,
     callsThisMonth: (j['calls_this_month'] as num?)?.toInt(),
     airtablePath: j['airtable'] as String?,
+    tableId: _tableId(j),
+    ownTable: _ownTable(j),
   );
+
+  static int? _tableId(Map<String, Object?> j) =>
+      ((j['table'] as Map?)?['id'] as num?)?.toInt();
+  static bool _ownTable(Map<String, Object?> j) =>
+      (j['table'] as Map?)?['source'] == 'app';
 }
 
 /// The Airtable student tracker, read online as the signed-in person. The
@@ -571,10 +594,10 @@ class StudentsService {
     ],
   });
 
-  /// Changes [id] in Airtable: [note] is added at the top of their notes
+  /// Changes [id]: [note] is added at the top of their notes
   /// with today's date and the signed-in person's first name; [status] and
   /// [contact] are options of those columns; [steps] are date columns'
-  /// days (null clears one). Returns their notes as Airtable has them now.
+  /// days (null clears one). Returns their notes as they are now.
   Future<String?> update(
     String id, {
     String? note,
@@ -653,7 +676,7 @@ class StudentsService {
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 
-  /// Reads from Airtable now. Returns how it went, in words.
+  /// Reads what's new now. Returns how it went, in words.
   Future<String> syncNow({bool full = false}) async {
     final r = ((await _call('students_sync_now', {'p_full': full})) as Map)
         .cast<String, Object?>();
@@ -663,6 +686,11 @@ class StudentsService {
     }
     if (r['error'] case final String e) return describeStudentsError(e);
     final read = r['read'] ?? 0;
+    if (r['tables'] == true) {
+      return full || read == 0
+          ? 'Up to date.'
+          : '$read student${read == 1 ? '' : 's'} updated.';
+    }
     return full
         ? 'Read all $read students from Airtable.'
         : read == 0
@@ -684,6 +712,19 @@ String describeStudentsError(Object e) {
     'airtable_not_found' =>
       'The STUDENT TRACKER table wasn’t found in Airtable.',
     'airtable_limit' => 'Airtable is busy. Try again in a minute.',
+    'airtable_sync_failed' ||
+    'airtable_unreachable' => 'Airtable didn’t answer. Try again in a minute.',
+    'airtable_unsure' =>
+      'Airtable took too long to answer, so this may or may not be saved. '
+          'Look again in two minutes before you try again.',
+    'airtable_empty' =>
+      'The students’ table came up empty, so the last good list is kept.',
+    'tracker_table_missing' =>
+      'The students’ table was put away on Tables. An admin can bring it '
+          'back there.',
+    'unknown_student' =>
+      'That student isn’t in the table any more. Refresh to see the list '
+          'as it is now.',
     'airtable_write_denied' =>
       'Airtable didn’t allow the change: the app’s Airtable token can read '
           'but not write. An admin can add the data.records:write scope to '
@@ -696,8 +737,8 @@ String describeStudentsError(Object e) {
     'not_allowed' =>
       'Only their contact person, managers and anyone who sees every '
           'student can change this student.',
-    'bad_status' || 'bad_contact' =>
-      'That option isn’t in Airtable any more. Refresh and try again.',
+    'bad_status' ||
+    'bad_contact' => 'That option isn’t there any more. Refresh and try again.',
     'note_too_long' => 'Keep a note under 1,000 characters.',
     'too_many' => 'Choose up to 100 students at a time.',
     _ when e is CloudException => describeAccountError(e),

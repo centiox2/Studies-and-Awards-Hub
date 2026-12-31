@@ -208,6 +208,34 @@ void main() {
       expect(data.withMeta({'version': 'v1'}).airtablePath, data.airtablePath);
     });
 
+    test('filled from the app’s own table: the record there', () {
+      final data = StudentsData.fromJson({
+        ..._read(airtable: null),
+        'table': {'id': 4, 'source': 'app'},
+      });
+      expect(data.recordOpens(data.students.first), isTrue);
+      expect(data.recordLabel, 'Open the record');
+      expect(data.ownTable, isTrue);
+      final kept = data.withMeta({'version': 'v1'});
+      expect([kept.tableId, kept.ownTable], [4, true]);
+      final before = StudentsData.fromJson(_read(airtable: null));
+      expect(before.recordOpens(before.students.first), isFalse);
+    });
+
+    testWidgets('the button opens the app’s own record', (tester) async {
+      final opened = <Uri>[];
+      await pump(tester, {
+        ..._read(),
+        'table': {'id': 4, 'source': 'airtable'},
+      }, opened: opened);
+      await tester.tap(find.text('Doreen Kiptoo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open the record'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('student-airtable')));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+    });
+
     testWidgets('the student’s window opens their record', (tester) async {
       final opened = <Uri>[];
       await pump(tester, _read(), opened: opened);

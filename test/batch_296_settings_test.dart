@@ -81,6 +81,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('filled from the app’s own tables: said so', (tester) async {
+    final status = AirtableStatus.fromJson({
+      'enabled': true,
+      'tables': true,
+      'source': 'app',
+      'last_ok_at': '2026-12-06T08:00:00Z',
+      'calls_this_month': 120,
+      'limit': 100000,
+      'students': {
+        'source': 'airtable',
+        'last_ok_at': '2026-12-05T08:00:00Z',
+        'count': 563,
+      },
+    });
+    await pump(
+      tester,
+      const AirtableSection(),
+      overrides: [airtableStatusProvider.overrideWith((ref) async => status)],
+    );
+    expect(find.textContaining('filled from the app’s own tables'), findsOne);
+    expect(find.text('From the app’s own table'), findsOne);
+    expect(find.textContaining('Last good read: '), findsOne);
+    await shot('settings-trackers-tables');
+  });
+
   testWidgets('Airtable: Applications and Student tracker side by side, '
       'with what failed', (tester) async {
     final status = AirtableStatus.fromJson({

@@ -21,6 +21,8 @@ class AirtableStatus {
     this.stopAt = 85000,
     this.manualStopAt = 98000,
     this.students,
+    this.fromTables = false,
+    this.ownTable = false,
   });
 
   /// Student tracker's own sync (the admin sees it; null for others or an
@@ -28,6 +30,13 @@ class AirtableStatus {
   final StudentSyncHealth? students;
 
   final bool enabled;
+
+  /// Filled from the app's own tables (false: an online database from
+  /// before that).
+  final bool fromTables;
+
+  /// The table is the app's own: Airtable has nothing to do with it.
+  final bool ownTable;
   final DateTime? lastOkAt;
   final DateTime? lastFullAt;
 
@@ -61,6 +70,8 @@ class AirtableStatus {
 
   static AirtableStatus fromJson(Map<String, Object?> j) => AirtableStatus(
     enabled: j['enabled'] == true,
+    fromTables: j['tables'] == true,
+    ownTable: j['source'] == 'app',
     lastOkAt: _time(j['last_ok_at']),
     lastFullAt: _time(j['last_full_at']),
     lastError: j['last_error'] as String?,
@@ -86,7 +97,10 @@ class StudentSyncHealth {
     this.lastError,
     this.lastErrorAt,
     this.count = 0,
+    this.ownTable = false,
   });
+
+  final bool ownTable;
 
   final DateTime? lastOkAt;
   final DateTime? lastFullAt;
@@ -108,6 +122,7 @@ class StudentSyncHealth {
         lastError: j['last_error'] as String?,
         lastErrorAt: AirtableStatus._time(j['last_error_at']),
         count: (j['count'] as num?)?.toInt() ?? 0,
+        ownTable: j['source'] == 'app',
       );
 }
 
@@ -222,6 +237,12 @@ String describeAirtableError(Object e) {
           'Supabase Vault as airtable_token.',
     'no_airtable_token' =>
       'There’s no Airtable token in the Supabase Vault (airtable_token).',
+    'airtable_sync_failed' || 'airtable_unreachable' =>
+      'Airtable didn’t answer. What’s here is from the last good read; it '
+          'tries again by itself.',
+    'tracker_table_missing' =>
+      'The applications’ table was put away on Tables. Bring it back there '
+          'and this fills in again.',
     'airtable_not_found' =>
       'Airtable couldn’t find the Applications Tracker (moved, renamed '
           'base or deleted view?).',

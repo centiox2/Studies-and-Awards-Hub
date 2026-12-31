@@ -227,7 +227,7 @@ void main() {
       });
       // Read again, so the page and the window show it.
       expect(calls.list.where((c) => c.$1 == 'students_read').length, 2);
-      expect(find.text('Note added in Airtable'), findsOneWidget);
+      expect(find.text('Note added'), findsOneWidget);
       expect(
         tester
             .widget<TextField>(find.byKey(const ValueKey('student-note-field')))

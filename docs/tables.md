@@ -317,6 +317,24 @@ The order of the records is read every night from the table's first grid view
 (`grid_view_order`). Only the order: a view with a filter leaves records out, so which
 records there are always comes from the table itself.
 
+## The trackers
+
+Applications and Student tracker are filled from the tables known in
+Airtable as `airtable_config.table_id` and `student_config.table_id`
+(`supabase/migrations/20270131090000_trackers_from_tables.sql`, tested by
+`tool/trackers_sql_test.mjs`). They ask nothing of Airtable themselves:
+
+- `private.trackers_refresh()` runs each minute. When the table's version
+  changed, the tracker's own copy is filled in again
+  (`students_fetch`, `airtable_fetch`); what didn't change isn't written.
+- While a table's `source` is `airtable`, the same function keeps it "seen"
+  in working hours, so `grid_changes_next` reads it every five minutes. The
+  nightly copy reads all of it.
+- A change in Student tracker goes through `private.tracker_save`: to
+  Airtable first while it's in charge, else straight into the table.
+- An empty or archived table never empties a tracker: the last good list
+  stays, and the page says what's wrong.
+
 ## Moving a table over
 
 1. **Copy.** Columns, choices, records and files are copied. Airtable stays in

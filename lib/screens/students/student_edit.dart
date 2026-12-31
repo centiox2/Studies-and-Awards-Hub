@@ -612,7 +612,7 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Added at the top of their notes in Airtable',
+                  'Added at the top of their notes',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.textMuted,
                   ),

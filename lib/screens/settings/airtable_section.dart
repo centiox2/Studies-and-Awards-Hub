@@ -24,7 +24,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
   static String _when(DateTime? t) =>
       t == null ? 'not yet' : DateFormat('d MMM, h:mm a').format(t);
 
-  Future<void> _readAll() async {
+  Future<void> _readAll({required bool fromTables}) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
@@ -36,6 +36,9 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                 ? describeAirtableError(r.error!)
                 : r.skipped != null
                 ? 'A sync is already running. Try again in a minute.'
+                : fromTables
+                ? 'Asked for. Both tables are read in full within a few '
+                      'minutes.'
                 : 'Read all ${r.total} applications (${r.calls} calls)'
                       '${r.nothingChanged ? ' — no changes' : ''}.',
           ),
@@ -67,6 +70,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
       required DateTime? ok,
       required DateTime? full,
       required String extra,
+      bool own = false,
       String? error,
       DateTime? errorAt,
     }) => Container(
@@ -98,8 +102,15 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Last good read: ${_when(ok)} · Last full read: ${_when(full)}'
-            '${extra.isEmpty ? '' : ' · $extra'}',
+            [
+              if (own)
+                'From the app’s own table'
+              else ...[
+                'Last good read: ${_when(ok)}',
+                'Last full read: ${_when(full)}',
+              ],
+              if (extra.isNotEmpty) extra,
+            ].join(' · '),
             style: muted,
           ),
           if (failing && error != null) ...[
@@ -131,14 +142,23 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Applications and Students both read from Airtable: '
-              'what changed every 5 minutes, 8 am to 7 pm, Monday to '
-              'Saturday. Applications is read in full every night at 2 am, '
-              'Students early every Monday. '
-              'They share the workspace’s ${_n(s?.limit ?? 100000)} API calls '
-              'a month; above ${_n(s?.slowAt ?? 70000)} Applications reads '
-              'once an hour, and above ${_n(s?.stopAt ?? 85000)} it waits for '
-              'next month (the CSV upload still works).',
+              s != null && s.fromTables
+                  ? 'Applications and Students are filled from the app’s own '
+                        'tables, so what changes on Tables shows in them '
+                        'within a minute. While Airtable is still in charge '
+                        'of a table, it’s read every 5 minutes, 8 am to 7 pm, '
+                        'Monday to Saturday, and in full every night. Tables '
+                        'and trackers share the workspace’s ${_n(s.limit)} '
+                        'API calls a month; at ${_n(s.stopAt)} reading waits '
+                        'for next month.'
+                  : 'Applications and Students both read from Airtable: '
+                        'what changed every 5 minutes, 8 am to 7 pm, Monday to '
+                        'Saturday. Applications is read in full every night at 2 am, '
+                        'Students early every Monday. '
+                        'They share the workspace’s ${_n(s?.limit ?? 100000)} API calls '
+                        'a month; above ${_n(s?.slowAt ?? 70000)} Applications reads '
+                        'once an hour, and above ${_n(s?.stopAt ?? 85000)} it waits for '
+                        'next month (the CSV upload still works).',
               style: muted,
             ),
             const SizedBox(height: 12),
@@ -186,6 +206,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                 ok: s.lastOkAt,
                 full: s.lastFullAt,
                 extra: '',
+                own: s.ownTable,
                 error: s.lastError == null
                     ? null
                     : describeAirtableError(s.lastError!),
@@ -199,6 +220,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                   ok: st.lastOkAt,
                   full: st.lastFullAt,
                   extra: '${st.count} students',
+                  own: st.ownTable,
                   error: st.lastError == null
                       ? null
                       : describeStudentsError(st.lastError!),
@@ -209,7 +231,9 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
                   key: const ValueKey('airtable-read-all'),
-                  onPressed: _busy ? null : _readAll,
+                  onPressed: _busy
+                      ? null
+                      : () => _readAll(fromTables: s.fromTables),
                   icon: _busy
                       ? const LogoLoading(size: 14)
                       : const Icon(Icons.cloud_download_outlined, size: 16),
@@ -219,7 +243,7 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
               const SizedBox(height: 4),
               Text(
                 'Also picks up records deleted in Airtable (normally caught '
-                'at night). Uses about one call per 100 applications.',
+                'at night). Uses about one call per 100 records.',
                 style: muted,
               ),
             ],

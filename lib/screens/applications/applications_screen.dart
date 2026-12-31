@@ -448,7 +448,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                 : r.skipped != null
                 ? 'The Airtable sync is switched off.'
                 : r.nothingChanged
-                ? 'Up to date with Airtable (${r.total} applications)'
+                ? 'Up to date (${r.total} applications)'
                 : [
                     if (r.changed > 0) '${r.changed} updated',
                     if (r.added > 0) '${r.added} new',
@@ -759,7 +759,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     final synced = airtable?.enabled ?? false;
     final warn = synced && airtable!.failing && widget.canUpload;
     final String? when = synced && airtable!.lastOkAt != null
-        ? 'Synced from Airtable ${_when(airtable.lastOkAt!)}'
+        ? airtable.ownTable
+              ? 'From the app’s own table'
+              : 'Synced from Airtable ${_when(airtable.lastOkAt!)}'
         : latest == null
         ? null
         : 'Updated ${_when(latest.at)}'
@@ -771,8 +773,15 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             message: warn
                 ? describeAirtableError(airtable.lastError!)
                 : synced
-                ? 'Airtable is read every 5 minutes, 8 am to 7 pm, Monday to '
-                      'Saturday, and in full every night.'
+                ? airtable!.ownTable
+                      ? 'What changes on Tables shows here within a minute.'
+                      : airtable.fromTables
+                      ? 'Filled from the app’s own table: what changes on '
+                            'Tables shows here within a minute. What changes '
+                            'in Airtable comes every 5 minutes, 8 am to 7 pm, '
+                            'Monday to Saturday, and in full every night.'
+                      : 'Airtable is read every 5 minutes, 8 am to 7 pm, '
+                            'Monday to Saturday, and in full every night.'
                 : '',
             child: Row(
               mainAxisSize: MainAxisSize.min,

@@ -647,7 +647,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('student-note-add')));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('goes to Airtable when you’re back online'),
+        find.textContaining('sent when you’re back online'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('queued-edits')), findsOneWidget);
