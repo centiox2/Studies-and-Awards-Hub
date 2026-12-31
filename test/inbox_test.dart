@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:client_tracker/app.dart';
+import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/services/alert_sound.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/screens/inbox/presence.dart';
+import 'package:client_tracker/screens/settings/chat_storage_section.dart';
 import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
@@ -848,6 +851,220 @@ void main() {
     expect(AppLink.parse('sahub://payment/x'), isNull);
   });
 
+  testWidgets('a poll: asked, voted in, and the vote taken back', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await tap(tester, 'chat-attach');
+    await tap(tester, 'chat-attach-poll');
+    // A question and two answers are needed.
+    await tap(tester, 'poll-send');
+    expect(find.text('Write what you want to ask.'), findsOne);
+    await tester.enterText(key('poll-question'), 'When do we meet?');
+    await tester.enterText(key('poll-answer-0'), 'Monday');
+    await tester.enterText(key('poll-answer-1'), 'monday');
+    await tap(tester, 'poll-send');
+    expect(find.text('“monday” is there twice.'), findsOne);
+    await tester.enterText(key('poll-answer-1'), 'Friday');
+    await tap(tester, 'poll-send');
+    expect(inbox.last('inbox_poll')['p_options'], ['Monday', 'Friday']);
+    expect(key('poll-maker'), findsNothing);
+    expect(find.text('When do we meet?'), findsWidgets);
+    await tap(tester, 'poll-option-1');
+    expect(inbox.last('inbox_vote')['p_choices'], [1]);
+    expect(find.text('1 person voted · See who'), findsOne);
+    // One answer: the other takes its place.
+    await tap(tester, 'poll-option-0');
+    expect(inbox.last('inbox_vote')['p_choices'], [0]);
+    await tap(tester, 'poll-votes');
+    expect(key('poll-votes-window'), findsOne);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap(tester, 'poll-option-0');
+    expect(inbox.last('inbox_vote')['p_choices'], isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sent later: it waits, and can go now', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    // Nothing written yet.
+    await tap(tester, 'chat-attach');
+    await tap(tester, 'chat-attach-later');
+    expect(
+      find.text('Write the message first, then choose when it goes.'),
+      findsOne,
+    );
+    await tester.enterText(key('comment-field'), 'Good morning!');
+    await tester.pumpAndSettle();
+    await tap(tester, 'chat-attach');
+    await tap(tester, 'chat-attach-later');
+    await tap(tester, 'time-ahead-0');
+    expect(inbox.last('inbox_later_add')['p_body'], 'Good morning!');
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      isEmpty,
+    );
+    await tap(tester, 'chat-later');
+    expect(key('later-window'), findsOne);
+    final id = inbox.later.single['id'];
+    await tap(tester, 'later-more-$id');
+    await tap(tester, 'later-now-$id');
+    expect(inbox.last('inbox_later_change')['p_what'], 'now');
+    expect(find.text('Nothing waits here'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a message kept at the top, and starred to find later', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await openMessageMenu(tester, 107);
+    await tap(tester, 'chat-top-107');
+    expect(key('chat-top'), findsOne);
+    await tap(tester, 'chat-top-off');
+    expect(key('chat-top'), findsNothing);
+    await openMessageMenu(tester, 107);
+    await tap(tester, 'chat-star-107');
+    await tap(tester, 'inbox-more');
+    await tap(tester, 'inbox-starred');
+    expect(key('starred-107'), findsOne);
+    await tap(tester, 'starred-off-107');
+    expect(find.text('No starred messages'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('several messages chosen: deleted together', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await openMessageMenu(tester, 102);
+    await tap(tester, 'chat-select-102');
+    expect(key('chat-chosen-bar'), findsOne);
+    await tap(tester, 'chat-pick-104');
+    await tap(tester, 'chosen-delete');
+    await tap(tester, 'chat-delete-go');
+    expect(inbox.last('inbox_delete_many')['p_messages'], [102, 104]);
+    expect(key('chat-chosen-bar'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a status: chosen, seen by the others, and taken off', (
+    tester,
+  ) async {
+    final with_ = sampleInbox()
+      ..status[2] = {'text': 'With a client', 'until': null}
+      ..seenAt[2] = FakeInbox.ago(0);
+    await pump(tester, with_: with_);
+    expect(find.textContaining('With a client', findRichText: true), findsOne);
+    await tap(tester, 'inbox-chat-2');
+    expect(
+      tester.widget<Text>(key('chat-people')).data,
+      'Online · With a client',
+    );
+    await tap(tester, 'inbox-more');
+    await tap(tester, 'inbox-status');
+    await tap(tester, 'status-often-1');
+    await tap(tester, 'status-until-hour');
+    await tap(tester, 'status-seen');
+    await tap(tester, 'status-save');
+    final sent = inbox.last('inbox_presence_set');
+    expect(sent['p_status'], 'In a meeting');
+    expect(sent['p_until'], isNotNull);
+    expect(sent['p_hide_seen'], isTrue);
+    expect(key('status-window'), findsNothing);
+    await tap(tester, 'inbox-more');
+    await tap(tester, 'inbox-status');
+    await tap(tester, 'status-clear');
+    expect(inbox.last('inbox_presence_set')['p_status'], '');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('announcements: opened by an admin, nobody leaves them', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-more');
+    await tap(tester, 'inbox-announce');
+    expect(tester.widget<Text>(key('chat-name')).data, 'Announcements');
+    await tap(tester, 'chat-more');
+    expect(key('chat-find'), findsOne);
+    expect(key('chat-leave'), findsNothing);
+    expect(key('chat-group'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what a group is for', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await tap(tester, 'chat-who');
+    await tap(tester, 'group-describe');
+    await tester.enterText(key('about-text'), 'The February intake');
+    await tap(tester, 'about-save');
+    expect(inbox.last('inbox_group_look')['p_about'], 'The February intake');
+    expect(find.text('The February intake'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('when someone was last here, and until when they’re busy', () {
+    final now = DateTime(2027, 1, 1, 14, 30);
+    expect(seenWords(DateTime(2027, 1, 1, 14, 29), now), 'Online');
+    expect(
+      seenWords(DateTime(2027, 1, 1, 9, 5), now),
+      'Last seen today at 09:05',
+    );
+    expect(
+      seenWords(DateTime(2026, 12, 31, 17), now),
+      'Last seen yesterday at 17:00',
+    );
+    expect(
+      seenWords(DateTime(2026, 12, 24, 17), now),
+      'Last seen 24 December 2026 at 17:00',
+    );
+    expect(
+      statusWords(
+        PersonStatus('With a client', until: DateTime(2027, 1, 1, 15)),
+        now,
+      ),
+      'With a client until 15:00',
+    );
+    expect(
+      statusWords(PersonStatus('Away', until: DateTime(2027, 1, 4, 8)), now),
+      'Away until 4 January',
+    );
+  });
+
+  testWidgets('room for chat files: old ones are cleared after asking', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          inboxServiceProvider.overrideWith((ref) => InboxService(inbox.call)),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ChatStorageSection()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(key('chat-storage-full'), findsOne);
+    expect(key('chat-storage-old-12'), findsNothing);
+    await tap(tester, 'chat-storage-clear-6');
+    expect(inbox.calls.where((c) => c.$1 == 'inbox_storage_clear'), isEmpty);
+    await tester.tap(find.text('Clear 95 files'));
+    await tester.pumpAndSettle();
+    expect(inbox.last('inbox_storage_clear')['p_months'], 6);
+    expect(key('chat-storage-full'), findsNothing);
+    expect(key('chat-storage-done'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
   test('problems are said in plain words', () {
     for (final code in ['unknown_chat', 'last_manager', 'inbox_full']) {
       expect(describeInboxError(CloudException(code)), isNot(contains('_')));
@@ -871,10 +1088,56 @@ void main() {
       addTearDown(() => TouchScreen.enabled = false);
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pump(tester, size: size, ratio: ratio, brightness: brightness);
+      await pump(
+        tester,
+        size: size,
+        ratio: ratio,
+        brightness: brightness,
+        with_: sampleInbox()
+          ..status[2] = {'text': 'With a client', 'until': null}
+          ..seenAt[2] = FakeInbox.ago(0),
+      );
       await shot('list');
+      await tap(tester, 'inbox-more');
+      await tap(tester, 'inbox-status');
+      await tap(tester, 'status-often-0');
+      await tap(tester, 'status-until-hour');
+      await shot('status');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tap(tester, 'inbox-chat-1');
       await shot('chat');
+      await tap(tester, 'chat-attach');
+      await tap(tester, 'chat-attach-poll');
+      await tester.enterText(key('poll-question'), 'When do we meet?');
+      await tester.enterText(key('poll-answer-0'), 'Monday at nine');
+      await tester.enterText(key('poll-answer-1'), 'Friday after lunch');
+      await tester.pumpAndSettle();
+      await shot('poll-new');
+      await tap(tester, 'poll-send');
+      await tap(tester, 'poll-option-0');
+      await openMessageMenu(tester, 104);
+      await tap(tester, 'chat-top-104');
+      await openMessageMenu(tester, 107);
+      await tap(tester, 'chat-star-107');
+      await tester.enterText(key('comment-field'), 'Good morning!');
+      await tester.pumpAndSettle();
+      await tap(tester, 'chat-attach');
+      await tap(tester, 'chat-attach-later');
+      await shot('later-when');
+      await tap(tester, 'time-ahead-0');
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      await shot('poll');
+      await tap(tester, 'chat-later');
+      await shot('later');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await openMessageMenu(tester, 104);
+      await tap(tester, 'chat-select-104');
+      await shot('select');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       inbox.writing[1] = [2];
       inbox.writingTasks[1] = [2];
       container(tester).read(inboxTypingRingProvider.notifier).ring();

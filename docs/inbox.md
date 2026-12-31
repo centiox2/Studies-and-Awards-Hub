@@ -24,6 +24,30 @@ payment), news and pages. Students, clients and whole tables have no tab of
 their own: a record of a table is the same thing. Links to them from before
 still open.
 
+## More in a chat (3.48)
+
+All of it is in `20270203090000_inbox_more.sql`; every function checks that the
+person is in the chat (`private.inbox_me`).
+
+- **Kept at the top**: one message a chat, by anyone who may write there.
+- **Stars** are each person's own; the Inbox's ⋯ lists them.
+- **Several messages** (30 at most) are sent on, copied, starred or deleted at once:
+  all of them, or none.
+- **Sent later**: the message and its files wait online, so the device needn't be on.
+  A job each minute sends what's due as that person, if they are still in the chat;
+  one that can't go stays with the reason. Others see nothing of it until it's sent.
+- **Polls** are messages; their votes are kept apart, and everyone in the chat sees who
+  chose what.
+- **A group's picture and description**, by its managers. The app makes the picture
+  256 pixels across.
+- **Announcements**: one chat with everyone in it (`office`). Admins write, nobody
+  leaves, and admins see how many have read each.
+- **Status and last seen**: `inbox_here` is called about once a minute while the app is
+  in front. Whoever hides when they were last here doesn't see it of others either.
+- **Room** (Settings › Data, admins): how much the files take, only sizes. Clearing old
+  ones takes their data out for good; the message says what was there.
+- New chats show on Home, and messages are found with Ctrl+K.
+
 ## How it's stored
 
 Words, file names and files are encrypted before they are written, with a key

@@ -42,6 +42,30 @@ class FakeInbox {
   final read = <int>{2};
   int _next = 900;
 
+  /// What each person is doing now, by person: text and until.
+  final status = <int, Map<String, Object?>>{};
+  bool hideSeen = false;
+
+  /// When the other person was last here, by chat between two.
+  final seenAt = <int, String>{};
+
+  /// What waits to be sent later.
+  final later = <Map<String, Object?>>[];
+
+  /// The last storage answer (admins).
+  Map<String, Object?> storage = {
+    'limit': 250 * 1024 * 1024,
+    'used': 232 * 1024 * 1024,
+    'files': 640,
+    'photos': 150 * 1024 * 1024,
+    'voice': 12 * 1024 * 1024,
+    'old': [
+      {'months': 3, 'size': 90 * 1024 * 1024, 'files': 210},
+      {'months': 6, 'size': 40 * 1024 * 1024, 'files': 95},
+      {'months': 12, 'size': 0, 'files': 0},
+    ],
+  };
+
   static String ago(int minutes) => DateTime.now()
       .subtract(Duration(minutes: minutes))
       .toUtc()
@@ -112,6 +136,7 @@ class FakeInbox {
         'active': true,
         'upto': read.contains(id) && !off.contains(id) ? 1 << 30 : 0,
         'got': off.contains(id) ? 0 : 1 << 30,
+        'status': status[id],
       },
   ];
 
@@ -125,6 +150,13 @@ class FakeInbox {
     'marked': c['marked'],
     'named': named.contains(c['id']),
     'closed': false,
+    'office': c['office'] == true,
+    'write': true,
+    'about': c['about'] ?? '',
+    'picture': c['picture'],
+    'pin': c['pin'],
+    'later': later.where((l) => l['chat'] == c['id']).length,
+    'seen_at': seenAt[c['id']],
   };
 
   Map<String, Object?> _list() => {
@@ -178,6 +210,11 @@ class FakeInbox {
     'more': false,
     'chat': _own(c),
   };
+
+  List<Map<String, Object?>> _waiting(Object? chat) => [
+    for (final l in later)
+      if (l['chat'] == chat) l,
+  ];
 
   Map<String, Object?> _of(Object? message) => chats.values.firstWhere(
     (c) => _messages(c).any((m) => m['id'] == message),
@@ -339,6 +376,122 @@ class FakeInbox {
             'card': {'link': link, 'kind': 'page', 'ok': true},
         });
         return _reply(c);
+      case 'inbox_delete_many':
+        final ids = (p['p_messages']! as List).cast<int>();
+        final c = _of(ids.first);
+        for (final m in _messages(c).where((m) => ids.contains(m['id']))) {
+          m
+            ..['body'] = ''
+            ..['deleted'] = true
+            ..['deleted_by'] = me;
+        }
+        return _reply(c);
+      case 'inbox_star':
+        final ids = (p['p_messages']! as List).cast<int>();
+        final c = _of(ids.first);
+        for (final m in _messages(c).where((m) => ids.contains(m['id']))) {
+          m['starred'] = p['p_on'];
+        }
+        return _reply(c);
+      case 'inbox_starred':
+        return [
+          for (final c in chats.values)
+            for (final m in _messages(c))
+              if (m['starred'] == true)
+                {
+                  'chat': c['id'],
+                  'id': m['id'],
+                  'at': m['created_at'],
+                  'user_id': m['user_id'],
+                  'user_name': m['user_name'],
+                  'words': m['body'],
+                },
+        ];
+      case 'inbox_pin':
+        final c = _of(p['p_message']);
+        final m = _messages(c).firstWhere((m) => m['id'] == p['p_message']);
+        c['pin'] = p['p_on'] == true
+            ? {
+                'id': m['id'],
+                'user_id': m['user_id'],
+                'user_name': m['user_name'],
+                'words': m['body'],
+              }
+            : null;
+        return _reply(c);
+      case 'inbox_poll':
+        final c = _chat(p['p_chat']);
+        _messages(c).add({
+          ...message(_next++, me, '${p['p_question']}', 0),
+          'created_at': FakeChat.now(),
+          'poll': {
+            'many': p['p_many'],
+            'closed': false,
+            'options': [
+              for (final o in p['p_options']! as List)
+                {'text': o, 'user_ids': <int>[], 'names': <String>[]},
+            ],
+          },
+        });
+        return _reply(c);
+      case 'inbox_vote':
+        final c = _of(p['p_message']);
+        final m = _messages(c).firstWhere((m) => m['id'] == p['p_message']);
+        final options = (m['poll']! as Map)['options']! as List;
+        final chosen = (p['p_choices']! as List).cast<int>();
+        for (final (i, o) in options.indexed) {
+          final ids = [
+            for (final id in (o as Map)['user_ids']! as List)
+              if (id != me) id as int,
+            if (chosen.contains(i)) me,
+          ];
+          o['user_ids'] = ids;
+          o['names'] = [for (final id in ids) staff[id]];
+        }
+        return _reply(c);
+      case 'inbox_later':
+        return _waiting(p['p_chat']);
+      case 'inbox_later_add':
+        later.add({
+          'id': _next++,
+          'chat': p['p_chat'],
+          'body': p['p_body'],
+          'at': p['p_at'],
+          'files': const <Object?>[],
+        });
+        return _waiting(p['p_chat']);
+      case 'inbox_later_change':
+        final l = later.firstWhere((l) => l['id'] == p['p_later']);
+        if (p['p_what'] == 'at') {
+          l['at'] = p['p_at'];
+        } else {
+          later.remove(l);
+        }
+        return _waiting(l['chat']);
+      case 'inbox_group_look':
+        final c = _chat(p['p_chat']);
+        if (p['p_about'] case final about?) c['about'] = about;
+        return null;
+      case 'inbox_office':
+        if (!chats.containsKey(77)) {
+          add(77, name: 'Announcements', people: [...staff.keys]);
+          chats[77]!['office'] = true;
+        }
+        return 77;
+      case 'inbox_presence':
+        return {'status': status[me], 'hide_seen': hideSeen};
+      case 'inbox_presence_set':
+        if (p['p_status'] case final String text) {
+          text.isEmpty
+              ? status.remove(me)
+              : status[me] = {'text': text, 'until': p['p_until']};
+        }
+        hideSeen = (p['p_hide_seen'] as bool?) ?? hideSeen;
+        return {'status': status[me], 'hide_seen': hideSeen};
+      case 'inbox_storage':
+        return storage;
+      case 'inbox_storage_clear':
+        return storage = {...storage, 'used': 1024 * 1024, 'old': const []};
       case 'inbox_delete':
         final c = _of(p['p_message']);
         _messages(c).firstWhere((m) => m['id'] == p['p_message'])
