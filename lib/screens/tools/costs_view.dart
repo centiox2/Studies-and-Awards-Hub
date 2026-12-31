@@ -443,7 +443,11 @@ class _WorkingState extends ConsumerState<_Working> {
         final needs = _bank(context, w, rate, bank);
         return _Page(
           children: [
-            Row(
+            // (Large text on a phone: Save goes under it.)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: Dt.s8,
+              runSpacing: Dt.s8,
               children: [
                 AppButton(
                   'All courses',
@@ -452,20 +456,24 @@ class _WorkingState extends ConsumerState<_Working> {
                   icon: AppIcons.back,
                   onPressed: () => _back(w),
                 ),
-                const Spacer(),
-                if (w.changed && w.from.lines.isNotEmpty) ...[
-                  AppIconButton(
-                    AppIcons.undo,
-                    key: const ValueKey('cost-again'),
-                    name: 'Back to how it was',
-                    onPressed: _work.again,
-                  ),
-                  const SizedBox(width: Dt.s8),
-                ],
-                AppButton(
-                  'Save',
-                  key: const ValueKey('cost-keep'),
-                  onPressed: () => _save(w, mayShare),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (w.changed && w.from.lines.isNotEmpty) ...[
+                      AppIconButton(
+                        AppIcons.undo,
+                        key: const ValueKey('cost-again'),
+                        name: 'Back to how it was',
+                        onPressed: _work.again,
+                      ),
+                      const SizedBox(width: Dt.s8),
+                    ],
+                    AppButton(
+                      'Save',
+                      key: const ValueKey('cost-keep'),
+                      onPressed: () => _save(w, mayShare),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -639,11 +647,13 @@ class _WorkingState extends ConsumerState<_Working> {
                 color: c.fill,
                 borderRadius: BorderRadius.circular(Dt.rMd),
               ),
-              child: Row(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Dt.s12,
+                runSpacing: Dt.s4,
                 children: [
-                  Expanded(
-                    child: TrText('Total', style: theme.textTheme.titleMedium),
-                  ),
+                  TrText('Total', style: theme.textTheme.titleMedium),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -737,14 +747,13 @@ class _WorkingState extends ConsumerState<_Working> {
             const SizedBox(height: Dt.s12),
             Divider(height: 1, color: c.borderSubtle),
             const SizedBox(height: Dt.s12),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Dt.s12,
+              runSpacing: Dt.s4,
               children: [
-                Expanded(
-                  child: TrText(
-                    'Needed in the bank',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
+                TrText('Needed in the bank', style: theme.textTheme.titleSmall),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

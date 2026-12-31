@@ -141,7 +141,7 @@ class _HomeClocksState extends ConsumerState<HomeClocks> {
                     right: left ? null : 0,
                     top: 0,
                     bottom: 0,
-                    width: 28,
+                    width: Dt.s16,
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(

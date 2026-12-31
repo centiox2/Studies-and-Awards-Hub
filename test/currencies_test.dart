@@ -2,7 +2,7 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/revenue/currencies_view.dart';
 import 'package:client_tracker/screens/revenue/rate_chart.dart';
-import 'package:client_tracker/screens/revenue/revenue_screen.dart';
+import 'package:client_tracker/screens/tools/tools_screen.dart';
 import 'package:client_tracker/services/exchange_rates.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/gestures.dart';
@@ -14,7 +14,7 @@ import 'flutter_test_config.dart' show testRates;
 import 'grid_fake.dart' show captureShots, loadShotFonts;
 import 'test_helpers.dart';
 
-/// Revenue › Currencies: the rates, the converter and the graph.
+/// Tools › Currencies: the rates, the converter and the graph.
 void main() {
   setUpAll(loadShotFonts);
 
@@ -285,10 +285,10 @@ void main() {
     ('phone-large-text', const Size(1080, 2400), 3.0, 1.6, Brightness.dark),
   ]) {
     testWidgets('fits and pictures $name', (tester) async {
-      UiPrefs(db).set('revenue.view', 'currencies');
+      UiPrefs(db).set('tools.view', 'currencies');
       await pump(
         tester,
-        page: const RevenueScreen(),
+        page: const ToolsScreen(),
         size: size,
         ratio: ratio,
         text: text,

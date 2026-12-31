@@ -553,7 +553,7 @@ void main() {
           .opacity;
       expect(shown('more-below'), 1);
       expect(shown('more-above'), 0);
-      await tester.ensureVisible(key('menu-tools'));
+      await tester.ensureVisible(key('menu-converter'));
       await tester.pumpAndSettle();
       expect(shown('more-above'), 1);
       expect(tester.takeException(), isNull);

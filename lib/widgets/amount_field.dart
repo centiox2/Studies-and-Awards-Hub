@@ -83,6 +83,8 @@ class AmountField extends StatefulWidget {
 
   /// "KSh", "AUD".
   final String? before;
+
+  /// Infinite: all the room there is.
   final double width;
   final bool enabled;
 
@@ -136,9 +138,11 @@ class _AmountFieldState extends State<AmountField> {
     final style = Dt.tab(sizes.isTouch ? AppText.fieldTouch : AppText.field)
         .copyWith(color: widget.enabled ? c.text : c.textMuted);
     return SizedBox(
-      width: MediaQuery.textScalerOf(context)
-          .clamp(maxScaleFactor: 1.5)
-          .scale(widget.width),
+      width: widget.width.isFinite
+          ? MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: 1.5)
+                .scale(widget.width)
+          : widget.width,
       child: Semantics(
         label: widget.name,
         child: TextField(
