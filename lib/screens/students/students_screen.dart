@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
+import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../widgets/parts/choices.dart' show AppChip;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
@@ -57,6 +58,7 @@ import 'client_follow_up.dart';
 import 'student_documents_section.dart';
 import '../../widgets/parts/messages.dart';
 import '../inbox/share_things.dart';
+import '../templates/message_client.dart';
 import '../../l10n/words.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
@@ -3128,6 +3130,14 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                 ? () => shareToChat(context, studentCard(s))
                 : null,
           ),
+          if (s.full)
+            AppIconButton(
+              Icons.chat_outlined,
+              key: const ValueKey('student-message'),
+              name: 'Message them',
+              onPressed: () =>
+                  showMessageClient(context, student: s, data: data),
+            ),
           if (page && s.full && data.recordOpens(s))
             PhoneMoreMenu(
               key: const ValueKey('student-more'),

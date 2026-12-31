@@ -522,6 +522,15 @@ Reading and writing the device database.
 | [open_table_link.dart](../lib/screens/tables/open_table_link.dart) | Opens a sahub://table/… link: the Tables page on that table, and the record over it. Says ([say]) when the person doesn't have the table, or the record was deleted. Returns whether it opened. | openTableLink() |
 | [tables_screen.dart](../lib/screens/tables/tables_screen.dart) | Tables: what used to be in Airtable, one sheet per table, laid out as people know it from there: the tables as tabs along the top, then the view with its buttons, then the sheet. | TablesScreen |
 
+### `lib/screens/templates/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [fill_text.dart](../lib/screens/templates/fill_text.dart) | A message made from a template: what the app filled in is tinted blue, what's still to be filled in yellow. | FillController |
+| [message_client.dart](../lib/screens/templates/message_client.dart) | Writes to a client from a template: their details filled in, then opened in WhatsApp or an email, where it's sent. | showMessageClient(), whatsAppUri(), emailUri() |
+| [template_editor.dart](../lib/screens/templates/template_editor.dart) | Makes a message template, or changes [now]. [body]: words to begin with. | showTemplateEditor() |
+| [template_list.dart](../lib/screens/templates/template_list.dart) | The templates this person may use, found as they type; a press chooses one. The pencil changes those they may change. | TemplateList, pickTemplate() |
+
 ### `lib/screens/todo/`
 
 | File | What it is | Declares |
@@ -621,6 +630,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [kept_notify_settings.dart](../lib/services/kept_notify_settings.dart) | A person's notification settings as last seen on this device: for quiet hours and what may pop up while there's no internet (null: never seen). | keptNotifySettings(), keepNotifySettings() |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
+| [message_templates.dart](../lib/services/message_templates.dart) | Words kept to send again, to a client or in a chat. What's in square brackets is filled in: by the app ([templateFills]) or by whoever sends it. | MessageTemplate, MessageTemplates, MessageTemplatesService, messageTemplatesServiceProvider, messageTemplatesProvider, MessageTemplatesNotifier, describeTemplateError(), TemplateFill, firstNameOf(), templateFills(), clientPhones(), clientEmails() |
 | [news_digest.dart](../lib/services/news_digest.dart) | The day's news brief. | NewsImpact, NewsTopic, DigestItem, NewsDigest, NewsToday, newsAiErrorMessage(), newsTodayProvider, newsDigestDayProvider, NewsDigestDayNotifier, newsAiSettingsProvider |
 | [news_reader.dart](../lib/services/news_reader.dart) | The in-app reader: the official page is downloaded when someone opens it, and only its readable part (headings, paragraphs, lists, pictures) is shown. Nothing is stored or sent anywhere; | ReaderBlockKind, ReaderBlock, ReaderPage, ReaderException, downloadNewsPage(), extractArticle() |
 | [news_service.dart](../lib/services/news_service.dart) | The countries the News Centre follows, in display order. | NewsCountry, NewsCategory, SourceKind, NewsHighlight, ChangeStatus, NewsArticle, newsPictureUrl(), NewsQuery, NewsView, NewsPage, NewsSource, NewsRun, newsErrorMessage(), sourceErrorLabel() +12 more |
@@ -830,7 +840,7 @@ Shared widgets used across pages.
 | [empty_state.dart](../lib/widgets/empty_state.dart) | A whole page with nothing in it: what would be here, and the button that starts it. | EmptyState, InlineEmpty, PanelEmpty |
 | [kept_pages.dart](../lib/widgets/kept_pages.dart) | Shows one page at a time, and keeps the last few visited pages alive (hidden, not painted, not focusable, animations stopped), so going back to one is instant and keeps its scroll position, filters and loaded data. | PageActivity, KeptPages |
 | [keyboard_lift.dart](../lib/widgets/keyboard_lift.dart) | Keeps [child] over the phone's keyboard, without laying it out at every step of the keyboard's way (long conversations were behind it, and it showed). | KeyboardLift |
-| [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so. | openOrCopy() |
+| [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so ([what] in place of a long text). True: it opened. | openOrCopy() |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
 | [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, FadeThroughSwitcher, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton, AnimatedHighlight |
@@ -846,6 +856,7 @@ Shared widgets used across pages.
 | [section_header.dart](../lib/widgets/section_header.dart) | Uppercase micro-label section header (e.g. "TODAY", "THIS WEEK") with an optional trailing widget. Pure typography — no decorative bars. | SectionHeader |
 | [section_tabs.dart](../lib/widgets/section_tabs.dart) | The tabs along the top of a page of the menu, the same row in the same place whichever of its views is open: going from Tasks' My week to To-do only changes what's under it. Nothing for someone with a single part. | SectionTabs, WithSectionTabs |
 | [star_button.dart](../lib/widgets/star_button.dart) | The star that keeps a client, an application (or a page) first, as on To-do's rows: filled and amber when starred. Nothing shows when stars can't be kept (nobody signed in with a personal account). | StarButton, toggleStar() |
+| [suggest_box.dart](../lib/widgets/suggest_box.dart) | Wraps a text field: what's being typed lists what it could be, by the field. ↑ ↓ pick, Enter or Tab puts it in, Esc closes; a click works too. | SuggestBox |
 | [sync_status.dart](../lib/widgets/sync_status.dart) | "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance, in the top bar. Hidden when sync is off. | SyncStatusBadge |
 | [table_columns.dart](../lib/widgets/table_columns.dart) | Which columns of a table show and in what order, as someone arranged them (Columns). Empty: the table's own order, everything shown. Columns are named by their heading. | ColumnLayout, columnLayoutProvider, ColumnLayoutNotifier, ColumnsButton, showColumnChooser(), TableOrder |
 | [today_reports_panel.dart](../lib/widgets/today_reports_panel.dart) | Today's daily reports for everyone this account sees: who has reported, what is open or overdue. On Overview and in Reports. Who has recorded their daily report today (online). | todayReportsProvider, TodayReportsPanel |
@@ -1056,6 +1067,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `leave_request` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [notification_kind.dart](../lib/models/notification_kind.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `link_preview_ask` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
 | `link_preview_save` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
+| `message_template_delete` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
+| `message_template_save` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
+| `message_templates` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  | [message_templates.dart](../lib/services/message_templates.dart) |
 | `my_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
 | `news_ai_settings` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
@@ -1418,6 +1432,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `make_reminders` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `may_see_student` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `may_sync` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `message_template_held` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  |
+| `message_templates_json` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |  |
 | `new_token` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `new_user_token` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `news_ai_scheduled` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |
@@ -1590,6 +1606,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.login_account_tries` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |
 | `private.login_addresses` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |
 | `private.login_throttle` | [schema.sql](../supabase/schema.sql) |
+| `private.message_templates` | [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql) |
 | `private.news_ai_config` | [20261202090000_news_ai.sql](../supabase/migrations/20261202090000_news_ai.sql) |
 | `private.news_articles` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
 | `private.news_bookmarks` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
@@ -1788,6 +1805,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql): The Inbox, round two (docs/inbox.md): * a message kept at the top of a chat, stars, polls, messages sent later; * a group's picture and what it's about; * office announcements:
 - [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql): 3.48: when to call a client again, tasks that start after another one, handing over the work of someone who leaves, and items that come back every month on the day they began on (the 31st stays the 31st after February).
 - [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql): 3.48: a message's ticks. One while whoever it's for is offline, two once they're online, two in colour when they've opened it.
+- [20270206090000_message_templates.sql](../supabase/migrations/20270206090000_message_templates.sql): 3.49: message templates: words kept to send again, to a client (WhatsApp, email) or in a chat. What's in square brackets is filled in by the app ([first name]) or by whoever sends it ([day]).
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1896,6 +1914,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [memory_saver_test.dart](../test/memory_saver_test.dart) | A page that counts how often it's built and shows the provider's value. |
 | [mention_menu_test.dart](../test/mention_menu_test.dart) | The @mention menu in every Daily reports writing box: it opens on "@", narrows as you type, stays on screen (above the comment box at the bottom, inside a phone's width) and a tap puts the @name in and closes. |
 | [menu_test.dart](../test/menu_test.dart) | The menu: which pages it has for whom, the tabs that hold what used to be |
+| [message_templates_test.dart](../test/message_templates_test.dart) | Message templates: filled in for a client, and in a chat. |
 | [mobile_navigation_test.dart](../test/mobile_navigation_test.dart) | Tests: each role is offered its own four pages; first sign-in on a phone: choose the bottom bar, once; desktop never asks about the bottom bar |
 | [motion_test.dart](../test/motion_test.dart) | Changing page fades the old one out. It must keep the old page as it is while it fades: |
 | [news_reader_test.dart](../test/news_reader_test.dart) | Shaped like a GOV.UK news page (the layout USCIS and WordPress pages share in spirit): navigation, a header, the article, related links and a footer. |
@@ -2001,6 +2020,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [inbox_sql_test.mjs](../tool/inbox_sql_test.mjs) | The Inbox (20270126090000_inbox.sql, 20270128090000_inbox_polish.sql): that only the people in a chat get |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
+| [message_templates_sql_test.mjs](../tool/message_templates_sql_test.mjs) | 3.49's 20270206090000_message_templates.sql: who sees, adds, changes and |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [notifications_sql_test.mjs](../tool/notifications_sql_test.mjs) | Notifications on their own: the accounts, tasks and tables they look at |
 | [payment_students_sql_test.mjs](../tool/payment_students_sql_test.mjs) | The student on a payment, and rows from an app that doesn't know of the |

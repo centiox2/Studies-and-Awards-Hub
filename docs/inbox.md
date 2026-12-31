@@ -48,6 +48,21 @@ person is in the chat (`private.inbox_me`).
   ones takes their data out for good; the message says what was there.
 - New chats show on Home, and messages are found with Ctrl+K.
 
+## Message templates (3.49)
+
+Words kept to send again (`private.message_templates`): one's own, and the
+office's, which admins and department heads make. `[first name]`, `[full
+name]`, `[country]`, `[contact person]` and `[my name]` are filled in by the
+app; anything else in square brackets is for whoever sends it.
+
+- For a client: the speech bubble on their page
+  (`lib/screens/templates/message_client.dart`). It opens WhatsApp or an email
+  with the message in it; the app itself sends nothing.
+- In a chat or a task's conversation: `/` in an empty box, or the button by
+  the box (on a phone, in the + menu). Only one's own name is filled in there.
+
+They're read online when first wanted, never at the start.
+
 ## How it's stored
 
 Words, file names and files are encrypted before they are written, with a key

@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.48.0';
+  static const version = '3.49.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,11 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.49.0', 'January 2027', [
+      'Revenue: Currencies has its own tab. Convert one currency into another, typing in either box, and see how the rate moved over a month, three months, a year or five years. The same amount in every currency is under it.',
+      'Clients: Message them (the speech bubble on a client’s page) writes a WhatsApp message or an email from a template, with their name and details filled in. You read it over and send it yourself.',
+      'Messages: type / in an empty message box to use a template. Keep your own; admins and department heads can make ones for the whole office.',
+    ]),
     Release('3.48.0', 'December 2026', [
       'Ticks: one while the person is offline, two once it’s with them, and two in colour when they’ve opened it. Someone who is online gets two ticks at once.',
       'Inbox: polls, messages sent later, stars, pinned messages, and choosing several messages to forward, copy or delete.',

@@ -353,9 +353,6 @@
     "letters": 1,
     "corner": 1
   },
-  "lib/widgets/mentions.dart": {
-    "colour": 1
-  },
   "lib/widgets/menu_row.dart": {
     "letters": 1
   },

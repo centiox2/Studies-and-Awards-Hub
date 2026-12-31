@@ -13,19 +13,23 @@ import '../../../models/daily_report.dart';
 import '../../../services/camera_photo.dart';
 import '../../../services/drafts.dart';
 import '../../../services/handed_over.dart';
+import '../../../services/message_templates.dart';
 import '../../../services/photo_text.dart'
     show photoDropSupported, photoPasteSupported;
 import '../../../services/risky_files.dart';
 import '../../../services/small_photo.dart';
 import '../../../services/spell_check.dart';
 import '../../../services/voice.dart';
+import '../../../state/app_state.dart' show currentUserProvider;
 import '../../../widgets/draft_line.dart';
 import '../../../widgets/emoji_sheet.dart';
 import '../../../widgets/mentions.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/parts/logo_loading.dart';
+import '../../../widgets/suggest_box.dart';
 import '../../inbox/pick_things.dart' show PickIcon;
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
+import '../../templates/template_list.dart' show pickTemplate;
 import 'chat_controller.dart';
 import 'chat_motion.dart';
 import 'chat_poll.dart' show showPollMaker;
@@ -376,6 +380,51 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     );
     if (mounted) widget.onSent?.call();
   }
+
+  /// Puts a message template where the cursor is, chosen from the list.
+  Future<void> _template() async {
+    final t = await pickTemplate(context);
+    if (t == null || !mounted) return;
+    final at = _text.selection;
+    _putTemplate(
+      t,
+      at.isValid ? at : TextSelection.collapsed(offset: _text.text.length),
+    );
+    _focus.requestFocus();
+  }
+
+  /// [t] in place of [at], with their own name filled in; the first thing
+  /// still to fill in is chosen, to be typed over.
+  void _putTemplate(MessageTemplate t, TextSelection at) {
+    final words = _text.text;
+    final made = fillTemplate(
+      t.body,
+      templateFills(me: ref.read(currentUserProvider)?.fullName),
+    ).text;
+    if (words.length - (at.end - at.start) + made.length > _maxLetters) {
+      setState(
+        () => _problem = 'There’s no room for “${t.name}” in this message.',
+      );
+      return;
+    }
+    final blank = templateBlank.firstMatch(made);
+    setState(() {
+      _problem = null;
+      _text.value = TextEditingValue(
+        text: words.replaceRange(at.start, at.end, made),
+        selection: blank == null
+            ? TextSelection.collapsed(offset: at.start + made.length)
+            : TextSelection(
+                baseOffset: at.start + blank.start,
+                extentOffset: at.start + blank.end,
+              ),
+      );
+    });
+    _draft.changed();
+  }
+
+  /// "/doc" and nothing else in the box: the templates it could be.
+  static final _slash = RegExp(r'^/([^\n/]*)$');
 
   /// Words that didn't go, back in the box to be changed. False: something
   /// else is being written there.
@@ -880,6 +929,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     final clarity = Clarity.of(theme);
     final editing = _editing != null;
     final talk = _empty && !editing && _reading == 0 && voiceSupported;
+    // (Read online only once somebody types a "/".)
+    final templates = !editing && _slash.hasMatch(_text.text)
+        ? ref.watch(messageTemplatesProvider).value
+        : null;
     OutlineInputBorder edge(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(22),
       borderSide: BorderSide(color: color),
@@ -945,6 +998,19 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
             );
           },
         ),
+        if (!editing && !context.sizes.isTouch)
+          IconButton(
+            key: const ValueKey('chat-template'),
+            tooltip: 'Message templates, or type /',
+            constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+            padding: EdgeInsets.zero,
+            onPressed: _template,
+            icon: Icon(
+              AppIcons.template,
+              size: 21,
+              color: clarity.textSecondary,
+            ),
+          ),
         const SizedBox(width: 2),
         Expanded(
           child: CallbackShortcuts(
@@ -964,10 +1030,33 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               else if (_reply != null)
                 const SingleActivator(LogicalKeyboardKey.escape): _stopReply,
             },
-            child: MentionAutocomplete(
+            child: SuggestBox<MessageTemplate>(
               controller: _text,
-              people: widget.meta.mentionable,
-              child: field,
+              matches: (c) {
+                final typed = _editing == null
+                    ? _slash.firstMatch(c.text)
+                    : null;
+                return typed == null
+                    ? const []
+                    : ref
+                              .read(messageTemplatesProvider)
+                              .value
+                              ?.find(typed[1]!) ??
+                          const [];
+              },
+              insert: (c, t) => _putTemplate(
+                t,
+                TextSelection(baseOffset: 0, extentOffset: c.text.length),
+              ),
+              idOf: (t) => '${t.id}',
+              keyPrefix: 'slash',
+              version: templates,
+              row: (context, t, _) => _TemplateRow(t),
+              child: MentionAutocomplete(
+                controller: _text,
+                people: widget.meta.mentionable,
+                child: field,
+              ),
             ),
           ),
         ),
@@ -1064,6 +1153,16 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         short: 'Files',
         run: _pick,
       ),
+      // (With a mouse it has a button of its own.)
+      if (context.sizes.isTouch)
+        (
+          key: 'chat-attach-template',
+          icon: AppIcons.template,
+          tone: Tone.amber,
+          label: 'Message template',
+          short: 'Template',
+          run: _template,
+        ),
       if (_inbox != null) ...[
         (
           key: 'chat-attach-poll',
@@ -1358,3 +1457,41 @@ class _EmojiButton extends StatelessWidget {
 
 /// Whether photos and files can be dropped on the conversation.
 bool get chatTakesDrops => photoDropSupported;
+
+/// A template in the list a "/" opens: its name, then how it begins.
+class _TemplateRow extends StatelessWidget {
+  const _TemplateRow(this.template);
+
+  final MessageTemplate template;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return Row(
+      children: [
+        Icon(AppIcons.template, size: 18, color: c.textMuted),
+        const SizedBox(width: Dt.s8),
+        Flexible(
+          flex: 3,
+          child: Text(
+            template.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        const SizedBox(width: Dt.s8),
+        Flexible(
+          flex: 2,
+          child: Text(
+            template.body.replaceAll(RegExp(r'\s+'), ' '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
+}
