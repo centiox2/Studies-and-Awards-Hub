@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/app_links.dart';
 import '../../services/edit_queue.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_print.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
 import '../../services/grid_words.dart';
+import '../../services/students_service.dart' show studentsCacheProvider;
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/detail_pane.dart';
@@ -29,6 +31,7 @@ import 'grid_talk.dart';
 import 'grid_tasks.dart';
 import 'grid_print_dialog.dart';
 import '../inbox/share_things.dart';
+import '../open_link.dart' show openAppLink;
 import 'grid_table_menu.dart' show gridTableName;
 import '../../l10n/words.dart';
 
@@ -336,6 +339,13 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
       _editing.delete(row);
     }
 
+    // A record of the table the Students page is filled from: it's one of
+    // the students there.
+    final student =
+        ref.watch(studentsCacheProvider.select((d) => d?.tableId)) ==
+            widget.table &&
+        ref.watch(availableAppTabsProvider).contains(AppTab.students);
+
     final buttons = <Widget>[
       if (_among.length > 1)
         for (final (key, tip, icon, step) in const [
@@ -358,6 +368,14 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
           key: const ValueKey('grid-record-more'),
           outlined: false,
           items: [
+            if (student)
+              (
+                key: const ValueKey('grid-record-student'),
+                icon: Icons.person_search_outlined,
+                label: 'Open the student',
+                onTap: () =>
+                    openAppLink(context, ref, AppLink(LinkKind.student, _rec)),
+              ),
             (
               key: const ValueKey('grid-record-copy'),
               icon: Icons.copy_outlined,

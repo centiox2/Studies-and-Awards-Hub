@@ -1248,7 +1248,12 @@ class _TableViewState extends ConsumerState<_TableView> {
       final done = await run();
       if (!mounted) return;
       _say(done);
-      await _refresh();
+      // One being read since before this may not have it.
+      await ref
+          .read(gridDataProvider(_id).notifier)
+          .refreshAfter()
+          .onError((_, _) {});
+      if (mounted) await _refresh();
     } catch (e) {
       if (mounted) _say(describeGridError(e));
     }

@@ -10,6 +10,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import 'payment_links.dart' show showPaymentDetails;
 import 'revenue_download.dart';
 import '../../widgets/chart_tip.dart';
 import '../../l10n/words.dart';
@@ -552,49 +553,55 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
           : Column(
               children: [
                 for (final (i, e) in top.take(5).indexed)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: i == 0
-                            ? BorderSide.none
-                            : BorderSide(color: theme.colorScheme.outline),
+                  InkWell(
+                    key: ValueKey('insights-largest-$i'),
+                    onTap: () => showPaymentDetails(context, e),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 74,
-                          child: Text(
-                            DateFormat(
-                              e.date.year == today.year ? 'd MMM' : 'd MMM yy',
-                            ).format(e.date),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: Dt.textMuted(theme),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: i == 0
+                              ? BorderSide.none
+                              : BorderSide(color: theme.colorScheme.outline),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 74,
+                            child: Text(
+                              DateFormat(
+                                e.date.year == today.year
+                                    ? 'd MMM'
+                                    : 'd MMM yy',
+                              ).format(e.date),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Dt.textMuted(theme),
+                              ),
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            [
-                              if (e.note.isNotEmpty) e.note,
-                              if (e.purpose.isNotEmpty) e.purpose,
-                            ].join(' · ').ifEmpty('Transaction'),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
+                          Expanded(
+                            child: Text(
+                              [
+                                if (e.note.isNotEmpty) e.note,
+                                if (e.purpose.isNotEmpty) e.purpose,
+                              ].join(' · ').ifEmpty('Transaction'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          money(e.amountCents),
-                          style: Dt.tab(theme.textTheme.bodySmall!)
-                              .copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Text(
+                            money(e.amountCents),
+                            style: Dt.tab(theme.textTheme.bodySmall!)
+                                .copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -727,6 +734,7 @@ class _MoneyTable extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = Dt.textMuted(theme);
     final head = theme.textTheme.labelSmall?.copyWith(color: muted);
+    final phone = MediaQuery.sizeOf(context).width < 600;
     Widget row(List<Widget> cells, {bool top = true}) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
       decoration: BoxDecoration(
@@ -744,11 +752,11 @@ class _MoneyTable extends StatelessWidget {
           row(top: false, [
             Expanded(child: Text('Period', style: head)),
             SizedBox(
-              width: 140,
+              width: phone ? 108 : 140,
               child: TrText('Revenue', style: head, textAlign: TextAlign.right),
             ),
             SizedBox(
-              width: 80,
+              width: phone ? 62 : 80,
               child: TrText(
                 'Payments',
                 style: head,
@@ -767,7 +775,7 @@ class _MoneyTable extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 140,
+                width: phone ? 108 : 140,
                 child: Text(
                   b.cents == 0 ? '–' : formatMoney(b.cents, currency),
                   textAlign: TextAlign.right,
@@ -775,7 +783,7 @@ class _MoneyTable extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 80,
+                width: phone ? 62 : 80,
                 child: Text(
                   '${b.count}',
                   textAlign: TextAlign.right,

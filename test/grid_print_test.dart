@@ -6,6 +6,7 @@ import 'package:client_tracker/screens/tables/grid_print_dialog.dart';
 import 'package:client_tracker/services/grid_print.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
+import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -335,6 +336,37 @@ void main() {
     await tapKey(tester, 'grid-record-more');
     expect(byKey('grid-record-copy'), findsOneWidget);
     expect(byKey('grid-record-print'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a record of the Students page’s own table leads to the '
+      'student', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final container = await pumpGrid(tester, db, FakeGrid(records: 24));
+    void tracker(int table) => container
+        .read(studentsCacheProvider.notifier)
+        .put(
+          StudentsData(
+            columns: const [],
+            shared: const {},
+            me: 1,
+            seesAll: true,
+            manages: true,
+            students: const [],
+            tableId: table,
+          ),
+        );
+    tracker(99);
+    await tapKey(tester, 'grid-open-${fakeRec(1)}');
+    await tapKey(tester, 'grid-record-more');
+    expect(byKey('grid-record-student'), findsNothing);
+    await tester.tapAt(const Offset(3, 3));
+    await tester.pumpAndSettle();
+    tracker(1);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'grid-record-more');
+    await tapKey(tester, 'grid-record-student');
+    expect(container.read(studentsFocusProvider)?.studentId, fakeRec(1));
     debugDefaultTargetPlatformOverride = null;
   });
 

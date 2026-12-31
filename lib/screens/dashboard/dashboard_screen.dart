@@ -1024,7 +1024,7 @@ class _ApplicationsPanel extends ConsumerWidget {
             ? PanelEmpty(
                 icon: Icons.school_outlined,
                 title: 'No applications yet',
-                message: 'They come from the Airtable tracker.',
+                message: 'They show here once they’re in Applications.',
                 actions: [('Open Applications', open)],
               )
             : Column(

@@ -237,9 +237,13 @@ class DriveSending {
   SendState state;
   String? problem;
 
-  void fail(String why) {
+  /// It could work another time (no connection, say): "Try again" sends it.
+  bool again = false;
+
+  void fail(String why, {bool again = false}) {
     state = SendState.failed;
     problem = why;
+    this.again = again;
   }
 }
 
@@ -463,17 +467,42 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
 
   bool _pumping = false;
 
+  /// Sends those that failed for want of a connection once more.
+  void _sendAgain() {
+    setState(() {
+      for (final x in _sending) {
+        if (x.state != SendState.failed || !x.again) continue;
+        x
+          ..state = SendState.waiting
+          ..again = false
+          ..problem = null;
+      }
+    });
+    unawaited(_pump());
+  }
+
   Future<void> _pump() async {
     if (_pumping) return;
     _pumping = true;
     final touched = <String>{};
+    // The record may be closed before the last one is up: the rest still
+    // go, and how it went is said at the foot of the page.
+    final service = _service;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final name = widget.name;
+    final everywhere = ProviderScope.containerOf(context, listen: false);
+    int? who() => everywhere.read(currentUserProvider)?.id;
+    final me = who();
     try {
-      while (mounted) {
+      while (true) {
         final next = _sending
             .where((x) => x.state == SendState.waiting)
             .firstOrNull;
         if (next == null) break;
-        setState(() => next.state = SendState.sending);
+        // Someone else signed in meanwhile: not theirs to send.
+        if (!mounted && who() != me) return;
+        next.state = SendState.sending;
+        if (mounted) setState(() {});
         try {
           final bytes = await next.read();
           if (bytes == null) {
@@ -481,18 +510,32 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
           } else if (bytes.length > ReportFile.maxDriveBytes) {
             next.fail('Over 20 MB: too big to upload.');
           } else {
-            await _service.upload(next.folder, name: next.name, bytes: bytes);
+            await service.upload(next.folder, name: next.name, bytes: bytes);
             next.state = SendState.done;
             touched.add(next.folder);
           }
         } on _TooBig {
           next.fail('Over 20 MB: too big to upload.');
         } catch (e) {
-          next.fail(describeDriveError(e));
+          next.fail(describeDriveError(e), again: true);
         }
         if (mounted) setState(() {});
       }
-      if (!mounted) return;
+      if (!mounted) {
+        final failed = [
+          for (final x in _sending)
+            if (x.state == SendState.failed) x.name,
+        ];
+        final sent = _sending.where((x) => x.state == SendState.done).length;
+        final what = [
+          if (sent > 0) '$sent ${sent == 1 ? 'file' : 'files'} uploaded',
+          if (failed.isNotEmpty) 'not uploaded: ${failed.join(', ')}',
+        ].join(' · ');
+        if (messenger != null && messenger.mounted) {
+          messenger.showSnackBar(SnackBar(content: Text('$name: $what')));
+        }
+        return;
+      }
       // Their list again, if the folder open now had files added.
       final here = _here;
       if (here != null && touched.contains(here)) {
@@ -758,6 +801,12 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                 ),
               ),
             ),
+            if (!busy && _sending.any((x) => x.again))
+              TextButton(
+                key: const ValueKey('drive-sending-again'),
+                onPressed: _sendAgain,
+                child: const TrText('Try again'),
+              ),
             if (!busy)
               TextButton(
                 key: const ValueKey('drive-sending-clear'),
