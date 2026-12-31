@@ -13,6 +13,8 @@ export interface Waiting {
   /** The notification's own title: a kind this doesn't know is shown with
    * what the server wrote. */
   title?: string | null;
+  /** What a tap opens (a sahub:// link). */
+  link?: string | null;
   /** Another went to this person a moment ago: this one makes no sound. */
   soon?: boolean | null;
 }
@@ -119,6 +121,54 @@ export function wording(n: Waiting): { title: string; body: string } {
   }
 }
 
+/** Where in the app it came from, as the app says it
+ * (ReportNotification.place); empty for what belongs to no page. */
+export function placeOf(n: Waiting): string {
+  switch (n.kind) {
+    case "message":
+      return "Inbox";
+    case "follow_up":
+    case "doc_expiry":
+      return "Students";
+    case "leave_request":
+    case "leave_decision":
+      return "Leave";
+    case "grid_comment":
+    case "grid_follow":
+      return "Tables";
+    case "digest":
+    case "new_device":
+      return "";
+    case "assigned":
+    case "reassigned":
+    case "submitted":
+    case "approved":
+    case "returned":
+    case "comment":
+    case "mention":
+    case "blocked":
+    case "due_today":
+    case "overdue":
+    case "reminder":
+      return "Tasks";
+    default:
+      // One added later: by where it leads.
+      return n.link?.startsWith("sahub://chat/")
+        ? "Inbox"
+        : n.link?.startsWith("sahub://table/")
+        ? "Tables"
+        : "";
+  }
+}
+
+/** "Inbox: Ellis · Visa team": Android shows no other sign of where in the
+ * app it's from. */
+export function placedTitle(n: Waiting): string {
+  const place = placeOf(n);
+  const { title } = wording(n);
+  return place ? `${place}: ${title}` : title;
+}
+
 /** At most [max] characters, never half an emoji: Firebase refuses the
  * whole message. */
 export function cut(text: string, max: number): string {
@@ -179,7 +229,7 @@ export function messages(waiting: Waiting[]) {
       out.push(message(
         device,
         `${notes.length} new notifications`,
-        notes.slice(-3).reverse().map((n) => wording(n).title).join(" · "),
+        notes.slice(-3).reverse().map(placedTitle).join("\n"),
         `report-${newest.id}`,
         "sahub://notifications",
         notes.some((n) => n.soon === true),
@@ -187,10 +237,10 @@ export function messages(waiting: Waiting[]) {
       continue;
     }
     notes.forEach((n, i) => {
-      const { title, body } = wording(n);
+      const { body } = wording(n);
       out.push(message(
         device,
-        title,
+        placedTitle(n),
         body,
         `report-${n.id}`,
         `sahub://notification/${n.id}`,

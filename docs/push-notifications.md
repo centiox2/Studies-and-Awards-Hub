@@ -11,6 +11,10 @@
   ("Remember me"). To-dos with a time are handed to Android, which shows
   them when the time comes.
 
+Outside the app a title starts with the part of the app it is from ("Inbox: …",
+"Tasks: …"): `ReportNotification.place` in the app, `placeOf` in
+`supabase/functions/push-sender/send.ts`. The two have to say the same.
+
 ## Instant notifications on Android (Firebase)
 
 Optional. Until it's set up, phones keep the 15-minute check. Once it

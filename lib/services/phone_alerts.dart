@@ -40,7 +40,7 @@ List<({int id, String title, String body, String link})> alertsToShow(
       (
         id: fresh.first.id,
         title: '${fresh.length} new notifications',
-        body: fresh.map((n) => n.title).take(3).join(' · '),
+        body: fresh.map((n) => n.placedTitle).take(3).join('\n'),
         link: const AppLink(LinkKind.notification).url,
       ),
     ];
@@ -49,7 +49,7 @@ List<({int id, String title, String body, String link})> alertsToShow(
     for (final n in fresh)
       (
         id: n.id,
-        title: n.title,
+        title: n.placedTitle,
         body: n.detail,
         link: AppLink.notification(n.id).url,
       ),

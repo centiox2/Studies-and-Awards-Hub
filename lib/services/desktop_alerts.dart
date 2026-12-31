@@ -357,9 +357,12 @@ class DesktopAlerts extends Notifier<int> {
     await _show(
       show,
       900000 + now.day,
-      mine == 1
-          ? '1 offer letter is overdue'
-          : '$mine offer letters are overdue',
+      placed(
+        AppTab.applications.label,
+        mine == 1
+            ? '1 offer letter is overdue'
+            : '$mine offer letters are overdue',
+      ),
       'Waiting more than ${ApplicationRepository.offerReminderDays} days. '
       'Open Applications › My overdue offers.',
       link: AppLink.page(AppTab.applications).url,

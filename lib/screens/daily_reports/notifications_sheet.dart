@@ -795,7 +795,10 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                     ],
                     const SizedBox(height: 4),
                     Text(
-                      taskStamp(n.createdAt),
+                      [
+                        if (n.place.isNotEmpty) n.place,
+                        taskStamp(n.createdAt),
+                      ].join(' · '),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
                         fontSize: 11.5,

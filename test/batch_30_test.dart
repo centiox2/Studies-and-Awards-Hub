@@ -274,7 +274,7 @@ void main() {
       await alerts.checkOffers();
       expect(shown, [
         (
-          '2 offer letters are overdue',
+          'Applications: 2 offer letters are overdue',
           'Waiting more than ${ApplicationRepository.offerReminderDays} days. '
               'Open Applications › My overdue offers.',
         ),

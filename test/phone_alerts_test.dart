@@ -47,7 +47,7 @@ void main() {
       expect(alertsToShow(items, null), isEmpty);
       final shown = alertsToShow(items, 1);
       expect(shown.map((a) => a.id), [5, 2]);
-      expect(shown.first.title, 'Grace assigned you a task');
+      expect(shown.first.title, 'Tasks: Grace assigned you a task');
       expect(shown.first.body, 'Visa file');
       expect(alertsToShow(items, 5), isEmpty);
       expect(newestId(items), 5);
@@ -60,6 +60,38 @@ void main() {
       final shown = alertsToShow(items, 1);
       expect(shown, hasLength(1));
       expect(shown.single.title, '5 new notifications');
+      expect(
+        shown.single.body,
+        'Tasks: Grace assigned you a task\n'
+        'Tasks: Grace assigned you a task\n'
+        'Tasks: Grace assigned you a task',
+      );
+    });
+
+    test('each says which part of the app it is from', () {
+      String title(String kind, {String own = '', String link = ''}) =>
+          alertsToShow([
+            ReportNotification.fromJson({
+              ...note(9, kind),
+              'title': own,
+              'link': link,
+              'pops_up': true,
+            }),
+          ], 1).single.title;
+      expect(
+        title('message', own: 'Ellis · Visa team', link: 'sahub://chat/3/8'),
+        'Inbox: Ellis · Visa team',
+      );
+      expect(title('grid_comment'), 'Tables: Grace commented on a record');
+      expect(title('follow_up'), 'Students: Students to follow up');
+      expect(title('leave_request'), 'Leave: Grace asked for leave');
+      // About the person, not a page.
+      expect(title('digest'), 'Your morning summary');
+      // Newer than this version: by where it leads.
+      expect(
+        title('grid_later', own: 'New', link: 'sahub://table/4'),
+        'Tables: New',
+      );
     });
   });
 
@@ -105,7 +137,7 @@ void main() {
       expect(last['grace'], 7);
 
       await check(rows: [note(9, 'mention'), note(8, 'comment')]);
-      expect(shown, ['9 Grace mentioned you in a comment']);
+      expect(shown, ['9 Tasks: Grace mentioned you in a comment']);
       await check(rows: [note(9, 'mention'), note(8, 'comment')]);
       expect(shown, hasLength(1));
     });

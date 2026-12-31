@@ -121,7 +121,7 @@ void main() {
     await look(c);
     notes = [note(4, 'assigned')];
     await look(c);
-    expect(shown, ['Jem assigned you a task|sahub://notification/4']);
+    expect(shown, ['Tasks: Jem assigned you a task|sahub://notification/4']);
     expect(played, [1]);
   });
 

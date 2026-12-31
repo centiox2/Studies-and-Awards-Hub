@@ -238,6 +238,26 @@ Deno.test("each phone's own channel, and where a tap goes", () => {
   assertEquals(out[0].data.link, "sahub://notification/7");
 });
 
+Deno.test("each says which part of the app it's from", () => {
+  const title = (kind: string, extra = {}) =>
+    sent([note(kind, { tokens: ["phone-a"], ...extra })])[0].notification.title;
+  assertEquals(
+    title("message", { title: "Ellis · Visa team", link: "sahub://chat/3/8" }),
+    "Inbox: Ellis · Visa team",
+  );
+  assertEquals(title("assigned"), "Tasks: Grace assigned you a task");
+  assertEquals(title("grid_comment"), "Tables: Grace commented on a record");
+  assertEquals(title("follow_up"), "Students: Students to follow up");
+  assertEquals(title("leave_request"), "Leave: Grace asked for leave");
+  // About the person, not a page.
+  assertEquals(title("digest"), "Your morning summary");
+  // Newer than this: by where it leads.
+  assertEquals(
+    title("grid_later", { title: "New", link: "sahub://table/4" }),
+    "Tables: New",
+  );
+});
+
 Deno.test("a burst sounds once, and more than three come as one", () => {
   const devices = [{ token: "phone-a", channel: "sahub_alerts_v2_bell" }];
   const of = (n: number, extra = {}) =>
@@ -256,6 +276,10 @@ Deno.test("a burst sounds once, and more than three come as one", () => {
   const [one, ...none] = sent(of(5));
   assertEquals(none, []);
   assertEquals(one.notification.title, "5 new notifications");
+  assertEquals(
+    one.notification.body,
+    Array(3).fill("Tasks: Grace assigned you a task").join("\n"),
+  );
   assertEquals(one.data.link, "sahub://notifications");
   assertEquals(one.android.notification.tag, "report-5");
 });

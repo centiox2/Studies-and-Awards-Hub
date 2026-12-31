@@ -1661,6 +1661,10 @@ class ReportBadge {
       Object.hash(unread, latest, toReview, submittedToday, needsReport);
 }
 
+/// [title] with the part of the app it's from in front.
+String placed(String place, String title) =>
+    place.isEmpty ? title : '$place: $title';
+
 class ReportNotification {
   const ReportNotification({
     required this.id,
@@ -1768,6 +1772,26 @@ class ReportNotification {
       NotificationKind.other => 'New in S&A Hub',
     };
   }
+
+  /// Where in the app it came from ("Inbox", "Tasks"…); empty for what
+  /// belongs to no page.
+  String get place => switch (kind.topic) {
+    NotificationTopic.tasks => 'Tasks',
+    NotificationTopic.students => 'Students',
+    NotificationTopic.leave => 'Leave',
+    NotificationTopic.tables => 'Tables',
+    // (Also a kind newer than this version, by where it leads.)
+    NotificationTopic.other =>
+      kind == NotificationKind.message || link.startsWith('sahub://chat/')
+          ? 'Inbox'
+          : link.startsWith('sahub://table/')
+          ? 'Tables'
+          : '',
+  };
+
+  /// As Windows and Android show it, where nothing else says where it's
+  /// from: "Inbox: Ellis · Visa team". push-sender words them the same.
+  String get placedTitle => placed(place, title);
 
   /// The same notification, read.
   ReportNotification asRead() => ReportNotification(

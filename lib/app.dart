@@ -1029,15 +1029,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           who: one ? n.actorName : '',
           place: !one
               ? 'Notifications'
-              : message
-              ? 'Inbox'
-              : switch (n.kind.topic) {
-                  NotificationTopic.tasks => 'Tasks',
-                  NotificationTopic.students => 'Students',
-                  NotificationTopic.leave => 'Leave',
-                  NotificationTopic.tables => 'Tables',
-                  NotificationTopic.other => 'S&A Hub',
-                },
+              : n.place.isEmpty
+              ? 'S&A Hub'
+              : n.place,
           openLabel: !one
               ? 'View'
               : message
