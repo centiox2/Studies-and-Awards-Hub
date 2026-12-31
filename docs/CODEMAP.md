@@ -917,6 +917,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |  |
 | `audit_search` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `backup_status` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `client_follow_up_set` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |  |
+| `client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |  |
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_account_save` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
 | `drive_folders_taken` | [20270102110000_security_sweep_review.sql](../supabase/migrations/20270102110000_security_sweep_review.sql) |  |  |
@@ -987,6 +989,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_tables_order` | [20270121090000_grid_table_tabs.sql](../supabase/migrations/20270121090000_grid_table_tabs.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_delete` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_view_save` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
+| `hand_over` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |  |
+| `hand_over_do` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |  |
 | `holiday_remove` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `holiday_save` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `holidays` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [holidays_service.dart](../lib/services/holidays_service.dart), [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1038,6 +1042,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `leave_request` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [notification_kind.dart](../lib/models/notification_kind.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `link_preview_ask` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
 | `link_preview_save` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |  |
+| `my_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |  |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
 | `news_ai_settings` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_article_update` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
@@ -1083,9 +1088,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_remind` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_reorder` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_review` | [20261117090000_returned_not_counted.sql](../supabase/migrations/20261117090000_returned_not_counted.sql) | [20261231100000_review_note_mentions.sql](../supabase/migrations/20261231100000_review_note_mentions.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [todo_model.dart](../lib/services/todo_model.dart) |
-| `report_save` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql), [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql), [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql), [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_save` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql), [20261228090000_task_countries.sql](../supabase/migrations/20261228090000_task_countries.sql), [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql), [20261231090000_report_save_helpers_alias.sql](../supabase/migrations/20261231090000_report_save_helpers_alias.sql), [20261231120000_task_payments_and_step_links.sql](../supabase/migrations/20261231120000_task_payments_and_step_links.sql), [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql), [20270113090200_task_students_kept.sql](../supabase/migrations/20270113090200_task_students_kept.sql), [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql), [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_snooze` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `report_start` | [20261115090000_daily_tasks.sql](../supabase/migrations/20261115090000_daily_tasks.sql) | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `report_start_after` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |  |
 | `report_summary` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_week_summary` | [20261219090000_tasks_checklists_waiting.sql](../supabase/migrations/20261219090000_tasks_checklists_waiting.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `report_withdraw` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -1225,15 +1231,16 @@ first (`p_token`) and checks access with `private.` helpers.
 | `clean_username` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `clean_visa` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_visa_items` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `client_follow_ups_json` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `clock_text` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `comment_reactions_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `comment_words` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `default_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `delete_rows` | [schema.sql](../supabase/schema.sql) |  |
-| `digest_line` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
+| `digest_line` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `digest_run` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `drive_visa_dispatch` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
-| `due_alerts` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
+| `due_alerts` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `due_at` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `due_text` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `easter` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
@@ -1400,7 +1407,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `new_user_token` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `news_ai_scheduled` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |
 | `news_ai_start` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |
-| `next_repeat` | [20261207150000_repeat_and_mentions.sql](../supabase/migrations/20261207150000_repeat_and_mentions.sql) |  |
+| `next_repeat` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `note_actor` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |
 | `notification_visible` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
 | `notify` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  |
@@ -1414,9 +1421,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `patch_function` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `push_wake` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
 | `remap` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `repeat_day` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `report_deadline` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `report_file_json` | [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql) |  |
-| `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `require_action` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `risky_file_name` | [20270113090300_file_types.sql](../supabase/migrations/20270113090300_file_types.sql) |  |
@@ -1460,11 +1468,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `task_chat_people` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
+| `task_finished` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `task_people` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `task_records_json` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  |
 | `task_records_new` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  |
 | `task_role` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
+| `task_start_next` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `task_template_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
+| `task_waits` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `template_is_admin` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `template_is_head` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `template_people` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
@@ -1472,7 +1483,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `throttle_fail` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `throttle_ok` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `today` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
-| `todo_extra` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `todo_extra` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `token_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_role` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_sees_money` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
@@ -1518,6 +1529,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.audit_log` | [schema.sql](../supabase/schema.sql) |
 | `private.backup_runs` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |
 | `private.chat_got` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |
+| `private.client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `private.drive_account` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_folders` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
 | `private.drive_states` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
@@ -1759,6 +1771,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql): Whether the nightly copy of the online database was made. * The nightly job writes down how it went (private.backup_done). It signs in as the database's owner; the app can't write here.
 - [20270202110000_payment_students.sql](../supabase/migrations/20270202110000_payment_students.sql): The student a payment is for, chosen when it's added (their id in the student tracker, and their name as it was then). Empty: not chosen; the app then still finds payments by the payer's name.
 - [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql): The Inbox, round two (docs/inbox.md): * a message kept at the top of a chat, stars, polls, messages sent later; * a group's picture and what it's about; * office announcements:
+- [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql): 3.48: when to call a client again, tasks that start after another one, handing over the work of someone who leaves, and items that come back every month on the day they began on (the 31st stays the 31st after February).
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1950,6 +1963,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
+| [follow_ups_hand_over_sql_test.mjs](../tool/follow_ups_hand_over_sql_test.mjs) | 3.48's 20270204090000_follow_ups_hand_over.sql: when to call a client |
 | [grid_access_many_sql_test.mjs](../tool/grid_access_many_sql_test.mjs) | Table access for many tables at once: admins only, whoever else has a |
 | [grid_field_add_sql_test.mjs](../tool/grid_field_add_sql_test.mjs) | Adding a field to a table Airtable is in charge of: made there first, kept |
 | [grid_find_sql_test.mjs](../tool/grid_find_sql_test.mjs) | Searching every table at once (only what the person may see: tables, |

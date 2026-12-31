@@ -4,7 +4,6 @@ import 'package:client_tracker/models/holidays.dart';
 import 'package:client_tracker/screens/daily_reports/chat/chat_controller.dart';
 import 'package:client_tracker/services/converter/converter_state.dart';
 import 'package:client_tracker/services/converter/jpeg.dart';
-import 'package:client_tracker/services/todo_model.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

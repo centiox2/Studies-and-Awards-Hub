@@ -85,7 +85,10 @@ class OnceKey {
   String _key = '';
 
   String of(String what) {
-    if (what != _what) (_what, _key) = (what, Outgoing.newKey());
+    if (what != _what) {
+      _what = what;
+      _key = Outgoing.newKey();
+    }
     return _key;
   }
 
