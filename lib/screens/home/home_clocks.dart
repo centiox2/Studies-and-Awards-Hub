@@ -16,8 +16,8 @@ import 'home_data.dart';
 
 /// The time where the clients and universities are, in a strip that goes on
 /// by one place every few seconds, round and round. It's still under the
-/// mouse, while it's drawn along by hand, and whenever it can't be seen: a
-/// strip that never rests would have a small computer draw the whole day.
+/// mouse, while it's drawn along by hand, and while Home or the app isn't in
+/// front: a strip that never rests would have a small computer draw the whole day.
 class HomeClocks extends ConsumerStatefulWidget {
   const HomeClocks({super.key});
 
@@ -80,7 +80,7 @@ class _HomeClocksState extends ConsumerState<HomeClocks> {
     final places = [for (final w in worldClocks) (w, w.at(utc))];
     final still = Motion.of(context, _step) == Duration.zero;
     _keepGoing(
-      !still && PageActivity.of(context) && ref.watch(appVisibleProvider),
+      !still && PageActivity.of(context) && ref.watch(appInFrontProvider),
     );
     final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
     final wide = 206 * scale;

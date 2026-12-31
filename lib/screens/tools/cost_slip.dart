@@ -34,7 +34,7 @@ class CostSlip extends StatelessWidget {
   static const width = 440.0;
 
   static final _theme = buildAppTheme(Brightness.light, touch: false);
-  static final _date = DateFormat('d MMMM y', 'en');
+  static final _date = DateFormat('d MMMM y');
 
   @override
   Widget build(BuildContext context) => MediaQuery(

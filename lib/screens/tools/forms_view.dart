@@ -56,13 +56,11 @@ class _FormsViewState extends ConsumerState<FormsView> {
         _ => null,
       };
       if (bytes == null) {
-        bytes = await whileWorking(
+        bytes = await whileWorking<Uint8List>(
           context,
           title: 'Getting the form',
           work: (_) => ref.read(officeFormsServiceProvider).file(f.id),
         );
-        // (They stopped waiting for it.)
-        if (bytes == null) return;
         _read = (f.id, name, bytes);
       }
       if (mounted) await what(name, bytes);

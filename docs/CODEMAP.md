@@ -319,7 +319,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [home_actions.dart](../lib/screens/home/home_actions.dart) | What can be started from Home, by what the person may do. The phone's Home button offers the same when held. | homeActionsProvider, writeTodaysReport(), addTableRecord() |
 | [home_chats_card.dart](../lib/screens/home/home_chats_card.dart) | "Unread chats": who wrote, and what they last said. Only there while there are some. | HomeChatsCard |
-| [home_clocks.dart](../lib/screens/home/home_clocks.dart) | The time where the clients and universities are, in a strip that goes on by one place every few seconds, round and round. It's still under the mouse, while it's drawn along by hand, and whenever it can't be seen: | HomeClocks |
+| [home_clocks.dart](../lib/screens/home/home_clocks.dart) | The time where the clients and universities are, in a strip that goes on by one place every few seconds, round and round. | HomeClocks |
 | [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
 | [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
 | [home_hero.dart](../lib/screens/home/home_hero.dart) | The top of Home, in the office's navy and gold: hello, the day in a line, and what to start. One gold button for what matters most now, the next two beside it, the rest under More. | HomeHero |

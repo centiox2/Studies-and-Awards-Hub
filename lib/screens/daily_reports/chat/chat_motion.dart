@@ -333,6 +333,7 @@ class Pressed extends StatefulWidget {
 
 class _PressedState extends State<Pressed> {
   bool _down = false;
+  Offset _at = Offset.zero;
 
   void _is(bool down) {
     if (down != _down) setState(() => _down = down);
@@ -340,10 +341,13 @@ class _PressedState extends State<Pressed> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => _is(true),
+    onPointerDown: (e) {
+      _at = e.position;
+      _is(true);
+    },
     // (Drawn along: the list moves, it isn't pressed.)
     onPointerMove: (e) {
-      if (_down && e.localDelta.distanceSquared > 9) _is(false);
+      if (_down && (e.position - _at).distance > 8) _is(false);
     },
     onPointerUp: (_) => _is(false),
     onPointerCancel: (_) => _is(false),
