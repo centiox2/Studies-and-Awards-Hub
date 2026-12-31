@@ -24,6 +24,10 @@ using std::min;
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
+// Windows 11 (an older SDK doesn't name them).
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
 
 namespace {
 
@@ -121,6 +125,12 @@ TitleBar::~TitleBar() {
 int TitleBar::Height(HWND window) { return Px(window, kBar); }
 
 void TitleBar::Attach(HWND window) {
+  // Rounded corners, as Windows gives its own windows; it squares them by
+  // itself while the window fills the screen or is snapped to a side.
+  // (Windows 10 has none and says so: nothing to do.)
+  const DWORD round = 2;  // DWMWCP_ROUND
+  ::DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &round,
+                          sizeof(round));
   // Asks for the window's edges again (WM_NCCALCSIZE), now answered here.
   ::SetWindowPos(window, nullptr, 0, 0, 0, 0,
                  SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |

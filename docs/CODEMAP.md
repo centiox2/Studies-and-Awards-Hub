@@ -131,7 +131,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | [account_role.dart](../lib/models/account_role.dart) | A role the admin names and gives out (Settings › Users › Roles): an access level the server enforces ([base]), with the report access, pages and Overview cards that go with it. | AccountRole |
 | [action_rights.dart](../lib/models/action_rights.dart) | The groups [ActionRight]s are shown in. | ActionGroup, ActionRight |
 | [app_user.dart](../lib/models/app_user.dart) | One person's account: they sign in with [username] and their own password. Accounts live in the online database; only an admin creates them, resets passwords and gives out roles. | AppUser |
-| [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +20 more |
+| [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +21 more |
 | [inbox.dart](../lib/models/inbox.dart) | A line of the Inbox: a chat, or a task's conversation. | SharedKind, SharedCard, ChatInfo, LastMessage, InboxRow, InboxChat, InboxTask, InboxList, InboxFound |
 | [leave.dart](../lib/models/leave.dart) | The kinds of leave. | LeaveType, LeaveStatus, leaveWorkingDays(), leaveWorkingDaysIn(), leaveDates(), workingDaysText(), daysText(), leaveAfterText(), LeaveRequest, LeaveBalance, LeaveBalances, LeaveOverview, PersonAllowance, LeaveAllowances |
 | [models.dart](../lib/models/models.dart) | Exports staff.dart, app_user.dart, user_role.dart, daily_report.dart. |  |
@@ -454,7 +454,7 @@ Reading and writing the device database.
 | [students_quick_view.dart](../lib/screens/students/students_quick_view.dart) | The Student tracker at a glance, for whoever follows up: who needs a call (no note for a month), the latest updates (dated notes and steps, with View all), the steps reached this week and this month (from the tracker's d… | StudentsQuickView |
 | [students_screen.dart](../lib/screens/students/students_screen.dart) | Student tracker: the students in Airtable's STUDENT TRACKER, laid out like Applications: My students / All students, four counts that filter the list, the filters, then the students (grouped by status). | StudentsScreen, showStudentDetails() |
 | [students_table.dart](../lib/screens/students/students_table.dart) | Student tracker as a grid, like Applications' Table: the students the filters above leave, every column the signed-in person may see (as arranged under Columns), sortable by any column (tap its heading), scrolling both w… | StudentsTable, studentsTableColumns() |
-| [students_tools.dart](../lib/screens/students/students_tools.dart) | Opens a student's record in Airtable. A provider so tests can see what would be opened. | studentLinkOpenerProvider, openStudentInAirtable(), showStudentWorkload(), showStudentDataCheck() |
+| [students_tools.dart](../lib/screens/students/students_tools.dart) | Opens a student's record in Airtable. A provider so tests can see what would be opened. | studentLinkOpenerProvider, openStudentRecord(), showStudentWorkload(), showStudentDataCheck() |
 
 ### `lib/screens/tables/`
 
@@ -890,8 +890,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `ai_summary_finish` | [20261119105738_ai_summary_status_audit.sql](../supabase/migrations/20261119105738_ai_summary_status_audit.sql) |  |  |
 | `ai_summary_generate` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) |
 | `ai_summary_read` | [20261212090000_ai_summary_students_reports.sql](../supabase/migrations/20261212090000_ai_summary_students_reports.sql) |  | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) |
-| `airtable_status` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart) |
-| `airtable_sync_now` | [20261126070629_redact_airtable_diagnostics.sql](../supabase/migrations/20261126070629_redact_airtable_diagnostics.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `airtable_status` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart) |
+| `airtable_sync_now` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  | [airtable_sync_service.dart](../lib/services/airtable_sync_service.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |  |
 | `audit_search` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `drive_account_get` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |  |  |
@@ -950,7 +950,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_record_history` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  | [grid_tables.dart](../lib/services/grid_tables.dart) |
 | `grid_record_tasks` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  | [task_records.dart](../lib/services/task_records.dart) |
 | `grid_rows_add` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
-| `grid_save` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) | [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql) | [edit_queue.dart](../lib/services/edit_queue.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart), [task_records.dart](../lib/services/task_records.dart) |
+| `grid_save` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [grid_edits.dart](../lib/services/grid_edits.dart), [grid_tables.dart](../lib/services/grid_tables.dart), [task_records.dart](../lib/services/task_records.dart) |
 | `grid_search` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  | [grid_search.dart](../lib/services/grid_search.dart) |
 | `grid_seen_set` | [20270115090000_grid_social.sql](../supabase/migrations/20270115090000_grid_social.sql) |  | [grid_social.dart](../lib/services/grid_social.dart) |
 | `grid_table_make` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  | [grid_make.dart](../lib/services/grid_make.dart) |
@@ -1055,12 +1055,12 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_expiring` | [20270105100000_client_timeline_expiry.sql](../supabase/migrations/20270105100000_client_timeline_expiry.sql) |  | [student_documents.dart](../lib/services/student_documents.dart) |
 | `students_list` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |  |
 | `students_notes` | [20261206210000_student_tracker_derived.sql](../supabase/migrations/20261206210000_student_tracker_derived.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
-| `students_read` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
-| `students_reassign` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
+| `students_read` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) | [students_service.dart](../lib/services/students_service.dart) |
+| `students_reassign` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `students_settings_save` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
 | `students_stage_history` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |  | [student_history.dart](../lib/services/student_history.dart) |
-| `students_sync_now` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
-| `students_update` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [students_service.dart](../lib/services/students_service.dart) |
+| `students_sync_now` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  | [students_service.dart](../lib/services/students_service.dart) |
+| `students_update` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [students_service.dart](../lib/services/students_service.dart) |
 | `sync_push` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
@@ -1126,17 +1126,18 @@ first (`p_token`) and checks access with `private.` helpers.
 | `airtable_budget` | [20261216090000_airtable_team_plan.sql](../supabase/migrations/20261216090000_airtable_team_plan.sql) |  |
 | `airtable_calls_this_month` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) |  |
 | `airtable_date` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
-| `airtable_error_code` | [20261126070629_redact_airtable_diagnostics.sql](../supabase/migrations/20261126070629_redact_airtable_diagnostics.sql) |  |
-| `airtable_fetch` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `airtable_error_code` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `airtable_fetch` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `airtable_get` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `airtable_refresh_status_fields` | [20261119105738_ai_summary_status_audit.sql](../supabase/migrations/20261119105738_ai_summary_status_audit.sql) |  |
-| `airtable_run` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `airtable_run` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `airtable_scheduled` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `airtable_send` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `airtable_text` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `airtable_write_check` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `applications_apply` | [20261119105738_ai_summary_status_audit.sql](../supabase/migrations/20261119105738_ai_summary_status_audit.sql) |  |
 | `applications_next_id` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
+| `applications_note` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `apply_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `audit_clean` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
 | `audit_row` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
@@ -1245,6 +1246,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_row_json` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |  |
 | `grid_same` | [20270108100000_grid_import.sql](../supabase/migrations/20270108100000_grid_import.sql) |  |
 | `grid_save_airtable` | [20270112100000_grid_write_back.sql](../supabase/migrations/20270112100000_grid_write_back.sql) | [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql) |
+| `grid_save_here` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `grid_says_new` | [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql) |  |
 | `grid_says_whose` | [20270116090000_grid_find.sql](../supabase/migrations/20270116090000_grid_find.sql) |  |
 | `grid_table_found` | [20270117090000_grid_table_make.sql](../supabase/migrations/20270117090000_grid_table_make.sql) |  |
@@ -1362,11 +1364,13 @@ first (`p_token`) and checks access with `private.` helpers.
 | `student_stage` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |  |
 | `student_stage_snapshot` | [20261210090000_student_stage_history.sql](../supabase/migrations/20261210090000_student_stage_history.sql) |  |
 | `students_derive` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
-| `students_fetch` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
+| `students_fetch` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `students_follow_up_run` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
+| `students_note` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `students_read_columns` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
-| `students_run` | [20261216090000_airtable_team_plan.sql](../supabase/migrations/20261216090000_airtable_team_plan.sql) |  |
+| `students_run` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `students_scheduled` | [20261206150000_student_tracker.sql](../supabase/migrations/20261206150000_student_tracker.sql) |  |
+| `students_take` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `students_version` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
 | `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
@@ -1388,6 +1392,17 @@ first (`p_token`) and checks access with `private.` helpers.
 | `token_sees_money` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `token_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_user_any` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `tracker_basics` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_columns` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_field` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_fresh` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_read_now` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_rows` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_save` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_table` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_trouble` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `tracker_version` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `trackers_refresh` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `upsert_rows` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
 | `user_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
@@ -1639,6 +1654,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql): The Inbox, after its first days in use. * One payment can be shared in a chat (sahub://payment/<number>), shown only to those who see money, as a period of revenue is. * Who is writing shows in the list of chats too:
 - [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql): Records and files on a checklist's steps (docs/tables.md). * A step keeps which records of the Tables page and which of the task's files it is about, by number only: {"records": [{"table", "rec"}], "files": [1, 2]}.
 - [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql): What is shared, after the Inbox's first days. * A payment's number is made on the device and has 16 digits: a link to one took 15 at most, so no payment could be shared.
+- [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql): Applications and Student tracker come from the app's own tables. Until now each asked Airtable by itself, every five minutes and again in full, for records the Tables page already keeps.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1853,6 +1869,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [task_chat_sql_test.mjs](../tool/task_chat_sql_test.mjs) | A task's conversation on its own: files and voice messages, answers, |
 | [task_records_sql_test.mjs](../tool/task_records_sql_test.mjs) | Records of the Tables page linked to tasks (20270123090000_task_records.sql): |
 | [task_templates_sql_test.mjs](../tool/task_templates_sql_test.mjs) | Task templates, and reactions and replies on comments, on their own: the |
+| [trackers_sql_test.mjs](../tool/trackers_sql_test.mjs) | Applications and Student tracker are filled from the app's own tables: |
 | [visa_board_receipts_sql_test.mjs](../tool/visa_board_receipts_sql_test.mjs) | The visa board and receipt numbers: the helpers they use are stand-ins |
 
 ## CI (`.github/workflows/`)

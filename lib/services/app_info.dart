@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.45.0';
+  static const version = '3.46.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.46.0', 'December 2026', [
+      'Applications and Students are filled from the app’s own tables: what someone changes on Tables shows there within a minute. A student’s window opens their record here instead of Airtable.',
+      'Inbox: a payment can be shared again.',
+      'Tasks: the + in a conversation has the same menu as the Inbox, so you can share a task, a record, revenue or news there too.',
+      'File converter: after you add a file, it shows once, with one row of things to do. The other choices are folded away.',
+      'Windows: the window has its own title bar, in the app’s colours and with rounded corners on Windows 11.',
+      'Notifications on your computer or phone start with where they’re from, such as “Inbox: Ellis” or “Tasks: Ellis returned your task”.',
+    ]),
     Release('3.45.0', 'December 2026', [
       'Inbox: one Share window for tasks, Airtable, revenue, news and pages, with a search that finds as you type. A single payment can be shared too.',
       'Inbox: a message makes the app’s sound also when its chat is open. Under a name in the list you see who is typing, and typing @ offers everyone in the office.',
