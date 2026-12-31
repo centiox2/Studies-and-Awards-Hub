@@ -227,8 +227,12 @@ class _Frame {
     bottom = low - room;
     top = high + room;
     lines = niceSteps(bottom, top);
-    final widest = [for (final v in lines) _words(rateText(v)).width]
-        .fold<double>(0, math.max);
+    var widest = 0.0;
+    for (final v in lines) {
+      final words = _words(rateText(v));
+      widest = math.max(widest, words.width);
+      words.paint.dispose();
+    }
     final line = scaler.scale(label.fontSize!) * label.height!;
     plot = Rect.fromLTRB(
       0,

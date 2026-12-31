@@ -166,7 +166,7 @@ class _MessageClientState extends ConsumerState<_MessageClient> {
     final wide =
         MediaQuery.sizeOf(context).width >= 720 &&
         MediaQuery.textScalerOf(context).scale(14) <= 20;
-    final list = TemplateList(chosen: _chosen?.id, onChoose: _choose);
+    final list = MessageTemplateList(chosen: _chosen?.id, onChoose: _choose);
     final writing = _chosen != null;
     return AppWindow(
       key: const ValueKey('message-client'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/tone.dart';
 import '../../services/message_templates.dart';
 
 /// A message made from a template: what the app filled in is tinted blue,

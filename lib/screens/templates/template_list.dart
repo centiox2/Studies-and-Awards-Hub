@@ -9,8 +9,8 @@ import 'template_editor.dart';
 
 /// The templates this person may use, found as they type; a press chooses
 /// one. The pencil changes those they may change.
-class TemplateList extends ConsumerStatefulWidget {
-  const TemplateList({super.key, required this.onChoose, this.chosen});
+class MessageTemplateList extends ConsumerStatefulWidget {
+  const MessageTemplateList({super.key, required this.onChoose, this.chosen});
 
   final ValueChanged<MessageTemplate> onChoose;
 
@@ -18,10 +18,11 @@ class TemplateList extends ConsumerStatefulWidget {
   final int? chosen;
 
   @override
-  ConsumerState<TemplateList> createState() => _TemplateListState();
+  ConsumerState<MessageTemplateList> createState() =>
+      _MessageTemplateListState();
 }
 
-class _TemplateListState extends ConsumerState<TemplateList> {
+class _MessageTemplateListState extends ConsumerState<MessageTemplateList> {
   final _query = TextEditingController();
 
   @override
@@ -130,6 +131,8 @@ Future<MessageTemplate?> pickTemplate(BuildContext context) =>
       builder: (context) => AppWindow(
         key: const ValueKey('template-picker'),
         title: 'Message templates',
-        child: TemplateList(onChoose: (t) => Navigator.of(context).pop(t)),
+        child: MessageTemplateList(
+          onChoose: (t) => Navigator.of(context).pop(t),
+        ),
       ),
     );
