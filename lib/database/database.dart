@@ -72,7 +72,7 @@ class AppDatabase {
   final String file;
   final common.CommonDatabase _db;
 
-  static const int schemaVersion = 13;
+  static const int schemaVersion = 14;
   static const int rollingBackupCount = 5;
 
   /// Runs [action] inside a transaction; rolls back on any error.
@@ -246,6 +246,12 @@ class AppDatabase {
       final revenueColumns = db.select('PRAGMA table_info(revenue_entries);');
       if (!revenueColumns.any((c) => c['name'] == 'purpose')) {
         db.execute('ALTER TABLE revenue_entries ADD COLUMN purpose TEXT;');
+      }
+      // v14: the student a payment is for, when chosen.
+      for (final column in ['student_id', 'student_name']) {
+        if (!revenueColumns.any((c) => c['name'] == column)) {
+          db.execute('ALTER TABLE revenue_entries ADD COLUMN $column TEXT;');
+        }
       }
       db.execute('''
         CREATE TABLE IF NOT EXISTS revenue_changes (
@@ -697,6 +703,8 @@ class AppDatabase {
       'created_at',
       'updated_at',
       'purpose',
+      'student_id',
+      'student_name',
     },
     'revenue_changes': {
       'id',

@@ -3,6 +3,27 @@ import '../models/text_clip.dart';
 import '../database/database.dart';
 import '../services/search_text.dart';
 
+/// The student a payment is for: their id in the student tracker and their
+/// name as it was when chosen.
+class PaymentStudent {
+  const PaymentStudent(this.id, this.name);
+
+  /// Not chosen.
+  static const none = PaymentStudent('', '');
+
+  final String id;
+  final String name;
+
+  bool get isNone => id.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PaymentStudent && other.id == id && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
+}
+
 /// One transaction (e.g. read off a WhatsApp payment photo).
 class RevenueEntry {
   const RevenueEntry({
@@ -12,6 +33,7 @@ class RevenueEntry {
     required this.note,
     required this.createdAt,
     this.purpose = '',
+    this.student = PaymentStudent.none,
   });
 
   final int id;
@@ -31,6 +53,9 @@ class RevenueEntry {
   /// What it was for, e.g. "Application fee"; empty when not set.
   final String purpose;
 
+  /// Who it's for, when it was chosen.
+  final PaymentStudent student;
+
   bool get isRefund => amountCents < 0;
 
   /// As noted in Recent changes (plain JSON).
@@ -41,6 +66,8 @@ class RevenueEntry {
     'note': note,
     'created_at': createdAt.toIso8601String(),
     'purpose': purpose,
+    if (!student.isNone) 'student_id': student.id,
+    if (!student.isNone) 'student_name': student.name,
   };
 
   static RevenueEntry? fromJson(Object? j) {
@@ -59,6 +86,7 @@ class RevenueEntry {
       note: j['note'] as String? ?? '',
       createdAt: created,
       purpose: j['purpose'] as String? ?? '',
+      student: _student(j),
     );
   }
 
@@ -68,6 +96,7 @@ class RevenueEntry {
       o.amountCents == amountCents &&
       o.note == note &&
       o.purpose == purpose &&
+      o.student == student &&
       o.date == date &&
       o.createdAt == createdAt;
 
@@ -78,7 +107,15 @@ class RevenueEntry {
     note: r['note']! as String,
     createdAt: parseStamp(r['created_at']! as String),
     purpose: (r['purpose'] as String?) ?? '',
+    student: _student(r),
   );
+
+  static PaymentStudent _student(Map<Object?, Object?> r) {
+    final id = r['student_id'] as String? ?? '';
+    return id.isEmpty
+        ? PaymentStudent.none
+        : PaymentStudent(id, r['student_name'] as String? ?? '');
+  }
 }
 
 /// One change to the revenue: added, edited, deleted or restored.
@@ -250,6 +287,7 @@ class RevenueRepository {
     String note = '',
     DateTime? at,
     String purpose = '',
+    PaymentStudent student = PaymentStudent.none,
   }) {
     _check(amountCents);
     final now = DateTime.now().toIso8601String();
@@ -257,8 +295,9 @@ class RevenueRepository {
     return _db.transaction(() {
       _db.raw.execute(
         'INSERT INTO revenue_entries '
-        '(id, date, amount_cents, note, created_at, updated_at, purpose) '
-        'VALUES (new_id(), ?, ?, ?, ?, ?, ?);',
+        '(id, date, amount_cents, note, created_at, updated_at, purpose, '
+        'student_id, student_name) '
+        'VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?);',
         [
           _key(day),
           amountCents,
@@ -266,6 +305,7 @@ class RevenueRepository {
           when,
           now,
           _cleanPurpose(purpose),
+          ..._studentColumns(student),
         ],
       );
       final id = _db.raw.lastInsertRowId;
@@ -281,6 +321,9 @@ class RevenueRepository {
     required String note,
     DateTime? at,
     String? purpose,
+
+    /// Null leaves it as it is; [PaymentStudent.none] takes it off.
+    PaymentStudent? student,
   }) {
     _check(amountCents);
     final now = DateTime.now().toIso8601String();
@@ -300,6 +343,9 @@ class RevenueRepository {
           id,
         ],
       );
+      if (student != null && before != null && student != before.student) {
+        _setStudent(id, student);
+      }
       final after = entry(id);
       if (before != null &&
           after != null &&
@@ -307,7 +353,8 @@ class RevenueRepository {
               before.note != after.note ||
               before.date != after.date ||
               before.createdAt != after.createdAt ||
-              before.purpose != after.purpose)) {
+              before.purpose != after.purpose ||
+              before.student != after.student)) {
         _log(id, 'edited', before: before, after: after);
       }
     });
@@ -331,8 +378,20 @@ class RevenueRepository {
         before.id,
       ],
     );
+    if (before.student != current.student) {
+      _setStudent(before.id, before.student);
+    }
     _log(before.id, 'edited', before: current, after: entry(before.id));
   });
+
+  static List<String?> _studentColumns(PaymentStudent s) =>
+      s.isNone ? const [null, null] : [s.id, s.name];
+
+  void _setStudent(int id, PaymentStudent student) => _db.raw.execute(
+    'UPDATE revenue_entries SET student_id = ?, student_name = ? '
+    'WHERE id = ?;',
+    [..._studentColumns(student), id],
+  );
 
   /// Which of [codes] (transaction codes) are already in a saved note —
   /// so the same message can't be added twice. Letter O and zero count as
@@ -367,16 +426,26 @@ class RevenueRepository {
     ]..sort((a, b) => b.last.date.compareTo(a.last.date));
   }
 
-  /// Payments whose payer or account matches [studentName], newest first:
-  /// by the full name, then by surname only (perhaps a parent).
-  List<(RevenueEntry, PaymentMatch)> paymentsForStudent(String studentName) {
+  /// The payments of a student, newest first: those chosen as theirs
+  /// ([studentId]), and of the others those whose payer or account matches
+  /// [studentName] by the full name, or by surname only (perhaps a parent).
+  List<(RevenueEntry, PaymentMatch)> paymentsForStudent(
+    String studentName, {
+    String studentId = '',
+  }) {
     final out = <(RevenueEntry, PaymentMatch)>[];
     for (final r in _db.raw.select(
       "SELECT * FROM revenue_entries WHERE note <> '' "
+      'OR student_id IS NOT NULL '
       'ORDER BY date DESC, created_at DESC, id DESC;',
     )) {
       final e = RevenueEntry.fromRow(r);
-      final m = matchPaymentToStudent(e.note, studentName);
+      // Chosen for someone else: it isn't theirs, whatever the name says.
+      final m = e.student.isNone || studentId.isEmpty
+          ? matchPaymentToStudent(e.note, studentName)
+          : e.student.id == studentId
+          ? PaymentMatch.chosen
+          : null;
       if (m != null) out.add((e, m));
     }
     return out;
@@ -393,8 +462,9 @@ class RevenueRepository {
   void restore(RevenueEntry e) => _db.transaction(() {
     _db.raw.execute(
       'INSERT OR IGNORE INTO revenue_entries '
-      '(id, date, amount_cents, note, created_at, updated_at, purpose) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?);',
+      '(id, date, amount_cents, note, created_at, updated_at, purpose, '
+      'student_id, student_name) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);',
       [
         e.id,
         _key(e.date),
@@ -403,6 +473,7 @@ class RevenueRepository {
         e.createdAt.toIso8601String(),
         DateTime.now().toIso8601String(),
         e.purpose,
+        ..._studentColumns(e.student),
       ],
     );
     if (_db.raw.updatedRows == 0) return;
@@ -489,7 +560,7 @@ class RevenueRepository {
       'SELECT * FROM revenue_entries ORDER BY date DESC, created_at DESC;',
     )) {
       final e = RevenueEntry.fromRow(r);
-      final key = searchKey('${e.note} ${e.purpose}');
+      final key = searchKey('${e.note} ${e.purpose} ${e.student.name}');
       final joined = key.replaceAll(' ', '');
       final zeroed = joined.replaceAll('o', '0');
       var all = true;
@@ -638,6 +709,9 @@ List<Set<String>> namesInNote(String note) {
 
 /// How a payment's note matches a student's name.
 enum PaymentMatch {
+  /// The student was chosen for it.
+  chosen,
+
   /// Every word of the name (at least two) is in the payer or the account.
   name,
 

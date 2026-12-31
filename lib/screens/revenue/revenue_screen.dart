@@ -18,9 +18,11 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/chart_tip.dart';
 import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
+import 'currency_converter.dart';
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
 import 'pipeline_forecast.dart';
+import '../students/student_picker.dart';
 import 'receipt_preview.dart';
 import 'scan_payments.dart';
 import '../../widgets/app_select.dart';
@@ -62,6 +64,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
 
   /// What the next typed transaction is for ('' = not set).
   String _purpose = '';
+
+  /// Who it's for, when chosen.
+  PaymentStudent _student = PaymentStudent.none;
 
   /// Phones: the form for a payment is open (else a button, so the day's
   /// payments are in sight).
@@ -111,6 +116,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           note: _note.text,
           at: DateTime(day.year, day.month, day.day, t.hour, t.minute),
           purpose: _purpose,
+          student: _student,
         );
     _amount.clear();
     _note.clear();
@@ -119,6 +125,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       _error = null;
       _time = null;
       _refund = false;
+      _student = PaymentStudent.none;
     });
     // Ready for the next one straight away.
     _amountFocus.requestFocus();
@@ -343,6 +350,22 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                 purposes: ref.watch(revenuePurposesProvider),
                 purpose: _purpose,
                 onPurpose: (p) => setState(() => _purpose = p),
+                student: _student,
+                onPickStudent: ref.watch(seesStudentsProvider)
+                    ? () async {
+                        final s = await pickStudent(
+                          context,
+                          chosen: _student.id,
+                        );
+                        if (s != null && mounted) {
+                          setState(
+                            () => _student = PaymentStudent(s.id, s.name),
+                          );
+                        }
+                      }
+                    : null,
+                onClearStudent: () =>
+                    setState(() => _student = PaymentStudent.none),
                 refund: _refund,
                 onRefund: (r) => setState(() => _refund = r),
                 onScan: photoTextSupported
@@ -562,7 +585,16 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 2, child: summaryPanel),
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          children: [
+                            summaryPanel,
+                            const SizedBox(height: 14),
+                            const CurrencyConverter(),
+                          ],
+                        ),
+                      ),
                       const SizedBox(width: 14),
                       Expanded(flex: 3, child: transactions),
                     ],
@@ -581,6 +613,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   transactions,
                   const SizedBox(height: 12),
                   weekPanel,
+                  const SizedBox(height: 12),
+                  const CurrencyConverter(),
                 ],
               );
         return ListView(
@@ -868,6 +902,9 @@ class _AddPanel extends StatelessWidget {
     required this.purposes,
     required this.purpose,
     required this.onPurpose,
+    required this.student,
+    required this.onPickStudent,
+    required this.onClearStudent,
     required this.refund,
     required this.onRefund,
   });
@@ -875,6 +912,11 @@ class _AddPanel extends StatelessWidget {
   final List<String> purposes;
   final String purpose;
   final ValueChanged<String> onPurpose;
+  final PaymentStudent student;
+
+  /// Null for who can't open the students: no box then.
+  final VoidCallback? onPickStudent;
+  final VoidCallback onClearStudent;
   final bool refund;
   final ValueChanged<bool> onRefund;
 
@@ -942,6 +984,14 @@ class _AddPanel extends StatelessWidget {
       onChanged: onPurpose,
     );
     final refundSwitch = RefundSwitch(value: refund, onChanged: onRefund);
+    final studentBox = onPickStudent == null
+        ? null
+        : StudentBox(
+            key: const ValueKey('revenue-student'),
+            student: student,
+            onPick: onPickStudent!,
+            onClear: onClearStudent,
+          );
     final dateBox = PickerBox(
       key: const ValueKey('revenue-date'),
       label: 'Date',
@@ -1026,7 +1076,11 @@ class _AddPanel extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(flex: 2, child: timeBox),
                 const SizedBox(width: 10),
-                Expanded(flex: 6, child: noteField),
+                if (studentBox != null) ...[
+                  Expanded(flex: 3, child: studentBox),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(flex: studentBox == null ? 6 : 4, child: noteField),
                 const SizedBox(width: 10),
                 button,
               ],
@@ -1067,6 +1121,10 @@ class _AddPanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   purposeBox,
+                  if (studentBox != null) ...[
+                    const SizedBox(height: 10),
+                    studentBox,
+                  ],
                   const SizedBox(height: 10),
                   noteField,
                   refundSwitch,
@@ -1093,7 +1151,14 @@ class _AddPanel extends StatelessWidget {
                     children: [
                       Expanded(flex: 2, child: purposeBox),
                       const SizedBox(width: 10),
-                      Expanded(flex: 4, child: noteField),
+                      if (studentBox != null) ...[
+                        Expanded(flex: 2, child: studentBox),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        flex: studentBox == null ? 4 : 2,
+                        child: noteField,
+                      ),
                       const SizedBox(width: 10),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -1202,7 +1267,15 @@ class PickerBox extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.onClear,
+    this.clearName = 'Back to now',
+    this.quiet = false,
   });
+
+  /// What the cross does.
+  final String clearName;
+
+  /// Nothing chosen yet: [value] is only a hint.
+  final bool quiet;
   final String label;
   final String value;
   final IconData icon;
@@ -1220,14 +1293,44 @@ class PickerBox extends StatelessWidget {
         suffixIcon: onClear == null
             ? Icon(icon, size: 16)
             : IconButton(
-                tooltip: 'Back to now',
+                tooltip: clearName,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close, size: 16),
                 onPressed: onClear,
               ),
       ),
-      child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Text(
+        value,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: quiet ? TextStyle(color: context.clarity.textMuted) : null,
+      ),
     ),
+  );
+}
+
+/// The student a payment is for: opens the list of them.
+class StudentBox extends StatelessWidget {
+  const StudentBox({
+    super.key,
+    required this.student,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final PaymentStudent student;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) => PickerBox(
+    label: 'Student (optional)',
+    value: student.isNone ? 'Choose' : student.name,
+    quiet: student.isNone,
+    icon: AppIcons.student,
+    onTap: onPick,
+    onClear: student.isNone ? null : onClear,
+    clearName: 'Take the student off',
   );
 }
 
@@ -1340,6 +1443,7 @@ class RevenueEntryRow extends StatelessWidget {
                               .format(entry.createdAt),
                           if (entry.isRefund) 'Refund',
                           if (entry.purpose.isNotEmpty) entry.purpose,
+                          if (!entry.student.isNone) entry.student.name,
                         ].join(' · '),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: entry.isRefund
@@ -1567,6 +1671,7 @@ Future<void> showEditRevenueDialog(
   final note = TextEditingController(text: entry.note);
   String? error;
   var purpose = entry.purpose;
+  var student = entry.student;
   var refund = entry.isRefund;
   final purposes = ref.read(revenuePurposesProvider);
   var at = entry.createdAt;
@@ -1598,6 +1703,7 @@ Future<void> showEditRevenueDialog(
                 note: note.text,
                 at: at,
                 purpose: purpose,
+                student: student,
               );
           // Follow the entry if it moved to another day.
           ref.read(revenueDateProvider.notifier).set(at);
@@ -1689,6 +1795,22 @@ Future<void> showEditRevenueDialog(
                   value: purpose,
                   onChanged: (p) => setState(() => purpose = p),
                 ),
+                if (ref.read(seesStudentsProvider) || !student.isNone) ...[
+                  const SizedBox(height: 12),
+                  StudentBox(
+                    key: const ValueKey('revenue-edit-student'),
+                    student: student,
+                    onPick: () async {
+                      if (!ref.read(seesStudentsProvider)) return;
+                      final s = await pickStudent(context, chosen: student.id);
+                      if (s != null && context.mounted) {
+                        setState(() => student = PaymentStudent(s.id, s.name));
+                      }
+                    },
+                    onClear: () =>
+                        setState(() => student = PaymentStudent.none),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: note,

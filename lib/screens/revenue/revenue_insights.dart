@@ -16,6 +16,49 @@ import '../../widgets/chart_tip.dart';
 /// The period Insights looks at.
 enum InsightsPeriod { week, month, year, custom }
 
+/// What [from]–[to] is compared with, like for like: Monday to Wednesday
+/// with last week's Monday to Wednesday, 1–10 January with 1–10 December, a
+/// whole month with the whole month before. Any other dates: as many days
+/// just before.
+(DateTime, DateTime) insightsBefore(
+  InsightsPeriod period,
+  DateTime from,
+  DateTime to,
+) {
+  DateTime back(DateTime d, {int years = 0, int months = 0}) {
+    final last = DateTime(d.year - years, d.month - months + 1, 0);
+    return DateTime(
+      last.year,
+      last.month,
+      // 31 March → 28 February.
+      d.day.clamp(1, last.day),
+    );
+  }
+
+  final monthEnds = to.day == DateTime(to.year, to.month + 1, 0).day;
+  return switch (period) {
+    InsightsPeriod.week => (
+      DateTime(from.year, from.month, from.day - 7),
+      DateTime(to.year, to.month, to.day - 7),
+    ),
+    InsightsPeriod.month => (
+      back(from, months: 1),
+      monthEnds ? DateTime(to.year, to.month, 0) : back(to, months: 1),
+    ),
+    InsightsPeriod.year => (back(from, years: 1), back(to, years: 1)),
+    InsightsPeriod.custom => (
+      DateTime(
+        from.year,
+        from.month,
+        from.day -
+            (DateUtils.dateOnly(to).difference(from).inHours / 24).round() -
+            1,
+      ),
+      DateTime(from.year, from.month, from.day - 1),
+    ),
+  };
+}
+
 /// Everything worked out for one period, from one read of the data.
 class RevenueInsightsData {
   RevenueInsightsData({
@@ -44,7 +87,8 @@ class RevenueInsightsData {
   /// The period's transactions (refunds included, as negatives).
   final List<RevenueEntry> entries;
 
-  /// The same length of time just before, and the same dates last year.
+  /// The like part of the period before ([insightsBefore]), and the same
+  /// dates last year.
   final int previousCents;
   final int lastYearCents;
 
@@ -64,10 +108,14 @@ class RevenueInsightsData {
 }
 
 final revenueInsightsProvider = Provider.autoDispose
-    .family<RevenueInsightsData, (DateTime, DateTime)>((ref, range) {
+    .family<RevenueInsightsData, (DateTime, DateTime, InsightsPeriod)>((
+      ref,
+      range,
+    ) {
       ref.watch(dataVersionProvider);
       final repo = ref.read(revenueRepositoryProvider);
-      final (from, to) = range;
+      final (from, to, period) = range;
+      final (beforeFrom, beforeTo) = insightsBefore(period, from, to);
       final length = to.difference(from).inDays + 1;
       int sum(List<RevenueDay> ds) =>
           ds.fold<int>(0, (s, d) => s + d.totalCents);
@@ -92,12 +140,7 @@ final revenueInsightsProvider = Provider.autoDispose
         days: repo.daysBetween(from, to),
         months: repo.monthsBetween(from, to),
         entries: repo.entriesBetween(from, to),
-        previousCents: sum(
-          repo.daysBetween(
-            from.subtract(Duration(days: length)),
-            from.subtract(const Duration(days: 1)),
-          ),
-        ),
+        previousCents: sum(repo.daysBetween(beforeFrom, beforeTo)),
         lastYearCents: sum(repo.daysBetween(yearBack(from), yearBack(to))),
         months12: repo.monthsBetween(DateTime(to.year, to.month - 11, 1), to),
         weekdayAverages: {
@@ -215,7 +258,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
     final theme = Theme.of(context);
     final today = _today();
     final (from, to, periodLabel) = _range();
-    final data = ref.watch(revenueInsightsProvider((from, to)));
+    final data = ref.watch(revenueInsightsProvider((from, to, _period)));
     final currency = ref.watch(currencyProvider);
     final clients = ref.watch(reportProvider((from, to)));
     String money(int c) => formatMoney(c, currency);
@@ -226,9 +269,18 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
     final refunds = data.refunds;
     final refundCents = refunds.fold<int>(0, (s, e) => -e.amountCents + s);
     final previousName = switch (_period) {
-      InsightsPeriod.week => 'the week before',
-      InsightsPeriod.month => 'the month before',
-      InsightsPeriod.year => 'the year before',
+      // Still going: only as far as it has come.
+      InsightsPeriod.week =>
+        to == today && today.weekday != DateTime.sunday
+            ? 'the same days last week'
+            : 'the week before',
+      InsightsPeriod.month =>
+        to == today &&
+                today.month == DateTime(to.year, to.month, to.day + 1).month
+            ? 'the same days of the month before'
+            : 'the month before',
+      InsightsPeriod.year =>
+        to == today ? 'the same days of the year before' : 'the year before',
       InsightsPeriod.custom => 'the ${data.lengthInDays} days before',
     };
     final best = data.days.where((d) => d.totalCents > 0).isEmpty

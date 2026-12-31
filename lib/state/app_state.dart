@@ -926,9 +926,17 @@ class AppActions {
     String note = '',
     DateTime? at,
     String purpose = '',
+    PaymentStudent student = PaymentStudent.none,
   }) {
     final repo = _ref.read(revenueRepositoryProvider);
-    final id = repo.add(day, amountCents, note: note, at: at, purpose: purpose);
+    final id = repo.add(
+      day,
+      amountCents,
+      note: note,
+      at: at,
+      purpose: purpose,
+      student: student,
+    );
     _touch('revenue_added');
     final after = repo.entry(id);
     if (after != null) {
@@ -954,6 +962,7 @@ class AppActions {
     required String note,
     DateTime? at,
     String? purpose,
+    PaymentStudent? student,
   }) {
     final repo = _ref.read(revenueRepositoryProvider);
     final before = repo.entry(id);
@@ -963,6 +972,7 @@ class AppActions {
       note: note,
       at: at,
       purpose: purpose,
+      student: student,
     );
     _touch('revenue_updated');
     final after = repo.entry(id);

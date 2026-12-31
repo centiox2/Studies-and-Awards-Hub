@@ -3039,11 +3039,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         ref.watch(seesRevenueProvider) &&
         ref.watch(availableAppTabsProvider).contains(AppTab.revenue);
     final payments = seesMoney
-        ? ref.read(revenueRepositoryProvider).paymentsForStudent(s.name)
+        ? ref
+              .read(revenueRepositoryProvider)
+              .paymentsForStudent(s.name, studentId: s.id)
         : const <(RevenueEntry, PaymentMatch)>[];
     final byName = [
       for (final (e, m) in payments)
-        if (m == PaymentMatch.name) e,
+        if (m != PaymentMatch.surname) e,
     ];
     final bySurname = [
       for (final (e, m) in payments)
@@ -3382,7 +3384,8 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                   ),
                   if (byName.isEmpty)
                     Text(
-                      'No payment has this name as the payer or account.',
+                      'No payment was put on them, or has this name as the payer or '
+                      'account.',
                       style: muted,
                     ),
                   for (final e in byName.take(10)) paymentLine(e),
