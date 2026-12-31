@@ -822,7 +822,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Under the header's name on phones: what's in the part.
     Widget about(_Category cat) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Text(cat.blurb, style: muted),
+      child: TrText(cat.blurb, style: muted),
     );
 
     Widget heading(_Category cat) => Padding(
@@ -851,7 +851,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 2),
-          Text(cat.blurb, style: muted),
+          TrText(cat.blurb, style: muted),
         ],
       ),
     );
