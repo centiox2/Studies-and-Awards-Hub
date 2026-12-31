@@ -516,7 +516,15 @@ class _StoryRow extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: url == null ? null : () => ref.read(newsLinkOpenerProvider)(url),
+        onTap: url == null
+            ? null
+            : () async {
+                final messenger = ScaffoldMessenger.maybeOf(context);
+                if (await ref.read(newsLinkOpenerProvider)(url)) return;
+                messenger?.showSnackBar(
+                  const SnackBar(content: Text('Couldn’t open the browser.')),
+                );
+              },
         child: Container(
           decoration: BoxDecoration(
             border: divider

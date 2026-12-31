@@ -560,11 +560,15 @@ class NewsFeedState {
     this.more = false,
     this.loadingMore = false,
     this.offlineCopy = false,
+    this.readAt,
   });
   final List<NewsArticle> items;
   final bool more;
   final bool loadingMore;
   final bool offlineCopy;
+
+  /// When its first page was read.
+  final DateTime? readAt;
 
   NewsFeedState copyWith({
     List<NewsArticle>? items,
@@ -576,6 +580,7 @@ class NewsFeedState {
     more: more ?? this.more,
     loadingMore: loadingMore ?? this.loadingMore,
     offlineCopy: offlineCopy ?? this.offlineCopy,
+    readAt: readAt,
   );
 }
 
@@ -624,11 +629,19 @@ class NewsFeedNotifier extends AsyncNotifier<NewsFeedState> {
               jsonEncode([for (final a in page.items) a.toJson()]),
             );
       }
-      return NewsFeedState(items: page.items, more: page.more);
+      return NewsFeedState(
+        items: page.items,
+        more: page.more,
+        readAt: DateTime.now(),
+      );
     } catch (error) {
       final cached = query.isDefault ? _cached() : null;
       if (cached != null && cached.isNotEmpty) {
-        return NewsFeedState(items: cached, offlineCopy: true);
+        return NewsFeedState(
+          items: cached,
+          offlineCopy: true,
+          readAt: DateTime.now(),
+        );
       }
       rethrow;
     }
@@ -656,15 +669,26 @@ class NewsFeedNotifier extends AsyncNotifier<NewsFeedState> {
       return;
     }
     state = AsyncData(current.copyWith(loadingMore: true));
+    final query = ref.read(newsQueryProvider);
+    // Something else was looked for meanwhile, or it was read again: this
+    // page isn't that list's.
+    bool same() =>
+        ref.mounted &&
+        ref.read(newsQueryProvider) == query &&
+        (state.value?.loadingMore ?? false) &&
+        state.value?.readAt == current.readAt;
     try {
       final page = await ref
           .read(newsServiceProvider)
-          .list(ref.read(newsQueryProvider), after: current.items.last);
-      final seen = {for (final a in current.items) a.id};
+          .list(query, after: current.items.last);
+      if (!same()) return;
+      // (With what was saved or taken off Saved while it was read.)
+      final now = state.value!;
+      final seen = {for (final a in now.items) a.id};
       state = AsyncData(
-        current.copyWith(
+        now.copyWith(
           items: [
-            ...current.items,
+            ...now.items,
             for (final a in page.items)
               if (!seen.contains(a.id)) a,
           ],
@@ -673,7 +697,7 @@ class NewsFeedNotifier extends AsyncNotifier<NewsFeedState> {
         ),
       );
     } catch (_) {
-      state = AsyncData(current.copyWith(loadingMore: false));
+      if (same()) state = AsyncData(state.value!.copyWith(loadingMore: false));
       rethrow;
     }
   }

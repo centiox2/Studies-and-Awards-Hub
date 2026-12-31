@@ -10,6 +10,7 @@ import '../../services/news_reader.dart';
 import '../../services/news_service.dart';
 import '../../widgets/clarity.dart';
 import 'news_pictures.dart';
+import 'news_share.dart';
 import 'news_screen.dart' show newsLinkOpenerProvider;
 import '../../l10n/words.dart';
 
@@ -240,6 +241,12 @@ class NewsReaderScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+                const SizedBox(height: 20),
+                // Read: now it can go to a colleague, a to-do or a task.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: NewsShareButton(article: a),
+                ),
               ],
             );
           },
