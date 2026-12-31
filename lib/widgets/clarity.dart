@@ -8,6 +8,7 @@ import '../design/app_theme.dart';
 import '../state/app_state.dart';
 import 'card_board.dart';
 import 'motion.dart';
+import 'sliding_mark.dart';
 import 'parts/buttons.dart';
 import 'parts/messages.dart';
 import 'parts/people.dart' show personLetters;
@@ -940,7 +941,7 @@ class ListRows extends StatelessWidget {
 /// open one's word at full strength with a line in the accent under it, on
 /// a soft rule. The letters keep their weight, so nothing shifts. Scrolls
 /// sideways if the tabs don't fit.
-class UnderlineTabs<T> extends StatelessWidget {
+class UnderlineTabs<T> extends StatefulWidget {
   const UnderlineTabs({
     super.key,
     required this.tabs,
@@ -950,7 +951,12 @@ class UnderlineTabs<T> extends StatelessWidget {
     this.stackTrailingOnNarrow = false,
     this.wrapTabs = false,
     this.badges = const {},
+    this.cameFrom,
   });
+
+  /// The one open on the page before, with this same row: the line slides
+  /// here from it.
+  final T? cameFrom;
 
   /// A count or a short note after a tab's label: (text, strong). Strong
   /// ones ("2 to review") are tinted; others are a quiet number.
@@ -969,16 +975,40 @@ class UnderlineTabs<T> extends StatelessWidget {
   final bool wrapTabs;
 
   @override
+  State<UnderlineTabs<T>> createState() => _UnderlineTabsState<T>();
+}
+
+class _UnderlineTabsState<T> extends State<UnderlineTabs<T>> {
+  /// Where each tab is, for the line under the open one. By what it is, not
+  /// by its place: a tab that comes or goes doesn't move the others'.
+  final _places = <T, GlobalKey>{};
+
+  @override
   Widget build(BuildContext context) {
     // Phones: the count alone; the words are for wider rows.
     final short = MediaQuery.sizeOf(context).width < 600;
     final c = context.clarity;
+    final UnderlineTabs(
+      :tabs,
+      :selected,
+      :onChanged,
+      :trailing,
+      :stackTrailingOnNarrow,
+      :wrapTabs,
+      :badges,
+      :cameFrom,
+    ) = widget;
+    final keys = [
+      for (final (value, _) in tabs) _places.putIfAbsent(value, GlobalKey.new),
+    ];
+    final at = tabs.indexWhere((t) => t.$1 == selected);
     final buttons = [
-      for (final (value, label) in tabs)
+      for (final (i, (value, label)) in tabs.indexed)
         Semantics(
           selected: value == selected,
           button: true,
           child: _Tab(
+            place: keys[i],
             key: ValueKey('tab-$label'),
             label: label,
             count: short
@@ -989,12 +1019,25 @@ class UnderlineTabs<T> extends StatelessWidget {
           ),
         ),
     ];
+    // Inside what scrolls sideways, so the line goes with its tab.
+    Widget marked(Widget row) => SlidingMark(
+      keys: keys,
+      selected: at,
+      cameFrom: cameFrom == null
+          ? null
+          : switch (tabs.indexWhere((t) => t.$1 == cameFrom)) {
+              -1 => null,
+              final i => i,
+            },
+      paint: (canvas, tab) => canvas.drawRect(
+        Rect.fromLTRB(tab.left, tab.bottom - 2, tab.right, tab.bottom),
+        Paint()..color = c.accent,
+      ),
+      child: row,
+    );
     final row = wrapTabs
-        ? Wrap(children: buttons)
-        : _TabRow(
-            selected: tabs.indexWhere((t) => t.$1 == selected),
-            children: buttons,
-          );
+        ? marked(Wrap(children: buttons))
+        : _TabRow(selected: at, wrap: marked, children: buttons);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.borderSubtle)),
@@ -1022,7 +1065,13 @@ class UnderlineTabs<T> extends StatelessWidget {
           if (trailing == null) {
             return Align(alignment: Alignment.bottomLeft, child: row);
           }
-          return _TabsWithTools(tabs: row, tools: trailing!);
+          return _TabsWithTools(
+            tabs: row,
+            tools: trailing,
+            // Phones' tools are as tall as the tabs: with more under them
+            // the row was lower here than on pages without any.
+            below: AppLayout.sidebar(context) ? 8 : 0,
+          );
         },
       ),
     );
@@ -1037,8 +1086,11 @@ class _Tab extends StatefulWidget {
     required this.on,
     required this.onTap,
     this.count,
+    this.place,
   });
 
+  /// On the part of it the line goes under.
+  final GlobalKey? place;
   final String label;
   final String? count;
   final bool on;
@@ -1071,17 +1123,11 @@ class _TabState extends State<_Tab> {
         hoverColor: Colors.transparent,
         borderRadius: BorderRadius.circular(Dt.rTag),
         child: Container(
+          key: widget.place,
           constraints: BoxConstraints(minHeight: finger ? 48 : 36),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: widget.on ? c.accent : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
+          // (2 more at the foot: the line the row draws there.)
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1127,9 +1173,16 @@ class _TabState extends State<_Tab> {
 
 /// Tabs that scroll sideways when they don't all fit, the open one in sight.
 class _TabRow extends StatefulWidget {
-  const _TabRow({required this.selected, required this.children});
+  const _TabRow({
+    required this.selected,
+    required this.wrap,
+    required this.children,
+  });
 
   final int selected;
+
+  /// Goes round the row, inside what scrolls.
+  final Widget Function(Widget row) wrap;
   final List<Widget> children;
 
   @override
@@ -1176,11 +1229,13 @@ class _TabRowState extends State<_TabRow> {
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final (i, tab) in widget.children.indexed)
-          KeyedSubtree(key: _keys.putIfAbsent(i, GlobalKey.new), child: tab),
-      ],
+    child: widget.wrap(
+      Row(
+        children: [
+          for (final (i, tab) in widget.children.indexed)
+            KeyedSubtree(key: _keys.putIfAbsent(i, GlobalKey.new), child: tab),
+        ],
+      ),
     ),
   );
 }
@@ -1192,7 +1247,14 @@ enum _TabsSlot { tabs, tools }
 /// their own above, so every tab stays whole and against the rule.
 class _TabsWithTools
     extends SlottedMultiChildRenderObjectWidget<_TabsSlot, RenderBox> {
-  const _TabsWithTools({required this.tabs, required this.tools});
+  const _TabsWithTools({
+    required this.tabs,
+    required this.tools,
+    required this.below,
+  });
+
+  /// Under the tools, over the rule.
+  final double below;
 
   final Widget tabs;
   final Widget tools;
@@ -1208,13 +1270,27 @@ class _TabsWithTools
 
   @override
   _RenderTabsWithTools createRenderObject(BuildContext context) =>
-      _RenderTabsWithTools();
+      _RenderTabsWithTools(below);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderTabsWithTools renderObject,
+  ) => renderObject.below = below;
 }
 
 class _RenderTabsWithTools extends RenderBox
     with SlottedContainerRenderObjectMixin<_TabsSlot, RenderBox> {
+  _RenderTabsWithTools(this._below);
+
   static const _gap = 12.0;
-  static const _below = 8.0;
+
+  double _below;
+  set below(double value) {
+    if (value == _below) return;
+    _below = value;
+    markNeedsLayout();
+  }
 
   RenderBox get _tabs => childForSlot(_TabsSlot.tabs)!;
   RenderBox get _tools => childForSlot(_TabsSlot.tools)!;

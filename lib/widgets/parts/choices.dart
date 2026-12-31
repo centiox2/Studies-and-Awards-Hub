@@ -2,16 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import '../motion.dart';
+import '../sliding_mark.dart';
 import '../../l10n/words.dart';
 
 /// Two to four short ways to look at the same thing (Day, Week, Month), on
 /// a grey track with the chosen one raised. More than four: a select.
-class AppSegments<T> extends StatelessWidget {
+class AppSegments<T> extends StatefulWidget {
   const AppSegments({
     super.key,
     required this.options,
     required this.selected,
     required this.onChanged,
+    this.icons = const {},
     this.expand = false,
   });
 
@@ -20,59 +22,77 @@ class AppSegments<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T> onChanged;
 
+  /// A picture before the word, for those that have one.
+  final Map<T, IconData> icons;
+
   /// Share the whole width between the options.
   final bool expand;
 
   @override
+  State<AppSegments<T>> createState() => _AppSegmentsState<T>();
+}
+
+class _AppSegmentsState<T> extends State<AppSegments<T>> {
+  final _places = <T, GlobalKey>{};
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final AppSegments(:options, :selected, :onChanged, :icons, :expand) =
+        widget;
     final c = context.clarity;
     final sizes = context.sizes;
-    final dark = theme.brightness == Brightness.dark;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final raised = dark ? c.borderStrong : c.surface;
     final inset = sizes.isTouch ? 4.0 : 2.0;
-    final radius = BorderRadius.circular(sizes.radius - inset);
-    Widget option(T value, String label, Key? key) {
+    final corner = Radius.circular(sizes.radius - inset);
+    final radius = BorderRadius.all(corner);
+    final words = sizes.isTouch ? AppText.buttonTouch : AppText.label;
+    final keys = [
+      for (final (value, _, _) in options)
+        _places.putIfAbsent(value, GlobalKey.new),
+    ];
+    Widget option(int i) {
+      final (value, label, key) = options[i];
       final on = value == selected;
-      // The chosen one moves at once: no press ripple or highlight is left
-      // fading on the one before.
+      final color = on ? c.text : c.textMuted;
       return Semantics(
+        key: key,
         selected: on,
         button: true,
-        child: AnimatedContainer(
-          key: key,
-          duration: Motion.of(context, Motion.press),
-          curve: Motion.curve,
-          decoration: BoxDecoration(
-            color: on ? raised : raised.withValues(alpha: 0),
+        child: Material(
+          key: keys[i],
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: radius,
-            boxShadow: on ? c.shadowCard : const [],
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: radius,
-              highlightColor: Colors.transparent,
-              hoverColor: on ? Colors.transparent : c.hover,
-              onTap: () => onChanged(value),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: sizes.control - 2 * inset,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: TrText(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          (sizes.isTouch ? AppText.buttonTouch : AppText.label)
-                              .copyWith(color: on ? c.text : c.textMuted),
-                    ),
+            // The raised part slides here at once: no press is left fading
+            // on the one before.
+            highlightColor: Colors.transparent,
+            hoverColor: on ? Colors.transparent : c.hover,
+            onTap: () => onChanged(value),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sizes.control - 2 * inset),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icons[value] case final icon?) ...[
+                        Icon(icon, size: 16, color: color),
+                        const SizedBox(width: Dt.s6),
+                      ],
+                      Flexible(
+                        child: TrText(
+                          label,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: words.copyWith(color: color),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -91,15 +111,29 @@ class AppSegments<T> extends StatelessWidget {
           color: c.neutralBg,
           borderRadius: BorderRadius.circular(sizes.radius),
         ),
-        child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            for (final (value, label, key) in options)
-              if (expand)
-                Expanded(child: option(value, label, key))
-              else
-                Flexible(child: option(value, label, key)),
-          ],
+        child: SlidingMark(
+          keys: keys,
+          selected: options.indexWhere((o) => o.$1 == selected),
+          paint: (canvas, at) {
+            final shape = RRect.fromRectAndRadius(at, corner);
+            for (final shadow in c.shadowCard) {
+              canvas.drawRRect(
+                shape.shift(shadow.offset).inflate(shadow.spreadRadius),
+                shadow.toPaint(),
+              );
+            }
+            canvas.drawRRect(shape, Paint()..color = raised);
+          },
+          child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              for (final i in Iterable<int>.generate(options.length))
+                if (expand)
+                  Expanded(child: option(i))
+                else
+                  Flexible(child: option(i)),
+            ],
+          ),
         ),
       ),
     );
