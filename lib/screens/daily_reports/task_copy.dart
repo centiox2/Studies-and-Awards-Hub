@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../services/daily_reports_service.dart';
+import '../../models/daily_report.dart';
 import 'report_editor.dart';
 
 /// [t] as a new task: its title, details, steps (none ticked), countries,
