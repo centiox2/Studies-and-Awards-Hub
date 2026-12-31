@@ -297,6 +297,21 @@ class ConverterOptionsCard extends ConsumerWidget {
         _Crops(state: s, thumbs: thumbs),
       ],
     };
+    // Fine as they are nearly always: folded, saying what they are.
+    if (s.tool == ConverterTool.pages) {
+      return _Folded(
+        busy: s.busy,
+        words: _pagesWords(s, pictures: pictures, split: split),
+        children: [
+          _Presets(state: s),
+          ...children,
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _SavePreset(),
+          ),
+        ],
+      );
+    }
     return ClarityCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: IgnorePointer(
@@ -313,6 +328,125 @@ class ConverterOptionsCard extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The choices for a new PDF, in a line: "One PDF · A4 · White margin".
+String _pagesWords(
+  ConverterState s, {
+  required bool pictures,
+  required bool split,
+}) {
+  final o = s.options;
+  return [
+    if (o.name.trim().isNotEmpty) o.name.trim(),
+    if (split)
+      switch (o.split) {
+        SplitWay.one => 'One PDF',
+        SplitWay.each => 'A PDF for each page',
+        SplitWay.parts => 'Parts of ${o.partPages}',
+      },
+    if (pictures) ...[
+      o.paper.label,
+      if (o.margin) 'White margin',
+      if (o.fullQuality) 'Full quality',
+    ],
+  ].join(' · ');
+}
+
+/// Choices that are seldom changed: one line, and all of them once it's
+/// pressed.
+class _Folded extends StatefulWidget {
+  const _Folded({
+    required this.words,
+    required this.busy,
+    required this.children,
+  });
+
+  final String words;
+  final bool busy;
+  final List<Widget> children;
+
+  @override
+  State<_Folded> createState() => _FoldedState();
+}
+
+class _FoldedState extends State<_Folded> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return ClarityCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              key: const ValueKey('converter-options'),
+              borderRadius: BorderRadius.circular(Dt.rMd),
+              onTap: () => setState(() => _open = !_open),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: Dt.s8,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.tune, size: 18, color: c.textMuted),
+                      const SizedBox(width: Dt.s12),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: 'Options',
+                            style: theme.textTheme.titleSmall,
+                            children: [
+                              if (!_open && widget.words.isNotEmpty)
+                                TextSpan(
+                                  text: '   ${widget.words}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: Dt.s8),
+                      Icon(
+                        _open ? Icons.expand_less : Icons.expand_more,
+                        size: 20,
+                        color: c.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SmoothSize(
+            child: _open
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: IgnorePointer(
+                      ignoring: widget.busy,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: widget.children,
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
       ),
     );
   }

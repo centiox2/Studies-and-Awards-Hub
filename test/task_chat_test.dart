@@ -578,6 +578,29 @@ void main() {
     );
   });
 
+  testWidgets('the + menu is the Inbox’s, and a card goes with a message', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'chat-attach');
+    // Its rows are taller than the tiles in them, all in sight.
+    final row = tester.getRect(key('chat-share-page'));
+    expect(row.height, greaterThanOrEqualTo(44));
+    expect(row.bottom, lessThanOrEqualTo(1000));
+    await tap(tester, 'chat-share-page');
+    await tap(tester, 'share-revenue');
+    expect(key('chat-sharing'), findsOne);
+    await tap(tester, 'comment-send');
+    expect(last('task_chat_send')['p_card'], startsWith('sahub://page/'));
+    expect(key('chat-sharing'), findsNothing);
+    // Without one it isn't mentioned: a database from before this knows
+    // nothing of cards.
+    await write(tester, 'Only words');
+    await tap(tester, 'comment-send');
+    expect(last('task_chat_send').containsKey('p_card'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   // UI_REVIEW_CAPTURE=1: the panel as it is on each screen.
   for (final (mode, size, scale, ratio, brightness) in shotModes) {
     testWidgets('pictures: $mode', skip: !captureShots, (tester) async {
@@ -628,6 +651,8 @@ void main() {
       await write(tester, 'Shall I send it today?');
       await tester.pumpAndSettle();
       await shot('answer');
+      await tap(tester, 'chat-attach');
+      await shot('plus');
       expect(tester.takeException(), isNull);
     });
   }

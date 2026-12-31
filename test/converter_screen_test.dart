@@ -230,7 +230,10 @@ void main() {
       await tester.ensureVisible(key('converter-more-tools'));
       await tester.pump();
       await tester.tap(key('converter-more-tools'));
-      await tester.pump();
+      await settle(tester);
+      await tester.ensureVisible(tool);
+      await tester.tap(tool);
+      return settle(tester);
     }
     await tester.ensureVisible(tool);
     await tester.pump();
@@ -256,10 +259,9 @@ void main() {
         ('Letter.pdf', letter),
         ('Notes.txt', Uint8List.fromList('hello'.codeUnits)),
       ]);
-      expect(
-        find.text('1 file  ${sizeInWords(letter.length)}'),
-        findsOneWidget,
-      );
+      // The pages themselves say what was added.
+      expect(find.textContaining('5 pages'), findsWidgets);
+      expect(find.textContaining('1 file  '), findsNothing);
       expect(find.textContaining('Notes.txt: this kind'), findsOneWidget);
       expect(key('converter-tool-picture'), findsNothing);
       // The likeliest first; the rest behind one button.
@@ -268,9 +270,46 @@ void main() {
       await chooseTool(tester, key('converter-tool-toPictures'));
       await tester.pump();
       expect(c.read(converterProvider).tool, ConverterTool.toPictures);
+      expect(
+        find.text('1 file  ${sizeInWords(letter.length)}'),
+        findsOneWidget,
+      );
       await chooseTool(tester, key('converter-tool-pages'));
       await tester.pump();
       expect(find.text('5 pages'), findsOneWidget);
+      // Turned: it can be undone.
+      expect(key('converter-pages-reset'), findsNothing);
+      await tester.tap(key('converter-pages-turn-all'));
+      await tester.pump();
+      expect(c.read(converterProvider).slots.first.turn, 90);
+      await tester.tap(key('converter-pages-reset'));
+      await tester.pump();
+      expect(c.read(converterProvider).arranged, isFalse);
+    });
+
+    testWidgets('one picture: make a PDF, and little else to look at', (
+      tester,
+    ) async {
+      final c = await show(tester);
+      await add(tester, c, [('Passport.jpg', portrait)]);
+      expect(find.text('Make a PDF'), findsOneWidget);
+      expect(key('converter-name'), findsNothing);
+      expect(key('converter-pages-turn-all'), findsNothing);
+      expect(find.textContaining('One PDF · A4'), findsOneWidget);
+      await tester.tap(key('converter-options'));
+      await settle(tester);
+      expect(key('converter-name'), findsOneWidget);
+      expect(key('converter-margin'), findsOneWidget);
+      await tester.tap(key('converter-options'));
+      await settle(tester);
+      await tester.tap(key('converter-run'));
+      await tester.pump();
+      expect(tools.job, isA<BuildPdfJob>());
+      tools.finish(const []);
+      await settle(tester);
+      await tester.tap(key('converter-clear'));
+      await settle(tester);
+      expect(key('converter-welcome'), findsOneWidget);
     });
 
     testWidgets('a file that’s too big is refused without reading it', (
@@ -324,6 +363,10 @@ void main() {
       await g.up();
       await settle(tester);
       expect(c.read(converterProvider).slots[2].id, first.id);
+      await tester.ensureVisible(key('converter-options'));
+      await tester.pump();
+      await tester.tap(key('converter-options'));
+      await settle(tester);
       await tester.enterText(key('converter-name'), 'All: papers.pdf');
       await tester.tap(key('converter-run'));
       await tester.pump();
@@ -1142,6 +1185,12 @@ void main() {
         );
         final n = c.read(converterProvider.notifier);
         await shot('1-empty');
+        await add(tester, c, [('Passport page.jpg', portrait)]);
+        await shot('1b-picture');
+        await tester.tap(key('converter-options'));
+        await shot('1c-options');
+        n.startAgain();
+        await settle(tester);
         await add(tester, c, [
           ('Tori Sample transcript.pdf', letter),
           ('Passport page.jpg', portrait),

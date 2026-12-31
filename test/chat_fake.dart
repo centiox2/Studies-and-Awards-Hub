@@ -75,6 +75,8 @@ class FakeChat {
           'user_name': name,
           'kind': 'comment',
           'body': p['p_body'],
+          if (p['p_card'] case final String link)
+            'card': {'link': link, 'kind': 'page', 'ok': true},
           'parent_id': p['p_reply'],
           'created_at': now(),
           'files': [

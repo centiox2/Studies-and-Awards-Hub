@@ -965,7 +965,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_edit` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_file` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_file_get` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_forward` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group_change` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_list` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
@@ -1066,14 +1066,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
-| `task_chat` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_chat` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_delete` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `task_chat_edit` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_chat_edit` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_file` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `task_chat_forward` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
+| `task_chat_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_picture` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) | [20270125090000_files_without_line_breaks.sql](../supabase/migrations/20270125090000_files_without_line_breaks.sql) | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_react` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
-| `task_chat_send` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
+| `task_chat_send` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart), [edit_queue.dart](../lib/services/edit_queue.dart) |
 | `task_record_set` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  | [task_records.dart](../lib/services/task_records.dart) |
 | `task_records` | [20270123090000_task_records.sql](../supabase/migrations/20270123090000_task_records.sql) |  | [task_records.dart](../lib/services/task_records.dart) |
 | `task_template_delete` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -1148,8 +1148,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `can_see_task` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `canonical_ids` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `chat_message` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
-| `chat_messages` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
-| `chat_remove` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
+| `chat_messages` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
+| `chat_remove` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `chat_task` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `chat_tell` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `check_password` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
@@ -1171,7 +1171,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `clean_visa_items` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clock_text` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `comment_reactions_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
-| `comment_words` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
+| `comment_words` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `default_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `delete_rows` | [schema.sql](../supabase/schema.sql) |  |
 | `digest_line` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
@@ -1270,7 +1270,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_file_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_group_name` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_key` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_link_ok` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
+| `inbox_link_ok` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `inbox_me` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_message` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_messages_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -1638,6 +1638,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql): Security (5.0 plan, batch L): * Someone signing in on a device they haven't used before is told so on the devices they are signed in on already ("new_device"). * Admins get one look at the accounts:
 - [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql): The Inbox, after its first days in use. * One payment can be shared in a chat (sahub://payment/<number>), shown only to those who see money, as a period of revenue is. * Who is writing shows in the list of chats too:
 - [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql): Records and files on a checklist's steps (docs/tables.md). * A step keeps which records of the Tables page and which of the task's files it is about, by number only: {"records": [{"table", "rec"}], "files": [1, 2]}.
+- [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql): What is shared, after the Inbox's first days. * A payment's number is made on the device and has 16 digits: a link to one took 15 at most, so no payment could be shared.
 
 ## Edge functions (`supabase/functions/`)
 

@@ -482,6 +482,23 @@ class ConverterState {
   final int gone;
   final List<ConverterPreset> presets;
 
+  /// Whether pages were moved, turned or taken out.
+  bool get arranged {
+    var n = 0;
+    for (final i in items) {
+      final whole = i.kind.picture || i.whole;
+      if (!whole && i.kind != FileKind.pdf) continue;
+      for (var p = 0; p < (whole ? 1 : i.pages.length); p++, n++) {
+        if (n >= slots.length) return true;
+        final x = slots[n];
+        if (x.item != i.id || x.turn != 0 || (!whole && x.page != p)) {
+          return true;
+        }
+      }
+    }
+    return n != slots.length;
+  }
+
   bool get busy => progress != null;
 
   /// Whether passwords are taken off: only from files opened with theirs.

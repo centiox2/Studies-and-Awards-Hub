@@ -1224,7 +1224,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       : _conversation(key: _talkKey);
 
   /// What can go with a message, as in the Inbox.
-  late final _share = chatShare(ProviderScope.containerOf(context, listen: false));
+  late final _share = chatShare(
+    ProviderScope.containerOf(context, listen: false),
+  );
 
   Widget _conversation({Key? key}) => Column(
     key: key,

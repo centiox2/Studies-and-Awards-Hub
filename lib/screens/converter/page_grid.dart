@@ -12,10 +12,18 @@ import 'page_thumbs.dart';
 /// phone), tap to select, turn or take out. A sliver, so long files only
 /// draw what's in view.
 class PageGrid extends ConsumerStatefulWidget {
-  const PageGrid({super.key, required this.state, required this.thumbs});
+  const PageGrid({
+    super.key,
+    required this.state,
+    required this.thumbs,
+    this.more,
+  });
 
   final ConverterState state;
   final PageThumbs thumbs;
+
+  /// Adding and clearing files, where they have no list of their own.
+  final Widget? more;
 
   @override
   ConsumerState<PageGrid> createState() => _PageGridState();
@@ -80,12 +88,17 @@ class _PageGridState extends ConsumerState<PageGrid> {
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: Dt.s24),
-          child: EmptyState(
-            icon: Icons.auto_awesome_motion_outlined,
-            title: 'All pages are taken out',
-            actionLabel: 'Put them back',
-            actionIcon: Icons.undo,
-            onAction: _notifier.resetPages,
+          child: Column(
+            children: [
+              EmptyState(
+                icon: Icons.auto_awesome_motion_outlined,
+                title: 'All pages are taken out',
+                actionLabel: 'Put them back',
+                actionIcon: Icons.undo,
+                onAction: _notifier.resetPages,
+              ),
+              ?widget.more,
+            ],
           ),
         ),
       );
@@ -139,7 +152,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
             : '${s.slots.length} pages',
         style: theme.textTheme.titleSmall,
         children: [
-          if (n == 0)
+          if (n == 0 && s.slots.length > 1)
             TextSpan(
               text: hold
                   ? '  Hold a page to move it. Tap to select.'
@@ -199,17 +212,21 @@ class _PageGridState extends ConsumerState<PageGrid> {
           ),
         icon('none', 'Select none', Icons.close, () => setState(_chosen.clear)),
       ] else ...[
-        icon(
-          'turn-all',
-          'Turn every page right',
-          Icons.rotate_right,
-          () => _notifier.turnPages({for (final x in s.slots) x.id}, 90),
-        ),
-        TextButton(
-          key: const ValueKey('converter-pages-reset'),
-          onPressed: can ? _notifier.resetPages : null,
-          child: const Text('Start over'),
-        ),
+        if (s.arranged)
+          TextButton(
+            key: const ValueKey('converter-pages-reset'),
+            onPressed: can ? _notifier.resetPages : null,
+            child: const Text('Undo changes'),
+          ),
+        // (One page is turned on the page itself.)
+        if (s.slots.length > 1)
+          icon(
+            'turn-all',
+            'Turn every page right',
+            Icons.rotate_right,
+            () => _notifier.turnPages({for (final x in s.slots) x.id}, 90),
+          ),
+        ?widget.more,
       ],
     ];
     return Padding(
@@ -218,12 +235,16 @@ class _PageGridState extends ConsumerState<PageGrid> {
         constraints: const BoxConstraints(minHeight: 48),
         child: LayoutBuilder(
           // The buttons go under the words when there's no room beside them.
-          builder: (context, box) => box.maxWidth < (n > 0 ? 440 : 320)
+          builder: (context, box) =>
+              box.maxWidth < (n > 0 || widget.more != null ? 440 : 320)
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     label,
-                    Wrap(children: buttons),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: buttons,
+                    ),
                   ],
                 )
               : Row(
