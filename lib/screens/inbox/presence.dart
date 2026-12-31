@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../models/inbox.dart';
 import '../../services/inbox_service.dart';
+import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';
 import '../daily_reports/chat/send_later.dart' show pickTimeAhead;
 

@@ -231,6 +231,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             LinkKind.page => 'Go to ${link.tab?.label ?? 'the page'}',
             LinkKind.newTask => 'New task',
             LinkKind.newTodo => 'New to-do',
+            LinkKind.newScan => 'Scan papers',
             LinkKind.notification => 'Open this notification',
           },
           subtitle: link.url,

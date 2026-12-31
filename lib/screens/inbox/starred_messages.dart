@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../models/daily_report.dart';
 import '../../services/inbox_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';
 import '../daily_reports/chat/send_later.dart' show timeWords;
 import 'chat_face.dart';

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'daily_reports/chat/chat_shared_card.dart' show showPaymentCard;
 import 'inbox/share_things.dart' show paymentCard;
 import '../services/app_links.dart';
+import '../services/converter/converter_state.dart' show scanAskedProvider;
 import '../services/daily_reports_service.dart';
 import '../services/inbox_service.dart';
 import '../services/students_service.dart';
@@ -104,6 +105,10 @@ Future<bool> openAppLink(
     case LinkKind.newTodo:
       actions.selectTab(AppTab.todo);
       await showQuickTodo(context);
+      return true;
+    case LinkKind.newScan:
+      ref.read(scanAskedProvider.notifier).ask();
+      actions.selectTab(AppTab.converter);
       return true;
     case LinkKind.student:
       actions.selectTab(AppTab.students);

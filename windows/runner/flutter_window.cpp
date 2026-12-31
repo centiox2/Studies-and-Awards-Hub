@@ -202,6 +202,21 @@ void FlutterWindow::SetUpChannel() {
                 {*bar, *text, *quiet, *hover, *press, *dark});
           }
           result->Success();
+        } else if (method == "badge") {
+          // How much is new, on the button in the taskbar.
+          const auto color = ColorArgument(call.arguments(), "color");
+          const auto* map =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (map != nullptr && color.has_value()) {
+            const auto found = map->find(flutter::EncodableValue("count"));
+            const auto* count = found == map->end()
+                                    ? nullptr
+                                    : std::get_if<int32_t>(&found->second);
+            if (count != nullptr) {
+              badge_.Set(GetHandle(), *count, *color);
+            }
+          }
+          result->Success();
         } else if (method == "show") {
           ShowFromTray();
           result->Success();
@@ -389,6 +404,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       ::RegisterWindowMessageW(L"TaskbarCreated");
   if (message == ShowRequestMessage()) {
     ShowFromTray();
+    return 0;
+  }
+  if (message == TaskbarBadge::ButtonCreatedMessage()) {
+    badge_.PutAgain(hwnd);
     return 0;
   }
   if (message == taskbar_created && (tray_added_ || keep_in_tray_)) {

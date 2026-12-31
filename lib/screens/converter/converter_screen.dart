@@ -219,6 +219,13 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(scanAskedProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !ref.read(scanAskedProvider)) return;
+        ref.read(scanAskedProvider.notifier).done();
+        _start(ConverterTool.scan);
+      });
+    }
     final s = ref.watch(converterProvider);
     _thumbs.keepOnly({for (final i in s.items) i.id});
     final pad = clarityPagePadding(MediaQuery.sizeOf(context).width);

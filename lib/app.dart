@@ -45,6 +45,7 @@ import 'screens/reports/reports_screen.dart';
 import 'screens/revenue/revenue_screen.dart';
 import 'screens/revenue/scan_payments.dart';
 import 'services/share_receiver.dart';
+import 'screens/share_in.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/sidebar/app_sidebar.dart';
 import 'screens/todo/quick_todo.dart';
@@ -316,7 +317,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           if (mounted) maybeShowWelcome(context, ref);
         });
       });
-      // Share → S&A Hub (phones): payment photos or an M-Pesa SMS.
+      // Share → S&A Hub (phones): photos, papers or text.
       listenForShares(_onShared);
       // sahub:// links (another app, a chat, the home-screen widget).
       ref.read(appLinksProvider);
@@ -388,32 +389,34 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
   }
 
-  /// Photos or text shared into the app: to Revenue, read and reviewed.
-  /// Adding needs the admin, so sign in first if needed.
+  /// Something shared into the app from another one: asks where it goes.
+  /// (Without personal accounts there's only Revenue, for the admin.)
   Future<void> _onShared(SharedItems items) async {
     if (!mounted) return;
-    if (!ref.read(isAdminProvider) && ref.read(accountsEnabledProvider)) {
+    if (!ref.read(accountsEnabledProvider)) return _toRevenue(items);
+    if (ref.read(currentUserProvider) == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only an admin can add payments.')),
+        const SnackBar(content: Text('Sign in first, then share it again.')),
       );
-      await deleteSharedCopies(items.photos);
-      return;
+      return deleteSharedCopies(items.paths);
     }
+    await takeShared(
+      context,
+      ref,
+      items,
+      revenue: ref.read(isAdminProvider) && ref.read(seesRevenueProvider),
+      toRevenue: () => _toRevenue(items),
+    );
+  }
+
+  /// Photos or text with payments: read and reviewed on Revenue. Adding
+  /// needs the admin, so they sign in first if needed.
+  Future<void> _toRevenue(SharedItems items) async {
     if (!ref.read(isAdminProvider)) {
       await showAdminSignIn(context);
       if (!mounted || !ref.read(isAdminProvider)) {
-        await deleteSharedCopies(items.photos);
-        return;
+        return deleteSharedCopies(items.paths);
       }
-    }
-    if (!ref.read(seesRevenueProvider)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Revenue access is required to import payments.'),
-        ),
-      );
-      await deleteSharedCopies(items.photos);
-      return;
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -424,19 +427,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (!mounted ||
         !ref.read(isAdminProvider) ||
         !ref.read(seesRevenueProvider)) {
-      await deleteSharedCopies(items.photos);
-      return;
+      return deleteSharedCopies(items.paths);
     }
-    if (items.photos.isNotEmpty) {
-      await importPaymentPhotos(
-        context,
-        ref,
-        today,
-        items.photos,
-        shared: true,
-      );
-    } else if (items.text != null) {
-      await reviewSharedText(context, ref, today, items.text!);
+    if (items.files.isNotEmpty) {
+      await importPaymentPhotos(context, ref, today, items.paths, shared: true);
+    } else if (items.text case final text?) {
+      await reviewSharedText(context, ref, today, text);
     }
   }
 

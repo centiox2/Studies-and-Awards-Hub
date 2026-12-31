@@ -8,6 +8,7 @@ import '../../services/inbox_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';
 import '../dashboard/overview_cards.dart' show OverviewViewAll;
 import '../inbox/chat_face.dart';

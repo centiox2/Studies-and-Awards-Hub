@@ -772,6 +772,18 @@ final converterProvider = NotifierProvider<ConverterNotifier, ConverterState>(
   ConverterNotifier.new,
 );
 
+/// Whether the camera should open for papers as the converter shows (the
+/// app icon's Scan).
+final scanAskedProvider = NotifierProvider<ScanAsked, bool>(ScanAsked.new);
+
+class ScanAsked extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void ask() => state = true;
+  void done() => state = false;
+}
+
 class ConverterNotifier extends Notifier<ConverterState> {
   int _next = 1;
   ConvertRun? _run;

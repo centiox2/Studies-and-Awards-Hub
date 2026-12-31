@@ -7,6 +7,10 @@ import '../../../services/daily_reports_service.dart';
 import '../../../services/edit_queue.dart';
 import '../../../services/inbox_service.dart';
 
+/// Where the message box of a chat or a task keeps its draft.
+String draftKeyOf({int? chat, int? task}) =>
+    chat != null ? 'chat-$chat' : 'comment-$task';
+
 /// Where a conversation lives online: a task's, or a chat of the Inbox.
 /// Everything that shows one (chat_controller.dart and the rest of this
 /// folder) is the same for both.

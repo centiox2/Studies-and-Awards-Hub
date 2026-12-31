@@ -58,7 +58,7 @@ class _ChatPollCardState extends State<ChatPollCard> {
   Set<int> get _had => widget.poll.chosenBy(widget.me);
 
   Future<void> _press(int i) async {
-    final now = {...?_chosen ?? _had};
+    final now = {...(_chosen ?? _had)};
     final next = now.contains(i)
         ? (now..remove(i))
         : widget.poll.many

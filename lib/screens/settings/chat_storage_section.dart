@@ -5,6 +5,7 @@ import '../../design/app_theme.dart';
 import '../../models/daily_report.dart';
 import '../../services/inbox_service.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';
 
 /// Settings › Data › Room for chat files (admins): how much the photos and

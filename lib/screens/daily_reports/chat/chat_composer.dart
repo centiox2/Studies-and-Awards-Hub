@@ -12,6 +12,7 @@ import '../../../design/tone.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/camera_photo.dart';
 import '../../../services/drafts.dart';
+import '../../../services/handed_over.dart';
 import '../../../services/photo_text.dart'
     show photoDropSupported, photoPasteSupported;
 import '../../../services/risky_files.dart';
@@ -148,7 +149,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   void initState() {
     super.initState();
     _text.addListener(_draft.changed);
-    unawaited(_restore());
+    unawaited(_restore().then((_) => _takeHanded()));
+    ref.listenManual(handedOverProvider, (_, _) {
+      if (_ready) _takeHanded();
+    });
     if (cameraPhotoSupported) unawaited(_lostPhoto());
   }
 
@@ -182,6 +186,30 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       _restored = true;
     });
     _draft.filled();
+  }
+
+  /// The draft was read: what's handed over goes after it.
+  bool _ready = false;
+
+  /// What was shared from another app to this conversation.
+  void _takeHanded() {
+    _ready = true;
+    final handed = mounted ? ref.read(handedOverProvider) : null;
+    if (handed == null || handed.to != _chat.source.draftKey) return;
+    ref.read(handedOverProvider.notifier).done();
+    if (_editing != null) stopEditing();
+    if (handed.text.isNotEmpty) {
+      final words = [
+        if (_text.text.trim().isNotEmpty) _text.text,
+        handed.text,
+      ].join('\n');
+      setState(
+        () => _text.text = words.characters
+            .takeWhile(_within(_maxLetters))
+            .string,
+      );
+    }
+    unawaited(addFiles(handed.files));
   }
 
   void _discard() {

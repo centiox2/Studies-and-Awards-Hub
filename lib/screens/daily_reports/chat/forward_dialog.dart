@@ -53,6 +53,54 @@ Future<({int id, String name})?> pickChat(
   return id == null ? null : (id: id, name: picked.single.name);
 }
 
+/// Asks for one task: one there is (`task`), or a new one (null in it).
+/// Null: cancelled.
+Future<({ActivityReport? task})?> pickTask(
+  BuildContext context, {
+  required String title,
+}) async {
+  final service = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(dailyReportsProvider);
+  final picked = await pickThings<({ActivityReport? task})>(
+    context,
+    title: title,
+    hint: 'Search tasks',
+    keys: 'pick-task',
+    describe: describeReportError,
+    first: const PickRow(
+      (task: null),
+      id: 'new',
+      title: 'New task',
+      second: 'Write it now; what was shared goes with it',
+      leading: ChatFace.task(size: 32),
+    ),
+    load: (words) async => [
+      (
+        'Tasks',
+        [
+          for (final t in await service.list(
+            ReportFilter(search: words, openOnly: words.isEmpty, limit: 40),
+          ))
+            if (t.isSaved)
+              PickRow(
+                (task: t),
+                id: '${t.id}',
+                title: t.description,
+                second: [
+                  t.ref,
+                  if (t.userName.isNotEmpty) t.userName,
+                ].join(' · '),
+                leading: const ChatFace.task(size: 32),
+              ),
+        ],
+      ),
+    ],
+  );
+  return picked?.firstOrNull;
+}
+
 /// The chats of [picked], made for the people nobody has written to yet.
 /// Null when that didn't work (it's said).
 Future<List<int>?> _chatsOf(BuildContext context, List<_Talk> picked) async {

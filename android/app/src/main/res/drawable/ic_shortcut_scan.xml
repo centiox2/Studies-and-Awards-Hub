@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gold on the company's navy, for the menu of the app's icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@color/notification"
+        android:pathData="M24,2a22,22 0 1,0 0,44a22,22 0 1,0 0,-44z" />
+    <group
+        android:translateX="13.2"
+        android:translateY="13.2"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+        <path
+            android:fillColor="@color/shortcut_gold"
+            android:pathData="M7,3H4C3.45,3 3,3.45 3,4v3h2V5h2V3zM5,17H3v3c0,0.55 0.45,1 1,1h3v-2H5V17zM19,19h-2v2h3c0.55,0 1,-0.45 1,-1v-3h-2V19zM20,3h-3v2h2v2h2V4C21,3.45 20.55,3 20,3zM16,7H8C7.45,7 7,7.45 7,8v8c0,0.55 0.45,1 1,1h8c0.55,0 1,-0.45 1,-1V8C17,7.45 16.55,7 16,7zM15,15H9V9h6V15zM10,10h4v1.2h-4zM10,12.4h4v1.2h-4z" />
+    </group>
+</vector>

@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/clarity.dart';
+import '../design/tone.dart';
 import '../state/app_state.dart';
 import 'app_diagnostic_log.dart';
+import 'daily_reports_service.dart' show reportBadgeProvider;
 import 'desktop_alerts.dart';
 
 /// Settings › Notifications (Windows): closing the window leaves S&A Hub
@@ -75,6 +77,21 @@ class DesktopShell {
     );
   }
 
+  /// How much is new, on the app's button in the taskbar (0: no mark).
+  static void badge(int count) {
+    if (!enabled) return;
+    final color = (_bar ?? Clarity.light).tone(Tone.red).solid;
+    unawaited(
+      channel
+          .invokeMethod<void>('badge', {
+            'count': count,
+            'color': color.toARGB32() & 0xFFFFFF,
+          })
+          // An older window: no mark.
+          .catchError((Object _) {}),
+    );
+  }
+
   /// In the tray: lets Windows take back memory the app isn't using.
   static Future<void> trimMemory() async {
     if (!enabled) return;
@@ -126,6 +143,12 @@ final desktopShellProvider = Provider<void>((ref) {
   if (!DesktopShell.enabled) return;
   final prefs = ref.read(uiPrefProvider);
   unawaited(DesktopShell.configure(prefs));
+  // Chats and notifications not read yet.
+  ref.listen(
+    reportBadgeProvider.select((b) => (b?.unread ?? 0) + (b?.inbox ?? 0)),
+    (_, count) => DesktopShell.badge(count),
+    fireImmediately: true,
+  );
   DesktopShell.channel.setMethodCallHandler((call) async {
     if (call.method != 'hiddenToTray') return null;
     if (prefs.get(trayToldPref) != null || !desktopAlertsOn(prefs)) {

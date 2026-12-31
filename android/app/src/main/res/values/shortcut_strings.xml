@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What shows when the app's icon is held (xml/shortcuts.xml). -->
+<resources>
+    <string name="shortcut_task">New task</string>
+    <string name="shortcut_scan">Scan</string>
+    <string name="shortcut_scan_long">Scan papers to a PDF</string>
+    <string name="shortcut_inbox">Inbox</string>
+</resources>

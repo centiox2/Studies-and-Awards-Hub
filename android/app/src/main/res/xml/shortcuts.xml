@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's icon held: these open as sahub:// links do
+     (lib/services/app_links.dart). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_task"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_task"
+        android:shortcutShortLabel="@string/shortcut_task"
+        android:shortcutLongLabel="@string/shortcut_task">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.clienttracker.client_tracker"
+            android:targetClass="com.clienttracker.client_tracker.MainActivity"
+            android:data="sahub://new/task" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="scan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.clienttracker.client_tracker"
+            android:targetClass="com.clienttracker.client_tracker.MainActivity"
+            android:data="sahub://new/scan" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="inbox"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_inbox"
+        android:shortcutShortLabel="@string/shortcut_inbox"
+        android:shortcutLongLabel="@string/shortcut_inbox">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.clienttracker.client_tracker"
+            android:targetClass="com.clienttracker.client_tracker.MainActivity"
+            android:data="sahub://page/inbox" />
+    </shortcut>
+</shortcuts>

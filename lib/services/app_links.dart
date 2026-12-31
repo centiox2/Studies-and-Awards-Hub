@@ -43,6 +43,9 @@ enum LinkKind {
 
   /// Straight to a new to-do: sahub://new/todo
   newTodo,
+
+  /// The converter with the camera open, for papers: sahub://new/scan
+  newScan,
 }
 
 /// A link into S&A Hub ("sahub://…"): from another app, a chat, the
@@ -77,6 +80,7 @@ class AppLink {
   String get url => switch (kind) {
     LinkKind.newTask => '$scheme://new/task',
     LinkKind.newTodo => '$scheme://new/todo',
+    LinkKind.newScan => '$scheme://new/scan',
     LinkKind.table => '$scheme://table/$id',
     LinkKind.chat => '$scheme://chat/$id',
     LinkKind.notification when id.isEmpty => '$scheme://notifications',
@@ -103,6 +107,7 @@ class AppLink {
         return switch (id) {
           'task' => const AppLink(LinkKind.newTask),
           'todo' => const AppLink(LinkKind.newTodo),
+          'scan' => const AppLink(LinkKind.newScan),
           _ => null,
         };
       case 'page':
@@ -343,6 +348,7 @@ AppTab linkTab(AppLink link) => switch (link.kind) {
   LinkKind.table => AppTab.tables,
   LinkKind.chat => AppTab.inbox,
   LinkKind.payment => AppTab.revenue,
+  LinkKind.newScan => AppTab.converter,
   // (Everyone has the bell: openAppLink doesn't ask for a page.)
   LinkKind.notification => AppTab.home,
   LinkKind.newTodo => AppTab.todo,

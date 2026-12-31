@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.os.Parcelable
 import android.os.SystemClock
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import android.net.Uri
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
@@ -17,11 +19,10 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
- * Share → Client Tracker: payment photos (one or many) or message text
- * (an M-Pesa SMS) arrive here and are handed to the app over the
- * "client_tracker/share" channel. Photos are copied into the app's cache
- * (the share only lends access to them); the app deletes the copies once
- * they've been read.
+ * Share → S&A Hub: photos, papers (PDF, Word, Excel…) or text arrive here
+ * and are handed to the app over the "client_tracker/share" channel. Files
+ * are copied into the app's cache (the share only lends access to them);
+ * the app deletes the copies once they've been read.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -187,7 +188,7 @@ class MainActivity : FlutterActivity() {
         val type = intent.type ?: return
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND ->
-                if (type.startsWith("image/")) {
+                if (streamOf(intent) != null) {
                     listOfNotNull(streamOf(intent))
                 } else if (type.startsWith("text/")) {
                     intent.action = null
@@ -195,15 +196,14 @@ class MainActivity : FlutterActivity() {
                         ?.takeIf { it.isNotBlank() }
                         ?.take(MAX_TEXT)
                     deliver(
-                        text?.let { mapOf("photos" to emptyList<String>(), "text" to it) },
+                        text?.let { mapOf("files" to emptyList<Any>(), "text" to it) },
                         initial,
                     )
                     return
                 } else {
                     return
                 }
-            Intent.ACTION_SEND_MULTIPLE ->
-                if (type.startsWith("image/")) streamsOf(intent) else return
+            Intent.ACTION_SEND_MULTIPLE -> streamsOf(intent)
             else -> return
         }
         // Handled: don't hand the same share over again (e.g. on rotate).
@@ -212,12 +212,14 @@ class MainActivity : FlutterActivity() {
         copying++
         try {
             io.execute {
-                val share = photos(uris.take(MAX_PHOTOS))
+                val share = files(uris)
                 runOnUiThread {
                     copying--
                     if (isDestroyed) {
-                        (share?.get("photos") as? List<*>)?.filterIsInstance<String>()
-                            ?.forEach { File(it).delete() }
+                        (share?.get("files") as? List<*>)?.forEach { f ->
+                            ((f as? Map<*, *>)?.get("path") as? String)
+                                ?.let { File(it).delete() }
+                        }
                     } else {
                         deliver(share, initial)
                     }
@@ -228,17 +230,45 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun photos(uris: List<Uri>): Map<String, Any?>? {
+    /** Copies what was shared; how many were left out (too many, too big
+     *  or not readable) goes with it, for the app to say. */
+    private fun files(uris: List<Uri>): Map<String, Any?> {
         var total = 0L
-        val paths = mutableListOf<String>()
-        for (uri in uris) {
+        val files = mutableListOf<Map<String, String>>()
+        for (uri in uris.take(MAX_FILES)) {
             val left = MAX_TOTAL_BYTES - total
             if (left <= 0) break
-            val file = copyToCache(uri, minOf(MAX_PHOTO_BYTES, left)) ?: continue
+            val name = nameOf(uri)
+            val file = copyToCache(uri, name, minOf(MAX_FILE_BYTES, left)) ?: continue
             total += file.length()
-            paths.add(file.absolutePath)
+            files.add(mapOf("path" to file.absolutePath, "name" to name))
         }
-        return if (paths.isEmpty()) null else mapOf("photos" to paths, "text" to null)
+        return mapOf("files" to files, "text" to null, "left_out" to uris.size - files.size)
+    }
+
+    /** What the file is called there, with the ending its kind has; never a
+     *  path. */
+    private fun nameOf(uri: Uri): String {
+        val said = try {
+            contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        val clean = (said ?: "")
+            .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().takeLast(MAX_NAME)
+        val ending = try {
+            MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(contentResolver.getType(uri))
+        } catch (_: Exception) {
+            null
+        }
+        return when {
+            clean.isEmpty() -> "Shared file" + (ending?.let { ".$it" } ?: "")
+            clean.contains('.') || ending == null -> clean
+            else -> "$clean.$ending"
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -257,23 +287,17 @@ class MainActivity : FlutterActivity() {
             intent.getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM)?.filterIsInstance<Uri>()
         } ?: emptyList()
 
-    /** Copies a shared photo into the cache, at most [limit] bytes. Nothing
+    /** Copies a shared file into the cache, at most [limit] bytes. Nothing
      *  is left behind if the copy fails, comes out empty or is too big. */
-    private fun copyToCache(uri: Uri, limit: Long): File? {
+    private fun copyToCache(uri: Uri, name: String, limit: Long): File? {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         if (isOwnProvider(uri)) return null
         var file: File? = null
         return try {
             val dir = File(cacheDir, "shared").apply { mkdirs() }
-            val ext = when (contentResolver.getType(uri)) {
-                "image/png" -> "png"
-                "image/webp" -> "webp"
-                "image/heic" -> "heic"
-                "image/jpeg" -> "jpg"
-                "image/heif" -> "heif"
-                else -> return null
-            }
-            val out = File.createTempFile("shared_", ".$ext", dir)
+            val ext = name.substringAfterLast('.', "")
+                .filter { it.isLetterOrDigit() }.take(8).lowercase()
+            val out = File.createTempFile("shared_", if (ext.isEmpty()) null else ".$ext", dir)
             file = out
             var copied = 0L
             contentResolver.openInputStream(uri)?.use { input ->
@@ -283,11 +307,11 @@ class MainActivity : FlutterActivity() {
                     while (true) {
                         if (Thread.currentThread().isInterrupted ||
                             SystemClock.elapsedRealtime() >= deadline
-                        ) throw IOException("Shared photo copy timed out")
+                        ) throw IOException("Shared file copy timed out")
                         val n = input.read(buf)
                         if (n < 0) break
                         copied += n
-                        if (copied > limit) throw IOException("Shared photo too large")
+                        if (copied > limit) throw IOException("Shared file too large")
                         output.write(buf, 0, n)
                     }
                 }
@@ -304,7 +328,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** A "shared photo" served by this app itself: another app could point
+    /** A "shared file" served by this app itself: another app could point
      *  one at S&A Hub's own private files (which it can't read, but this
      *  app can), so it's never read. This app's own providers always
      *  resolve here; other apps' may not (Android 11+ hides most of them),
@@ -322,16 +346,19 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
-        /** At most this many photos from one share. */
-        const val MAX_PHOTOS = 20
+        /** At most this many files from one share. */
+        const val MAX_FILES = 20
         const val COPY_TIMEOUT_MS = 15_000L
         const val CACHE_MAX_AGE_MS = 60 * 60 * 1000L
 
-        /** A payment screenshot is well under this; bigger files are skipped. */
-        const val MAX_PHOTO_BYTES = 15L * 1024 * 1024
+        /** Bigger files are left out: the app says so. */
+        const val MAX_FILE_BYTES = 50L * 1024 * 1024
 
-        /** All photos of one share together. */
-        const val MAX_TOTAL_BYTES = 60L * 1024 * 1024
+        /** All files of one share together. */
+        const val MAX_TOTAL_BYTES = 100L * 1024 * 1024
+
+        /** The end of a long name, with its ending. */
+        const val MAX_NAME = 120
 
         /** Shared text (an M-Pesa SMS is a few hundred characters). */
         const val MAX_TEXT = 20_000

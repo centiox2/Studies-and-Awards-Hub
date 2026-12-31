@@ -3,4 +3,6 @@
      _brand in lib/services/phone_alerts_io.dart). -->
 <resources>
     <color name="notification">#FF001A45</color>
+    <!-- On it, in the menu of the app's icon. -->
+    <color name="shortcut_gold">#FFF5B400</color>
 </resources>

@@ -5,6 +5,7 @@ import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/cloud/cloud_api.dart' show CloudException;
 import '../../../services/inbox_service.dart';
+import '../../../widgets/motion.dart' show Skeleton;
 import '../../../widgets/parts/parts.dart';
 import '../../../widgets/phone_bits.dart';
 import 'chat_shared_card.dart' show sharedTitle;
@@ -84,8 +85,9 @@ Future<DateTime?> pickTimeAhead(
               ),
               onTap: () async {
                 final at = await _other(context);
-                if (at != null && context.mounted)
+                if (at != null && context.mounted) {
                   Navigator.of(context).pop(at);
+                }
               },
             ),
           ],
@@ -193,8 +195,9 @@ class _LaterWindowState extends State<_LaterWindow> {
       title: 'Send it when?',
       times: sendTimes(DateTime.now()),
     );
-    if (at != null && mounted)
+    if (at != null && mounted) {
       await _run(() => widget.service.laterAt(m.id, at));
+    }
   }
 
   Future<void> _drop(LaterMessage m) async {

@@ -1388,7 +1388,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
               context,
               question: m.body,
               poll: m.poll!,
-              me: _meta.myId ?? 0,
+              me: _meta.myId,
             ),
       below: !read
           ? null

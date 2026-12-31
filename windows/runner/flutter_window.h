@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "spell_check.h"
+#include "taskbar_badge.h"
 #include "unlock.h"
 #include "win32_window.h"
 
@@ -81,6 +82,7 @@ class FlutterWindow : public Win32Window {
   bool keep_in_tray_ = false;
   bool quitting_ = false;
   bool tray_added_ = false;
+  TaskbarBadge badge_;
   NOTIFYICONDATAW tray_ = {};
 };
 
