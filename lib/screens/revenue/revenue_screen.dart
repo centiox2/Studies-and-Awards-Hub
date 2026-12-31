@@ -25,6 +25,8 @@ import '../students/student_picker.dart';
 import 'receipt_preview.dart';
 import 'scan_payments.dart';
 import '../../widgets/app_select.dart';
+import '../../services/app_links.dart';
+import '../open_link.dart' show openAppLink;
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
 
@@ -435,6 +437,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                         onReceipt: receipts && !e.isRefund
                             ? () => showPaymentReceipt(context, e)
                             : null,
+                        onStudent: studentOpener(context, ref, e),
                       ),
                   ],
                 ),
@@ -1332,6 +1335,15 @@ class StudentBox extends StatelessWidget {
   );
 }
 
+/// Opens the student [e] was put on, for those who see the students.
+VoidCallback? studentOpener(
+  BuildContext context,
+  WidgetRef ref,
+  RevenueEntry e,
+) => e.student.isNone || !ref.read(seesStudentsProvider)
+    ? null
+    : () => openAppLink(context, ref, AppLink(LinkKind.student, e.student.id));
+
 class RevenueEntryRow extends StatelessWidget {
   const RevenueEntryRow({
     super.key,
@@ -1346,7 +1358,11 @@ class RevenueEntryRow extends StatelessWidget {
     this.onLink,
     this.onReceipt,
     this.onShare,
+    this.onStudent,
   });
+
+  /// Opens the student it's for.
+  final VoidCallback? onStudent;
 
   /// Puts it in a chat of the Inbox.
   final VoidCallback? onShare;
@@ -1392,6 +1408,7 @@ class RevenueEntryRow extends StatelessWidget {
                   onPayer == null &&
                   onLink == null &&
                   onShare == null &&
+                  onStudent == null &&
                   onReceipt == null
               ? 14
               : 4,
@@ -1463,6 +1480,7 @@ class RevenueEntryRow extends StatelessWidget {
                     onDelete != null ||
                     onLink != null ||
                     onShare != null ||
+                    onStudent != null ||
                     onReceipt != null)
                   PopupMenuButton<void>(
                     key: ValueKey('revenue-more-${entry.id}'),
@@ -1475,6 +1493,13 @@ class RevenueEntryRow extends StatelessWidget {
                           height: Dt.menuRow,
                           onTap: onReceipt,
                           child: const Text('Receipt'),
+                        ),
+                      if (onStudent != null)
+                        PopupMenuItem(
+                          key: ValueKey('revenue-student-${entry.id}'),
+                          height: Dt.menuRow,
+                          onTap: onStudent,
+                          child: const TrText('Open the student'),
                         ),
                       if (onLink != null)
                         PopupMenuItem(
@@ -1590,7 +1615,7 @@ class _WeekBars extends StatelessWidget {
                 SizedBox(width: textScaler.scale(40), child: label),
                 Expanded(child: bar),
                 const SizedBox(width: 10),
-                SizedBox(width: 118, child: amount),
+                SizedBox(width: textScaler.scale(118), child: amount),
               ],
             );
     }
@@ -1662,7 +1687,8 @@ Future<void> showEditRevenueDialog(
   // The receipt of the payment as saved (not of unsaved edits).
   final receipts =
       ref.read(accountsEnabledProvider) &&
-      ref.read(currentUserProvider) != null;
+      ref.read(currentUserProvider) != null &&
+      ref.read(mayDoProvider(ActionRight.receipts));
   final amount = TextEditingController(
     text: formatMoney(entry.amountCents, '').trim(),
   );

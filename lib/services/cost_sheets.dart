@@ -107,6 +107,66 @@ class CostLine {
   int get hashCode => Object.hash(name, to, group, amount, money, on, tuition);
 }
 
+/// What's kept with the costs besides the lines: the rate agreed with the
+/// client, how long the course is, and the bank's figures typed in.
+@immutable
+class CostExtra {
+  const CostExtra({
+    this.rate,
+    this.years = 1,
+    this.bankToo = false,
+    this.typed = const {},
+  });
+
+  static const none = CostExtra();
+
+  /// Null: the office's, or the day's.
+  final double? rate;
+  final double years;
+
+  /// The client's copy shows what the bank needs as well.
+  final bool bankToo;
+  final Map<String, double> typed;
+
+  static CostExtra fromJson(Object? j) {
+    if (j is! Map) return none;
+    double? number(Object? n) => n is num && n > 0 ? n.toDouble() : null;
+    // (Only lengths that can be chosen.)
+    final years = number(j['years']) ?? 1;
+    return CostExtra(
+      rate: number(j['rate']),
+      years: years <= 6 && years * 2 == (years * 2).roundToDouble() ? years : 1,
+      bankToo: j['show'] == true,
+      typed: {
+        for (final e
+            in (j['bank'] is Map ? j['bank'] as Map : const {}).entries)
+          if (e.value is num) '${e.key}': (e.value as num).toDouble(),
+      },
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'rate': ?rate,
+    if (years != 1) 'years': years,
+    if (bankToo) 'show': true,
+    if (typed.isNotEmpty) 'bank': typed,
+  };
+
+  /// What a course keeps for everyone: its length, not one client's rate.
+  CostExtra get forOffice => CostExtra(years: years);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CostExtra &&
+      other.rate == rate &&
+      other.years == years &&
+      other.bankToo == bankToo &&
+      mapEquals(other.typed, typed);
+
+  @override
+  int get hashCode => Object.hash(rate, years, bankToo, typed.length);
+}
+
 /// A course and its costs; or one worked out for a client.
 @immutable
 class CostSheet {
@@ -119,7 +179,10 @@ class CostSheet {
     this.lines = const [],
     this.office = false,
     this.mayEdit = false,
+    this.extra = CostExtra.none,
   });
+
+  final CostExtra extra;
 
   /// Null: not kept online yet.
   final int? id;
@@ -152,6 +215,19 @@ class CostSheet {
     lines: lines ?? this.lines,
     office: office,
     mayEdit: mayEdit,
+    extra: extra,
+  );
+
+  CostSheet withExtra(CostExtra extra) => CostSheet(
+    id: id,
+    name: name,
+    place: place,
+    client: client,
+    money: money,
+    lines: lines,
+    office: office,
+    mayEdit: mayEdit,
+    extra: extra,
   );
 
   /// What the ones that are on come to, in shillings.
@@ -176,6 +252,7 @@ class CostSheet {
           ],
           office: j['office'] == true,
           mayEdit: j['may_edit'] == true,
+          extra: CostExtra.fromJson(j['extra']),
         )
       : null;
 }
@@ -327,7 +404,7 @@ class CostSheetsService {
     CostSheet sheet, {
     required bool office,
   }) async {
-    final j = await _call('cost_sheet_save', {
+    final params = {
       'p_id': sheet.id,
       'p_name': sheet.name,
       'p_place': sheet.place,
@@ -335,7 +412,21 @@ class CostSheetsService {
       'p_money': sheet.money.code,
       'p_lines': [for (final l in sheet.lines) l.toJson()],
       'p_office': office,
-    });
+    };
+    final extra = (office ? sheet.extra.forOffice : sheet.extra).toJson();
+    Object? j;
+    try {
+      j = await _call('cost_sheet_save', {
+        ...params,
+        // (Nothing to keep, nothing said: as before there was any.)
+        if (extra.isNotEmpty || sheet.id != null) 'p_extra': extra,
+      });
+    } on CloudException catch (e) {
+      // An online database from before these were kept: the costs are saved
+      // all the same.
+      if (e.code != 'needs_update') rethrow;
+      j = await _call('cost_sheet_save', params);
+    }
     return (CostSheets.fromJson(j), ((j! as Map)['saved'] as num).toInt());
   }
 
@@ -350,6 +441,23 @@ class CostSheetsService {
 final costSheetsServiceProvider = Provider<CostSheetsService>(
   (ref) => CostSheetsService(ref.read(cloudSyncProvider.notifier).callAsUser),
 );
+
+/// A client whose costs are to be worked out, asked for from their window:
+/// the courses are chosen from next, and the name goes on.
+final costClientProvider = NotifierProvider<CostClientNotifier, String>(
+  CostClientNotifier.new,
+);
+
+class CostClientNotifier extends Notifier<String> {
+  @override
+  String build() {
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    return '';
+  }
+
+  void ask(String name) => state = name.trim();
+  void done() => state = '';
+}
 
 /// The courses' costs, while they're being looked at.
 final costSheetsProvider =

@@ -50,6 +50,7 @@ import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 import '../open_link.dart';
 import '../../services/drive_service.dart' show driveStatusProvider;
+import '../revenue/payment_links.dart' show showPaymentDetails;
 import '../drive/drive_files.dart' show StudentDriveFiles, showDriveSearch;
 import '../../services/student_documents.dart';
 import '../../repositories/application_repository.dart' show Application;
@@ -59,6 +60,7 @@ import 'student_documents_section.dart';
 import '../../widgets/parts/messages.dart';
 import '../inbox/share_things.dart';
 import '../templates/message_client.dart';
+import '../tools/costs_view.dart' show workOutCostsFor;
 import '../../l10n/words.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
@@ -382,6 +384,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         showStudentDetails(context, s, data);
       } else {
         _openWhenRead = id;
+        // Read already, and not in it: new since, or finished (those are
+        // only read when asked for).
+        if (data != null) _load(withFinished: true);
       }
     });
   }
@@ -434,9 +439,23 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       unawaited(ref.read(expiringDocumentsProvider.notifier).refresh());
       final open = _openWhenRead;
       if (open != null) {
-        _openWhenRead = null;
         final s = data.students.where((x) => x.id == open).firstOrNull;
-        if (s != null) showStudentDetails(context, s, data);
+        if (s == null && !data.withFinished) {
+          await _load(withFinished: true);
+          return;
+        }
+        _openWhenRead = null;
+        if (s != null) {
+          showStudentDetails(context, s, data);
+        } else {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: TrText(
+                'That student isn’t in the list you can see any more.',
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (!mounted || seq != _loadSeq) return;
@@ -2164,17 +2183,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   }
 
   Future<void> _manage(StudentsData data) async {
+    var synced = false;
     final saved = await showAppDialog<bool>(
       page: true,
       context: context,
-      builder: (_) => _ManageDialog(data: data),
+      builder: (_) => _ManageDialog(data: data, onSynced: () => synced = true),
     );
-    if (saved == true && mounted) {
+    if (!mounted) return;
+    if (saved == true) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: TrText('Students access saved')));
-      await _load();
     }
+    if (saved == true || synced) await _load();
   }
 }
 
@@ -2694,6 +2715,9 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   /// Everything about them by date, instead of their details.
   bool _timeline = false;
 
+  /// Every payment of theirs, not only the first ten.
+  bool _allPayments = false;
+
   List<StudentColumn> get _visible => [
     for (final col in _data.columns)
       if (!Student.basic.contains(col.name) &&
@@ -3031,6 +3055,11 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         AirtableTags.named(data.columnByName[column]?.choices[value], value);
 
     final todo = ref.watch(availableAppTabsProvider).contains(AppTab.todo);
+    // (Signed-in accounts keep costs; without one there are none to see.)
+    final costs =
+        s.full &&
+        ref.watch(currentUserProvider) != null &&
+        ref.watch(availableAppTabsProvider).contains(AppTab.converter);
     void addTodo() => showQuickTodo(
       context,
       title: 'Follow up ${s.name} ',
@@ -3057,32 +3086,36 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         if (m == PaymentMatch.surname) e,
     ];
     final currency = ref.watch(currencyProvider);
-    Widget paymentLine(RevenueEntry e) => Padding(
+    Widget paymentLine(RevenueEntry e) => InkWell(
       key: ValueKey('student-payment-${e.id}'),
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 92,
-            child: Text(DateFormat('d MMM y').format(e.date), style: muted),
-          ),
-          Expanded(
-            child: Text(
-              [if (e.purpose.isNotEmpty) e.purpose, e.note].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: muted,
+      onTap: () => showPaymentDetails(context, e),
+      borderRadius: BorderRadius.circular(Dt.rSm),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: page ? 12 : 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: MediaQuery.textScalerOf(context).scale(92),
+              child: Text(DateFormat('d MMM y').format(e.date), style: muted),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            formatMoney(e.amountCents, currency),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: e.isRefund ? theme.colorScheme.error : null,
+            Expanded(
+              child: Text(
+                [if (e.purpose.isNotEmpty) e.purpose, e.note].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: muted,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Text(
+              formatMoney(e.amountCents, currency),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: e.isRefund ? theme.colorScheme.error : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -3138,16 +3171,31 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               onPressed: () =>
                   showMessageClient(context, student: s, data: data),
             ),
-          if (page && s.full && data.recordOpens(s))
+          if (costs && !page)
+            AppIconButton(
+              Icons.calculate_outlined,
+              key: const ValueKey('student-costs'),
+              name: 'Work out their costs',
+              onPressed: () => workOutCostsFor(context, ref, s.name),
+            ),
+          if (page && (costs || s.full && data.recordOpens(s)))
             PhoneMoreMenu(
               key: const ValueKey('student-more'),
               items: [
-                (
-                  key: const ValueKey('student-airtable'),
-                  icon: Icons.open_in_new,
-                  label: data.recordLabel,
-                  onTap: () => openStudentRecord(context, ref, s, data),
-                ),
+                if (costs)
+                  (
+                    key: const ValueKey('student-costs'),
+                    icon: Icons.calculate_outlined,
+                    label: 'Work out their costs',
+                    onTap: () => workOutCostsFor(context, ref, s.name),
+                  ),
+                if (s.full && data.recordOpens(s))
+                  (
+                    key: const ValueKey('student-airtable'),
+                    icon: Icons.open_in_new,
+                    label: data.recordLabel,
+                    onTap: () => openStudentRecord(context, ref, s, data),
+                  ),
               ],
             ),
         ],
@@ -3403,9 +3451,16 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                       'account.',
                       style: muted,
                     ),
-                  for (final e in byName.take(10)) paymentLine(e),
-                  if (byName.length > 10)
-                    Text('and ${byName.length - 10} more', style: muted),
+                  for (final e in _allPayments ? byName : byName.take(10))
+                    paymentLine(e),
+                  if (!_allPayments && byName.length > 10)
+                    left(
+                      TextButton(
+                        key: const ValueKey('student-payments-all'),
+                        onPressed: () => setState(() => _allPayments = true),
+                        child: Text('Show all ${byName.length}'),
+                      ),
+                    ),
                   if (bySurname.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     TrText(
@@ -3552,8 +3607,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
 /// The admin and managers: which columns everyone sees, who sees every
 /// student, and which account each contact name means.
 class _ManageDialog extends ConsumerStatefulWidget {
-  const _ManageDialog({required this.data});
+  const _ManageDialog({required this.data, required this.onSynced});
   final StudentsData data;
+
+  /// Changes were checked for here: the page reads the list again after,
+  /// whether or not anything else is saved.
+  final VoidCallback onSynced;
 
   @override
   ConsumerState<_ManageDialog> createState() => _ManageDialogState();
@@ -3630,6 +3689,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
     String note;
     try {
       note = await ref.read(studentsProvider).syncNow();
+      widget.onSynced();
     } catch (e) {
       note = describeStudentsError(e);
     }
@@ -3797,13 +3857,27 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                     ),
                   ),
               ],
-              heading(
-                'Reading from Airtable',
-                'Read every 5 minutes, 8 am to 7 pm, Monday to Saturday, and '
-                    'in full early every Monday. It stops at 65,000 of the '
-                    'month’s 100,000 Airtable calls so Applications keeps the '
-                    'rest.',
-              ),
+              if (data.ownTable)
+                heading(
+                  'Where the students come from',
+                  'The app’s own table, on the Tables page. A change made '
+                      'there shows here within a few minutes.',
+                )
+              else if (data.tableId != null)
+                heading(
+                  'Where the students come from',
+                  'The table on the Tables page, kept in step with Airtable. '
+                      'A change made in either shows here within a few '
+                      'minutes.',
+                )
+              else
+                heading(
+                  'Reading from Airtable',
+                  'Read every 5 minutes, 8 am to 7 pm, Monday to Saturday, '
+                      'and in full early every Monday. It stops at 65,000 of '
+                      'the month’s 100,000 Airtable calls so Applications '
+                      'keeps the rest.',
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -3823,7 +3897,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                     ),
                 ],
               ),
-              if (calls != null) ...[
+              if (calls != null && !data.ownTable) ...[
                 const SizedBox(height: 8),
                 Text(
                   '${NumberFormat.decimalPattern('en').format(calls)} of '

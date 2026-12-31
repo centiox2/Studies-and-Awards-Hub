@@ -14,7 +14,12 @@ import 'payment_links.dart';
 import 'receipt_preview.dart';
 import 'revenue_download.dart';
 import 'revenue_screen.dart'
-    show RevenueEntryRow, deleteRevenueWithUndo, payerOf, showEditRevenueDialog;
+    show
+        RevenueEntryRow,
+        deleteRevenueWithUndo,
+        payerOf,
+        showEditRevenueDialog,
+        studentOpener;
 import 'scan_payments.dart' show revenueEarliestDate;
 import '../../l10n/words.dart';
 
@@ -44,6 +49,11 @@ class AllRevenue extends ConsumerStatefulWidget {
 class _AllRevenueState extends ConsumerState<AllRevenue> {
   final _query = TextEditingController();
   late DateTime _month = _thisMonth();
+
+  /// Codes entered twice, looked for once per change to the payments (it
+  /// reads them all), not at every letter of a search.
+  List<List<RevenueEntry>> _duplicates = const [];
+  int? _duplicatesOf;
 
   static DateTime _thisMonth() {
     final n = DateTime.now();
@@ -261,6 +271,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
         onReceipt: receipts && !e.isRefund
             ? () => showPaymentReceipt(context, e)
             : null,
+        onStudent: studentOpener(context, ref, e),
       ),
       _ => const SizedBox.shrink(),
     };
@@ -299,7 +310,12 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
       ),
     );
 
-    final duplicates = repo.duplicateGroups();
+    final version = ref.watch(dataVersionProvider);
+    if (_duplicatesOf != version) {
+      _duplicatesOf = version;
+      _duplicates = repo.duplicateGroups();
+    }
+    final duplicates = _duplicates;
     final tools = Wrap(
       spacing: 8,
       runSpacing: 8,

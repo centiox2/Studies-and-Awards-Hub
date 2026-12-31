@@ -142,8 +142,34 @@ assert.deepEqual(c.figures, { rates: { AUD: 90.5 }, bank: { living: 0 } });
 assert.deepEqual((await call("cost_sheets", "t5")).figures, c.figures);
 assert.equal((await call("cost_sheet_delete", "t2", mine)).sheets.length, 1);
 
+// ---- What else is kept with a client's costs (20270209100000).
+const extras = readFileSync("supabase/migrations/20270209100000_cost_sheet_extras.sql", "utf8");
+await db.exec(extras);
+await db.exec(extras);
+const extra = { rate: 88.5, years: 1.5, show: true, bank: { living: 30000, paid: 0, other: 5 }, more: 1 };
+const withExtra = (t, o) => scalar(`select public.cost_sheet_save(p_token => $1, p_id => $2, p_name => 'Diploma', p_place => '',
+  p_client => $3, p_money => 'AUD', p_lines => $4, p_office => $5${"extra" in o ? ", p_extra => $6" : ""})`,
+  [t, o.id ?? null, o.client ?? "Wren Hale", JSON.stringify(lines), o.office ?? false, ...("extra" in o ? [JSON.stringify(o.extra)] : [])]);
+const sheet = (r) => r.sheets.find((s) => s.id === r.saved);
+c = await withExtra("t2", { extra });
+const own = c.saved;
+assert.deepEqual(sheet(c).extra, { rate: 88.5, years: 1.5, show: true, bank: { living: 30000, paid: 0 } });
+// An older app saves over it without them: they stay. Cleared, they go.
+assert.equal(sheet(await withExtra("t2", { id: own })).extra.rate, 88.5);
+assert.equal(sheet(await withExtra("t2", { id: own, extra: {} })).extra, undefined);
+for (const bad of [[], { rate: 0 }, { rate: "9" }, { years: -1 }, { bank: { living: -5 } }]) {
+  await fails(withExtra("t2", { extra: bad }), "bad_costs");
+}
+// A course for everyone: its length, not one client's rate.
+c = await withExtra("t3", { office: true, extra });
+assert.deepEqual(sheet(c).extra, { years: 1.5 });
+await call("cost_sheet_delete", "t3", c.saved);
+await call("cost_sheet_delete", "t2", own);
+
 // ---- Run again; and nobody reads any of it straight.
 await db.exec(sql);
+// (Its older save comes back beside the new one: the newer file goes last.)
+await db.exec(extras);
 assert.deepEqual((await call("cost_sheets", "t5")).figures, c.figures);
 assert.equal((await call("cost_sheets", "t5")).sheets.length, 1);
 for (const t of ["office_forms", "office_form_files", "cost_sheets", "cost_figures", "message_templates"]) {
@@ -154,5 +180,7 @@ const open = (await db.query(`select n.nspname || '.' || p.proname as f, has_fun
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' or p.proname ~ '^(keeps|tidy|office|cost|message)'`)).rows;
 for (const { f, may } of open) assert.equal(may, f.startsWith("public."), f);
-assert.equal(open.filter((o) => o.f === "public.message_template_save").length, 1, "one, with older apps' parts");
+for (const f of ["public.message_template_save", "public.cost_sheet_save"]) {
+  assert.equal(open.filter((o) => o.f === f).length, 1, "one, with older apps' parts");
+}
 console.log("tools: ok");

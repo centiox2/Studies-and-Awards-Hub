@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,7 +21,73 @@ import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
 import 'cost_slip.dart';
 import 'cost_windows.dart';
+import 'tools_view.dart';
 import '../../state/cost_work.dart';
+
+/// What would be kept with [w] now, besides its lines.
+CostExtra _extraOf(CostWork w) =>
+    CostExtra(rate: w.rate, years: w.years, bankToo: w.bankToo, typed: w.typed);
+
+/// Changed since it was opened or saved. (What a saved one had of its own,
+/// its rate say, isn't a change.)
+bool costsChanged(CostWork w) {
+  final CostWork(:sheet, :from) = w;
+  final now = _extraOf(w);
+  return !listEquals(sheet.lines, from.lines) ||
+      sheet.client != from.client ||
+      sheet.money != from.money ||
+      sheet.name != from.name ||
+      sheet.place != from.place ||
+      now.rate != from.extra.rate ||
+      !mapEquals(now.typed, from.extra.typed) ||
+      // (Looking at another length of a new or an office course isn't
+      // work to lose; on a client's own it is.)
+      (from.id != null && !from.office && now != from.extra);
+}
+
+/// Opens [sheet] with everything that was kept with it.
+void openCosts(CostWorkNotifier work, CostSheet sheet) {
+  work.open(sheet);
+  _putBack(work, sheet.extra);
+}
+
+/// Tools › Costs, to choose a course for [client]. What's being worked out
+/// there for someone else isn't lost without asking.
+Future<void> workOutCostsFor(
+  BuildContext context,
+  WidgetRef ref,
+  String client,
+) async {
+  final work = ref.read(costWorkProvider.notifier);
+  final w = ref.read(costWorkProvider);
+  if (w != null && costsChanged(w)) {
+    final who = w.sheet.client.isEmpty ? w.sheet.name : w.sheet.client;
+    final sure = await askToDelete(
+      context,
+      title: 'Leave the other costs without saving?',
+      what: who.isEmpty
+          ? 'Costs you’re working out in Tools go.'
+          : 'What you changed for “$who” in Tools goes.',
+      action: 'Leave',
+      actionKey: const ValueKey('cost-leave-sure'),
+    );
+    if (!sure || !context.mounted) return;
+  }
+  work.close();
+  ref.read(costClientProvider.notifier).ask(client);
+  Navigator.of(context).popUntil((r) => r.isFirst);
+  openTool(ref, ToolsView.costs);
+}
+
+void _putBack(CostWorkNotifier work, CostExtra extra) {
+  work
+    ..rate(extra.rate)
+    ..years(extra.years)
+    ..bankToo(extra.bankToo);
+  for (final e in extra.typed.entries) {
+    work.bank(e.key, e.value);
+  }
+}
 
 /// Tools › Costs: what a course costs a client. A course is chosen, its
 /// costs are put on, taken off or changed, and the client gets a clean copy.
@@ -81,7 +148,16 @@ class _CoursesState extends ConsumerState<_Courses> {
     super.dispose();
   }
 
-  void _new() => ref.read(costWorkProvider.notifier).open(const CostSheet());
+  void _new() => _open(const CostSheet());
+
+  /// Opens [s], for the client it was asked for (when it isn't one's own).
+  void _open(CostSheet s) {
+    final work = ref.read(costWorkProvider.notifier);
+    final client = ref.read(costClientProvider);
+    openCosts(work, s);
+    if (client.isNotEmpty && s.client.isEmpty) work.client(client);
+    ref.read(costClientProvider.notifier).done();
+  }
 
   Future<void> _delete(CostSheet s) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -106,6 +182,7 @@ class _CoursesState extends ConsumerState<_Courses> {
   Widget build(BuildContext context) {
     final read = ref.watch(costSheetsProvider);
     final all = read.value;
+    final forClient = ref.watch(costClientProvider);
     final pad = clarityHPad(context);
     final found = all?.find(_query.text) ?? const <CostSheet>[];
     final mine = [
@@ -211,6 +288,23 @@ class _CoursesState extends ConsumerState<_Courses> {
               padding: side.copyWith(top: Dt.s4),
               sliver: SliverToBoxAdapter(child: top),
             ),
+            if (forClient.isNotEmpty)
+              SliverPadding(
+                padding: side.copyWith(top: Dt.s16),
+                sliver: SliverToBoxAdapter(
+                  child: AppNote(
+                    key: const ValueKey('cost-for-client'),
+                    title: '${tr('Costs for')} $forClient',
+                    text: 'Choose their course, or start empty.',
+                    action: AppButton(
+                      'Not for them',
+                      key: const ValueKey('cost-for-nobody'),
+                      kind: ButtonKind.quiet,
+                      onPressed: ref.read(costClientProvider.notifier).done,
+                    ),
+                  ),
+                ),
+              ),
             if (instead != null)
               SliverPadding(
                 padding: side.copyWith(top: Dt.s32),
@@ -258,9 +352,8 @@ class _CoursesState extends ConsumerState<_Courses> {
                           child: _CourseRow(
                             s,
                             key: ValueKey('cost-sheet-${s.id}'),
-                            rate: all!.figures.rates[s.money],
-                            onOpen: () =>
-                                ref.read(costWorkProvider.notifier).open(s),
+                            rate: s.extra.rate ?? all!.figures.rates[s.money],
+                            onOpen: () => _open(s),
                             onDelete: s.mayEdit ? () => _delete(s) : null,
                           ),
                         );
@@ -360,7 +453,7 @@ class _WorkingState extends ConsumerState<_Working> {
           ?.showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _back(CostWork w) async {
-    if (w.changed) {
+    if (costsChanged(w)) {
       final sure = await askToDelete(
         context,
         title: 'Leave without saving?',
@@ -378,8 +471,17 @@ class _WorkingState extends ConsumerState<_Working> {
     if (line != null) _work.add(line);
   }
 
+  void _again(CostWork w) {
+    _work.again();
+    _putBack(_work, w.from.extra);
+  }
+
   Future<void> _save(CostWork w, bool mayShare) async {
-    final kept = await showCostSave(context, w.sheet, mayShare: mayShare);
+    final kept = await showCostSave(
+      context,
+      w.sheet.withExtra(_extraOf(w)),
+      mayShare: mayShare,
+    );
     if (kept == null || !mounted) return;
     _work.saved(kept);
     _client.text = kept.client;
@@ -459,12 +561,12 @@ class _WorkingState extends ConsumerState<_Working> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (w.changed && w.from.lines.isNotEmpty) ...[
+                    if (costsChanged(w) && w.from.lines.isNotEmpty) ...[
                       AppIconButton(
                         AppIcons.undo,
                         key: const ValueKey('cost-again'),
                         name: 'Back to how it was',
-                        onPressed: _work.again,
+                        onPressed: () => _again(w),
                       ),
                       const SizedBox(width: Dt.s8),
                     ],
@@ -646,6 +748,19 @@ class _WorkingState extends ConsumerState<_Working> {
               ),
             ),
             const SizedBox(height: Dt.s12),
+            // (No rate, and a cost in the course's currency counts as none.)
+            if (rate <= 0 &&
+                w.sheet.lines.any((l) => l.on && l.money != Money.kes)) ...[
+              AppNote(
+                key: const ValueKey('cost-no-rate'),
+                title: 'Write the exchange rate',
+                text:
+                    'The total leaves out the costs in ${money.short} until '
+                    'there’s a rate.',
+                tone: Tone.amber,
+              ),
+              const SizedBox(height: Dt.s12),
+            ],
             Container(
               padding: const EdgeInsets.all(Dt.s16),
               decoration: BoxDecoration(

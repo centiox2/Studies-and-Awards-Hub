@@ -139,6 +139,12 @@ void main() {
       expect(find.textContaining('in 1 payment'), findsOneWidget);
       expect(find.byKey(const ValueKey('student-payments-surname')), findsOne);
       expect(find.textContaining('Someone Else'), findsNothing);
+
+      // Tapping one shows it whole.
+      await tester.tap(find.textContaining('UK1ABC2DEF'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('timeline-payment')), findsOne);
+      expect(find.text('Application fee'), findsWidgets);
     });
   });
 
