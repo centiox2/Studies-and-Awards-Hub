@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/inbox_service.dart';
+import '../../services/leave_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
@@ -20,6 +21,7 @@ import '../daily_reports/chat/chat_source.dart';
 import '../daily_reports/chat/chat_style.dart';
 import '../daily_reports/chat/task_conversation.dart';
 import '../daily_reports/report_editor.dart' show reportSnack, showReportEditor;
+import '../people/profile_sheet.dart' show showPersonProfile;
 import '../todo/quick_todo.dart' show showQuickTodo;
 import 'chat_face.dart';
 import 'chat_things.dart';
@@ -280,6 +282,12 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
     if (left && mounted) widget.onLeft();
   }
 
+  void _profile() {
+    if (_other case final other?) {
+      unawaited(showPersonProfile(context, ref, other.id, message: false));
+    }
+  }
+
   Future<void> _leave() async {
     if (await leaveGroup(context, widget.chat, _title) && mounted) {
       widget.onLeft();
@@ -296,6 +304,13 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
           icon: AppIcons.team,
           label: 'People and group',
           onTap: _group,
+        ),
+      if (!info.isGroup && _other != null)
+        (
+          key: const ValueKey('chat-profile'),
+          icon: AppIcons.person,
+          label: 'See their profile',
+          onTap: _profile,
         ),
       (
         key: const ValueKey('chat-find'),
@@ -383,6 +398,15 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
 
   // ------------------------------------------------------------- Layout ---
 
+  /// "Away until 5 Jan" while [user] is on leave today.
+  static String? _awayNow(WidgetRef ref, int? user) {
+    if (user == null) return null;
+    final today = nairobiToday();
+    final away = ref.watch(upcomingLeaveProvider).value?.awayOn(today);
+    final r = away?.where((r) => r.userId == user).firstOrNull;
+    return r == null ? null : awayText(r, today);
+  }
+
   Widget _who(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
@@ -430,14 +454,20 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
                   child: KeyedSubtree(
                     // (Who's writing may change; the line stays.)
                     key: ValueKey(typing),
-                    child: Text(
-                      _line,
-                      key: const ValueKey('chat-people'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: typing ? c.tone(Tone.green).fg : c.textMuted,
-                        fontWeight: typing ? FontWeight.w600 : null,
+                    child: Consumer(
+                      builder: (context, ref, _) => Text(
+                        [
+                          // On leave: said before anyone waits for an answer.
+                          if (!typing && !_isGroup) ?_awayNow(ref, _other?.id),
+                          _line,
+                        ].join(' · '),
+                        key: const ValueKey('chat-people'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: typing ? c.tone(Tone.green).fg : c.textMuted,
+                          fontWeight: typing ? FontWeight.w600 : null,
+                        ),
                       ),
                     ),
                   ),
@@ -447,13 +477,13 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
         ),
       ],
     );
-    if (!_isGroup || info!.office) return row;
+    if (info == null || info.office || !_isGroup && _other == null) return row;
     return Semantics(
       button: true,
       child: InkWell(
         key: const ValueKey('chat-who'),
         borderRadius: BorderRadius.circular(Dt.rSm),
-        onTap: _group,
+        onTap: _isGroup ? _group : _profile,
         child: row,
       ),
     );

@@ -957,10 +957,14 @@ class ActivityReport {
   /// assigned to them; [submit] marks it done and sends it for review,
   /// dated today by the server, or [doneOn] (the day it was done, when it
   /// was saved offline and sent later).
+  ///
+  /// Without its [steps], a saved task keeps those the online database has:
+  /// a change to something else doesn't undo a tick made meanwhile.
   Map<String, Object?> toSaveJson({
     bool submit = false,
     String note = '',
     DateTime? doneOn,
+    bool steps = true,
   }) => {
     if (isSaved) 'id': id,
     if (!isSaved) 'op': ?clientOp,
@@ -979,7 +983,7 @@ class ActivityReport {
         ? null
         : dueTimeKey(dueMinute!),
     'repeat': repeat?.code,
-    'checklist': [for (final i in checklist) i.toJson()],
+    if (steps || !isSaved) 'checklist': [for (final i in checklist) i.toJson()],
     if (submit) 'submit': true,
     if (submit && note.trim().isNotEmpty) 'note': note.trim(),
     if (submit && doneOn != null) 'done_on': dateKey(doneOn),
@@ -1678,6 +1682,13 @@ class ReportBadge {
       ? latest! > before.latest!
       : unread > before.unread;
 
+  /// Whether something other than a message came since [before], or the work
+  /// waiting for review changed: tasks and leave are read again.
+  bool workSince(ReportBadge before) =>
+      toReview != before.toReview ||
+      newSince(before) &&
+          !(messages > before.messages && unread == before.unread);
+
   /// The same, with one chat fewer that has something new.
   ReportBadge withChatRead() => ReportBadge(
     unread: unread,
@@ -1739,14 +1750,23 @@ class ReportBadge {
   bool operator ==(Object other) =>
       other is ReportBadge &&
       other.unread == unread &&
+      other.messages == messages &&
+      other.inbox == inbox &&
       other.latest == latest &&
       other.toReview == toReview &&
       other.submittedToday == submittedToday &&
       other.needsReport == needsReport;
 
   @override
-  int get hashCode =>
-      Object.hash(unread, latest, toReview, submittedToday, needsReport);
+  int get hashCode => Object.hash(
+    unread,
+    messages,
+    inbox,
+    latest,
+    toReview,
+    submittedToday,
+    needsReport,
+  );
 }
 
 /// [title] with the part of the app it's from in front.

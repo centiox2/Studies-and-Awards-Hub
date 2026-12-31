@@ -225,14 +225,6 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         _snack(context, 'Something saved offline couldn’t be sent: $why');
       }
     });
-    // Something changed elsewhere (work sent for review, a task returned
-    // or assigned): reload what's shown.
-    ref.listen(reportBadgeProvider, (before, after) {
-      if (before == null || after == null) return;
-      if (before.toReview != after.toReview || after.newSince(before)) {
-        ref.read(reportsChangedProvider.notifier).bump();
-      }
-    });
     final start = ref.watch(reportViewProvider);
     final badge = ref.watch(reportBadgeProvider) ?? start?.badge;
     if (start == null) {
@@ -385,7 +377,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             IconButton(
               key: const ValueKey('reports-refresh'),
               tooltip: 'Refresh',
-              onPressed: () => ref.read(reportStartProvider.notifier).refresh(),
+              onPressed: () => ref.read(reportStartProvider.notifier).reload(),
               icon: const Icon(Icons.refresh, size: 20),
             ),
           if (!phone && meta.canAssign) assignButton,
@@ -472,7 +464,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         final scroller = WithPhoneFab(
           fab: fab,
           page: RefreshIndicator(
-            onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
+            onRefresh: () => ref.read(reportStartProvider.notifier).reload(),
             child: SingleChildScrollView(
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -2102,6 +2094,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                 final to = await pickPerson(
                   context,
                   meta: meta,
+                  away: true,
                   title:
                       'Give ${movable.length} task${movable.length == 1 ? '' : 's'} to…',
                   people: [

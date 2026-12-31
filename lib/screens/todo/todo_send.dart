@@ -107,7 +107,11 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
           ),
           submit: t.done,
         );
-        list.markSent(t.key, o.task.id ?? -1);
+        final op = o.task.clientOp;
+        list.markSent(
+          t.key,
+          o.queued && op != null ? waitingSentId(op) : o.task.id ?? -1,
+        );
         _chosen.remove(t.key);
         sent++;
       } catch (e) {

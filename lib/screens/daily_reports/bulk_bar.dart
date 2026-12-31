@@ -11,6 +11,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../../l10n/words.dart';
+import '../leave/away_note.dart';
 
 /// One thing to do with every chosen card.
 class BulkAction {
@@ -216,11 +217,12 @@ Future<ReportPerson?> pickPerson(
   required ReportsMeta meta,
   required List<ReportPerson> people,
   required String title,
+  bool away = false,
 }) => showAppDialog<ReportPerson>(
   page: true,
   context: context,
   builder: (_) => ReportTheme(
-    child: _PersonDialog(meta: meta, people: people, title: title),
+    child: _PersonDialog(meta: meta, people: people, title: title, away: away),
   ),
 );
 
@@ -229,11 +231,15 @@ class _PersonDialog extends StatefulWidget {
     required this.meta,
     required this.people,
     required this.title,
+    required this.away,
   });
 
   final ReportsMeta meta;
   final List<ReportPerson> people;
   final String title;
+
+  /// Work is given to them: who's on leave this week is said.
+  final bool away;
 
   @override
   State<_PersonDialog> createState() => _PersonDialogState();
@@ -311,7 +317,13 @@ class _PersonDialogState extends State<_PersonDialog> {
                           ),
                           leading: PersonFace(p.fullName),
                           title: Text(p.fullName),
-                          subtitle: dept == null ? null : Text(dept.name),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (dept != null) Text(dept.name),
+                              if (widget.away) AwayLine(p.id),
+                            ],
+                          ),
                           onTap: () => Navigator.pop(context, p),
                         );
                       },

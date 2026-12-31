@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/daily_report.dart';
 import '../models/leave.dart';
 import '../state/app_state.dart'
     show accountsEnabledProvider, currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'account_services.dart' show describeAccountError;
 import 'cloud/cloud_api.dart';
+import 'daily_reports_service.dart' show reportBadgeProvider;
 import 'error_reporter.dart';
 
 export '../models/leave.dart';
@@ -145,8 +147,22 @@ final leaveVersionProvider = NotifierProvider<LeaveVersion, int>(
 );
 
 class LeaveVersion extends Notifier<int> {
+  ReportBadge? _heard;
+
   @override
-  int build() => 0;
+  int build() {
+    // Someone asked for leave or answered a request: it came with a
+    // notification, so what shows leave reads it again.
+    ref.listen(reportBadgeProvider, (_, now) {
+      final before = _heard;
+      if (now == null) return;
+      _heard = now;
+      if (before != null && now.newSince(before) && now.workSince(before)) {
+        bump();
+      }
+    }, fireImmediately: true);
+    return stateOrNull ?? 0;
+  }
 
   void bump() => state++;
 }
@@ -177,15 +193,40 @@ final upcomingLeaveProvider = FutureProvider.autoDispose<LeaveOverview?>((
 ) async {
   ref.watch(leaveVersionProvider);
   if (!ref.watch(leaveAvailableProvider)) return null;
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
+  final today = nairobiToday();
   try {
     return await ref
         .read(leaveServiceProvider)
-        .list(from: today, to: DateTime(now.year, now.month, now.day + 28));
+        .list(
+          from: today,
+          to: DateTime(today.year, today.month, today.day + 28),
+        );
   } catch (e) {
     ErrorReporter.shown('leave', e);
     return null;
+  }
+});
+
+/// The team's approved leave from today for four months, for whoever gives
+/// out work or answers a request: read once they start to, and again after
+/// leave changes. Empty when it can't be read (work can still be given).
+final teamAwayProvider = FutureProvider.autoDispose<List<LeaveRequest>>((
+  ref,
+) async {
+  ref.watch(leaveVersionProvider);
+  if (!ref.watch(leaveAvailableProvider)) return const [];
+  final today = nairobiToday();
+  try {
+    final all = await ref
+        .read(leaveServiceProvider)
+        .list(
+          from: today,
+          to: DateTime(today.year, today.month, today.day + 120),
+        );
+    return all.team;
+  } catch (e) {
+    ErrorReporter.shown('leave', e);
+    return const [];
   }
 });
 

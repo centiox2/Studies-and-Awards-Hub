@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -824,6 +825,47 @@ void main() {
     expect(find.byKey(const ValueKey('news-article-35')), findsOneWidget);
     expect(find.byKey(const ValueKey('news-more')), findsNothing);
   });
+
+  test(
+    'more news that comes after something else was looked for is left out',
+    () async {
+      final slow = Completer<void>();
+      final backend = FakeNewsBackend()
+        ..articles = [
+          for (var i = 1; i <= 40; i++) FakeNewsBackend.article(i),
+          FakeNewsBackend.article(41, title: 'Fees go up', country: 'canada'),
+        ];
+      final db = AppDatabase.memory();
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          currentUserProvider.overrideWithBuild((_, _) => null),
+          newsServiceProvider.overrideWithValue(
+            NewsService((name, [p]) async {
+              if (p?['p_before_id'] != null) await slow.future;
+              return backend.call(name, p);
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(newsFeedProvider, (_, _) {});
+      await container.read(newsFeedProvider.future);
+      final more = container.read(newsFeedProvider.notifier).loadMore();
+      container
+          .read(newsQueryProvider.notifier)
+          .set(const NewsQuery(country: NewsCountry.canada));
+      await container.read(newsFeedProvider.future);
+      slow.complete();
+      await more.catchError((_) {});
+      await pumpEventQueue();
+      expect(
+        [for (final a in container.read(newsFeedProvider).value!.items) a.id],
+        [41],
+      );
+    },
+  );
 
   testWidgets('offline: the last news seen on this device, marked as such', (
     tester,
