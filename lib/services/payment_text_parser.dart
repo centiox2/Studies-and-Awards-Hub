@@ -97,8 +97,11 @@ final _codeConfirmed = RegExp(
 // "45,740.00", "45740.00" (commas lost), "45, 740.00" (stray space),
 // "45.740.00" (comma read as a dot), "45 740", "45,740.0O" (0 read as O).
 // A separator only counts when a digit follows it; a space only when a
-// group of exactly three digits follows ("Ksh500 2547…" stops at 500).
-const _amount = r'[\dO](?:[\dO]|[,.](?=\s?[\dO])|\s(?=[\dO]{3}\b))*';
+// group of exactly three digits follows ("Ksh500 2547…" stops at 500). An O
+// that starts a word isn't a zero ("Ksh500.00on 3/11" without its space).
+const _zeroAsO = r'O(?![A-NP-Z])';
+const _digit = '(?:\\d|$_zeroAsO)';
+const _amount = '$_digit(?:$_digit|[,.](?=\\s?$_digit)|\\s(?=$_digit{3}\\b))*';
 
 // "Ksh45,740.00", "KES 1,000", "Kshs. 500", "Ksh 2 000.50"
 final _money = RegExp(

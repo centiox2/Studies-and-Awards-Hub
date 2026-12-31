@@ -113,6 +113,9 @@ BLAIR SAMPLE 254700000005. Account Number Brian New Utility balance is Ksh117,02
     expect(read('Ksh1,212,345.00'), 121234500);
     expect(read('Ksh1,500'), 150000);
     expect(read('Ksh500'), 50000);
+    // No space before the next word: its o isn't a zero.
+    expect(read('Ksh500.00on 3/11/26'), 50000);
+    expect(read('Ksh500on 3/11/26'), 50000);
   });
 
   test('a name with an initial is kept whole', () {
