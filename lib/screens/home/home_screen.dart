@@ -9,6 +9,7 @@ import '../../services/follow_ups.dart';
 import '../../services/inbox_service.dart' show inboxCountProvider;
 import '../../services/leave_service.dart'
     show leaveAvailableProvider, leaveVersionProvider;
+import '../../services/profile_service.dart' show staffDirectoryProvider;
 import '../../state/app_state.dart';
 import '../../state/app_visibility.dart';
 import '../../state/cloud_sync.dart';
@@ -63,6 +64,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// When what Home shows was last read again.
   DateTime _read = DateTime.now();
 
+  /// And everyone's names and photos: someone new shows without a restart.
+  DateTime _people = DateTime.now();
+
   /// What comes with a notification is read at once. The rest (a request
   /// taken back, a change made on another device, notifications switched
   /// off) is picked up every few minutes while Home shows, and when it
@@ -77,6 +81,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _read = now;
     ref.read(reportsChangedProvider.notifier).bump();
     ref.read(leaveVersionProvider.notifier).bump();
+    if (now.difference(_people) >= const Duration(hours: 1)) {
+      _people = now;
+      ref.invalidate(staffDirectoryProvider);
+    }
     if (ref.read(availableAppTabsProvider).contains(AppTab.students)) {
       unawaited(ref.read(myFollowUpsProvider.notifier).refresh());
     }

@@ -835,8 +835,6 @@ void main() {
           for (var i = 1; i <= 40; i++) FakeNewsBackend.article(i),
           FakeNewsBackend.article(41, title: 'Fees go up', country: 'canada'),
         ];
-      final db = AppDatabase.memory();
-      addTearDown(db.close);
       final container = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
