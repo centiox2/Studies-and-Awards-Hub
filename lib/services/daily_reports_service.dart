@@ -15,7 +15,7 @@ import 'app_diagnostic_log.dart';
 import 'chat_book.dart';
 import 'edit_queue.dart';
 import 'error_reporter.dart';
-import 'inbox_service.dart' show inboxChangedProvider;
+import 'inbox_service.dart' show inboxChangedProvider, inboxServiceProvider;
 import 'phone_alerts.dart';
 import 'uploads.dart';
 
@@ -865,8 +865,31 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
       _soon = Timer(const Duration(milliseconds: 300), refresh);
     });
     ref.onDispose(() => _soon?.cancel());
+    ref.listen(appInFrontProvider, (_, front) {
+      if (front) unawaited(_here());
+    });
     unawaited(refresh());
     return stateOrNull;
+  }
+
+  /// When the online database was last told the app is in front of this
+  /// person ("last seen", in the Inbox), and whom.
+  (int?, DateTime)? _told;
+
+  Future<void> _here() async {
+    final me = ref.read(_bellPerson);
+    final now = DateTime.now();
+    if (me == null || !ref.read(appInFrontProvider)) return;
+    if (_told case (final who, final at)
+        when who == me && now.difference(at) < const Duration(seconds: 45)) {
+      return;
+    }
+    _told = (me, now);
+    try {
+      await ref.read(inboxServiceProvider).here();
+    } catch (_) {
+      // Offline for a moment: said with the next check.
+    }
   }
 
   /// Goes up as notifications start being marked read and when that's
@@ -920,6 +943,7 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     if (_reading > 0) return;
     final me = ref.read(_bellPerson);
     final asked = _reads, turn = ++_asked;
+    unawaited(_here());
     try {
       final counts = await ref.read(dailyReportsProvider).badge();
       // Someone else signed in meanwhile: they aren't theirs.

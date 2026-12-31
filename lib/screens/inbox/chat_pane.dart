@@ -23,6 +23,7 @@ import '../todo/quick_todo.dart' show showQuickTodo;
 import 'chat_face.dart';
 import 'chat_things.dart';
 import 'group_window.dart';
+import 'presence.dart';
 import 'share_things.dart';
 
 /// One chat of the Inbox: who it's with, what can be done with it, and the
@@ -220,8 +221,17 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
 
   String get _line {
     if (typingText(_chat.chat) case final typing?) return typing;
-    if (_chat.chat == null) return '';
-    if (!_isGroup) return 'Only the two of you can open this';
+    final info = _chat.chat?.info;
+    if (info == null) return '';
+    if (info.office) return 'Everyone in the office · admins write here';
+    if (!_isGroup) {
+      final status = _other?.status;
+      final said = [
+        if (info.seenAt case final at?) seenWords(at),
+        if (status != null) statusWords(status),
+      ].join(' · ');
+      return said.isEmpty ? 'Only the two of you can open this' : said;
+    }
     return namesText([
       if (_people.any((p) => p.id == _me)) 'You',
       for (final p in _people)
@@ -279,7 +289,7 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
     final info = _chat.chat?.info;
     if (info == null) return const [];
     return [
-      if (info.isGroup)
+      if (info.isGroup && !info.office)
         (
           key: const ValueKey('chat-group'),
           icon: AppIcons.team,
@@ -318,7 +328,7 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
         label: info.archived ? 'Out of the archive' : 'Archive',
         onTap: () => _mine(archived: !info.archived),
       ),
-      if (info.isGroup)
+      if (info.isGroup && !info.office)
         (
           key: const ValueKey('chat-leave'),
           icon: Icons.logout,
@@ -376,11 +386,14 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final typing = typingText(_chat.chat) != null;
-    final muted = _chat.chat?.info?.muted ?? false;
+    final info = _chat.chat?.info;
+    final muted = info?.muted ?? false;
     final row = Row(
       children: [
-        if (_isGroup)
-          const ChatFace.group(size: 36)
+        if (info?.office ?? false)
+          ChatFace.office(size: 36, chat: info!.id, picture: info.picture)
+        else if (_isGroup)
+          ChatFace.group(size: 36, chat: info!.id, picture: info.picture)
         else
           ChatFace.person(_title, size: 36),
         const SizedBox(width: 11),
@@ -427,7 +440,7 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
         ),
       ],
     );
-    if (!_isGroup) return row;
+    if (!_isGroup || info!.office) return row;
     return Semantics(
       button: true,
       child: InkWell(

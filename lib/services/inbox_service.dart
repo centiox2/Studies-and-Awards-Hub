@@ -505,6 +505,12 @@ final inboxServiceProvider = Provider<InboxService>((ref) {
   return service;
 });
 
+/// How much room the Inbox's files take (Settings, admins).
+final inboxStorageProvider = FutureProvider.autoDispose<InboxStorage>(
+  (ref) => ref.read(inboxServiceProvider).storage(),
+  retry: (_, _) => null,
+);
+
 /// Goes up when something may be new in the Inbox: sent from here, or the
 /// online database rang (it says only that, not what or whose).
 final inboxChangedProvider = NotifierProvider<InboxChanged, int>(

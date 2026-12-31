@@ -308,6 +308,7 @@ Reading and writing the device database.
 | File | What it is | Declares |
 | --- | --- | --- |
 | [home_actions.dart](../lib/screens/home/home_actions.dart) | What can be started from Home, by what the person may do. The phone's Home button offers the same when held. | homeActionsProvider, writeTodaysReport(), addTableRecord() |
+| [home_chats_card.dart](../lib/screens/home/home_chats_card.dart) | "Unread chats": who wrote, and what they last said. Only there while there are some. | HomeChatsCard |
 | [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
 | [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
 | [home_hero.dart](../lib/screens/home/home_hero.dart) | The top of Home, in the office's navy and gold: hello, the day in a line, and what to start. One gold button for what matters most now, the next two beside it, the rest under More. | HomeHero |
@@ -322,13 +323,15 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [chat_face.dart](../lib/screens/inbox/chat_face.dart) | A chat's round picture: the other person's, or a group's people. | ChatFace |
+| [chat_face.dart](../lib/screens/inbox/chat_face.dart) | A chat's round picture: the other person's, a group's own or its people, or the office's announcements. | ChatFace |
 | [chat_pane.dart](../lib/screens/inbox/chat_pane.dart) | One chat of the Inbox: who it's with, what can be done with it, and the conversation, as on a task. Beside the list, or a phone's whole page. | ChatPane, lastLine(), seenColor() |
 | [chat_things.dart](../lib/screens/inbox/chat_things.dart) | Looks for words in one chat. The message picked, or null. | findInChat(), showChatThings() |
 | [group_window.dart](../lib/screens/inbox/group_window.dart) | Asks which colleagues, by name. Null: cancelled. | pickPeople(), personRow(), askGroupName(), leaveGroup(), showGroupWindow() |
 | [inbox_screen.dart](../lib/screens/inbox/inbox_screen.dart) | The office's chats: between two people, in groups, and those of tasks. The list, and the open chat beside it where there's room. | startChat(), InboxFilter, InboxScreen |
 | [pick_things.dart](../lib/screens/inbox/pick_things.dart) | One thing to pick, as a row. | PickRow, PickTab, PickIcon, PickGroup |
+| [presence.dart](../lib/screens/inbox/presence.dart) | "With a client until 15:00", "Working from home until 4 January". | statusWords(), seenWords(), showStatusWindow() |
 | [share_things.dart](../lib/screens/inbox/share_things.dart) | What this person can put with a message: only from pages they have. Each opens the same window, where the others are a press away. | taskCard(), recordCard(), tableCard(), studentCard(), clientCard(), newsCard(), revenueCard(), pageCard(), paymentCard(), chatShare(), mayShareToChat(), shareToChat() |
+| [starred_messages.dart](../lib/screens/inbox/starred_messages.dart) | The messages this person starred, from all their chats. Pressing one opens its chat there. | showStarredMessages() |
 
 ### `lib/screens/leave/`
 
@@ -419,6 +422,7 @@ Reading and writing the device database.
 | [airtable_section.dart](../lib/screens/settings/airtable_section.dart) | Settings › Airtable (admins): the sync's health in one place: when Applications and Student tracker were last read, any problem, and how many of this month's Airtable API calls (shared by both) are used. | AirtableSection |
 | [backup_password_section.dart](../lib/screens/settings/backup_password_section.dart) | Settings › Backups: the password that opens backups on any computer. | backupPasswordVersionProvider, backupErrorMessage(), askBackupPassword(), BackupPasswordSection |
 | [business_section.dart](../lib/screens/settings/business_section.dart) | Settings › Business: the daily target, the revenue currency and what payments can be for, edited together and saved with one button. | BusinessSection |
+| [chat_storage_section.dart](../lib/screens/settings/chat_storage_section.dart) | Settings › Data › Room for chat files (admins): how much the photos and files of the Inbox take, and clearing old ones. | ChatStorageSection |
 | [departments_section.dart](../lib/screens/settings/departments_section.dart) | Settings › Departments (admins only): your departments, who is in each (and who heads it), and the numbers each one counts. People are put in a department from the department itself; | orgChangedProvider, OrgChangedNotifier, DepartmentsSection |
 | [design_gallery.dart](../lib/screens/settings/design_gallery.dart) | The design system itself: the real parts, live, so what's agreed and what's built can be compared. Made-up names only. | DesignSystemSection, DesignGallery |
 | [diagnostics_section.dart](../lib/screens/settings/diagnostics_section.dart) | How a log line is coloured. | DiagnosticsSection |
@@ -597,7 +601,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [grid_words.dart](../lib/services/grid_words.dart) | What the records of a table are called, by their id. Null while they aren't read, or can't be. | gridNamesProvider, gridNames(), gridLinkedTables(), gridWordsProvider |
 | [holidays_service.dart](../lib/services/holidays_service.dart) | The public holidays, "yyyy-mm-dd" to their name: at once from what this device kept, then as they are online. Watched by the app's frame, so [HolidayBook] is filled before a page counts days. | holidaysProvider, HolidaysNotifier |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
-| [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, inboxDraftsProvider, InboxDrafts, openChatProvider, OpenChat, ChatRequest, chatRequestProvider +4 more |
+| [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxStorageProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, inboxDraftsProvider, InboxDrafts, openChatProvider, OpenChat, ChatRequest +5 more |
 | [kept_notify_settings.dart](../lib/services/kept_notify_settings.dart) | A person's notification settings as last seen on this device: for quiet hours and what may pop up while there's no internet (null: never seen). | keptNotifySettings(), keepNotifySettings() |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, leaveStaffByDay(), describeLeaveError() |
 | [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |

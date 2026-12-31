@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../services/app_links.dart';
 import '../../services/inbox_service.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
+import '../people/profile_photo.dart';
 import '../daily_reports/chat/chat_controller.dart';
 import 'chat_face.dart';
 import 'pick_things.dart';
@@ -151,6 +154,75 @@ class _NameWindowState extends State<_NameWindow> {
   );
 }
 
+/// What a group is about, in a few lines.
+class _AboutWindow extends StatefulWidget {
+  const _AboutWindow({required this.about, required this.save});
+
+  final String about;
+  final Future<void> Function(String about) save;
+
+  @override
+  State<_AboutWindow> createState() => _AboutWindowState();
+}
+
+class _AboutWindowState extends State<_AboutWindow> {
+  late final _about = TextEditingController(text: widget.about);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _about.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final about = _about.text.trim();
+    if (about.length > 300) {
+      setState(() => _error = 'A description takes 300 letters at most.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.save(about);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = describeInboxError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppWindow(
+    title: 'What the group is for',
+    width: WindowWidth.small,
+    main: AppButton(
+      'Save',
+      key: const ValueKey('about-save'),
+      kind: ButtonKind.main,
+      working: _saving,
+      onPressed: _save,
+    ),
+    child: AppTextField(
+      'Description',
+      key: const ValueKey('about-text'),
+      controller: _about,
+      optional: true,
+      example: 'Offers and deadlines of the February intake',
+      error: _error,
+      lines: 4,
+      autofocus: true,
+    ),
+  );
+}
+
 /// Asks first, then leaves the group. True: left.
 Future<bool> leaveGroup(BuildContext context, int chat, String name) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -230,6 +302,53 @@ class _GroupWindowState extends ConsumerState<_GroupWindow> {
     await _change('add', [for (final p in more) p.id]);
   }
 
+  /// Does [what] to the group's look, once at a time.
+  Future<void> _look(Future<void> Function() what) async {
+    if (_working) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      await what();
+      if (mounted) await _chat.refresh();
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = e is ProfilePhotoException
+              ? e.message
+              : describeInboxError(e),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _picture() => _look(() async {
+    final service = ref.read(inboxServiceProvider);
+    final chosen = await pickProfilePicture();
+    if (chosen == null) return;
+    await service.groupLook(_id, picture: await squareProfilePhoto(chosen));
+  });
+
+  Future<void> _noPicture() => _look(
+    () => ref.read(inboxServiceProvider).groupLook(_id, picture: Uint8List(0)),
+  );
+
+  Future<void> _about(String about) async {
+    final done = await showAppWindow<bool>(
+      context: context,
+      width: WindowWidth.small,
+      builder: (_) => _AboutWindow(
+        about: about,
+        save: (about) =>
+            ref.read(inboxServiceProvider).groupLook(_id, about: about),
+      ),
+    );
+    if ((done ?? false) && mounted) await _chat.refresh();
+  }
+
   Future<void> _rename(String name) async {
     final done = await askGroupName(
       context,
@@ -274,6 +393,28 @@ class _GroupWindowState extends ConsumerState<_GroupWindow> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                ChatFace.group(size: 56, chat: _id, picture: info?.picture),
+                const SizedBox(width: Dt.s16),
+                Expanded(
+                  child: Text(
+                    (info?.about ?? '').isEmpty
+                        ? manager
+                              ? 'Say what this group is for, so everyone '
+                                    'knows what to write here.'
+                              : 'No description yet.'
+                        : info!.about,
+                    key: const ValueKey('group-about'),
+                    style: (info?.about ?? '').isEmpty
+                        ? Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.clarity.textMuted)
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Dt.s16),
             Wrap(
               spacing: Dt.s8,
               runSpacing: Dt.s8,
@@ -291,6 +432,27 @@ class _GroupWindowState extends ConsumerState<_GroupWindow> {
                     icon: AppIcons.change,
                     onPressed: _working ? null : () => _rename(name),
                   ),
+                  AppButton(
+                    'Description',
+                    key: const ValueKey('group-describe'),
+                    icon: Icons.notes,
+                    onPressed: _working
+                        ? null
+                        : () => _about(info?.about ?? ''),
+                  ),
+                  AppButton(
+                    info?.picture == null ? 'Add a picture' : 'New picture',
+                    key: const ValueKey('group-picture'),
+                    icon: Icons.add_a_photo_outlined,
+                    onPressed: _working ? null : _picture,
+                  ),
+                  if (info?.picture != null)
+                    AppButton(
+                      'Remove picture',
+                      key: const ValueKey('group-no-picture'),
+                      icon: Icons.hide_image_outlined,
+                      onPressed: _working ? null : _noPicture,
+                    ),
                 ],
                 AppButton(
                   'Leave the group',
@@ -337,7 +499,7 @@ class _GroupWindowState extends ConsumerState<_GroupWindow> {
             if (!manager) ...[
               const SizedBox(height: Dt.s12),
               Text(
-                'Its managers add people and change its name.',
+                'Its managers add people, and change its name and picture.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

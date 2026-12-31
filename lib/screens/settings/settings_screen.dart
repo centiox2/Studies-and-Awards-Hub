@@ -58,6 +58,7 @@ import 'updates_section.dart';
 import 'users_section.dart';
 import 'navigation_section.dart';
 import 'notifications_section.dart';
+import 'chat_storage_section.dart';
 import 'online_backup_section.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/detail_pane.dart' show isTouchDevice;
@@ -348,6 +349,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'Nightly online backup',
           'backup online cloud night server copy database restore failed',
           OnlineBackupSection(),
+        ),
+      if (admin && accounts)
+        const _Entry(
+          'chat-storage',
+          'Room for chat files',
+          'inbox chat storage space full photos voice messages clear old files',
+          ChatStorageSection(),
         ),
       if (admin)
         const _Entry(

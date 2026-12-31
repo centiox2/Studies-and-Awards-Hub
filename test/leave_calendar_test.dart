@@ -257,6 +257,7 @@ void main() {
       // Half days count half, and read as such.
       final half = LeaveRequest.fromJson({
         'id': 1,
+        'user_id': 1,
         'start_date': '2027-01-04',
         'end_date': '2027-01-04',
         'half': 'am',
@@ -813,7 +814,7 @@ void main() {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('leave-request-send')));
       await tester.pumpAndSettle();
-      expect(find.text('Those days are all weekend.'), findsOne);
+      expect(find.text('Those days are all weekend or holidays.'), findsOne);
       expect(cloud.last('leave_request'), isEmpty);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

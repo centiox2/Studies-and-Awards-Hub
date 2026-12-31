@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/inbox_service.dart' show inboxCountProvider;
 import '../../services/leave_service.dart' show leaveAvailableProvider;
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
@@ -20,6 +21,7 @@ import '../daily_reports/notifications_sheet.dart'
 import '../dashboard/overview_cards.dart' show NewsHeadlinesPanel;
 import '../dashboard/starred_card.dart';
 import 'home_actions.dart';
+import 'home_chats_card.dart';
 import 'home_data.dart';
 import 'home_day_card.dart';
 import 'home_hero.dart';
@@ -84,6 +86,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           tabs.contains(AppTab.dailyReports) ||
           ref.watch(leaveAvailableProvider))
         const BoardCard('day', HomeDayCard(), column: 1, label: 'My day'),
+      // (Asked for only while there is something new.)
+      if (tabs.contains(AppTab.inbox) &&
+          ref.watch(inboxCountProvider.select((n) => n > 0)))
+        const BoardCard(
+          'chats',
+          HomeChatsCard(),
+          column: 1,
+          label: 'Unread chats',
+        ),
       // Beside the menu itself they'd only be said twice.
       if (!sidebar)
         const BoardCard('pages', HomePagesCard(), label: 'All your pages'),

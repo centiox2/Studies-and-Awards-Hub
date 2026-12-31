@@ -7,7 +7,8 @@ import '../../design/app_theme.dart';
 class HomeRow extends StatelessWidget {
   const HomeRow({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.title,
     this.detail,
     this.warn = false,
@@ -17,7 +18,10 @@ class HomeRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// In place of the icon: someone's face.
+  final Widget? leading;
 
   /// The icon's tile (its background and colour); null: plain.
   final ToneSet? iconColors;
@@ -45,19 +49,20 @@ class HomeRow extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
             child: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: iconColors?.bg ?? c.neutralBg,
-                    borderRadius: BorderRadius.circular(Dt.rSm),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 17,
-                    color: iconColors?.fg ?? c.textSecondary,
-                  ),
-                ),
+                leading ??
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: iconColors?.bg ?? c.neutralBg,
+                        borderRadius: BorderRadius.circular(Dt.rSm),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 17,
+                        color: iconColors?.fg ?? c.textSecondary,
+                      ),
+                    ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

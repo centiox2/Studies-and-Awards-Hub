@@ -26,6 +26,8 @@ import 'chat_pane.dart';
 import 'group_window.dart';
 import '../daily_reports/chat/task_conversation.dart' show namesText;
 import 'pick_things.dart';
+import 'presence.dart';
+import 'starred_messages.dart';
 
 /// "New chat": a colleague, or a new group. The Inbox opens it.
 Future<void> startChat(BuildContext context, WidgetRef ref) async {
@@ -229,6 +231,19 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
   }
 
+  /// The office's announcements, for an admin to write: made the first time.
+  Future<void> _announce() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final chat = await ref.read(inboxServiceProvider).office();
+      if (mounted) _show(chat, name: 'Announcements');
+    } catch (e) {
+      if (messenger != null && messenger.mounted) {
+        reportSnack(messenger, describeInboxError(e));
+      }
+    }
+  }
+
   // ----------------------------------------------------------- One's own ---
 
   Future<void> _mine(
@@ -405,26 +420,37 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(side, edge ? 16 : 4, 16, 8),
-          child: TextField(
-            key: const ValueKey('inbox-search'),
-            controller: _query,
-            onChanged: _typed,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Search chats and messages',
-              prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-              suffixIcon: _query.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: Icon(AppIcons.close, size: context.sizes.icon),
-                      onPressed: () {
-                        _query.clear();
-                        _typed('');
-                      },
+          padding: EdgeInsets.fromLTRB(side, edge ? 16 : 4, 8, 8),
+          child: Row(
+            children: [
+              Expanded(child: _searchField(context)),
+              const SizedBox(width: 4),
+              PhoneMoreMenu(
+                key: const ValueKey('inbox-more'),
+                tooltip: 'More in the Inbox',
+                items: [
+                  (
+                    key: const ValueKey('inbox-status'),
+                    icon: Icons.mood_outlined,
+                    label: 'Your status',
+                    onTap: () => showStatusWindow(context),
+                  ),
+                  (
+                    key: const ValueKey('inbox-starred'),
+                    icon: Icons.star_outline_rounded,
+                    label: 'Starred messages',
+                    onTap: () => showStarredMessages(context),
+                  ),
+                  if (ref.watch(isAdminProvider))
+                    (
+                      key: const ValueKey('inbox-announce'),
+                      icon: Icons.campaign_outlined,
+                      label: 'Write an announcement',
+                      onTap: _announce,
                     ),
-            ),
+                ],
+              ),
+            ],
           ),
         ),
         Padding(
@@ -478,6 +504,27 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ],
     );
   }
+
+  Widget _searchField(BuildContext context) => TextField(
+    key: const ValueKey('inbox-search'),
+    controller: _query,
+    onChanged: _typed,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: 'Search chats and messages',
+      prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
+      suffixIcon: _query.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Clear',
+              icon: Icon(AppIcons.close, size: context.sizes.icon),
+              onPressed: () {
+                _query.clear();
+                _typed('');
+              },
+            ),
+    ),
+  );
 
   Widget _rows(BuildContext context, InboxList all, bool edge) {
     final words = _words.toLowerCase();
@@ -679,6 +726,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           key: ValueKey('inbox-chat-${r.id}'),
           face: ChatFace.of(r, me),
           title: r.title(me),
+          status: switch (r.other(me)?.status) {
+            final s? when !group => statusWords(s),
+            _ => null,
+          },
           line: last == null ? '' : lastLine(last, me, group: group),
           typing: _writes(writing, group: group),
           draft: here
@@ -794,6 +845,7 @@ class _InboxTile extends StatelessWidget {
     required this.line,
     required this.at,
     required this.onTap,
+    this.status,
     this.tick,
     this.typing,
     this.draft,
@@ -808,6 +860,9 @@ class _InboxTile extends StatelessWidget {
 
   final Widget face;
   final String title;
+
+  /// What the other person is doing now ("With a client").
+  final String? status;
   final String line;
   final DateTime at;
 
@@ -887,8 +942,18 @@ class _InboxTile extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              title,
+                            child: Text.rich(
+                              TextSpan(
+                                text: title,
+                                children: [
+                                  if (status case final status?)
+                                    TextSpan(
+                                      text: '  $status',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: c.textMuted),
+                                    ),
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(

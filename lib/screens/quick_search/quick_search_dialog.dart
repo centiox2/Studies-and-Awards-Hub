@@ -12,6 +12,7 @@ import 'dart:async';
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
+import '../../services/inbox_service.dart';
 import '../../services/todo_service.dart';
 import '../open_link.dart';
 import '../todo/todo_editor.dart' show showTodoEditor;
@@ -116,6 +117,33 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
     });
   }
 
+  /// Messages of the Inbox found for [_messagesFor], the same way.
+  List<InboxFound> _messages = const [];
+  String _messagesFor = '';
+  Timer? _messageTimer;
+
+  void _findMessages(String raw) {
+    _messageTimer?.cancel();
+    final q = raw.trim();
+    if (q.length < 3 ||
+        q.startsWith('>') ||
+        !ref.read(availableAppTabsProvider).contains(AppTab.inbox)) {
+      return;
+    }
+    _messageTimer = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final found = await ref.read(inboxServiceProvider).search(q);
+        if (!mounted || _controller.text.trim() != q) return;
+        setState(() {
+          _messages = found;
+          _messagesFor = q;
+        });
+      } catch (_) {
+        // Offline: messages are left out of the results.
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -161,6 +189,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
   void dispose() {
     _taskTimer?.cancel();
     _recordTimer?.cancel();
+    _messageTimer?.cancel();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -395,6 +424,31 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               }
               if (meta == null) return;
               await showReportDetails(context, meta: meta, report: t);
+            },
+          ),
+        );
+      }
+    }
+
+    if (_messages.isNotEmpty &&
+        rawQuery.trim() == _messagesFor &&
+        may(AppTab.inbox)) {
+      final me = user?.id;
+      for (final m in _messages.take(5)) {
+        results.add(
+          _Result(
+            group: 'Messages',
+            icon: Icons.chat_bubble_outline,
+            title: m.words.replaceAll(RegExp(r'\s+'), ' ').trim(),
+            subtitle: [
+              if (m.userId == me) 'You' else m.userName,
+              viewedAgo(m.at, DateTime.now()),
+            ].join(' · '),
+            run: (_, ref) {
+              ref
+                  .read(chatRequestProvider.notifier)
+                  .open(ChatRequest(m.chat, message: m.id));
+              ref.read(appActionsProvider).selectTab(AppTab.inbox);
             },
           ),
         );
@@ -830,6 +884,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
                       if (_scroll.hasClients) _scroll.jumpTo(0);
                       _findTasks(text);
                       _findRecords(text);
+                      _findMessages(text);
                     },
                     decoration: InputDecoration(
                       hintText: phone
