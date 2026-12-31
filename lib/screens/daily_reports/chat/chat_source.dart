@@ -59,11 +59,11 @@ abstract class ChatSource {
   });
 
   Future<TaskChat> edit(int message, String body);
-  Future<TaskChat> delete(int message);
+  Future<TaskChat> delete(List<int> messages);
   Future<TaskChat> react(int message, String emoji);
 
-  /// Sends a message on to other chats and tasks.
-  Future<void> forward(int message, {List<int> chats, List<int> tasks});
+  /// Sends messages on to other chats and tasks.
+  Future<void> forward(List<int> messages, {List<int> chats, List<int> tasks});
 
   Future<Uint8List> fileBytes(int file);
   Future<Uint8List?> linkPicture(int message);
@@ -144,21 +144,28 @@ class TaskChatSource extends ChatSource {
   Future<TaskChat> edit(int message, String body) =>
       _service.editMessage(id!, message, body);
   @override
-  Future<TaskChat> delete(int message) => _service.deleteMessage(id!, message);
+  Future<TaskChat> delete(List<int> messages) async {
+    late TaskChat now;
+    for (final m in messages) {
+      now = await _service.deleteMessage(id!, m);
+    }
+    return now;
+  }
+
   @override
   Future<TaskChat> react(int message, String emoji) =>
       _service.reactMessage(id!, message, emoji);
 
   @override
   Future<void> forward(
-    int message, {
+    List<int> messages, {
     List<int> chats = const [],
     List<int> tasks = const [],
-  }) => chats.isEmpty
-      ? _service.forwardMessage(message, tasks)
+  }) => chats.isEmpty && messages.length == 1
+      ? _service.forwardMessage(messages.single, tasks)
       : container
             .read(inboxServiceProvider)
-            .forward(message, fromTask: true, chats: chats, tasks: tasks);
+            .forward(messages, fromTask: true, chats: chats, tasks: tasks);
 
   @override
   Future<Uint8List> fileBytes(int file) => _service.fileBytes(file);
@@ -179,10 +186,10 @@ class InboxChatSource extends ChatSource {
   @override
   String name;
 
-  InboxService get _service => container.read(inboxServiceProvider);
+  InboxService get service => container.read(inboxServiceProvider);
 
   @override
-  TaskChat? get cached => _service.cached(id);
+  TaskChat? get cached => service.cached(id);
   @override
   String get _draft => 'chat';
   @override
@@ -193,10 +200,10 @@ class InboxChatSource extends ChatSource {
 
   @override
   Future<TaskChat> read({int? seen, bool? typing}) =>
-      _service.read(id, seen: seen, typing: typing);
+      service.read(id, seen: seen, typing: typing);
 
   @override
-  Future<TaskChat> older() => _service.older(id);
+  Future<TaskChat> older() => service.older(id);
 
   @override
   Future<TaskChat?> sendWords(String body, {int? reply}) => container
@@ -211,7 +218,7 @@ class InboxChatSource extends ChatSource {
     String? key,
     String? card,
   }) =>
-      _service.send(id, body, reply: reply, files: files, key: key, card: card);
+      service.send(id, body, reply: reply, files: files, key: key, card: card);
 
   @override
   Future<ReportFile> addFile({
@@ -220,7 +227,7 @@ class InboxChatSource extends ChatSource {
     String mime = '',
     int? voiceMs,
     List<int> wave = const [],
-  }) => _service.addFile(
+  }) => service.addFile(
     id,
     name: name,
     bytes: bytes,
@@ -231,28 +238,28 @@ class InboxChatSource extends ChatSource {
 
   @override
   Future<TaskChat> edit(int message, String body) =>
-      _service.edit(id, message, body);
+      service.edit(id, message, body);
   @override
-  Future<TaskChat> delete(int message) => _service.delete(id, message);
+  Future<TaskChat> delete(List<int> messages) => service.delete(id, messages);
   @override
   Future<TaskChat> react(int message, String emoji) =>
-      _service.react(id, message, emoji);
+      service.react(id, message, emoji);
 
   @override
   Future<void> forward(
-    int message, {
+    List<int> messages, {
     List<int> chats = const [],
     List<int> tasks = const [],
-  }) => _service.forward(message, fromTask: false, chats: chats, tasks: tasks);
+  }) => service.forward(messages, fromTask: false, chats: chats, tasks: tasks);
 
   @override
-  Future<Uint8List> fileBytes(int file) => _service.fileBytes(file);
+  Future<Uint8List> fileBytes(int file) => service.fileBytes(file);
   @override
-  Future<Uint8List?> linkPicture(int message) => _service.linkPicture(message);
+  Future<Uint8List?> linkPicture(int message) => service.linkPicture(message);
   @override
   Map<String, Object?> pageOf(int message) => {'message': message};
   @override
   String describe(Object e) => describeInboxError(e);
   @override
-  void closed() => _service.closed(id);
+  void closed() => service.closed(id);
 }

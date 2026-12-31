@@ -27,9 +27,11 @@ import '../../inbox/pick_things.dart' show PickIcon;
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
 import 'chat_controller.dart';
 import 'chat_motion.dart';
+import 'chat_poll.dart' show showPollMaker;
 import 'chat_shared_card.dart' show sharedTitle;
 import 'chat_source.dart';
 import 'chat_style.dart';
+import 'send_later.dart';
 
 /// Whether Enter sends (a keyboard) rather than starting a new line.
 bool get _keyboard => switch (defaultTargetPlatform) {
@@ -100,10 +102,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   late final DraftStore _drafts = ref.read(draftsProvider);
   late final DraftKeeper _draft = DraftKeeper(
     store: _drafts,
-    key: _draftKey,
+    key: _chat.source.draftKey,
     read: _asDraft,
   );
-  late final String _draftKey = _chat.source.draftKey;
   int get _maxLetters => _chat.source.maxLetters;
   bool _restored = false;
 
@@ -251,22 +252,107 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       _problem = null;
     });
     unawaited(_draft.done());
-    final sending = _chat.send(body, reply: to, files: files, card: card);
+    // (Refused, it stays in the conversation, to be tried again.)
+    unawaited(_chat.send(body, reply: to, files: files, card: card));
     widget.onSent?.call();
     if (_keyboard) _focus.requestFocus();
-    if (await sending) return;
-    // Refused: what was written comes back.
-    if (mounted && _text.text.isEmpty && _editing == null) {
-      setState(() {
-        _text.text = body;
-        _reply = to;
-      });
-    } else if (!mounted) {
-      await _drafts.save(_draftKey, {
-        'body': body,
-        'to': to == null ? '' : '$to',
-      });
+  }
+
+  /// The chat of the Inbox this is for (null: a task's conversation).
+  InboxChatSource? get _inbox => switch (_chat.source) {
+    final InboxChatSource s => s,
+    _ => null,
+  };
+
+  /// What's in the box, sent at a time they choose: it waits online, so
+  /// this device needn't be on then.
+  Future<void> _sendLater() async {
+    final inbox = _inbox;
+    if (inbox == null || _saving || _reading > 0 || _editing != null) return;
+    if (_empty) {
+      setState(
+        () => _problem = 'Write the message first, then choose when it goes.',
+      );
+      _focus.requestFocus();
+      return;
     }
+    final at = await pickTimeAhead(
+      context,
+      title: 'Send it when?',
+      text: 'It goes by itself, also when your app is closed.',
+      times: sendTimes(DateTime.now()),
+    );
+    if (at == null || !mounted) return;
+    setState(() {
+      _saving = true;
+      _problem = null;
+    });
+    try {
+      await inbox.service.sendLater(
+        inbox.id,
+        _text.text.trim(),
+        at,
+        reply: _reply,
+        files: await _chat.filesOnline(_files),
+        key: _laterKey,
+        card: _card?.link,
+      );
+      _laterKey = Outgoing.newKey();
+      _chat.say('It goes ${timeWords(at)}');
+      if (!mounted) return;
+      setState(() {
+        _text.clear();
+        _files.clear();
+        _card = null;
+        _reply = null;
+        _restored = false;
+      });
+      unawaited(_draft.done());
+      await _chat.refresh();
+    } catch (e) {
+      if (mounted) setState(() => _problem = inbox.describe(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Asked twice because the answer got lost, it's there once.
+  String _laterKey = Outgoing.newKey();
+
+  Future<void> _poll() async {
+    final inbox = _inbox;
+    if (inbox == null) return;
+    final key = Outgoing.newKey();
+    await showPollMaker(
+      context,
+      describe: inbox.describe,
+      send: (question, options, many) async => _chat.show(
+        await inbox.service.poll(
+          inbox.id,
+          question,
+          options,
+          many: many,
+          key: key,
+        ),
+      ),
+    );
+    if (mounted) widget.onSent?.call();
+  }
+
+  /// Words that didn't go, back in the box to be changed. False: something
+  /// else is being written there.
+  bool putBack(String words, {int? reply}) {
+    if (!_empty || _editing != null || _recording) return false;
+    setState(() {
+      _text.value = TextEditingValue(
+        text: words,
+        selection: TextSelection.collapsed(offset: words.length),
+      );
+      _reply = reply;
+    });
+    _draft.changed();
+    _focus.requestFocus();
+    return true;
   }
 
   /// It has more than its words, so they may go.
@@ -861,6 +947,8 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               : editing
               ? Icons.check_rounded
               : Icons.arrow_upward_rounded,
+          // Held, or the other button: later.
+          onLater: talk || editing || _inbox == null ? null : _sendLater,
           onPressed: talk
               ? (_starting ? null : _record)
               : _saving ||
@@ -881,20 +969,25 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     required String tooltip,
     required IconData icon,
     required VoidCallback? onPressed,
-  }) => IconButton.filled(
-    key: key,
-    tooltip: tooltip,
-    style: IconButton.styleFrom(
-      backgroundColor: c.gold,
-      foregroundColor: Clarity.onGold,
-      disabledBackgroundColor: c.gold.withValues(alpha: .4),
-      disabledForegroundColor: Clarity.onGold.withValues(alpha: .6),
-      shape: const CircleBorder(),
-      fixedSize: const Size.square(44),
-      minimumSize: const Size.square(44),
+    VoidCallback? onLater,
+  }) => GestureDetector(
+    onSecondaryTap: onLater,
+    child: IconButton.filled(
+      key: key,
+      tooltip: tooltip,
+      style: IconButton.styleFrom(
+        backgroundColor: c.gold,
+        foregroundColor: Clarity.onGold,
+        disabledBackgroundColor: c.gold.withValues(alpha: .4),
+        disabledForegroundColor: Clarity.onGold.withValues(alpha: .6),
+        shape: const CircleBorder(),
+        fixedSize: const Size.square(44),
+        minimumSize: const Size.square(44),
+      ),
+      onPressed: onPressed,
+      onLongPress: onLater,
+      icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 22)),
     ),
-    onPressed: onPressed,
-    icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 22)),
   );
 
   /// Rows of the + menu: room round the coloured tile, also in a compact
@@ -933,6 +1026,24 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         short: 'Files',
         run: _pick,
       ),
+      if (_inbox != null) ...[
+        (
+          key: 'chat-attach-poll',
+          icon: Icons.poll_outlined,
+          tone: Tone.green,
+          label: 'Poll',
+          short: 'Poll',
+          run: _poll,
+        ),
+        (
+          key: 'chat-attach-later',
+          icon: AppIcons.time,
+          tone: Tone.blue,
+          label: 'Send later',
+          short: 'Later',
+          run: _sendLater,
+        ),
+      ],
       for (final s in share)
         (
           key: 'chat-share-${s.id}',

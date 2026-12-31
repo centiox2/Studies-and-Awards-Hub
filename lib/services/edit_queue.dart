@@ -217,9 +217,22 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     if (store) {
       // One write at a time, in order: the last one always matches. Whose
       // it is is settled now: someone else may sign in before it's written.
-      final me = _user;
-      _storing = _storing.then((_) => _store(me, next)).catchError((_) {});
+      _write(_user, next);
     }
+  }
+
+  /// Messages being sent now, and whose they are. They're written down with those that wait, so
+  /// one isn't lost when the app is closed before an answer comes. (Each has
+  /// a key: one that did arrive isn't there twice.)
+  final _going = <(int?, QueuedEdit)>[];
+
+  void _write(int? user, List<QueuedEdit> waiting) {
+    final all = [
+      for (final (whose, q) in _going)
+        if (whose == user && !waiting.any((w) => w.id == q.id)) q,
+      ...waiting,
+    ];
+    _storing = _storing.then((_) => _store(user, all)).catchError((_) {});
   }
 
   /// Changes what's written down for [user], who isn't signed in any more.
@@ -322,7 +335,8 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
   /// Makes an edit: sent now with [online] if it can be, else kept here
   /// and sent later (null comes back then). The online database's own
   /// refusals (not allowed, too long…) are thrown as usual. [fresh] works
-  /// [params] out again once the older edits have gone.
+  /// [params] out again once the older edits have gone. [keep]: written
+  /// down while it's being sent.
   Future<R?> run<R>({
     required EditArea area,
     required String rpc,
@@ -332,6 +346,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
     required Future<R> Function() online,
     String? key,
     Map<String, Object?> Function()? fresh,
+    bool keep = false,
   }) async {
     // Whose edit it is, should someone else sign in while it's on its way.
     final me = _user;
@@ -360,6 +375,10 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       _add(edit, me);
       return null;
     }
+    if (keep) {
+      _going.add((me, edit));
+      _write(me, state);
+    }
     try {
       return await online();
     } on CloudException catch (e) {
@@ -374,13 +393,35 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       if (!isConnectionError(e)) rethrow;
       _add(edit, me);
       return null;
+    } finally {
+      if (keep) {
+        _going.remove((me, edit));
+        // (Put with theirs just now, when it waits.)
+        final waits = _aside.remove(edit.id);
+        if (ref.mounted && _user == me) {
+          _write(me, state);
+        } else if (!waits) {
+          _setAside(
+            me,
+            (waiting) => [
+              for (final q in waiting)
+                if (q.id != edit.id) q,
+            ],
+          );
+        }
+      }
     }
   }
 
+  /// Edits put with those of someone who has signed out.
+  final _aside = <String>{};
+
   /// Keeps [edit], made by [user]: with theirs if they've signed out since.
-  void _add(QueuedEdit edit, int? user) => _user == user
-      ? _set(_with(state, edit))
-      : _setAside(user, (waiting) => _with(waiting, edit));
+  void _add(QueuedEdit edit, int? user) {
+    if (_user == user) return _set(_with(state, edit));
+    _aside.add(edit.id);
+    _setAside(user, (waiting) => _with(waiting, edit));
+  }
 
   /// A newer one of the same kind replaces what was waiting.
   static List<QueuedEdit> _with(List<QueuedEdit> waiting, QueuedEdit edit) {
@@ -596,6 +637,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       ),
       target: '${t.id}',
       label: 'Message on “${_name(t)}”',
+      keep: true,
       online: () => ref
           .read(dailyReportsProvider)
           .sendMessage(t.id!, body, reply: reply, key: key),
@@ -616,6 +658,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
       params: InboxService.messageParams(id, body, reply: reply, key: key),
       target: '$id',
       label: 'Message to $name',
+      keep: true,
       online: () =>
           ref.read(inboxServiceProvider).send(id, body, reply: reply, key: key),
     );

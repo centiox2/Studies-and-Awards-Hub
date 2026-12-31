@@ -133,7 +133,7 @@ Plain data classes and the rules on them (no Flutter UI).
 | [app_user.dart](../lib/models/app_user.dart) | One person's account: they sign in with [username] and their own password. Accounts live in the online database; only an admin creates them, resets passwords and gives out roles. | AppUser |
 | [daily_report.dart](../lib/models/daily_report.dart) | Where the work is. | ReportStatus, TaskRepeat, MentionPerson, CheckItem, TaskUrgency, ReviewState, ReportScope, ReportAccess, OutputField, Department, nairobiNow(), nairobiToday(), dateKey(), cleanCountries() +21 more |
 | [holidays.dart](../lib/models/holidays.dart) | The days the office is closed: Kenya's public holidays, kept online and looked after by the admins. What counts working days (leave, the tracker's averages, "the next working day") asks here. | HolidayBook |
-| [inbox.dart](../lib/models/inbox.dart) | A line of the Inbox: a chat, or a task's conversation. | SharedKind, SharedCard, ChatInfo, LastMessage, InboxRow, InboxChat, InboxTask, InboxList, InboxWriting, ChatThing, ChatLink, ChatThings, InboxFound |
+| [inbox.dart](../lib/models/inbox.dart) | How much room the files of the Inbox take (admins). | SharedKind, SharedCard, PersonStatus, ChatPoll, PollOption, PinnedMessage, LaterMessage, InboxStorage, ChatInfo, LastMessage, InboxRow, InboxChat, InboxTask, InboxList +5 more |
 | [leave.dart](../lib/models/leave.dart) | The kinds of leave. | LeaveType, LeaveStatus, leaveWorkingDays(), leaveWorkingDaysIn(), leaveDates(), workingDaysText(), daysText(), HalfDay, leaveAfterText(), LeaveRequest, LeaveBalance, LeaveBalances, LeaveOverview, PersonAllowance +1 more |
 | [models.dart](../lib/models/models.dart) | Exports staff.dart, app_user.dart, user_role.dart, daily_report.dart. |  |
 | [notification_kind.dart](../lib/models/notification_kind.dart) | Every kind of notification this version knows, in the order Settings lists them: its icon and colour, what it's called in Settings, and whether it pops up. ADDING A KIND. | NotificationTopic, NotificationKind |
@@ -266,8 +266,9 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [chat_bubble.dart](../lib/screens/daily_reports/chat/chat_bubble.dart) | What a [ChatBubble] shows and what can be done with it. | ChatTick, ChatQuote, ChatBubble, FileEnding, fileKind(), ChatVoice, WavePainter |
 | [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ShareChoice, ChatComposer, ChatComposerState |
-| [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, VoiceState, ChatController |
+| [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, chatOutboxProvider, ChatOutbox, VoiceState, ChatController |
 | [chat_motion.dart](../lib/screens/daily_reports/chat/chat_motion.dart) | A message that has just come (or been sent) grows into its place from its writer's side. Without [play] it's only the child. | Arrive, PopIn, SwapPop, RowGlide, TypingDots, SwipeToReply |
+| [chat_poll.dart](../lib/screens/daily_reports/chat/chat_poll.dart) | A poll in a message: its question, the answers with how many chose each, and who did. A press votes; pressed again it's taken back. | votesText(), ChatPollCard, showPollVotes(), showPollMaker() |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
@@ -275,7 +276,8 @@ Reading and writing the device database.
 | [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath(), NavyPanel |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat() |
 | [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, whom it has only reached, and whom it hasn't yet. | showMessageInfo() |
-| [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | Who is in the conversation, and who is typing. | namesText(), typingText(), groupEventText(), ChatHeader, ChatAction, ChatConversation |
+| [send_later.dart](../lib/screens/daily_reports/chat/send_later.dart) | "today at 17:00", "tomorrow at 08:00", "Monday 4 January at 08:00". | timeWords(), sendTimes(), pickTimeAhead(), laterWords(), showLater() |
+| [task_conversation.dart](../lib/screens/daily_reports/chat/task_conversation.dart) | Who is in the conversation, and who is typing. | namesText(), typingText(), groupEventText(), ChatHeader, ChatAction, ChatConversation, ChatTopBar, ChatLaterBar |
 
 ### `lib/screens/dashboard/`
 
@@ -981,26 +983,45 @@ first (`p_token`) and checks access with `private.` helpers.
 | `holiday_remove` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `holiday_save` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `holidays` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [holidays_service.dart](../lib/services/holidays_service.dart), [leave_service.dart](../lib/services/leave_service.dart) |
-| `inbox_chat` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_delete` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_chat` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_delete` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_delete_many` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_direct` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_edit` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_file` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_file_get` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_forward` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_forward_many` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_group` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_group_change` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_list` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_group_change` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_group_look` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_group_picture` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_here` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_later` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_later_add` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_later_change` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_list` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_mine` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_office` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_page_ask` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |  |
 | `inbox_page_picture` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_page_save` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |  |
+| `inbox_pin` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_poll` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_poll_close` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_presence` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_presence_set` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_react` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_search` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_send` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_staff` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_send` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [edit_queue.dart](../lib/services/edit_queue.dart), [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_staff` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_star` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_starred` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_storage` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_storage_clear` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_things` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_typing` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_vote` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1311,29 +1332,39 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_add` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_card` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_card_word` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
+| `inbox_check` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_closed` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_event` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_file_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_file_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_group_name` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_key` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_later_post` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_later_run` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_link_ok` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
-| `inbox_me` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_may_write` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_me` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_message` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_messages_json` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_messages_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_new_person` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_office_people` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_open` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_open_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_people` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
+| `inbox_people` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_poll_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_post` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_remove` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_ring` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_ring_typing` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_seal` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_seal_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_status` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_tell` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `inbox_told` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_touch` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_unescape` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_unread` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_waiting` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_words` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
+| `inbox_words` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `is_helper` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `is_holiday` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `is_reviewer` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
@@ -1509,9 +1540,13 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.holidays` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |
 | `private.inbox_chats` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
 | `private.inbox_files` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
+| `private.inbox_later` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
 | `private.inbox_members` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
 | `private.inbox_messages` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
+| `private.inbox_presence` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
 | `private.inbox_reactions` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
+| `private.inbox_stars` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
+| `private.inbox_votes` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
 | `private.leave_allowance_defaults` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
 | `private.leave_requests` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |
@@ -1714,6 +1749,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql): Public holidays and half days. * private.holidays: the days the office is closed. Kenya's own are put in for ten years;
 - [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql): Whether the nightly copy of the online database was made. * The nightly job writes down how it went (private.backup_done). It signs in as the database's owner; the app can't write here.
 - [20270202110000_payment_students.sql](../supabase/migrations/20270202110000_payment_students.sql): The student a payment is for, chosen when it's added (their id in the student tracker, and their name as it was then). Empty: not chosen; the app then still finds payments by the payer's name.
+- [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql): The Inbox, round two (docs/inbox.md): * a message kept at the top of a chat, stars, polls, messages sent later; * a group's picture and what it's about; * office announcements:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1923,6 +1959,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [manual_ai_summary_sql_test.mjs](../tool/manual_ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/manual_ai_summary_sql_test.mjs |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [notifications_sql_test.mjs](../tool/notifications_sql_test.mjs) | Notifications on their own: the accounts, tasks and tables they look at |
+| [payment_students_sql_test.mjs](../tool/payment_students_sql_test.mjs) | The student on a payment, and rows from an app that doesn't know of the |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
 | [security_overview_sql_test.mjs](../tool/security_overview_sql_test.mjs) | A sign-in on a device that is new for someone, and the admins' look at |

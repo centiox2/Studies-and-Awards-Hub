@@ -10,6 +10,7 @@ import '../../../widgets/parts/people.dart';
 import '../comment_reactions.dart' show reactedBy;
 import 'chat_controller.dart';
 import 'chat_motion.dart';
+import 'chat_poll.dart';
 import 'chat_shared_card.dart';
 import 'chat_style.dart';
 import 'chat_ticks.dart';
@@ -67,6 +68,8 @@ class ChatBubble extends StatefulWidget {
     this.onFile,
     this.onSave,
     this.onReact,
+    this.onVote,
+    this.onVotes,
   });
 
   final bool mine;
@@ -113,6 +116,10 @@ class ChatBubble extends StatefulWidget {
   final void Function(ReportFile f)? onFile;
   final void Function(ReportFile f)? onSave;
   final void Function(String emoji)? onReact;
+
+  /// A poll: chooses answers, and shows who chose what.
+  final Future<bool> Function(Set<int> choices)? onVote;
+  final VoidCallback? onVotes;
 
   @override
   State<ChatBubble> createState() => _ChatBubbleState();
@@ -212,15 +219,15 @@ class _ChatBubbleState extends State<ChatBubble> {
     final message = w.message;
     final photos = [
       for (final f in w.files)
-        if (f.isPhoto) f,
+        if (f.isPhoto && !f.gone) f,
     ];
     final voices = [
       for (final f in w.files)
-        if (f.isVoice) f,
+        if (f.isVoice && !f.gone) f,
     ];
     final others = [
       for (final f in w.files)
-        if (!f.isPhoto && !f.isVoice) f,
+        if (f.gone || !f.isPhoto && !f.isVoice) f,
     ];
     final wide = math.min(widest, 300.0) - 12;
     final sending = [
@@ -249,7 +256,7 @@ class _ChatBubbleState extends State<ChatBubble> {
               ),
             ],
           )
-        : w.body.isEmpty
+        : w.body.isEmpty || message?.poll != null
         ? null
         : ChatWords(
             w.body,
@@ -259,6 +266,19 @@ class _ChatBubbleState extends State<ChatBubble> {
             after: stampRoom,
           );
     final cards = [
+      if (message?.poll case final poll? when w.deleted == null)
+        ChatPollCard(
+          question: w.body,
+          poll: poll,
+          me: w.controller.me,
+          mine: w.mine,
+          width: wide,
+          base: base,
+          small: small.copyWith(height: 1.4),
+          soft: soft,
+          onVote: w.onVote,
+          onVotes: w.onVotes,
+        ),
       if (photos.length == 1)
         _ChatPhoto(
           file: photos.single,
@@ -482,6 +502,9 @@ class _ChatBubbleState extends State<ChatBubble> {
       : _clock.format(widget.at);
 
   static const _tickSize = 16.0;
+  static const _starSize = 13.0;
+  bool get _starred =>
+      (widget.message?.starred ?? false) && widget.deleted == null;
 
   /// Room for three, so that nothing moves as they come.
   static final _tickWidth = ChatTicks.widthOf(3, _tickSize) + 4;
@@ -493,7 +516,10 @@ class _ChatBubbleState extends State<ChatBubble> {
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
     final size = Size(
-      text.width + (widget.tick == ChatTick.none ? 0 : _tickWidth) + 14,
+      text.width +
+          (widget.tick == ChatTick.none ? 0 : _tickWidth) +
+          (_starred ? _starSize + 3 : 0) +
+          14,
       text.height,
     );
     text.dispose();
@@ -528,6 +554,15 @@ class _ChatBubbleState extends State<ChatBubble> {
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (_starred) ...[
+          Icon(
+            AppIcons.starred,
+            size: _starSize,
+            color: style.color,
+            semanticLabel: 'Starred',
+          ),
+          const SizedBox(width: 3),
+        ],
         Text(_time, style: style),
         if (mark != null) ...[const SizedBox(width: 4), SwapPop(child: mark)],
       ],
@@ -661,7 +696,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('chat-file-${f.id}'),
-        onTap: widget.onFile == null ? null : () => widget.onFile!(f),
+        onTap: widget.onFile == null || f.gone ? null : () => widget.onFile!(f),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 2, 8),
           child: Row(
@@ -682,7 +717,9 @@ class _ChatBubbleState extends State<ChatBubble> {
                       ),
                     ),
                     Text(
-                      '${fileKind(f.ending)} · ${f.sizeText}',
+                      f.gone
+                          ? 'Cleared to make room'
+                          : '${fileKind(f.ending)} · ${f.sizeText}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: small.copyWith(fontSize: 12.5, height: 1.4),
@@ -690,15 +727,20 @@ class _ChatBubbleState extends State<ChatBubble> {
                   ],
                 ),
               ),
-              IconButton(
-                key: ValueKey('chat-file-save-${f.id}'),
-                tooltip: 'Save a copy',
-                visualDensity: VisualDensity.compact,
-                onPressed: widget.onSave == null
-                    ? null
-                    : () => widget.onSave!(f),
-                icon: Icon(Icons.download_rounded, size: 20, color: base.color),
-              ),
+              if (!f.gone)
+                IconButton(
+                  key: ValueKey('chat-file-save-${f.id}'),
+                  tooltip: 'Save a copy',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.onSave == null
+                      ? null
+                      : () => widget.onSave!(f),
+                  icon: Icon(
+                    Icons.download_rounded,
+                    size: 20,
+                    color: base.color,
+                  ),
+                ),
             ],
           ),
         ),

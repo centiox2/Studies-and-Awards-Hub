@@ -41,6 +41,9 @@ class ChatBook {
     final now = _chats[id];
     if (change) {
       _changes[id] = (_changes[id] ?? 0) + 1;
+      // A later question has been answered already, perhaps with a later
+      // change this answer doesn't know: neither can be trusted alone.
+      if (now != null && turn < (_answered[id] ?? 0)) return again();
     } else if (now != null &&
         (turn < (_answered[id] ?? 0) || changes != (_changes[id] ?? 0))) {
       return now;

@@ -13,8 +13,7 @@ import '../../../widgets/app_dialog.dart';
 import '../../../widgets/emoji_sheet.dart';
 import '../../../widgets/kept_pages.dart';
 import '../../../widgets/motion.dart';
-import '../../../widgets/parts/people.dart';
-import '../../../widgets/parts/tags.dart' show CountBadge;
+import '../../../widgets/parts/parts.dart';
 import '../file_actions.dart';
 import '../file_preview.dart';
 import '../report_style.dart';
@@ -22,12 +21,13 @@ import 'chat_bubble.dart';
 import 'chat_composer.dart';
 import 'chat_controller.dart';
 import 'chat_motion.dart';
+import 'chat_poll.dart';
 import 'chat_source.dart';
 import 'chat_style.dart';
 import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
 import 'message_info.dart';
-import '../../../widgets/parts/messages.dart';
+import 'send_later.dart';
 
 /// "Mike", "Mike and Ian", "Mike, Ian and Ada".
 String namesText(List<String> names) => names.length < 2
@@ -292,6 +292,43 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
 
   ChatController get _chat => widget.controller;
   ReportsMeta get _meta => widget.meta;
+
+  /// The chat of the Inbox this is (null: a task's conversation).
+  InboxChatSource? get _inbox => switch (_chat.source) {
+    final InboxChatSource s => s,
+    _ => null,
+  };
+  ChatInfo? get _info => _chat.chat?.info;
+
+  /// The messages chosen, to do something with all of them (null: none are
+  /// being chosen).
+  Set<int>? _picked;
+
+  /// As many as can be sent on at once.
+  static const _mostPicked = 30;
+
+  /// Those chosen that are still there, in the order they were said.
+  List<ReportComment> get _chosen => [
+    for (final m in _chat.messages)
+      if ((_picked?.contains(m.id) ?? false) && m.isMessage && !m.deleted) m,
+  ];
+
+  void _pick(int id) {
+    final had = _picked ?? const <int>{};
+    if (!had.contains(id) && _chosen.length >= _mostPicked) {
+      return _chat.say('$_mostPicked messages at most.');
+    }
+    setState(() {
+      _picked = had.contains(id)
+          ? {
+              for (final x in had)
+                if (x != id) x,
+            }
+          : {...had, id};
+    });
+  }
+
+  void _stopPicking() => setState(() => _picked = null);
 
   bool get _isGroup => _chat.chat?.info?.isGroup ?? true;
 
@@ -637,16 +674,25 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     }
   }
 
-  Future<void> _delete(ReportComment m) async {
+  Future<void> _delete(List<ReportComment> all) async {
+    final m = all.first;
+    final one = all.length == 1;
     final mine = m.userId == _meta.myId;
     final sure = await showAppDialog<bool>(
       context: context,
       builder: (context) => ReportTheme(
         child: AppDialog(
-          title: const Text('Delete this message?'),
+          title: Text(
+            one ? 'Delete this message?' : 'Delete ${all.length} messages?',
+          ),
           content: Text(
-            '${mine ? 'It’s' : 'What ${_first(m.userName)} sent is'} deleted '
-            'for everyone, with its files. This can’t be undone.',
+            '${!one
+                ? 'They’re'
+                : mine
+                ? 'It’s'
+                : 'What ${_first(m.userName)} sent is'} deleted '
+            'for everyone, with ${one ? 'its' : 'their'} files. This can’t be '
+            'undone.',
           ),
           actions: [
             DismissButton(
@@ -662,10 +708,97 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         ),
       ),
     );
-    if (sure == true && mounted) await _do(() => _chat.delete(m));
+    if (sure != true || !mounted) return;
+    if (await _do(() => _chat.delete(all)) && mounted) _stopPicking();
   }
 
-  Future<void> _forward(ReportComment m) async {
+  /// What's chosen, as words: with who said it and when, when there are
+  /// several.
+  Future<void> _copy(List<ReportComment> all) async {
+    final at = DateFormat('d MMM HH:mm');
+    await Clipboard.setData(
+      ClipboardData(
+        text: all.length == 1
+            ? _words(all.single)
+            : [
+                for (final m in all)
+                  '${m.userName}, ${at.format(m.createdAt)}\n${_words(m)}',
+              ].join('\n\n'),
+      ),
+    );
+    _chat.say('Copied');
+    if (mounted) _stopPicking();
+  }
+
+  /// A message as words: a poll with its answers.
+  static String _words(ReportComment m) => m.body.trim().isEmpty
+      ? _short(m)
+      : [
+          m.body,
+          for (final o in m.poll?.options ?? const <PollOption>[])
+            '• ${o.text}',
+        ].join('\n');
+
+  Future<void> _star(List<ReportComment> all, {required bool on}) async {
+    final inbox = _inbox;
+    if (inbox == null) return;
+    if (await _do(
+          () async => _chat.show(
+            await inbox.service.star(inbox.id, [
+              for (final m in all) m.id,
+            ], on: on),
+          ),
+        ) &&
+        mounted) {
+      _stopPicking();
+    }
+  }
+
+  Future<void> _keepAtTop(int id, {required bool on}) async {
+    final inbox = _inbox;
+    if (inbox == null) return;
+    await _do(
+      () async => _chat.show(await inbox.service.pin(inbox.id, id, on: on)),
+    );
+  }
+
+  Future<void> _endPoll(ReportComment m) async {
+    final inbox = _inbox;
+    if (inbox == null) return;
+    await _do(
+      () async => _chat.show(await inbox.service.closePoll(inbox.id, m.id)),
+    );
+  }
+
+  Future<void> _later() async {
+    final inbox = _inbox;
+    if (inbox == null) return;
+    final changed = await showLater(
+      context,
+      service: inbox.service,
+      chat: inbox.id,
+    );
+    if (changed && mounted) await _chat.refresh();
+  }
+
+  Future<void> _whoSaw(ReportComment m) {
+    final others = _others;
+    return showMessageInfo(
+      context,
+      words: _short(m),
+      seen: _seenBy(m),
+      reached: [
+        for (final p in others)
+          if (p.upto < m.id && p.got >= m.id) p,
+      ],
+      notYet: [
+        for (final p in others)
+          if (p.upto < m.id && p.got < m.id) p,
+      ],
+    );
+  }
+
+  Future<void> _forward(List<ReportComment> all) async {
     final source = _chat.source;
     final to = await pickForward(
       context,
@@ -673,14 +806,19 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       exceptChat: source is InboxChatSource ? source.id : null,
     );
     if (to == null || to.names.isEmpty) return;
-    if (await _do(() => _chat.forward(m, chats: to.chats, tasks: to.tasks))) {
+    if (await _do(() => _chat.forward(all, chats: to.chats, tasks: to.tasks))) {
+      final what = all.length == 1 ? '' : '${all.length} messages ';
       _chat.say(
         to.names.length == 1
-            ? 'Forwarded to “${to.names.single}”'
-            : 'Forwarded to ${to.names.length} conversations',
+            ? _sentence('${what}forwarded to “${to.names.single}”')
+            : _sentence('${what}forwarded to ${to.names.length} conversations'),
       );
+      if (mounted) _stopPicking();
     }
   }
+
+  static String _sentence(String s) =>
+      '${s.substring(0, 1).toUpperCase()}${s.substring(1)}';
 
   /// What can be done with [m], at [at].
   Future<void> _menu(ReportComment m, Offset at) async {
@@ -717,14 +855,31 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         item('reply', Icons.reply_rounded, 'Reply'),
         if (m.body.trim().isNotEmpty) item('copy', Icons.copy_rounded, 'Copy'),
         item('forward', Icons.shortcut_rounded, 'Forward'),
-        if (m.files.isNotEmpty)
+        if (_inbox != null) ...[
+          item(
+            'star',
+            m.starred ? AppIcons.starred : AppIcons.star,
+            m.starred ? 'Take off its star' : 'Star',
+          ),
+          if (_info?.write ?? false)
+            item(
+              'top',
+              Icons.push_pin_outlined,
+              _info?.pin?.id == m.id ? 'Take off the top' : 'Keep at the top',
+            ),
+        ],
+        item('select', Icons.checklist_rounded, 'Select'),
+        if (m.files.any((f) => !f.gone))
           item(
             'save',
             Icons.download_rounded,
             m.files.length == 1 ? 'Save a copy' : 'Save copies',
           ),
+        if (m.poll case final poll? when !poll.closed && (mine || widget.admin))
+          item('end', Icons.how_to_vote_outlined, 'End the poll'),
         for (final a in widget.actions) item(a.id, a.icon, a.label),
-        if (mine && !m.forwarded) item('edit', Icons.edit_outlined, 'Edit'),
+        if (mine && !m.forwarded && m.poll == null)
+          item('edit', Icons.edit_outlined, 'Edit'),
         if (mine || widget.admin)
           item(
             'delete',
@@ -756,33 +911,27 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       case 'reply':
         _composer.currentState?.reply(m);
       case 'copy':
-        await Clipboard.setData(ClipboardData(text: m.body));
-        _chat.say('Copied');
+        await _copy([m]);
       case 'forward':
-        await _forward(m);
+        await _forward([m]);
+      case 'star':
+        await _star([m], on: !m.starred);
+      case 'top':
+        await _keepAtTop(m.id, on: _info?.pin?.id != m.id);
+      case 'select':
+        _pick(m.id);
+      case 'end':
+        await _endPoll(m);
       case 'save':
         for (final f in m.files) {
-          await _save(f);
+          if (!f.gone) await _save(f);
         }
       case 'edit':
         _composer.currentState?.edit(m);
       case 'delete':
-        await _delete(m);
+        await _delete([m]);
       case 'info':
-        final others = _others;
-        await showMessageInfo(
-          context,
-          words: _short(m),
-          seen: _seenBy(m),
-          reached: [
-            for (final p in others)
-              if (p.upto < m.id && p.got >= m.id) p,
-          ],
-          notYet: [
-            for (final p in others)
-              if (p.upto < m.id && p.got < m.id) p,
-          ],
-        );
+        await _whoSaw(m);
       case _ReactRow.more:
         final emoji = await showMenu<String>(
           context: context,
@@ -817,7 +966,9 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final m = _chat.messages.reversed
         .where((m) => m.isMessage && !m.deleted && m.userId == _meta.myId)
         .firstOrNull;
-    if (m != null && !m.forwarded) _composer.currentState?.edit(m);
+    if (m != null && !m.forwarded && m.poll == null) {
+      _composer.currentState?.edit(m);
+    }
   }
 
   /// Goes to message [id], further up. Only what's near the screen is laid
@@ -898,6 +1049,23 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_inbox != null)
+          ListenableBuilder(
+            listenable: _chat,
+            builder: (context, _) => SmoothSize(
+              alignment: Alignment.topCenter,
+              child: _info?.pin == null
+                  ? const SizedBox(width: double.infinity)
+                  : ChatTopBar(
+                      _info!.pin!,
+                      who: _who(_info!.pin!.userId, _info!.pin!.userName),
+                      onTap: () => _goTo(_info!.pin!.id),
+                      onOff: _info!.write
+                          ? () => _keepAtTop(_info!.pin!.id, on: false)
+                          : null,
+                    ),
+            ),
+          ),
         Expanded(
           child: ChatWallpaper(
             child: Stack(
@@ -915,9 +1083,21 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                   right: 0,
                   child: _DayOver(_dayOver),
                 ),
+                if (_picked != null)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 12,
+                    child: Center(
+                      child: ListenableBuilder(
+                        listenable: _chat,
+                        builder: (_, _) => _chosenBar(),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   right: 14,
-                  bottom: 12,
+                  bottom: _picked == null ? 12 : 76,
                   child: SwapPop(
                     child: !_away
                         ? const SizedBox.shrink()
@@ -943,20 +1123,91 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         if (_chat.live)
           ListenableBuilder(
             listenable: _chat,
-            builder: (context, _) => _chat.chat?.info?.closed ?? false
-                ? const _ClosedNote()
-                : ChatComposer(
-                    key: _composer,
-                    controller: _chat,
-                    meta: _meta,
-                    nameOf: (m) => _who(m.userId, m.userName),
-                    onSent: _toEnd,
-                    onEditLast: _editLast,
-                    share: widget.share,
+            builder: (context, _) => _info?.closed ?? false
+                ? const _ClosedNote(
+                    'They no longer have an account, so nothing more can be '
+                    'sent.',
+                  )
+                : !(_info?.write ?? true)
+                ? const _ClosedNote(
+                    'Announcements for the whole office. Only admins write '
+                    'here.',
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if ((_info?.later ?? 0) > 0)
+                        ChatLaterBar(_info!.later, onTap: _later),
+                      ChatComposer(
+                        key: _composer,
+                        controller: _chat,
+                        meta: _meta,
+                        nameOf: (m) => _who(m.userId, m.userName),
+                        onSent: _toEnd,
+                        onEditLast: _editLast,
+                        share: widget.share,
+                      ),
+                    ],
                   ),
           ),
       ],
     );
+    return PopScope(
+      // Back ends the choosing first.
+      canPop: _picked == null,
+      onPopInvokedWithResult: (gone, _) {
+        if (!gone && _picked != null) _stopPicking();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          if (_picked != null)
+            const SingleActivator(LogicalKeyboardKey.escape): _stopPicking,
+        },
+        child: _drops(body),
+      ),
+    );
+  }
+
+  /// What can be done with the messages chosen.
+  Widget _chosenBar() {
+    final all = _chosen;
+    final some = all.isNotEmpty;
+    Widget button(String key, String label, IconData icon, VoidCallback run) =>
+        AppButton(
+          label,
+          key: ValueKey('chosen-$key'),
+          kind: ButtonKind.quiet,
+          icon: icon,
+          onPressed: some ? run : null,
+        );
+    final starred = some && all.every((m) => m.starred);
+    return ChosenBar(
+      key: const ValueKey('chat-chosen-bar'),
+      count: all.length,
+      onClear: _stopPicking,
+      actions: [
+        button(
+          'forward',
+          'Forward',
+          Icons.shortcut_rounded,
+          () => _forward(all),
+        ),
+        button('copy', 'Copy', Icons.copy_rounded, () => _copy(all)),
+        if (_inbox != null)
+          button(
+            'star',
+            starred ? 'Take off stars' : 'Star',
+            starred ? AppIcons.starred : AppIcons.star,
+            () => _star(all, on: !starred),
+          ),
+        if (some && (widget.admin || all.every((m) => m.userId == _meta.myId)))
+          button('delete', 'Delete', AppIcons.delete, () => _delete(all)),
+      ],
+    );
+  }
+
+  Widget _drops(Widget body) {
     if (!chatTakesDrops || !_chat.live) return body;
     return DropTarget(
       enable: PageActivity.takesDrops(context),
@@ -1088,6 +1339,10 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final m = _chat.shownAs(said.m);
     final mine = m.userId == _meta.myId;
     final can = m.isMessage && !m.deleted && _chat.live;
+    final picking = _picked != null;
+    final inbox = _inbox;
+    // Announcements say how many have read them, to those who write them.
+    final read = (_info?.office ?? false) && (_info?.write ?? false) && can;
     final bubble = ChatBubble(
       key: ValueKey(
         m.isMessage
@@ -1121,6 +1376,34 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       onFile: _view,
       onSave: _save,
       onReact: can ? (emoji) => _chat.react(m, emoji) : null,
+      onVote: can && inbox != null
+          ? (choices) => _do(
+              () async =>
+                  _chat.show(await inbox.service.vote(inbox.id, m.id, choices)),
+            )
+          : null,
+      onVotes: m.poll == null
+          ? null
+          : () => showPollVotes(
+              context,
+              question: m.body,
+              poll: m.poll!,
+              me: _meta.myId ?? 0,
+            ),
+      below: !read
+          ? null
+          : _notGone(
+              Theme.of(context),
+              text: '',
+              refused: false,
+              links: [
+                (
+                  'read-by-${m.id}',
+                  'Read by ${_seenBy(m).length} of ${_others.length}',
+                  () => _whoSaw(m),
+                ),
+              ],
+            ),
     );
     // Held and drawn to the side to answer it, with a finger.
     final touch = switch (Theme.of(context).platform) {
@@ -1132,7 +1415,14 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       child: Arrive(
         play: _fresh.contains(m.id),
         mine: mine,
-        child: can && touch
+        child: picking
+            ? _Pickable(
+                key: ValueKey('chat-pick-${m.id}'),
+                on: _picked!.contains(m.id),
+                onTap: can ? () => _pick(m.id) : null,
+                child: bubble,
+              )
+            : can && touch && (_info?.write ?? true)
             ? SwipeToReply(
                 onReply: () => _composer.currentState?.reply(m),
                 child: bubble,
@@ -1167,7 +1457,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
-          Text(text, style: small),
+          if (text.isNotEmpty) Text(text, style: small),
           for (final (key, label, run) in links)
             InkWell(
               key: ValueKey(key),
@@ -1252,6 +1542,22 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
               refused: true,
               links: [
                 ('outgoing-again', 'Try again', () => _chat.again(o)),
+                if (o.onlyWords)
+                  (
+                    'outgoing-edit',
+                    'Change',
+                    () {
+                      if (_composer.currentState?.putBack(
+                            o.body,
+                            reply: o.reply,
+                          ) ??
+                          false) {
+                        _chat.drop(o);
+                      } else {
+                        _chat.say('Send what’s in the message box first.');
+                      }
+                    },
+                  ),
                 ('outgoing-drop', 'Discard', () => _chat.drop(o)),
               ],
             ),
@@ -1426,9 +1732,187 @@ class _TypingRow extends StatelessWidget {
   }
 }
 
-/// Instead of the message box, when the other person has left the office.
+/// A message while several are being chosen: a press ticks it, and nothing
+/// in it can be opened.
+class _Pickable extends StatelessWidget {
+  const _Pickable({
+    super.key,
+    required this.on,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool on;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ChatColors.of(context);
+    return Semantics(
+      checked: onTap == null ? null : on,
+      button: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.press),
+          color: on ? c.gold.withValues(alpha: .18) : Colors.transparent,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 36,
+                child: onTap == null
+                    ? null
+                    : Center(
+                        child: TickMark(on: on, shape: TickShape.round),
+                      ),
+              ),
+              Expanded(child: IgnorePointer(child: child)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The message kept at the top of a chat: a press goes to it.
+class ChatTopBar extends StatelessWidget {
+  const ChatTopBar(
+    this.pin, {
+    super.key,
+    required this.who,
+    required this.onTap,
+    this.onOff,
+  });
+
+  final PinnedMessage pin;
+  final String who;
+  final VoidCallback onTap;
+
+  /// Takes it off (null: not theirs to do).
+  final VoidCallback? onOff;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('chat-top'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.push_pin,
+                  size: 16,
+                  color: c.textMuted,
+                  semanticLabel: 'Kept at the top',
+                ),
+                const SizedBox(width: Dt.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        who,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium,
+                      ),
+                      Text(
+                        pin.words.replaceAll(RegExp(r'\s+'), ' ').trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onOff case final off?)
+                  AppIconButton(
+                    AppIcons.close,
+                    key: const ValueKey('chat-top-off'),
+                    name: 'Take it off the top',
+                    small: true,
+                    onPressed: off,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Over the message box: how many of this person's messages wait here to be
+/// sent later.
+class ChatLaterBar extends StatelessWidget {
+  const ChatLaterBar(this.count, {super.key, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('chat-later'),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: context.sizes.isTouch ? 48 : 36,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Icon(AppIcons.time, size: 16, color: c.textMuted),
+                  const SizedBox(width: Dt.s12),
+                  Expanded(
+                    child: Text(
+                      count == 1
+                          ? '1 message will be sent later'
+                          : '$count messages will be sent later',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+                  Icon(AppIcons.goesIn, size: 18, color: c.textMuted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Instead of the message box, where nothing can be written: why.
 class _ClosedNote extends StatelessWidget {
-  const _ClosedNote();
+  const _ClosedNote(this.text);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -1441,7 +1925,7 @@ class _ClosedNote extends StatelessWidget {
         border: Border(top: BorderSide(color: c.border)),
       ),
       child: Text(
-        'They no longer have an account, so nothing more can be sent.',
+        text,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: c.textMuted),

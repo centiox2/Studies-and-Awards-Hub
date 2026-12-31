@@ -288,11 +288,15 @@ class FilledBar extends StatelessWidget {
     required this.share,
     required this.color,
     this.height = 6,
+    this.behind,
   });
 
   final double share;
   final Color color;
   final double height;
+
+  /// What isn't filled (null: the app's own, on a page).
+  final Color? behind;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -300,7 +304,7 @@ class FilledBar extends StatelessWidget {
     child: SizedBox(
       height: height,
       child: ColoredBox(
-        color: context.clarity.track,
+        color: behind ?? context.clarity.track,
         child: FractionallySizedBox(
           alignment: AlignmentDirectional.centerStart,
           widthFactor: share.clamp(0.0, 1.0),

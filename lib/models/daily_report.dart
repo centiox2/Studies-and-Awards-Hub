@@ -1006,6 +1006,7 @@ class ReportFile {
     this.linked = false,
     this.voiceMs,
     this.wave = const [],
+    this.gone = false,
   });
 
   final int id;
@@ -1031,6 +1032,9 @@ class ReportFile {
   /// loud it is along the way (0 to 100).
   final int? voiceMs;
   final List<int> wave;
+
+  /// Cleared to make room in the online database: only its name is left.
+  final bool gone;
 
   bool get isVoice => voiceMs != null;
 
@@ -1072,6 +1076,7 @@ class ReportFile {
     inDrive: j['drive'] == true,
     driveId: j['drive_id'] as String?,
     linked: j['linked'] == true,
+    gone: j['gone'] == true,
     voiceMs: (j['voice_ms'] as num?)?.toInt(),
     wave: [
       for (final v in (j['wave'] as List?) ?? const [])
@@ -1086,7 +1091,9 @@ class ReportFile {
   static const maxDriveBytes = 20 * 1024 * 1024;
 
   /// "820 KB", "2.4 MB".
-  String get sizeText {
+  String get sizeText => sizeWords(size);
+
+  static String sizeWords(int size) {
     if (size < 1024) return '$size B';
     if (size < 1024 * 1024) return '${(size / 1024).round()} KB';
     return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
@@ -1145,6 +1152,8 @@ class ReportComment {
     this.files = const [],
     this.link,
     this.card,
+    this.poll,
+    this.starred = false,
   });
 
   final int id;
@@ -1179,6 +1188,13 @@ class ReportComment {
   /// Something of the app shared in it (the Inbox).
   final SharedCard? card;
 
+  /// It asks something with answers to choose from; [body] is the question
+  /// (the Inbox).
+  final ChatPoll? poll;
+
+  /// This person starred it (the Inbox).
+  final bool starred;
+
   /// Something a person wrote (not a line saying what happened).
   bool get isMessage => kind == CommentKind.comment;
 
@@ -1198,6 +1214,8 @@ class ReportComment {
     files: files,
     link: link,
     card: card,
+    poll: poll,
+    starred: starred,
   );
 
   /// [me] reacted with [emoji].
@@ -1231,6 +1249,10 @@ class ReportComment {
     card: json['card'] is Map
         ? SharedCard((json['card'] as Map).cast<String, Object?>())
         : null,
+    poll: json['poll'] is Map
+        ? ChatPoll.fromJson((json['poll'] as Map).cast<String, Object?>())
+        : null,
+    starred: json['starred'] == true,
   );
 }
 
@@ -1273,6 +1295,7 @@ class ChatPerson {
     this.username = '',
     this.manager = false,
     this.active = true,
+    this.status,
   }) : got = got ?? upto;
 
   final int id;
@@ -1288,6 +1311,9 @@ class ChatPerson {
   final bool manager;
   final bool active;
 
+  /// What they said they're doing now (null: nothing).
+  final PersonStatus? status;
+
   factory ChatPerson.fromJson(Map<String, Object?> json) => ChatPerson(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String? ?? '',
@@ -1296,6 +1322,7 @@ class ChatPerson {
     username: json['username'] as String? ?? '',
     manager: json['manager'] == true,
     active: json['active'] != false,
+    status: PersonStatus.of(json['status']),
   );
 
   /// Those of [people] whom [me]'s messages are for: without the ones who no

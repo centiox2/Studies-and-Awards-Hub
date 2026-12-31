@@ -161,6 +161,7 @@ class InboxService {
     _book.clear();
     _count.clear();
     _recent.clear();
+    _pictures.clear();
   }
 
   /// Closed: opened again it starts from its newest messages, so a chat
@@ -211,10 +212,17 @@ class InboxService {
     return out;
   }
 
-  /// Reads further back.
-  Future<TaskChat> older(int chat) {
-    _count[chat] = (_count[chat] ?? page) + page * 2;
-    return read(chat);
+  /// Reads further back. (Asked for more only once that has come: offline
+  /// it doesn't grow with each try.)
+  Future<TaskChat> older(int chat) async {
+    final had = _count[chat] ?? page;
+    _count[chat] = had + page * 2;
+    try {
+      return await read(chat);
+    } catch (_) {
+      if (_count.containsKey(chat)) _count[chat] = had;
+      rethrow;
+    }
   }
 
   static Map<String, Object?> messageParams(
@@ -275,26 +283,207 @@ class InboxService {
   Future<TaskChat> edit(int chat, int message, String body) =>
       _ask(chat, 'inbox_edit', {'p_message': message, 'p_body': body.trim()});
 
-  Future<TaskChat> delete(int chat, int message) =>
-      _ask(chat, 'inbox_delete', {'p_message': message});
+  /// All of [messages], or none when one can't be.
+  Future<TaskChat> delete(int chat, List<int> messages) => messages.length == 1
+      ? _ask(chat, 'inbox_delete', {'p_message': messages.single})
+      : _ask(chat, 'inbox_delete_many', {'p_messages': messages});
 
   Future<TaskChat> react(int chat, int message, String emoji) =>
       _ask(chat, 'inbox_react', {'p_message': message, 'p_emoji': emoji});
 
-  /// Sends a message on, from a chat or a task's conversation.
+  /// Sends messages on, from a chat or a task's conversation: all of them,
+  /// or none when one can't be.
   Future<void> forward(
-    int message, {
+    List<int> messages, {
     required bool fromTask,
     List<int> chats = const [],
     List<int> tasks = const [],
   }) async {
-    await _call('inbox_forward', {
+    final to = {
       'p_from': fromTask ? 'task' : 'chat',
-      'p_message': message,
       'p_chats': chats,
       'p_tasks': tasks,
+    };
+    await (messages.length == 1
+        ? _call('inbox_forward', {...to, 'p_message': messages.single})
+        : _call('inbox_forward_many', {...to, 'p_messages': messages}));
+    onChanged?.call();
+  }
+
+  /// Keeps [message] at the top of the chat, or takes it off.
+  Future<TaskChat> pin(int chat, int message, {required bool on}) =>
+      _ask(chat, 'inbox_pin', {'p_message': message, 'p_on': on});
+
+  Future<TaskChat> star(int chat, List<int> messages, {required bool on}) =>
+      _ask(chat, 'inbox_star', {'p_messages': messages, 'p_on': on});
+
+  /// The messages this person starred, the last one first.
+  Future<List<InboxFound>> starred() async => [
+    for (final f in (await _call('inbox_starred')) as List)
+      InboxFound.fromJson(_map(f)),
+  ];
+
+  // --------------------------------------------------------------- Polls ---
+
+  Future<TaskChat> poll(
+    int chat,
+    String question,
+    List<String> options, {
+    required bool many,
+    required String key,
+  }) => _ask(chat, 'inbox_poll', {
+    'p_chat': chat,
+    'p_question': question.trim(),
+    'p_options': options,
+    'p_many': many,
+    'p_key': key,
+  });
+
+  /// What this person chooses now, all of it (by place).
+  Future<TaskChat> vote(int chat, int message, Set<int> choices) => _ask(
+    chat,
+    'inbox_vote',
+    {'p_message': message, 'p_choices': choices.toList()..sort()},
+  );
+
+  Future<TaskChat> closePoll(int chat, int message) =>
+      _ask(chat, 'inbox_poll_close', {'p_message': message});
+
+  // ---------------------------------------------------------- Sent later ---
+
+  static List<LaterMessage> _later(Object? rows) => [
+    for (final l in rows! as List) LaterMessage.fromJson(_map(l)),
+  ];
+
+  /// What this person has waiting in [chat], the first to go first.
+  Future<List<LaterMessage>> later(int chat) async =>
+      _later(await _call('inbox_later', {'p_chat': chat}));
+
+  Future<List<LaterMessage>> sendLater(
+    int chat,
+    String body,
+    DateTime at, {
+    int? reply,
+    List<int> files = const [],
+    String? key,
+    String? card,
+  }) async => _later(
+    await _call('inbox_later_add', {
+      ...messageParams(
+        chat,
+        body,
+        reply: reply,
+        files: files,
+        key: key,
+        card: card,
+      ),
+      'p_at': at.toUtc().toIso8601String(),
+    }),
+  );
+
+  /// Another time for one that waits.
+  Future<List<LaterMessage>> laterAt(int id, DateTime at) async => _later(
+    await _call('inbox_later_change', {
+      'p_later': id,
+      'p_what': 'at',
+      'p_at': at.toUtc().toIso8601String(),
+    }),
+  );
+
+  /// Sends one that waits at once, or never ([drop]).
+  Future<List<LaterMessage>> laterNow(int id, {bool drop = false}) async {
+    final left = _later(
+      await _call('inbox_later_change', {
+        'p_later': id,
+        'p_what': drop ? 'drop' : 'now',
+      }),
+    );
+    if (!drop) onChanged?.call();
+    return left;
+  }
+
+  // --------------------------------------------------- A group's look ---
+
+  /// What a group is about, and its picture (null: as it was; empty: none).
+  Future<void> groupLook(int chat, {String? about, Uint8List? picture}) async {
+    await _call('inbox_group_look', {
+      'p_chat': chat,
+      'p_about': about?.trim(),
+      'p_picture': picture == null ? null : base64Encode(picture),
     });
     onChanged?.call();
+  }
+
+  /// Pictures of groups, as they came (each is small): by chat, with the
+  /// number of the one kept.
+  final _pictures = <int, (int, Future<Uint8List?>)>{};
+
+  /// The picture of group [chat], number [no]: read once.
+  Future<Uint8List?> groupPicture(int chat, int no) {
+    final had = _pictures[chat];
+    if (had != null && had.$1 == no) return had.$2;
+    final read = () async {
+      final data = await _call('inbox_group_picture', {'p_chat': chat});
+      return data is String && data.isNotEmpty ? sentBytes(data) : null;
+    }();
+    _pictures[chat] = (no, read);
+    // Not read now: asked for again the next time it shows.
+    read.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_pictures[chat]?.$2, read)) _pictures.remove(chat);
+      },
+    );
+    return read;
+  }
+
+  /// The chat of the office's announcements, for an admin: made the first
+  /// time.
+  Future<int> office() async => (await _call('inbox_office') as num).toInt();
+
+  // ------------------------------------------- Here, and what they do ---
+
+  /// The app is in front of this person now.
+  Future<void> here() async => await _call('inbox_here');
+
+  Future<({PersonStatus? status, bool hideSeen})> presence() async =>
+      _presence(await _call('inbox_presence'));
+
+  /// Changes what's given: a status (an empty one takes it off), or whether
+  /// the others see when they were last here.
+  Future<({PersonStatus? status, bool hideSeen})> setPresence({
+    String? status,
+    DateTime? until,
+    bool? hideSeen,
+  }) async {
+    final now = _presence(
+      await _call('inbox_presence_set', {
+        'p_status': status?.trim(),
+        'p_until': until?.toUtc().toIso8601String(),
+        'p_hide_seen': hideSeen,
+      }),
+    );
+    if (status != null) onChanged?.call();
+    return now;
+  }
+
+  static ({PersonStatus? status, bool hideSeen}) _presence(Object? json) => (
+    status: PersonStatus.of(_map(json)['status']),
+    hideSeen: _map(json)['hide_seen'] == true,
+  );
+
+  // ------------------------------------------------------ Room for files ---
+
+  Future<InboxStorage> storage() async =>
+      InboxStorage.fromJson(_map(await _call('inbox_storage')));
+
+  /// Clears files older than [months], for good; what's left comes back.
+  Future<InboxStorage> clearStorage(int months) async {
+    final left = InboxStorage.fromJson(
+      _map(await _call('inbox_storage_clear', {'p_months': months})),
+    );
+    onChanged?.call();
+    return left;
   }
 
   Future<Uint8List?> linkPicture(int message) async {
@@ -573,6 +762,18 @@ String describeInboxError(Object e) => switch (e is CloudException
         'or delete messages with files you no longer need.',
   'unknown_file' => 'That file isn’t there any more.',
   'not_allowed' => 'You can’t do that here.',
+  'admins_write' => 'Only admins write in the office’s announcements.',
+  'bad_time' => 'Pick a time from now on, a year ahead at most.',
+  'too_many_later' =>
+    'You have 50 messages waiting to be sent already. Send or delete some '
+        'first.',
+  'bad_poll' =>
+    'A poll needs a question and 2 to 10 different answers (100 letters '
+        'each at most).',
+  'poll_closed' => 'This poll has ended.',
+  'group_about' => 'That’s too long: 300 letters at most.',
+  'status_too_long' => 'That’s too long: 60 letters at most.',
+  'bad_file' => 'That file couldn’t be read. Try another one.',
   'inbox_closed' => 'The Inbox can’t be opened right now. Tell an admin.',
   _ when e is! CloudException => _unreached(e),
   _ => describeReportError(e),

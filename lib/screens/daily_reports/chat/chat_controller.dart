@@ -13,7 +13,7 @@ import '../../../services/alert_sound.dart';
 import '../../../services/inbox_service.dart' show leftChat;
 import '../../../services/kept_notify_settings.dart';
 import '../../../services/voice.dart';
-import '../../../state/app_state.dart' show uiPrefProvider;
+import '../../../state/app_state.dart' show currentUserProvider, uiPrefProvider;
 import '../../../state/app_visibility.dart';
 import '../../../state/cloud_sync.dart';
 import '../comment_reactions.dart' show toggledReaction;
@@ -40,7 +40,7 @@ class ChatFile {
 class Outgoing {
   Outgoing({required this.body, this.reply, this.files = const [], this.card});
 
-  final String key = _newKey();
+  final String key = newKey();
   final DateTime at = DateTime.now();
   final String body;
   final int? reply;
@@ -52,11 +52,54 @@ class Outgoing {
   /// Why it hasn't gone (null: it's going).
   String? problem;
 
+  /// Only words: with no connection they wait on this device.
+  bool get onlyWords => files.isEmpty && card == null;
+
   static final _random = Random.secure();
-  static String _newKey() => [
+  static String newKey() => [
     for (var i = 0; i < 12; i++)
       _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
+}
+
+/// The messages on their way or refused, by conversation: kept while the app
+/// is open, also when the conversation isn't, so a photo that didn't go is
+/// still there to try again.
+final chatOutboxProvider = Provider<ChatOutbox>((ref) {
+  // Each person their own.
+  ref.watch(currentUserProvider.select((u) => u?.id));
+  final box = ChatOutbox();
+  ref.onDispose(box.dispose);
+  return box;
+});
+
+class ChatOutbox extends ChangeNotifier {
+  final _by = <String, List<Outgoing>>{};
+  bool _closed = false;
+
+  List<Outgoing> of(String chat) => _by[chat] ?? const [];
+
+  void add(String chat, Outgoing out) {
+    (_by[chat] ??= []).add(out);
+    changed();
+  }
+
+  void remove(String chat, Outgoing out) {
+    final all = _by[chat];
+    if (all == null || !all.remove(out)) return;
+    if (all.isEmpty) _by.remove(chat);
+    changed();
+  }
+
+  void changed() {
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
 }
 
 /// What a voice message being played is up to.
@@ -82,6 +125,8 @@ class VoiceState {
 class ChatController extends ChangeNotifier {
   ChatController({required this.source, required this.me, required this.say}) {
     _chat = source.cached;
+    _waiting = outgoing.length;
+    _outbox.addListener(_sentElsewhere);
     // The bells: something new in the Inbox, or someone writing, there or
     // on a task; perhaps here.
     for (final bell in [
@@ -141,7 +186,20 @@ class ChatController extends ChangeNotifier {
   /// It has never been read and couldn't be.
   bool get unreachable => _chat == null && _failed != null;
 
-  final outgoing = <Outgoing>[];
+  late final ChatOutbox _outbox = container.read(chatOutboxProvider);
+  late final String _key = source.draftKey;
+  List<Outgoing> get outgoing => _outbox.of(_key);
+  int _waiting = 0;
+
+  /// One sent before this was opened has gone, or was refused.
+  void _sentElsewhere() {
+    final fewer = outgoing.length < _waiting;
+    _waiting = outgoing.length;
+    _changed();
+    if (fewer && !_sendingHere) unawaited(refresh());
+  }
+
+  bool _sendingHere = false;
 
   /// The first message that was new when it was opened, and how many were
   /// (null: none).
@@ -259,8 +317,14 @@ class ChatController extends ChangeNotifier {
   static bool _same(List<ChatPerson>? a, List<ChatPerson> b) =>
       a != null &&
       a.length == b.length &&
-      [for (final (i, p) in a.indexed) p.id == b[i].id && p.upto == b[i].upto]
-          .every((x) => x);
+      a.indexed.every((x) {
+        final (p, q) = (x.$2, b[x.$1]);
+        return p.id == q.id &&
+            p.upto == q.upto &&
+            p.got == q.got &&
+            p.status?.text == q.status?.text &&
+            p.status?.until == q.status?.until;
+      });
 
   /// Read since it came on screen: what comes from now on is new.
   bool _caughtUp = false;
@@ -378,9 +442,9 @@ class ChatController extends ChangeNotifier {
   Future<void> _line = Future.value();
 
   /// Sends a message, after those before it. Words alone wait on this
-  /// device when there's no connection. False: the online database refused
-  /// the words (they go back in the box).
-  Future<bool> send(
+  /// device when there's no connection. One that is refused stays in the
+  /// conversation, with why, to be tried again.
+  Future<void> send(
     String body, {
     int? reply,
     List<ChatFile> files = const [],
@@ -392,7 +456,7 @@ class ChatController extends ChangeNotifier {
       files: files,
       card: card,
     );
-    outgoing.add(out);
+    _outbox.add(_key, out);
     _saidTyping = false;
     _typed = DateTime(0);
     _changed();
@@ -400,78 +464,71 @@ class ChatController extends ChangeNotifier {
   }
 
   /// Tries one that didn't go again.
-  Future<bool> again(Outgoing out) {
+  Future<void> again(Outgoing out) {
     out.problem = null;
-    _changed();
+    _outbox.changed();
     return _send(out);
   }
 
-  void drop(Outgoing out) {
-    outgoing.remove(out);
+  void drop(Outgoing out) => _outbox.remove(_key, out);
+
+  /// It has gone: [sent] is the conversation with it.
+  void _gone(Outgoing out, TaskChat? sent) {
+    _sendingHere = true;
+    if (sent != null && !_closed) _set(sent);
+    _outbox.remove(_key, out);
+    _sendingHere = false;
     _changed();
   }
 
-  Future<bool> _send(Outgoing out) {
+  /// Files chosen for a message that is sent later, put online first.
+  Future<List<int>> filesOnline(List<ChatFile> files) async {
+    for (final f in files) {
+      f.id ??= (await source.addFile(
+        name: f.name,
+        bytes: f.bytes,
+        mime: f.voice == null ? _mime(f.name) : VoiceNote.mime,
+        voiceMs: f.voice?.ms,
+        wave: f.voice?.wave ?? const [],
+      )).id;
+    }
+    return [for (final f in files) f.id!];
+  }
+
+  /// Shows [chat], the answer to something changed here.
+  void show(TaskChat chat) {
+    if (!_closed) _set(chat);
+  }
+
+  Future<void> _send(Outgoing out) {
     final run = _line.then((_) => _sendNow(out));
     _line = run.then((_) {}, onError: (_) {});
     return run;
   }
 
-  Future<bool> _sendNow(Outgoing out) async {
-    final onlyWords = out.files.isEmpty && out.card == null;
+  Future<void> _sendNow(Outgoing out) async {
     try {
-      if (onlyWords) {
-        final sent = await source.sendWords(out.body, reply: out.reply);
-        outgoing.remove(out);
+      if (out.onlyWords) {
         // Null: it waits on this device, and shows as "Waiting to send".
-        if (sent == null) {
-          _changed();
-        } else {
-          _set(sent);
-          _changed();
-        }
-        return true;
+        return _gone(out, await source.sendWords(out.body, reply: out.reply));
       }
-      for (final f in out.files) {
-        f.id ??= (await source.addFile(
-          name: f.name,
-          bytes: f.bytes,
-          mime: f.voice == null ? _mime(f.name) : VoiceNote.mime,
-          voiceMs: f.voice?.ms,
-          wave: f.voice?.wave ?? const [],
-        )).id;
-      }
-      final sent = await source.send(
-        out.body,
-        reply: out.reply,
-        files: [for (final f in out.files) f.id!],
-        key: out.key,
-        card: out.card?.link,
+      _gone(
+        out,
+        await source.send(
+          out.body,
+          reply: out.reply,
+          files: await filesOnline(out.files),
+          key: out.key,
+          card: out.card?.link,
+        ),
       );
-      outgoing.remove(out);
-      _set(sent);
-      _changed();
-      return true;
     } catch (e) {
       _left(e);
-      final why = isConnectionError(e) ? 'No connection' : source.describe(e);
-      if (onlyWords) {
-        outgoing.remove(out);
-        _changed();
-        say(
-          _closed
-              ? 'A message on “${source.name}” didn’t go: $why '
-                    'It’s kept in the message box.'
-              : why,
-        );
-        return false;
-      }
-      out.problem = why;
-      _changed();
+      out.problem = isConnectionError(e) ? 'No connection' : source.describe(e);
+      _outbox.changed();
       if (_closed) {
-        say('A message on “${source.name}” didn’t go: $why');
+        say('A message on “${source.name}” didn’t go: ${out.problem}');
       }
-      return true;
     }
   }
 
@@ -490,13 +547,14 @@ class ChatController extends ChangeNotifier {
   Future<void> edit(ReportComment m, String body) async =>
       _set(await source.edit(m.id, body));
 
-  Future<void> delete(ReportComment m) async => _set(await source.delete(m.id));
+  Future<void> delete(Iterable<ReportComment> all) async =>
+      _set(await source.delete([for (final m in all) m.id]));
 
   Future<void> forward(
-    ReportComment m, {
+    Iterable<ReportComment> all, {
     List<int> chats = const [],
     List<int> tasks = const [],
-  }) => source.forward(m.id, chats: chats, tasks: tasks);
+  }) => source.forward([for (final m in all) m.id], chats: chats, tasks: tasks);
 
   Future<Uint8List> fileBytes(ReportFile f) => source.fileBytes(f.id);
 
@@ -719,6 +777,7 @@ class ChatController extends ChangeNotifier {
   void dispose() {
     if (_saidTyping) _tellTyping(false);
     _closed = true;
+    _outbox.removeListener(_sentElsewhere);
     for (final h in _heard) {
       h.close();
     }

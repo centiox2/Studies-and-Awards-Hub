@@ -58,6 +58,170 @@ class SharedCard {
   ];
 }
 
+/// What someone is doing now: "With a client", perhaps until a time.
+class PersonStatus {
+  const PersonStatus(this.text, {this.until});
+
+  final String text;
+  final DateTime? until;
+
+  /// Null: nothing, or it's over.
+  static PersonStatus? of(Object? json) {
+    if (json is! Map) return null;
+    final text = '${json['text'] ?? ''}'.trim();
+    final until = DateTime.tryParse('${json['until'] ?? ''}')?.toLocal();
+    return text.isEmpty || (until?.isBefore(DateTime.now()) ?? false)
+        ? null
+        : PersonStatus(text, until: until);
+  }
+}
+
+/// A question with answers to choose from.
+class ChatPoll {
+  const ChatPoll({
+    required this.options,
+    this.many = false,
+    this.closed = false,
+  });
+
+  final List<PollOption> options;
+
+  /// More than one answer may be chosen.
+  final bool many;
+
+  /// Nobody votes any more.
+  final bool closed;
+
+  /// How many people have chosen something.
+  int get voters => {for (final o in options) ...o.userIds}.length;
+
+  /// What [me] chose, by place.
+  Set<int> chosenBy(int me) => {
+    for (final (i, o) in options.indexed)
+      if (o.userIds.contains(me)) i,
+  };
+
+  factory ChatPoll.fromJson(Map<String, Object?> j) => ChatPoll(
+    many: j['many'] == true,
+    closed: j['closed'] == true,
+    options: [
+      for (final o in ((j['options'] as List?) ?? const []).map(_map))
+        PollOption(
+          '${o['text'] ?? ''}',
+          userIds: [
+            for (final id in (o['user_ids'] as List?) ?? const [])
+              (id as num).toInt(),
+          ],
+          names: [for (final n in (o['names'] as List?) ?? const []) '$n'],
+        ),
+    ],
+  );
+}
+
+class PollOption {
+  const PollOption(this.text, {this.userIds = const [], this.names = const []});
+
+  final String text;
+  final List<int> userIds;
+  final List<String> names;
+}
+
+/// The message kept at the top of a chat.
+class PinnedMessage {
+  const PinnedMessage({
+    required this.id,
+    required this.userId,
+    required this.userName,
+    required this.words,
+  });
+
+  final int id;
+  final int? userId;
+  final String userName;
+  final String words;
+
+  static PinnedMessage? of(Object? json) => json is! Map
+      ? null
+      : PinnedMessage(
+          id: (json['id'] as num).toInt(),
+          userId: (json['user_id'] as num?)?.toInt(),
+          userName: '${json['user_name'] ?? ''}',
+          words: '${json['words'] ?? ''}',
+        );
+}
+
+/// A message that waits online to be sent at a time.
+class LaterMessage {
+  const LaterMessage({
+    required this.id,
+    required this.at,
+    this.body = '',
+    this.files = const [],
+    this.card,
+    this.problem,
+  });
+
+  final int id;
+  final DateTime at;
+  final String body;
+  final List<ReportFile> files;
+  final SharedCard? card;
+
+  /// Why it couldn't go (the online database's word for it).
+  final String? problem;
+
+  factory LaterMessage.fromJson(Map<String, Object?> j) => LaterMessage(
+    id: (j['id'] as num).toInt(),
+    at: _at(j['at']),
+    body: '${j['body'] ?? ''}',
+    problem: j['problem'] as String?,
+    card: j['card'] is Map ? SharedCard(_map(j['card'])) : null,
+    files: [
+      for (final f in (j['files'] as List?) ?? const [])
+        ReportFile.fromJson(_map(f)),
+    ],
+  );
+}
+
+/// How much room the files of the Inbox take (admins).
+class InboxStorage {
+  const InboxStorage({
+    required this.limit,
+    required this.used,
+    this.files = 0,
+    this.photos = 0,
+    this.voice = 0,
+    this.old = const [],
+  });
+
+  final int limit;
+  final int used;
+  final int files;
+  final int photos;
+  final int voice;
+
+  /// Older than so many months: how much, in how many files.
+  final List<({int months, int size, int files})> old;
+
+  int get left => used > limit ? 0 : limit - used;
+  double get part => limit == 0 ? 0 : (used / limit).clamp(0, 1);
+
+  factory InboxStorage.fromJson(Map<String, Object?> j) {
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    return InboxStorage(
+      limit: n(j['limit']),
+      used: n(j['used']),
+      files: n(j['files']),
+      photos: n(j['photos']),
+      voice: n(j['voice']),
+      old: [
+        for (final o in ((j['old'] as List?) ?? const []).map(_map))
+          (months: n(o['months']), size: n(o['size']), files: n(o['files'])),
+      ],
+    );
+  }
+}
+
 /// The chat a conversation belongs to, as it is for this person.
 class ChatInfo {
   const ChatInfo({
@@ -68,6 +232,13 @@ class ChatInfo {
     this.pinned = false,
     this.archived = false,
     this.closed = false,
+    this.office = false,
+    this.write = true,
+    this.about = '',
+    this.picture,
+    this.pin,
+    this.later = 0,
+    this.seenAt,
   });
 
   final int id;
@@ -85,6 +256,26 @@ class ChatInfo {
   /// The other person no longer has an account: nothing more is sent.
   final bool closed;
 
+  /// The office's announcements: everyone is in it, admins write.
+  final bool office;
+
+  /// This person may write in it.
+  final bool write;
+
+  /// What a group is about.
+  final String about;
+
+  /// The number of its picture, another with each new one (null: none).
+  final int? picture;
+  final PinnedMessage? pin;
+
+  /// How many messages of this person's wait here to be sent later.
+  final int later;
+
+  /// Between two people: when the other last had the app in front (null:
+  /// not known, or one of the two hides it).
+  final DateTime? seenAt;
+
   factory ChatInfo.fromJson(Map<String, Object?> j) => ChatInfo(
     id: (j['id'] as num).toInt(),
     name: j['name'] as String?,
@@ -93,6 +284,13 @@ class ChatInfo {
     pinned: j['pinned'] == true,
     archived: j['archived'] == true,
     closed: j['closed'] == true,
+    office: j['office'] == true,
+    write: j['write'] != false,
+    about: '${j['about'] ?? ''}',
+    picture: (j['picture'] as num?)?.toInt(),
+    pin: PinnedMessage.of(j['pin']),
+    later: (j['later'] as num?)?.toInt() ?? 0,
+    seenAt: DateTime.tryParse('${j['seen_at'] ?? ''}')?.toLocal(),
   );
 }
 
@@ -172,6 +370,8 @@ class InboxChat extends InboxRow {
     this.marked = false,
     this.named = false,
     this.closed = false,
+    this.office = false,
+    this.picture,
   });
 
   final String? name;
@@ -187,6 +387,12 @@ class InboxChat extends InboxRow {
   /// Something new in it names them with an @.
   final bool named;
   final bool closed;
+
+  /// The office's announcements.
+  final bool office;
+
+  /// The number of the group's picture (null: none).
+  final int? picture;
 
   bool get isGroup => name != null;
 
@@ -210,6 +416,8 @@ class InboxChat extends InboxRow {
     muted: muted,
     archived: archived,
     closed: closed,
+    office: office,
+    picture: picture,
   );
 
   String title(int me) => name ?? other(me)?.name ?? 'Someone who left';
@@ -231,6 +439,8 @@ class InboxChat extends InboxRow {
     marked: j['marked'] == true,
     named: j['named'] == true,
     closed: j['closed'] == true,
+    office: j['office'] == true,
+    picture: (j['picture'] as num?)?.toInt(),
   );
 }
 
