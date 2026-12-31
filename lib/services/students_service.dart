@@ -742,7 +742,8 @@ String describeStudentsError(Object e) {
     'note_too_long' => 'Keep a note under 1,000 characters.',
     'too_many' => 'Choose up to 100 students at a time.',
     _ when e is CloudException => describeAccountError(e),
-    _ => 'Couldn’t reach Airtable ($code).',
+    // (Its code is in the log.)
+    _ => 'The students couldn’t be reached. Check the internet and try again.',
   };
 }
 

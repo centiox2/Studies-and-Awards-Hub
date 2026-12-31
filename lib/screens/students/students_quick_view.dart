@@ -160,7 +160,7 @@ class StudentsQuickView extends StatelessWidget {
     final followUp = AppPanel(
       key: const ValueKey('students-quick-follow-up'),
       title: 'Needs a follow-up',
-      subtitle: 'No note in Airtable for over $studentFollowUpDays days',
+      subtitle: 'No note for over $studentFollowUpDays days',
       trailing: '${quiet.length}',
       child: _Inset(
         child: Column(
