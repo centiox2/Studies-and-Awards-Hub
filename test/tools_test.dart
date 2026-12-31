@@ -574,13 +574,16 @@ void main() {
       expect(key('cost-list'), findsOne);
     });
 
-    testWidgets('the office’s figures: not for everyone', (tester) async {
+    testWidgets('the office’s figures are changed', (tester) async {
       await pump(tester, ToolsView.costs);
       await tap(tester, 'cost-figures-open');
       await type(tester, 'figure-aud', '90');
       await tap(tester, 'figures-save');
       expect(office.figures['rates'], {'AUD': 90.0});
       expect(find.text('KSh 238,045'), findsOne);
+    });
+
+    testWidgets('are only used by the others', (tester) async {
       office.heads = false;
       await pump(tester, ToolsView.costs);
       expect(key('cost-figures-open'), findsNothing);
@@ -737,17 +740,20 @@ void main() {
       await shot('add-cost');
       await tester.tapAt(Offset.zero);
       await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
       await open(ToolsView.templates);
       await shot('templates');
       await tap(tester, 'templates-paste');
       await type(tester, 'paste-words', 'First\nOne.\n---\nSecond\nTwo.');
       await shot('paste');
       await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
       await open(ToolsView.forms);
       await shot('forms');
       await tap(tester, 'forms-new');
       await shot('add-form');
       await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
       await open(ToolsView.currencies);
       await shot('currencies');
     });
