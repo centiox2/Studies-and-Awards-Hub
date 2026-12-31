@@ -297,22 +297,26 @@ class _ChangeRow extends StatelessWidget {
                   ],
                 ),
               ),
-              Wrap(
-                spacing: 14,
-                children: [
-                  part(
-                    'New',
-                    c.oldNew,
-                    c.newNew,
-                    Dt.newGreen(theme.brightness),
-                  ),
-                  part(
-                    'Existing',
-                    c.oldExisting,
-                    c.newExisting,
-                    Dt.existingBlue(theme.brightness),
-                  ),
-                ],
+              // Under each other where there isn't room for both.
+              Expanded(
+                child: Wrap(
+                  spacing: 14,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    part(
+                      'New',
+                      c.oldNew,
+                      c.newNew,
+                      Dt.newGreen(theme.brightness),
+                    ),
+                    part(
+                      'Existing',
+                      c.oldExisting,
+                      c.newExisting,
+                      Dt.existingBlue(theme.brightness),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
