@@ -573,6 +573,8 @@ void main() {
     expect(made.title, 'Read: Fees go up on Monday');
     final today = todoToday();
     expect(made.day, DateTime(today.year, today.month, today.day + 1));
+    // (It's sent online a moment after.)
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('files that couldn’t be read say so, and Try again reads them', (

@@ -549,7 +549,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     setState(() {
       final next = _visa.title;
       final typed = _title.text.trim();
-      if (next.isNotEmpty && (typed.isEmpty || typed == _autoTitle.trim())) {
+      // (The client taken off: their title goes too.)
+      if ((typed.isEmpty || typed == _autoTitle.trim()) && typed != next) {
         _title.text = next;
       }
       _autoTitle = next;
@@ -646,6 +647,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   @override
   void initState() {
     super.initState();
+    // Brought back with Undo: a title the Visa tab filled in still is one.
+    if (_visaMode && _title.text.trim() == _visa.title) {
+      _autoTitle = _visa.title;
+    }
     _opened;
     _title.addListener(_typedDraft);
     _details.addListener(_typedDraft);
@@ -3005,7 +3010,8 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                   color: c.textSecondary,
                 ),
               ),
-              const SizedBox(height: 12),
+              // (The next field's label stands on its line.)
+              const SizedBox(height: 18),
             ],
             if (dept != null && dept.outputs.isNotEmpty) ...[
               TrText(

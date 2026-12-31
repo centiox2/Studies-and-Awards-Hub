@@ -290,6 +290,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       },
     );
     _chat.addListener(_lookAgain);
+    ref.listenManual(
+      editQueueProvider,
+      (_, now) => _queued = now,
+      fireImmediately: true,
+    );
     // Tasks changed (on another page, or someone else's news came).
     ref.listenManual(reportsChangedProvider, (_, _) {
       final id = _task.id;
@@ -298,6 +303,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     _load();
     _keepReturnDraft();
   }
+
+  /// The edits waiting on this device, as they are now: an answer that comes
+  /// late has them without asking for them.
+  List<QueuedEdit> _queued = const [];
 
   /// The newest line of the conversation the task was read again for.
   int _lookedAt = 0;
@@ -347,7 +356,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     }
     // Quick edits still waiting on this device stay on it.
     now = withQueuedEdits(now, [
-      for (final q in ref.read(editQueueProvider))
+      for (final q in _queued)
         if (q.area == EditArea.reports && q.target == '${now.id}') q,
     ], meta.myId);
     final title = _title.text.trim() == old.description;
@@ -4043,7 +4052,6 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final who = widget.to == 'Management' ? 'management' : widget.to;
     return AppDialog(
       key: const ValueKey('ask-take-back-dialog'),
       title: const TrText('Ask to take it back'),
@@ -4055,8 +4063,8 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
           children: [
             Text(
               '${widget.opened ? 'A reviewer has opened it' : 'It was sent more than two hours ago'}. '
-              '$who ${widget.to == 'Management' ? 'get' : 'gets'} a '
-              'notification and can return it to you with a note.',
+              '${widget.to} gets a notification and can '
+              'return it to you with a note.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
