@@ -18,7 +18,6 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/chart_tip.dart';
 import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
-import 'currencies_view.dart';
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
 import 'pipeline_forecast.dart';
@@ -49,7 +48,7 @@ class RevenueScreen extends ConsumerStatefulWidget {
   ConsumerState<RevenueScreen> createState() => _RevenueScreenState();
 }
 
-enum RevenueView { day, all, insights, currencies }
+enum RevenueView { day, all, insights }
 
 class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   final _amount = TextEditingController();
@@ -214,7 +213,6 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             (RevenueView.day, 'Day'),
             (RevenueView.all, phone ? 'All' : 'All transactions'),
             (RevenueView.insights, 'Insights'),
-            (RevenueView.currencies, 'Currencies'),
           ],
           selected: _view,
           onChanged: (v) => setState(() => _view = v),
@@ -280,7 +278,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             },
           );
         }
-        if (_view case RevenueView.insights || RevenueView.currencies) {
+        if (_view == RevenueView.insights) {
           return ListView(
             padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
             children: [
@@ -294,16 +292,12 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                     children: [
                       viewSwitch,
                       const SizedBox(height: 12),
-                      if (_view == RevenueView.currencies)
-                        const CurrenciesView()
-                      else ...[
-                        RevenueInsights(phone: phone),
-                        if (ref
-                            .watch(availableAppTabsProvider)
-                            .contains(AppTab.applications)) ...[
-                          const SizedBox(height: Dt.gap),
-                          PipelineForecastPanel(phone: phone),
-                        ],
+                      RevenueInsights(phone: phone),
+                      if (ref
+                          .watch(availableAppTabsProvider)
+                          .contains(AppTab.applications)) ...[
+                        const SizedBox(height: Dt.gap),
+                        PipelineForecastPanel(phone: phone),
                       ],
                     ],
                   ),

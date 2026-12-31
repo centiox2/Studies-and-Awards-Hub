@@ -13,7 +13,7 @@ enum MenuGroup {
   work('Work'),
   clients('Clients'),
   numbers('Numbers'),
-  tools('Tools'),
+  office('Office'),
   foot('');
 
   const MenuGroup(this.label);
@@ -58,13 +58,8 @@ enum MenuPage {
     AppTab.revenue,
   ),
   reports('Reports', Icons.show_chart, MenuGroup.numbers, AppTab.reports),
-  news('News', Icons.newspaper_outlined, MenuGroup.tools, AppTab.news),
-  converter(
-    'File converter',
-    Icons.transform,
-    MenuGroup.tools,
-    AppTab.converter,
-  ),
+  news('News', Icons.newspaper_outlined, MenuGroup.office, AppTab.news),
+  tools('Tools', Icons.handyman_outlined, MenuGroup.office, AppTab.converter),
   settings(
     'Settings',
     Icons.settings_outlined,
@@ -100,7 +95,7 @@ MenuPage menuPageOf(AppTab view, Iterable<AppTab> allowed) => switch (view) {
   AppTab.revenue => MenuPage.revenue,
   AppTab.home || AppTab.reports || AppTab.aiSummary => MenuPage.reports,
   AppTab.news => MenuPage.news,
-  AppTab.converter => MenuPage.converter,
+  AppTab.converter => MenuPage.tools,
   AppTab.settings || AppTab.staff => MenuPage.settings,
 };
 

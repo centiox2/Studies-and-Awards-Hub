@@ -96,7 +96,7 @@ void main() {
         ]),
         UserRole.director,
       ),
-      [MenuPage.home, MenuPage.reports, MenuPage.converter, MenuPage.settings],
+      [MenuPage.home, MenuPage.reports, MenuPage.tools, MenuPage.settings],
     );
   });
 
@@ -335,14 +335,13 @@ void main() {
             pages: {},
           ),
         );
-    // Home, the Inbox and Settings are everyone's, and the File converter:
-    // it works on the device itself.
+    // Home, the Inbox, Settings and Tools are everyone's.
     const own = [AppTab.start, AppTab.inbox, AppTab.converter, AppTab.settings];
     expect(container.read(availableAppTabsProvider), own);
     expect(bar(), [
       MenuPage.home,
       MenuPage.inbox,
-      MenuPage.converter,
+      MenuPage.tools,
       MenuPage.settings,
     ]);
 

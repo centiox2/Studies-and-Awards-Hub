@@ -1,10 +1,7 @@
-import 'package:client_tracker/app.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/templates/fill_text.dart';
 import 'package:client_tracker/screens/templates/message_client.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
-import 'package:client_tracker/services/daily_reports_service.dart';
-import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/message_templates.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -16,8 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_fixtures.dart';
 import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
-import 'inbox_fake.dart';
-import 'test_helpers.dart';
 
 class _Me extends CurrentUserNotifier {
   @override
@@ -29,7 +24,7 @@ class _Me extends CurrentUserNotifier {
   );
 }
 
-/// Message templates: filled in for a client, and in a chat.
+/// Message templates: filled in for a client.
 void main() {
   setUpAll(loadShotFonts);
 
@@ -332,13 +327,14 @@ void main() {
       await tester.enterText(field('template-name'), 'Interview');
       await tester.enterText(field('template-body'), 'Hello ');
       await tap(tester, 'template-put-first name');
-      await tap(tester, 'template-office');
+      // (Whoever may share it does, unless it's unticked.)
       await tap(tester, 'template-save');
       expect(calls.last.$2, {
         'p_id': null,
         'p_name': 'Interview',
         'p_body': 'Hello [first name]',
         'p_office': true,
+        'p_topic': '',
       });
       expect(key('template-editor'), findsNothing);
       expect(key('template-50'), findsOne);
@@ -365,87 +361,6 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(key('template-1'), findsOne);
-    });
-  });
-
-  group('In a chat', () {
-    Future<void> pump(WidgetTester tester, Size size) async {
-      final inbox = sampleInbox();
-      final db = openWorkspaceTestDatabase();
-      addTearDown(db.close);
-      seedSampleData(db);
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            currentUserProvider.overrideWith(_Me.new),
-            adminSessionProvider.overrideWith(SignedInSession.new),
-            navTabProvider.overrideWith(() => InitialTab(AppTab.inbox)),
-            accountsEnabledProvider.overrideWithValue(true),
-            reportViewProvider.overrideWithValue(sampleReportsStart()),
-            dailyReportsProvider.overrideWithValue(
-              DailyReportsService(sampleReportCalls),
-            ),
-            messageTemplatesServiceProvider.overrideWithValue(
-              MessageTemplatesService(call),
-            ),
-            inboxServiceProvider.overrideWithValue(InboxService(inbox.call)),
-          ],
-          child: const ClientTrackerApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tap(tester, 'inbox-chat-3');
-    }
-
-    TextEditingController box(WidgetTester tester) =>
-        tester.widget<TextField>(key('comment-field')).controller!;
-
-    testWidgets('a / lists them, and one goes in the box', (tester) async {
-      await pump(tester, const Size(1440, 900));
-      // Read only when they're wanted.
-      expect(calls, isEmpty);
-      await tester.enterText(key('comment-field'), 'and/or');
-      await tester.pumpAndSettle();
-      expect(key('slash-list'), findsNothing);
-      await tester.enterText(key('comment-field'), '/doc');
-      await tester.pumpAndSettle();
-      expect(key('slash-1'), findsOne);
-      expect(key('slash-4'), findsOne);
-      expect(key('slash-3'), findsNothing);
-      await tester.tap(key('slash-1'));
-      await tester.pumpAndSettle();
-      expect(key('slash-list'), findsNothing);
-      final c = box(tester);
-      expect(c.text, startsWith('Hello [first name],'));
-      expect(c.text, contains('\nAmina\n'));
-      expect(c.selection.textInside(c.text), '[first name]');
-    });
-
-    testWidgets('the button puts one after what’s written (pictures)', (
-      tester,
-    ) async {
-      await pump(tester, const Size(1440, 900));
-      await tester.enterText(key('comment-field'), 'For Wren: ');
-      await tester.pumpAndSettle();
-      await tap(tester, 'chat-template');
-      await tap(tester, 'template-3');
-      expect(
-        box(tester).text,
-        'For Wren: Hello [first name], your visa is approved.',
-      );
-      await tester.enterText(key('comment-field'), '/');
-      await tester.pumpAndSettle();
-      expect(key('slash-list'), findsOne);
-      if (captureShots) {
-        await expectLater(
-          find.byType(ClientTrackerApp),
-          matchesGoldenFile('../tool/shots/review/templates-slash.png'),
-        );
-      }
     });
   });
 

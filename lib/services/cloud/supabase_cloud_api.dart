@@ -205,6 +205,23 @@ class SupabaseCloudApi implements CloudApi {
     'too_old',
     'unknown_payment',
     'unknown_template',
+    // Tools: templates, forms and what things cost.
+    'bad_costs',
+    'bad_link',
+    'cost_name_too_long',
+    'course_required',
+    'form_empty',
+    'form_name_required',
+    'form_name_too_long',
+    'form_note_too_long',
+    'forms_full',
+    'template_too_long',
+    'template_words_required',
+    'too_many_cost_sheets',
+    'too_many_forms',
+    'topic_too_long',
+    'unknown_cost_sheet',
+    'unknown_form',
   };
 
   /// How long one call may take before it counts as no connection. The

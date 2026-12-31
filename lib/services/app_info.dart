@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.49.0';
+  static const version = '3.50.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.50.0', 'January 2027', [
+      'Tools is a new page with the file converter, course costs, templates, forms and currencies together.',
+      'Tools: Costs works out what a course costs a client. Choose the course, tick what counts, change any amount and see the total at once, with the money they need to show in the bank. Send the client a clean copy on WhatsApp, as a picture or a PDF.',
+      'Tools: Templates keeps the messages you send clients, in groups. Copy one with a press or fill it in first, and paste many at once from a document. They’re no longer in the message box of a chat.',
+      'Tools: Forms keeps the office’s forms, as files or links, ready to send to a client on WhatsApp.',
+      'Home: the time in Sydney, Perth, London, Berlin, Toronto, New York and Auckland, and whether it’s a good time to call. Customise can hide it.',
+      'Inbox and task conversations move more: chats light up as messages come, opening one is smoother, and going to an answered message shows the way there.',
+    ]),
     Release('3.49.0', 'January 2027', [
       'Revenue: Currencies has its own tab. Convert one currency into another, typing in either box, and see how the rate moved over a month, three months, a year or five years. The same amount in every currency is under it.',
       'Clients: Message them (the speech bubble on a client’s page) writes a WhatsApp message or an email from a template, with their name and details filled in. You read it over and send it yourself.',

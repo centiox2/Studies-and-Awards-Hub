@@ -92,7 +92,10 @@ class _MessageTemplateListState extends ConsumerState<MessageTemplateList> {
                 AppListRow(
                   key: ValueKey('template-${t.id}'),
                   title: t.name,
-                  second: t.office ? tr('Office') : tr('Only you'),
+                  second: [
+                    if (t.topic.isNotEmpty) t.topic,
+                    if (!t.office) tr('Only you'),
+                  ].join(' · '),
                   selected: t.id == widget.chosen,
                   onTap: () => widget.onChoose(t),
                   actions: [
@@ -123,16 +126,3 @@ class _MessageTemplateListState extends ConsumerState<MessageTemplateList> {
     );
   }
 }
-
-/// Asks which template to put in a message. Null: cancelled.
-Future<MessageTemplate?> pickTemplate(BuildContext context) =>
-    showAppWindow<MessageTemplate>(
-      context: context,
-      builder: (context) => AppWindow(
-        key: const ValueKey('template-picker'),
-        title: 'Message templates',
-        child: MessageTemplateList(
-          onChoose: (t) => Navigator.of(context).pop(t),
-        ),
-      ),
-    );

@@ -12,7 +12,6 @@ import 'screens/news/news_screen.dart';
 import 'screens/students/students_screen.dart';
 import 'screens/tables/tables_screen.dart';
 import 'screens/ai_summary/ai_summary_screen.dart';
-import 'screens/converter/converter_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
 import 'screens/daily_reports/open_notification.dart';
@@ -51,6 +50,7 @@ import 'screens/share_in.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/sidebar/app_sidebar.dart';
 import 'screens/todo/quick_todo.dart';
+import 'screens/tools/tools_screen.dart';
 import 'screens/todo/todo_screen.dart';
 import 'services/ai_summary_service.dart' show aiSummariesProvider;
 import 'services/desktop_alerts.dart';
@@ -672,7 +672,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: AiSummaryScreen(),
     ),
     AppTab.news => const NewsScreen(),
-    AppTab.converter => const ConverterScreen(),
+    AppTab.converter => const ToolsScreen(),
     AppTab.students => const StudentsScreen(),
     AppTab.tables => const TablesScreen(),
   };

@@ -18,6 +18,7 @@ import 'daily_reports/task_detail.dart' show showReportDetails;
 import 'reports/reports_screen.dart' show showStaffProfile;
 import 'tables/open_table_link.dart';
 import 'todo/quick_todo.dart' show showQuickTodo;
+import 'tools/tools_view.dart';
 
 /// A whole S&A Hub link typed or pasted into a search box (a task's,
 /// a student's…): opens what it points to and empties the box. False when
@@ -108,7 +109,7 @@ Future<bool> openAppLink(
       return true;
     case LinkKind.newScan:
       ref.read(scanAskedProvider.notifier).ask();
-      actions.selectTab(AppTab.converter);
+      openTool(ref, ToolsView.converter);
       return true;
     case LinkKind.student:
       actions.selectTab(AppTab.students);
