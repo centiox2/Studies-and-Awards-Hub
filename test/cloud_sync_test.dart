@@ -8222,6 +8222,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('week-summary-quiet')));
     await settle(tester);
     expect(find.byKey(const ValueKey('week-row-32')), findsOneWidget);
+    // And hidden again.
+    await tester.tap(find.byKey(const ValueKey('week-summary-quiet')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('week-row-32')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('week-row-31')));
     await settle(tester);
     expect(find.text('Chase the COE'), findsOneWidget);

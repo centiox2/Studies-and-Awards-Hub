@@ -83,6 +83,8 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
 
   @override
   Widget build(BuildContext context) {
+    // Work was sent, given or reviewed: counted again.
+    ref.listen(reportsChangedProvider, (_, _) => _load());
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
@@ -96,7 +98,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
             for (final r in rows)
               if (_showQuiet || !r.isQuiet) r,
           ];
-    final quiet = rows == null ? 0 : rows.length - shown.length;
+    final quiet = (rows ?? const []).where((r) => r.isQuiet).length;
     int sum(int Function(WeekSummaryRow r) f) =>
         (rows ?? const []).fold(0, (a, r) => a + f(r));
     final sent = sum((r) => r.sent);

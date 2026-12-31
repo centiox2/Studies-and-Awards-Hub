@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/daily_reports/report_editor.dart';
 import 'package:client_tracker/screens/daily_reports/task_detail.dart';
+import 'package:client_tracker/screens/daily_reports/task_files.dart';
 import 'package:client_tracker/screens/todo/quick_todo.dart';
 import 'package:client_tracker/screens/todo/todo_send.dart' show sentLabel;
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -60,6 +61,7 @@ class _Online {
   final chat = <Map<String, Object?>>[];
   List<Map<String, Object?>> team = [];
   bool up = true;
+  bool filesDown = false;
 
   /// Held until it's done, to change something meanwhile.
   Completer<void>? hold;
@@ -119,6 +121,11 @@ class _Online {
       case 'report_delete':
         tasks.remove(p!['p_report']);
         return null;
+      case 'report_files':
+        if (filesDown) throw CloudException('server_error');
+        return [
+          {'id': 3, 'report_id': 13, 'name': 'January files.pdf', 'size': 900},
+        ];
       case 'task_chat':
         return chatReply(chat);
       case 'leave_list':
@@ -294,27 +301,6 @@ void main() {
       expect(list.byKey(item.key)!.sentId, id);
     },
   );
-
-  testWidgets('an article’s title is only words in a to-do', (tester) async {
-    start(_Online());
-    await pump(
-      tester,
-      (context) => showQuickTodo(context, title: 'Read: Fees go up on Monday'),
-    );
-    container.listen(todoListProvider, (_, _) {});
-    await tester.enterText(
-      find.byKey(const ValueKey('quick-todo-input')),
-      'Read: Fees go up on Monday tomorrow',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Tomorrow'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('quick-todo-add')));
-    await tester.pumpAndSettle();
-    final made = container.read(todoListProvider).single;
-    expect(made.title, 'Read: Fees go up on Monday');
-    final today = todoToday();
-    expect(made.day, DateTime(today.year, today.month, today.day + 1));
-  });
 
   group('a change on an older copy', () {
     test('whoever gave it changes the day: the doer’s status stays', () async {
@@ -561,6 +547,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Call the embassy again'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an article’s title is only words in a to-do', (tester) async {
+    start(_Online());
+    await pump(
+      tester,
+      (context) => showQuickTodo(context, title: 'Read: Fees go up on Monday'),
+    );
+    container.listen(todoListProvider, (_, _) {});
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-todo-input')),
+      'Read: Fees go up on Monday tomorrow',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tomorrow'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('quick-todo-add')));
+    await tester.pumpAndSettle();
+    final made = container.read(todoListProvider).single;
+    expect(made.title, 'Read: Fees go up on Monday');
+    final today = todoToday();
+    expect(made.day, DateTime(today.year, today.month, today.day + 1));
+  });
+
+  testWidgets('files that couldn’t be read say so, and Try again reads them', (
+    tester,
+  ) async {
+    start(_Online(_got));
+    online.filesDown = true;
+    await pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => Dialog(
+          child: TaskFiles(task: _got, meta: _meta(), admin: false),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('files-error')), findsOneWidget);
+    expect(find.textContaining('None yet'), findsNothing);
+    expect(find.byKey(const ValueKey('file-attach')), findsNothing);
+    online.filesDown = false;
+    await tester.tap(find.byKey(const ValueKey('files-again')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('files-error')), findsNothing);
+    expect(find.text('January files.pdf'), findsOneWidget);
+    expect(find.byKey(const ValueKey('file-attach')), findsOneWidget);
   });
 }
 

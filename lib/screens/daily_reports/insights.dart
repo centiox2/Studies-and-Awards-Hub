@@ -112,6 +112,8 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
 
   @override
   Widget build(BuildContext context) {
+    // A report was sent or reviewed: the figures say so.
+    ref.listen(reportsChangedProvider, (_, _) => _load());
     final theme = Theme.of(context);
     final (from, to) = _range;
     final departments = [
