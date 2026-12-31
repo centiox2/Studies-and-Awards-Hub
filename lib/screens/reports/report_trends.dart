@@ -56,20 +56,16 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         ? null
         : months.reduce((a, b) => b.total > a.total ? b : a);
 
-    final picker = SegmentedButton<_TrendRange>(
-      segments: const [
-        ButtonSegment(value: _TrendRange.months3, label: Text('3 months')),
-        ButtonSegment(value: _TrendRange.months6, label: Text('6 months')),
-        ButtonSegment(value: _TrendRange.months12, label: Text('12 months')),
-        ButtonSegment(value: _TrendRange.all, label: Text('All time')),
+    final picker = AppSegments<_TrendRange>(
+      options: const [
+        (_TrendRange.months3, '3 months', null),
+        (_TrendRange.months6, '6 months', null),
+        (_TrendRange.months12, '12 months', null),
+        (_TrendRange.all, 'All time', null),
       ],
-      selected: {_range},
-      showSelectedIcon: false,
-      expandedInsets: MediaQuery.sizeOf(context).width < 600
-          ? EdgeInsets.zero
-          : null,
-      style: MediaQuery.sizeOf(context).width < 600 ? Dt.phoneSegments : null,
-      onSelectionChanged: (s) => setState(() => _range = s.first),
+      selected: _range,
+      onChanged: (s) => setState(() => _range = s),
+      expand: MediaQuery.sizeOf(context).width < 600,
     );
 
     if (report.days.isEmpty) {

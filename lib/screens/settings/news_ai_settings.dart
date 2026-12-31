@@ -8,6 +8,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/password_field.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Admin: which AI researches the news (Gemini, or a model on OpenRouter
 /// such as Perplexity's Sonar), its key, model and the daily research.
@@ -169,23 +170,17 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: SegmentedButton<String>(
+                        child: AppSegments<String>(
                           key: const ValueKey('news-ai-provider'),
-                          segments: const [
-                            ButtonSegment(
-                              value: 'gemini',
-                              label: Text('Gemini'),
-                            ),
-                            ButtonSegment(
-                              value: 'openrouter',
-                              label: Text('OpenRouter'),
-                            ),
+                          options: const [
+                            ('gemini', 'Gemini', null),
+                            ('openrouter', 'OpenRouter', null),
                           ],
-                          selected: {_provider},
-                          onSelectionChanged: _busy
+                          selected: _provider,
+                          onChanged: _busy
                               ? null
                               : (v) => setState(() {
-                                  _provider = v.first;
+                                  _provider = v;
                                   _replacing = false;
                                   _key.clear();
                                   _message = null;

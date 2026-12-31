@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/week_repository.dart';
 import '../../state/app_state.dart';
+import '../../services/plain_error.dart';
 
 /// Opens the New Week flow, set to [initialMonday]'s week (default: this
 /// week). Returns the opened week id, or null if cancelled.
@@ -76,8 +77,13 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not create week: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not create week. ${plainError('new week dialog', e)}',
+            ),
+          ),
+        );
         Navigator.of(context).pop();
       }
     }

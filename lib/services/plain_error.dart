@@ -1,7 +1,9 @@
 import '../database/database.dart' show DatabaseExceptionApp;
 import 'account_services.dart' show describeAccountError;
 import 'cloud/cloud_api.dart' show CloudException;
+import 'converter/converter_problem.dart' show ConverterProblem;
 import 'error_reporter.dart';
+import 'receipts/receipt_numbers.dart' show ReceiptRefused;
 
 /// What went wrong with something done on this device (a file, an export, a
 /// PDF), in words for the person who did it: never the error's own, which
@@ -11,6 +13,8 @@ String plainError(String where, Object e) {
   ErrorReporter.shown(where, e);
   // The app's own refusals are already in plain words.
   if (e is DatabaseExceptionApp) return e.message;
+  if (e is ConverterProblem) return e.message;
+  if (e is ReceiptRefused) return e.message;
   if (e is FormatException) {
     return 'The file isn’t in a form the app can read.';
   }

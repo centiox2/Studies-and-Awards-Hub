@@ -557,7 +557,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
           _Result(
             group: query.isEmpty ? 'Recent weeks' : 'Weeks',
             icon: Icons.calendar_month_outlined,
-            title: weekRangeLabel(w.week.startDate, w.week.endDate),
+            title: shortRangeLabel(w.week.startDate, w.week.endDate),
             subtitle:
                 '${w.totals.total} clients · open in '
                 '${openWeekIn == AppTab.week ? 'the tracker' : 'Past weeks'}',

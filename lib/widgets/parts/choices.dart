@@ -20,7 +20,9 @@ class AppSegments<T> extends StatefulWidget {
   /// (value, label, key) for each option.
   final List<(T, String, Key?)> options;
   final T selected;
-  final ValueChanged<T> onChanged;
+
+  /// Null while it can’t be changed.
+  final ValueChanged<T>? onChanged;
 
   /// A picture before the word, for those that have one.
   final Map<T, IconData> icons;
@@ -68,7 +70,7 @@ class _AppSegmentsState<T> extends State<AppSegments<T>> {
             // on the one before.
             highlightColor: Colors.transparent,
             hoverColor: on ? Colors.transparent : c.hover,
-            onTap: () => onChanged(value),
+            onTap: onChanged == null ? null : () => onChanged(value),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: sizes.control - 2 * inset),
               child: Padding(

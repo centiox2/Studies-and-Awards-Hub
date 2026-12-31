@@ -228,7 +228,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         context,
         week == null
             ? 'Week deleted'
-            : 'Deleted ${weekRangeLabel(week.startDate, week.endDate)}',
+            : 'Deleted ${shortRangeLabel(week.startDate, week.endDate)}',
         () {
           removed.restore(container.read(databaseProvider));
           container.read(dataVersionProvider.notifier).bump();
@@ -254,7 +254,7 @@ DateTime weekMonth(DateTime start) {
 bool weekMatchesQuery(WeekSummary summary, String rawQuery) {
   final query = rawQuery.trim().toLowerCase();
   if (query.isEmpty) return true;
-  final label = weekRangeLabel(
+  final label = shortRangeLabel(
     summary.week.startDate,
     summary.week.endDate,
   ).toLowerCase();
@@ -565,7 +565,7 @@ class _WeekRow extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          weekRangeLabel(summary.week.startDate, summary.week.endDate),
+          shortRangeLabel(summary.week.startDate, summary.week.endDate),
           style: theme.textTheme.bodyMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),

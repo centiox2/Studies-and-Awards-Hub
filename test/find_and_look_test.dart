@@ -4,7 +4,6 @@ import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/screens/quick_search/quick_search_dialog.dart';
 import 'package:client_tracker/screens/settings/settings_index.dart';
 import 'package:client_tracker/services/profile_service.dart';
-import 'package:client_tracker/models/staff_profile.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/widgets/parts/parts.dart';
 import 'package:client_tracker/widgets/sliding_mark.dart';
