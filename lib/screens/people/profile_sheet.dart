@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/inbox_service.dart';
 import '../../services/profile_service.dart';
 import '../../state/app_state.dart';
+import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
@@ -57,16 +59,19 @@ Widget? personAwayLine(BuildContext context, WidgetRef ref, int userId) {
 /// Opens someone's profile: their work basics, when they were last
 /// active, and their open and latest tasks (only those you may see). A
 /// dialog on a computer; the whole screen on a phone. [away] is shown
-/// under their name (their approved leave, by default).
+/// under their name (their approved leave, by default). [message]: offers
+/// to write to them in the Inbox (not from the chat with them).
 Future<void> showPersonProfile(
   BuildContext context,
   WidgetRef ref,
   int userId, {
   Widget? away,
+  bool message = true,
 }) => showAppDialog<void>(
   context: context,
   page: true,
-  builder: (_) => PersonProfileDialog(userId: userId, away: away),
+  builder: (_) =>
+      PersonProfileDialog(userId: userId, away: away, message: message),
 );
 
 /// When someone was last active: "Just now", "12 minutes ago", "3 hours
@@ -88,10 +93,33 @@ String lastActiveText(DateTime? at, {DateTime? now}) {
 
 /// The profile, read when it opens.
 class PersonProfileDialog extends ConsumerWidget {
-  const PersonProfileDialog({super.key, required this.userId, this.away});
+  const PersonProfileDialog({
+    super.key,
+    required this.userId,
+    this.away,
+    this.message = true,
+  });
 
   final int userId;
   final Widget? away;
+  final bool message;
+
+  /// Opens the chat with them in the Inbox, in place of what's open.
+  Future<void> _write(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final requests = ref.read(chatRequestProvider.notifier);
+    final actions = ref.read(appActionsProvider);
+    try {
+      final chat = await ref.read(inboxServiceProvider).direct(userId);
+      if (!context.mounted) return;
+      navigator.popUntil((r) => r.isFirst);
+      requests.open(ChatRequest(chat));
+      actions.selectTab(AppTab.inbox);
+    } catch (e) {
+      messenger?.showSnackBar(SnackBar(content: Text(describeInboxError(e))));
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -143,6 +171,17 @@ class PersonProfileDialog extends ConsumerWidget {
             onPressed: () => showEditProfile(context, ref, profile),
             icon: const Icon(Icons.edit_outlined, size: 16),
             label: Text(profile.id == me ? 'Edit your profile' : 'Edit'),
+          ),
+        if (message &&
+            profile != null &&
+            profile.id != me &&
+            profile.active &&
+            ref.watch(availableAppTabsProvider).contains(AppTab.inbox))
+          OutlinedButton.icon(
+            key: const ValueKey('person-profile-message'),
+            onPressed: () => _write(context, ref),
+            icon: const Icon(Icons.forum_outlined, size: 16),
+            label: const TrText('Message'),
           ),
         FilledButton(
           key: const ValueKey('person-profile-close'),
@@ -436,9 +475,13 @@ class _InfoRow extends StatelessWidget {
           if (action case (final i, final tip, final tap))
             IconButton(
               tooltip: tip,
-              // Small, so rows with and without one are the same height.
+              // Small, so rows with and without one are the same height; a
+              // finger gets its full size.
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              constraints: BoxConstraints.tightFor(
+                width: context.sizes.isTouch ? 48 : 32,
+                height: context.sizes.isTouch ? 48 : 32,
+              ),
               iconSize: 18,
               onPressed: tap,
               icon: Icon(i, size: 18, color: c.accent),

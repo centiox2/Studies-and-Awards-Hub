@@ -235,6 +235,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('messages that can’t be searched are said to be, not “nothing”', (
+    tester,
+  ) async {
+    await pump(tester, with_: sampleInbox()..searchDown = true);
+    await tester.enterText(key('inbox-search'), 'offer letter');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(key('inbox-not-searched'), findsOne);
+    expect(find.text('Nothing found'), findsNothing);
+    // Names are still found.
+    await tester.enterText(key('inbox-search'), 'grace');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(key('inbox-chat-3'), findsOne);
+    expect(key('inbox-not-searched'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only what’s unread, until it’s all been read', (tester) async {
+    await pump(tester);
+    expect(key('inbox-chat-2'), findsOne);
+    await tap(tester, 'inbox-chat-2');
+    await tap(tester, 'inbox-unread');
+    final list = ProviderScope.containerOf(tester.element(key('inbox-search')))
+        .read(inboxListProvider)
+        .value!;
+    for (final c in list.chats) {
+      if (c.archived || c.id == 2) continue;
+      expect(
+        key('inbox-chat-${c.id}'),
+        c.isNew ? findsOne : findsNothing,
+        reason: c.title(1),
+      );
+    }
+    // The open one stays, though it's read.
+    expect(key('inbox-chat-2'), findsOne);
+    expect(key('inbox-archive'), findsNothing);
+    await tap(tester, 'inbox-unread');
+    expect(key('inbox-archive'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('from a chat to who it’s with', (tester) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-3');
+    await tap(tester, 'chat-who');
+    expect(key('person-profile'), findsOne);
+    // Not back to the chat it was opened from.
+    expect(key('person-profile-message'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one’s own: at the top, muted, unread', (tester) async {
     await pump(tester);
     Future<void> menu(int id, String what) async {
@@ -1108,6 +1160,9 @@ void main() {
           ..seenAt[2] = FakeInbox.ago(0),
       );
       await shot('list');
+      await tap(tester, 'inbox-unread');
+      await shot('unread');
+      await tap(tester, 'inbox-unread');
       await tap(tester, 'inbox-more');
       await tap(tester, 'inbox-status');
       await tap(tester, 'status-often-0');

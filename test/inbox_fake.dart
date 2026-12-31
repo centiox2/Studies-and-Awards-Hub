@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:client_tracker/services/cloud/cloud_api.dart';
@@ -45,6 +46,9 @@ class FakeInbox {
   /// What each person is doing now, by person: text and until.
   final status = <int, Map<String, Object?>>{};
   bool hideSeen = false;
+
+  /// Messages can't be looked through (no connection).
+  bool searchDown = false;
 
   /// When the other person was last here, by chat between two.
   final seenAt = <int, String>{};
@@ -232,6 +236,9 @@ class FakeInbox {
   Future<Object?> call(String name, [Map<String, Object?>? params]) async {
     final p = params ?? const <String, Object?>{};
     calls.add((name, p));
+    if (searchDown && name == 'inbox_search') {
+      throw TimeoutException('no answer');
+    }
     // (As it comes over the wire.)
     return jsonDecode(jsonEncode(_answer(name, p)));
   }
