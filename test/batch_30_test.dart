@@ -239,7 +239,9 @@ void main() {
       expect(shown, isEmpty);
       notes = [note(3, 'returned'), note(2, 'approved'), ...notes];
       await alerts.checkReports();
-      expect(shown, [('Grace returned your task', 'Audit January files')]);
+      expect(shown, [
+        ('Tasks: Grace returned your task', 'Audit January files'),
+      ]);
       // Already shown: not again.
       await alerts.checkReports();
       expect(shown, hasLength(1));

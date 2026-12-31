@@ -353,8 +353,8 @@ Airtable as `airtable_config.table_id` and `student_config.table_id`
 Order: Applications, Student tracker, visa and compliance, institutions and
 onboarding, then the money tables.
 
-The Applications and Student tracker pages stay. They read from the new tables
-once those are in charge.
+The Applications and Student tracker pages stay: they are already filled from
+their tables (above), so for them the switch changes nothing on the page.
 
 ## Before the first switch
 
