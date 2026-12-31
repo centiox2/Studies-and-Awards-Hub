@@ -18,7 +18,7 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/chart_tip.dart';
 import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
-import 'currency_converter.dart';
+import 'currencies_view.dart';
 import 'revenue_all.dart';
 import 'revenue_insights.dart';
 import 'pipeline_forecast.dart';
@@ -49,7 +49,7 @@ class RevenueScreen extends ConsumerStatefulWidget {
   ConsumerState<RevenueScreen> createState() => _RevenueScreenState();
 }
 
-enum RevenueView { day, all, insights }
+enum RevenueView { day, all, insights, currencies }
 
 class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   final _amount = TextEditingController();
@@ -77,7 +77,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
   bool _refund = false;
 
   /// Day (enter and see one day), All (every transaction, to find and fix
-  /// older ones) or Insights (charts and figures).
+  /// older ones), Insights (charts and figures) or Currencies (the converter
+  /// and how rates moved).
   // Remembered on this device (Settings-free): the page reopens as left.
   late RevenueView _viewSaved = ref
       .read(uiPrefProvider)
@@ -213,6 +214,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             (RevenueView.day, 'Day'),
             (RevenueView.all, phone ? 'All' : 'All transactions'),
             (RevenueView.insights, 'Insights'),
+            (RevenueView.currencies, 'Currencies'),
           ],
           selected: _view,
           onChanged: (v) => setState(() => _view = v),
@@ -278,7 +280,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
             },
           );
         }
-        if (_view == RevenueView.insights) {
+        if (_view case RevenueView.insights || RevenueView.currencies) {
           return ListView(
             padding: EdgeInsets.fromLTRB(pad, clarityTop(context), pad, 28),
             children: [
@@ -292,12 +294,16 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                     children: [
                       viewSwitch,
                       const SizedBox(height: 12),
-                      RevenueInsights(phone: phone),
-                      if (ref
-                          .watch(availableAppTabsProvider)
-                          .contains(AppTab.applications)) ...[
-                        const SizedBox(height: Dt.gap),
-                        PipelineForecastPanel(phone: phone),
+                      if (_view == RevenueView.currencies)
+                        const CurrenciesView()
+                      else ...[
+                        RevenueInsights(phone: phone),
+                        if (ref
+                            .watch(availableAppTabsProvider)
+                            .contains(AppTab.applications)) ...[
+                          const SizedBox(height: Dt.gap),
+                          PipelineForecastPanel(phone: phone),
+                        ],
                       ],
                     ],
                   ),
@@ -586,16 +592,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          children: [
-                            summaryPanel,
-                            const SizedBox(height: 14),
-                            const CurrencyConverter(),
-                          ],
-                        ),
-                      ),
+                      Expanded(flex: 2, child: summaryPanel),
                       const SizedBox(width: 14),
                       Expanded(flex: 3, child: transactions),
                     ],
@@ -614,8 +611,6 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   transactions,
                   const SizedBox(height: 12),
                   weekPanel,
-                  const SizedBox(height: 12),
-                  const CurrencyConverter(),
                 ],
               );
         return ListView(

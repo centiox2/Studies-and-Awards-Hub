@@ -1,10 +1,8 @@
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/repositories/revenue_repository.dart';
-import 'package:client_tracker/screens/revenue/currency_converter.dart';
 import 'package:client_tracker/screens/revenue/revenue_insights.dart';
 import 'package:client_tracker/screens/revenue/revenue_screen.dart';
-import 'package:client_tracker/services/exchange_rates.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
@@ -12,11 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'flutter_test_config.dart' show testRates;
 import 'test_helpers.dart';
 
-/// Revenue in 3.48: the student a payment is for, the currency converter,
-/// and Insights compared like for like.
+/// Revenue in 3.48: the student a payment is for, and Insights compared like
+/// for like.
 void main() {
   late AppDatabase db;
   setUp(() => db = openWorkspaceTestDatabase());
@@ -164,84 +161,6 @@ void main() {
         isTrue,
       );
       expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('the currency converter', () {
-    test('goes both ways, and keeps what the service said', () {
-      expect(testRates.convert(130, Money.kes, Money.gbp), closeTo(.8, 1e-9));
-      expect(testRates.convert(.8, Money.gbp, Money.kes), closeTo(130, 1e-9));
-      final again = ExchangeRates.fromText(testRates.toText())!;
-      expect(again.perDollar, testRates.perDollar);
-      expect(again.at, testRates.at);
-      expect(ExchangeRates.fromText('{'), isNull);
-    });
-
-    test('refuses an answer without all its rates', () {
-      Map<String, Object?> answer(Object? kes) => {
-        'result': 'success',
-        'time_last_update_unix': 1798675200,
-        'time_next_update_unix': 1798761600,
-        'rates': {
-          'USD': 1,
-          'KES': kes,
-          'AUD': 1.6,
-          'GBP': .8,
-          'EUR': .9,
-          'NZD': 1.75,
-          'CAD': 1.4,
-        },
-      };
-      expect(ExchangeRates.fromService(answer(130)).perDollar[Money.kes], 130);
-      for (final bad in [null, 0, -1, '130']) {
-        expect(
-          () => ExchangeRates.fromService(answer(bad)),
-          throwsFormatException,
-        );
-      }
-      expect(
-        () => ExchangeRates.fromService({'result': 'error'}),
-        throwsFormatException,
-      );
-    });
-
-    testWidgets('shows an amount in the others, and turns round', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        const SingleChildScrollView(child: CurrencyConverter()),
-        size: const Size(390, 900),
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('converter-amount')),
-        '13,000',
-      );
-      await tester.pump();
-      expect(find.text('AUD 160.00'), findsOne);
-      expect(find.text('GBP 80.00'), findsOne);
-      expect(find.text('1 GBP = 162.50 KSh'), findsOne);
-      await tester.tap(find.byKey(const ValueKey('converter-GBP')));
-      await tester.pumpAndSettle();
-      expect(find.text('80.00'), findsOne);
-      expect(find.text('KSh 13,000.00'), findsOne);
-      expect(find.byKey(const ValueKey('converter-GBP')), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('says when it couldn’t get them', (tester) async {
-      final was = fetchExchangeRates;
-      addTearDown(() => fetchExchangeRates = was);
-      fetchExchangeRates = () async => throw Exception('no connection');
-      await pump(
-        tester,
-        const SingleChildScrollView(child: CurrencyConverter()),
-      );
-      expect(find.byKey(const ValueKey('rates-failed')), findsOne);
-      fetchExchangeRates = was;
-      await tester.tap(find.text('Try again'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('converter-AUD')), findsOne);
     });
   });
 

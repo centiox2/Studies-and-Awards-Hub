@@ -42,6 +42,9 @@ abstract final class AppIcons {
   static const table = Icons.table_chart_outlined;
   static const payment = Icons.payments_outlined;
   static const report = Icons.show_chart;
+  static const up = Icons.arrow_drop_up;
+  static const down = Icons.arrow_drop_down;
+  static const template = Icons.article_outlined;
   static const notSent = Icons.cloud_off_outlined;
   static const problem = Icons.error_outline;
   static const information = Icons.info_outline;
@@ -92,6 +95,9 @@ abstract final class AppIcons {
     (table, 'Table'),
     (payment, 'Payment'),
     (report, 'Report'),
+    (up, 'Went up'),
+    (down, 'Went down'),
+    (template, 'A ready message'),
     (notSent, 'Not sent yet, offline'),
     (problem, 'Problem'),
     (information, 'Information'),

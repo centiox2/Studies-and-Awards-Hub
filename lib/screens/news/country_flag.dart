@@ -22,20 +22,7 @@ class CountryFlag extends StatelessWidget {
             size: height + 2,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           )
-        : DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(height * 0.15),
-              border: Border.all(color: const Color(0x33000000), width: 0.5),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(height * 0.15),
-              child: CustomPaint(
-                size: Size(width, height),
-                painter: _FlagPainter(country),
-              ),
-            ),
-          );
+        : _framed(height, _FlagPainter(country));
     return Semantics(
       label: '${country.label} flag',
       image: true,
@@ -47,6 +34,59 @@ class CountryFlag extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A flag on its own thin edge, so white parts end somewhere.
+Widget _framed(double height, CustomPainter painter) => DecoratedBox(
+  position: DecorationPosition.foreground,
+  decoration: BoxDecoration(
+    borderRadius: BorderRadius.circular(height * 0.15),
+    border: Border.all(color: const Color(0x33000000), width: 0.5),
+  ),
+  child: ClipRRect(
+    borderRadius: BorderRadius.circular(height * 0.15),
+    child: CustomPaint(size: Size(height * 1.5, height), painter: painter),
+  ),
+);
+
+/// The flag of the euro: twelve gold stars on blue.
+class EuroFlag extends StatelessWidget {
+  const EuroFlag({super.key, this.height = 12});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'European Union flag',
+    image: true,
+    child: _framed(height, const _EuroPainter()),
+  );
+}
+
+class _EuroPainter extends CustomPainter {
+  const _EuroPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF003399), // style: the flag's blue
+    );
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6;
+      _FlagPainter._star(
+        canvas,
+        size.center(Offset.zero) +
+            Offset(math.cos(a), math.sin(a)) * size.height * .33,
+        size.height * .08,
+        5,
+        const Color(0xFFFFCC00), // style: the flag's gold
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EuroPainter old) => false;
 }
 
 const _navy = Color(0xFF012169);

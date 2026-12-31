@@ -358,7 +358,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [country_flag.dart](../lib/screens/news/country_flag.dart) | A small flag for a News country, drawn in code: Windows shows flag emoji as two letters, and drawing needs no image files. Simplified, as flags this small always are. International stories get a globe. | CountryFlag |
+| [country_flag.dart](../lib/screens/news/country_flag.dart) | A small flag for a News country, drawn in code: Windows shows flag emoji as two letters, and drawing needs no image files. Simplified, as flags this small always are. International stories get a globe. | CountryFlag, EuroFlag |
 | [news_highlights.dart](../lib/screens/news/news_highlights.dart) | Big cards for featured stories, important changes and breaking news, one at a time as a slideshow: | NewsHighlights |
 | [news_pictures.dart](../lib/screens/news/news_pictures.dart) | The publisher's logo, or its initials when there is none or it can't be shown. | newsImageProvider, sourceInitials(), SourceLogo, NewsPicture |
 | [news_reader_screen.dart](../lib/screens/news/news_reader_screen.dart) | The full article inside the app, read from the official page. | newsPageLoaderProvider, newsReaderProvider, NewsReaderScreen |
@@ -410,9 +410,10 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [currency_converter.dart](../lib/screens/revenue/currency_converter.dart) | What an amount is in the other currencies, at the day's rates. Pressing a currency turns it round: that amount becomes the one typed. | CurrencyConverter |
+| [currencies_view.dart](../lib/screens/revenue/currencies_view.dart) | Revenue › Currencies: one amount turned from one currency into another, how that rate has moved, and the same amount in all the others. | RateSpan, MoneyFlag, rateChange(), CurrenciesView, RateChangeTag |
 | [payment_links.dart](../lib/screens/revenue/payment_links.dart) | The tasks a payment is linked to, as small chips (tap one to open it). | paymentLinksProvider, openLinkedTask(), paymentLabel(), LinkedTaskChips, showLinkTaskDialog(), TaskPaymentsField, pickPayment() |
 | [pipeline_forecast.dart](../lib/screens/revenue/pipeline_forecast.dart) | What the open applications should bring in: each one's chance of a COE (from how earlier applications ended), when (from how long it took them), and the money a COE has brought in over the last year. | ForecastStage, PipelineForecast, pipelineForecast(), PipelineForecastPanel |
+| [rate_chart.dart](../lib/screens/revenue/rate_chart.dart) | A rate over time: a line over a soft tint, with the day and the rate wherever the pointer or a finger is. | rateText(), niceSteps(), RateChart, ratePath(), rateStroke(), RateSpark |
 | [receipt_preview.dart](../lib/screens/revenue/receipt_preview.dart) | The receipt for [entry] (or a [sample]): the page on the left, who it's from, the paper and the buttons on the right (below on phones). | showPaymentReceipt(), showSampleReceipt(), receiptsAvailable(), ReceiptOutput, receiptOutputProvider, receiptAssetsProvider, ReceiptPreview |
 | [receipt_settings.dart](../lib/screens/revenue/receipt_settings.dart) | Settings › Business › Receipts: the name, address and contacts printed at the top of every receipt, the tax PIN, the closing line, the logo and the paper. Saved with one button, like the rest of Business. | ReceiptDetailsSection |
 | [revenue_all.dart](../lib/screens/revenue/revenue_all.dart) | Every transaction, a month at a time (newest first, grouped by day), or everything matching a search on any date. Tap one to change its amount, date, time, purpose or note; older payments are fixed here. | AllRevenue, showRevenueDuplicates() |
@@ -592,7 +593,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [edit_queue.dart](../lib/services/edit_queue.dart) | A small change made while offline, kept on this device and sent when the connection is back. Bigger things (a whole task) have their own queue ([reportOutboxProvider]); | EditArea, QueuedEdit, editsSentProvider, EditsSentNotifier, editQueueProvider, EditQueueNotifier, EditWaiting, withQueuedEdits() |
 | [error_reporter.dart](../lib/services/error_reporter.dart) | Catches unexpected errors anywhere in the app and sends them online (Settings › Problems), so they're seen before anyone has to report them. The same error isn't sent twice in a session, and at most 20 a session. | ErrorReporter |
 | [excel_import.dart](../lib/services/excel_import.dart) | Thrown when the file can't be read as a workbook at all. | ImportEntry, ImportDay, ExcelImport, ExcelImportException, parseExcelImport(), ImportTarget, MatchStaff, AddFormerStaff, SkipName, suggestTarget(), ImportOutcome, applyExcelImport() |
-| [exchange_rates.dart](../lib/services/exchange_rates.dart) | What one US dollar is in each currency, and when that was so. (All against one currency: any two are worked out from it.) | Money, ExchangeRates, RatesState, exchangeRatesProvider, ExchangeRatesNotifier |
+| [exchange_rates.dart](../lib/services/exchange_rates.dart) | The currencies of the converter, shilling first. | Money, RateReach, RatePoint, RateHistory, RatesState, ratesProvider, RatesNotifier |
 | [export_actions.dart](../lib/services/export_actions.dart) | Saves [bytes] as [fileName] (save dialog on desktop, download on the web) and reports the outcome in a snackbar. True when it was saved. | deliverFile(), backupToFile(), onlinePartOf(), exportWeekToFile() |
 | [export_mark.dart](../lib/services/export_mark.dart) | Who takes data out of the app, on every file it makes for the office: lists and reports as Excel or PDF. (Receipts and the File converter's files are for clients: they carry nothing.) | ExportMark, exportedWorkbook() |
 | [export_service.dart](../lib/services/export_service.dart) | Exports a week to `.xlsx`, generated from database data (no template). Layout mirrors the user's original spreadsheet: | ExportResult, ExportService |
@@ -1858,6 +1859,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
 | [converter_screen_test.dart](../test/converter_screen_test.dart) | The File converter page: adding files, choosing, converting, the results |
 | [converter_tools_test.dart](../test/converter_tools_test.dart) | The converter's newer tools: passwords, stamps, tables, scans, forms, |
+| [currencies_test.dart](../test/currencies_test.dart) | Revenue › Currencies: the rates, the converter and the graph. |
 | [daily_fixes_test.dart](../test/daily_fixes_test.dart) | The Daily reports fixes (3.9.0): every task reviewed, Assign a task for everyone, helpers, several students, the task panel's header and fields, notes of date changes, mentions, cards and Insights. |
 | [daily_redesign_test.dart](../test/daily_redesign_test.dart) | The redesigned Daily reports: My week by day, New task's day tiles, Team › People and Insights. |
 | [daily_reports_review_fixes_test.dart](../test/daily_reports_review_fixes_test.dart) | Fixes from the daily reports code review. |
@@ -1927,7 +1929,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [review_fixes_test.dart](../test/review_fixes_test.dart) | Fixes from the security and bug review. |
 | [round2_test.dart](../test/round2_test.dart) | Tests: figures count up; a figure with one number in it is read with its words; it counts with its commas and ends on the exact text |
 | [round_348_fixes_test.dart](../test/round_348_fixes_test.dart) | What the two bug hunts for 3.48 found. |
-| [round_348_money_test.dart](../test/round_348_money_test.dart) | Revenue in 3.48: the student a payment is for, the currency converter, and Insights compared like for like. |
+| [round_348_money_test.dart](../test/round_348_money_test.dart) | Revenue in 3.48: the student a payment is for, and Insights compared like for like. |
 | [round_348_work_test.dart](../test/round_348_work_test.dart) | 3.48: the day to call a client again, tasks copied and started after another, and someone's work handed over. |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |
