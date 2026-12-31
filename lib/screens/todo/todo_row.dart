@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../services/todo_service.dart';
 import 'todo_editor.dart' show todoDayLabel;
 import 'todo_send.dart' show sentLabel;
+import '../../l10n/words.dart';
 
 /// "Due today 15:00", "Due Wed 18 Nov".
 String todoDueLabel(TodoItem t) {
@@ -110,7 +111,7 @@ class TodoRow extends StatelessWidget {
             color: theme.colorScheme.primary,
             borderRadius: BorderRadius.circular(Dt.rPill),
           ),
-          child: Text(
+          child: TrText(
             'New',
             style: small?.copyWith(color: theme.colorScheme.onPrimary),
           ),

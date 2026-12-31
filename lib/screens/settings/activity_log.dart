@@ -13,6 +13,7 @@ import '../../widgets/app_select.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// The parts of the app the activity log can be narrowed to, as (id,
 /// label, tables).
@@ -334,7 +335,10 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
       list = _Message(
         icon: Icons.error_outline,
         text: _error!,
-        action: TextButton(onPressed: _reload, child: const Text('Try again')),
+        action: TextButton(
+          onPressed: _reload,
+          child: const TrText('Try again'),
+        ),
       );
     } else if (_entries.isEmpty && _loading) {
       list = const AppLoading();
@@ -348,7 +352,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
         action: filtered
             ? TextButton(
                 onPressed: _clearFilters,
-                child: const Text('Clear filters'),
+                child: const TrText('Clear filters'),
               )
             : null,
       );
@@ -425,7 +429,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
                   TextButton(
                     key: const ValueKey('activity-clear'),
                     onPressed: _clearFilters,
-                    child: const Text('Clear filters'),
+                    child: const TrText('Clear filters'),
                   ),
               ],
             ),
@@ -706,7 +710,7 @@ class _EntryDialog extends ConsumerWidget {
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: const TrText('Done'),
         ),
       ],
     );

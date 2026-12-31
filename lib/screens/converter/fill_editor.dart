@@ -10,6 +10,7 @@ import '../../services/converter/pdf_form.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'page_editor.dart';
+import '../../l10n/words.dart';
 
 /// Answers the fields of the form [item].
 Future<void> showFillEditor(BuildContext context, ConverterItem item) =>
@@ -372,7 +373,7 @@ class _AnswerState extends State<_Answer> {
           OutlinedButton(
             key: const ValueKey('fill-save'),
             onPressed: () => _close(next: false),
-            child: const Text('Save'),
+            child: const TrText('Save'),
           ),
         FilledButton(
           key: const ValueKey('fill-save-next'),

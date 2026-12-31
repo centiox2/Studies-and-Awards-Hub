@@ -59,6 +59,7 @@ import 'grid_tabs.dart';
 import 'grid_talk.dart';
 import 'grid_undo.dart';
 import '../inbox/share_things.dart';
+import '../../l10n/words.dart';
 
 /// Tables: what used to be in Airtable, one sheet per table, laid out as
 /// people know it from there: the tables as tabs along the top, then the
@@ -322,7 +323,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       if (groups.isEmpty && finding)
         Padding(
           padding: const EdgeInsets.all(20),
-          child: Text(
+          child: TrText(
             'No table like that',
             textAlign: TextAlign.center,
             style: TextStyle(color: c.textMuted),
@@ -1228,7 +1229,7 @@ class _TableViewState extends ConsumerState<_TableView> {
           FilledButton(
             key: const ValueKey('grid-view-remove-yes'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
+            child: const TrText('Remove'),
           ),
         ],
       ),

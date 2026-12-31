@@ -30,6 +30,7 @@ import 'user_sign_ins.dart';
 import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
 import '../../services/error_reporter.dart';
+import '../../l10n/words.dart';
 
 /// Settings › Users (admins only): everyone's account. The admin adds
 /// people with a temporary password, gives out roles, resets forgotten
@@ -619,7 +620,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
               if (!users.any(_matches))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text('No one matches.', style: muted),
+                  child: TrText('No one matches.', style: muted),
                 ),
               for (final u in users.where(_matches))
                 _UserRow(
@@ -659,7 +660,7 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
                 OutlinedButton.icon(
                   onPressed: _loading ? null : _load,
                   icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Refresh'),
+                  label: const TrText('Refresh'),
                 ),
               ],
             ),
@@ -804,7 +805,7 @@ class _UserRow extends ConsumerWidget {
                   const PopupMenuItem(
                     height: Dt.menuRow,
                     value: 'edit',
-                    child: Text('Edit'),
+                    child: TrText('Edit'),
                   ),
                   const PopupMenuItem(
                     height: Dt.menuRow,
@@ -1188,7 +1189,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 14),
-      Text('Revenue', style: microLabel(theme)),
+      TrText('Revenue', style: microLabel(theme)),
       SwitchListTile(
         key: const ValueKey('user-transactions'),
         contentPadding: EdgeInsets.zero,
@@ -1596,11 +1597,11 @@ Future<void> _showCredentials(
           TextButton.icon(
             onPressed: () => Clipboard.setData(ClipboardData(text: text)),
             icon: const Icon(Icons.copy, size: 16),
-            label: const Text('Copy'),
+            label: const TrText('Copy'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
+            child: const TrText('Done'),
           ),
         ],
       );
@@ -1827,7 +1828,7 @@ class _CredentialsList extends StatelessWidget {
         FilledButton(
           key: const ValueKey('setup-done'),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
+          child: const TrText('Done'),
         ),
       ],
     );

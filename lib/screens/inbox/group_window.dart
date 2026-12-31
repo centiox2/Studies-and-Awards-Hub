@@ -13,6 +13,7 @@ import '../people/profile_photo.dart';
 import '../daily_reports/chat/chat_controller.dart';
 import 'chat_face.dart';
 import 'pick_things.dart';
+import '../../l10n/words.dart';
 
 /// Asks which colleagues, by name. Null: cancelled.
 Future<List<ChatPerson>?> pickPeople(
@@ -498,7 +499,7 @@ class _GroupWindowState extends ConsumerState<_GroupWindow> {
             ),
             if (!manager) ...[
               const SizedBox(height: Dt.s12),
-              Text(
+              TrText(
                 'Its managers add people, and change its name and picture.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),

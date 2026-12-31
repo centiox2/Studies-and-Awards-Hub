@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
+import '../l10n/words.dart';
 
 /// "Draft restored · Discard": a quiet line over a form that was filled
 /// from text kept on this device. Discard empties it.
@@ -30,7 +31,7 @@ class DraftRestoredLine extends StatelessWidget {
       children: [
         Icon(Icons.history_rounded, size: 14, color: c.textMuted),
         const SizedBox(width: 6),
-        Flexible(child: Text('Draft restored', style: small)),
+        Flexible(child: TrText('Draft restored', style: small)),
         Text(' · ', style: small),
         InkWell(
           key: ValueKey('$keyPrefix-discard'),
@@ -38,7 +39,7 @@ class DraftRestoredLine extends StatelessWidget {
           onTap: onDiscard,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-            child: Text(
+            child: TrText(
               'Discard',
               style: small?.copyWith(
                 color: c.text,

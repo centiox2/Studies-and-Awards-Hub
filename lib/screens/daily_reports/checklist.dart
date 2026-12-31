@@ -13,6 +13,7 @@ import '../inbox/pick_things.dart' show PickIcon;
 import 'checklist_links.dart';
 import '../../services/spell_check.dart';
 import '../../services/todo_model.dart' show cutText;
+import '../../l10n/words.dart';
 
 /// A task's checklist: a progress line, each item with its box (tap the
 /// text to change it, drag the handle to move it, × to remove it), and a
@@ -461,7 +462,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                     color: c.positiveFg,
                   ),
                   const SizedBox(width: 4),
-                  Text(
+                  TrText(
                     'Found in Drive',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.positiveFg,
@@ -920,7 +921,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                             ),
                             const SizedBox(width: 12),
                             Flexible(
-                              child: Text(
+                              child: TrText(
                                 'Remove',
                                 style: TextStyle(color: c.negativeFg),
                               ),
@@ -1034,7 +1035,7 @@ class _MatchWordsDialogState extends State<_MatchWordsDialog> {
         FilledButton(
           key: const ValueKey('match-words-save'),
           onPressed: _done,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

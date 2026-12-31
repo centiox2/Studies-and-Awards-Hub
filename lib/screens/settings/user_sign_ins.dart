@@ -7,6 +7,7 @@ import '../../models/app_user.dart';
 import '../../services/account_services.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../l10n/words.dart';
 
 /// Settings › Users › ⋯ › Sign-ins and devices: where an account is signed
 /// in now, its recent sign-ins (wrong passwords too), and signing it out
@@ -115,7 +116,7 @@ class _UserSignInsDialogState extends ConsumerState<_UserSignInsDialog> {
       body = Row(
         children: [
           Expanded(child: Text('Couldn’t load their sign-ins.', style: muted)),
-          TextButton(onPressed: _load, child: const Text('Try again')),
+          TextButton(onPressed: _load, child: const TrText('Try again')),
         ],
       );
     } else if (d == null) {

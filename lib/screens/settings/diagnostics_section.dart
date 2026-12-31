@@ -10,6 +10,7 @@ import '../../state/app_state.dart' show currentUserProvider;
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/app_select.dart';
+import '../../l10n/words.dart';
 
 enum _LogFilter {
   all('All events'),
@@ -290,7 +291,7 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
                   ? null
                   : () => ref.invalidate(_serverDiagnosticsProvider),
               icon: const Icon(Icons.refresh),
-              label: const Text('Refresh'),
+              label: const TrText('Refresh'),
             ),
           ],
         ),

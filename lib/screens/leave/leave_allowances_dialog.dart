@@ -10,6 +10,7 @@ import '../../widgets/app_layout.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/motion.dart';
 import 'leave_widgets.dart';
+import '../../l10n/words.dart';
 
 /// Admins: the days a year each type of leave gives everyone, and anyone's
 /// own number (left empty: the default).
@@ -232,7 +233,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: TrText(
                         'Everyone (default)',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
@@ -309,7 +310,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
       insetPadding: framed
           ? const EdgeInsets.all(24)
           : const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
-      title: const Text('Leave allowances'),
+      title: const TrText('Leave allowances'),
       content: SizedBox(
         width: framed ? 560 : size.width,
         child: SingleChildScrollView(child: body),
@@ -322,7 +323,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
         FilledButton(
           key: const ValueKey('leave-allowances-save'),
           onPressed: _busy || saved == null ? null : _save,
-          child: _busy ? const LogoLoading() : const Text('Save'),
+          child: _busy ? const LogoLoading() : const TrText('Save'),
         ),
       ],
     );

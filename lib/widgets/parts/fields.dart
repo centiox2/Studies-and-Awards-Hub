@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../l10n/words.dart';
 
 /// A field with its label above it, where it stays readable after typing.
 /// [child] is one control, without a label of its own.
@@ -40,7 +41,7 @@ class AppField extends StatelessWidget {
         ExcludeSemantics(
           child: Text.rich(
             TextSpan(
-              text: label,
+              text: tr(label),
               children: [
                 if (optional)
                   TextSpan(
@@ -74,7 +75,7 @@ class AppField extends StatelessWidget {
                   const SizedBox(width: Dt.s4),
                 ],
                 Expanded(
-                  child: Text(
+                  child: TrText(
                     under,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: wrong == null ? null : c.red.fg,

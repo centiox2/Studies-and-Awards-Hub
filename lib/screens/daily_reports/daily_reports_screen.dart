@@ -43,6 +43,7 @@ import '../../widgets/app_select.dart';
 import '../../services/spell_check.dart';
 import '../open_link.dart';
 import '../visa_board/visa_board.dart' show VisaBoardButton, showVisaBoard;
+import '../../l10n/words.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -337,7 +338,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                 style: amberButton(theme),
                 onPressed: assignTask,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                label: const Text('Assign a task'),
+                label: const TrText('Assign a task'),
               )
             : OutlinedButton.icon(
                 key: const ValueKey('assign-task-top'),
@@ -400,7 +401,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                   children: [
                     const Icon(Icons.add, size: 18),
                     const SizedBox(width: 6),
-                    const Text('New task'),
+                    const TrText('New task'),
                     // No keys on a tablet, and the room is for the tools.
                     if (!context.sizes.isTouch) ...const [
                       SizedBox(width: 8),
@@ -525,7 +526,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
                                 children: [
                                   ReportInsights(meta: meta),
                                   const SizedBox(height: 28),
-                                  Text(
+                                  TrText(
                                     'Figures and exports',
                                     style: Theme.of(context)
                                         .textTheme
@@ -861,7 +862,7 @@ Future<void> _openTask(
     context: context,
     builder: (context) => ReportTheme(
       child: AppDialog(
-        title: const Text('Not sent'),
+        title: const TrText('Not sent'),
         content: Text(
           '“${t.description}” couldn’t be saved online: $why\n\n'
           'It stays on this device and is tried again with the others. '
@@ -870,12 +871,12 @@ Future<void> _openTask(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep'),
+            child: const TrText('Keep'),
           ),
           FilledButton(
             key: const ValueKey('discard-queued'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Discard'),
+            child: const TrText('Discard'),
           ),
         ],
       ),
@@ -1440,7 +1441,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
               key: const ValueKey('board-select-mode'),
               onPressed: () => setState(() => _chosen = {}),
               icon: const Icon(Icons.checklist_rtl, size: 18),
-              label: const Text('Select'),
+              label: const TrText('Select'),
             ),
           ),
         if (wrappable.isNotEmpty && !byWeek)
@@ -1453,7 +1454,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       ],
     );
     final note = meta.myDepartmentId == null
-        ? Text(
+        ? TrText(
             'You aren’t in a department, so you aren’t expected to report '
             'daily, but you can still keep your own tasks here.',
             style: muted,
@@ -1630,7 +1631,7 @@ Future<bool> _confirmBulkDelete(BuildContext context, int n) async =>
       builder: (context) => ReportTheme(
         child: AppDialog(
           title: Text('Delete $n task${n == 1 ? '' : 's'}?'),
-          content: const Text(
+          content: const TrText(
             'They’re deleted for everyone. This can’t be undone.',
           ),
           actions: [
@@ -1644,7 +1645,7 @@ Future<bool> _confirmBulkDelete(BuildContext context, int n) async =>
                 backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
               ),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Delete'),
+              child: const TrText('Delete'),
             ),
           ],
         ),
@@ -1697,7 +1698,7 @@ Future<void> _deleteTask(
     context: context,
     builder: (context) => ReportTheme(
       child: AppDialog(
-        title: const Text('Delete this task?'),
+        title: const TrText('Delete this task?'),
         content: Text('“${t.description}” is deleted for everyone.'),
         actions: [
           DismissButton(
@@ -1710,7 +1711,7 @@ Future<void> _deleteTask(
               backgroundColor: Clarity.of(Theme.of(context)).negativeFg,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -1839,7 +1840,7 @@ class _BlockedDialogState extends State<_BlockedDialog> {
         FilledButton(
           key: const ValueKey('block-save'),
           onPressed: _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );
@@ -2414,7 +2415,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             FilledButton(
               key: const ValueKey('approve-all-confirm'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Approve all'),
+              child: const TrText('Approve all'),
             ),
           ],
         ),
@@ -2784,7 +2785,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           TextButton(
             key: const ValueKey('approve-all'),
             onPressed: _busy.isNotEmpty ? null : approveAll,
-            child: const Text('Approve all'),
+            child: const TrText('Approve all'),
           ),
         PhoneFilterButton(
           key: const ValueKey('team-filters'),
@@ -2924,7 +2925,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
             key: ValueKey('team-urgency-any'),
             height: Dt.menuRow,
             value: -1,
-            child: Text('Any urgency'),
+            child: TrText('Any urgency'),
           ),
           for (final (i, u) in TaskUrgency.values.indexed)
             PopupMenuItem(
@@ -2951,7 +2952,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       ),
       FilterChip(
         key: const ValueKey('filter-overdue'),
-        label: const Text('Overdue'),
+        label: const TrText('Overdue'),
         selected: _overdue,
         onSelected: (on) {
           setState(() => _overdue = on);
@@ -2960,7 +2961,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       ),
       FilterChip(
         key: const ValueKey('filter-blocked'),
-        label: const Text('Blocked'),
+        label: const TrText('Blocked'),
         selected: _blocked,
         onSelected: (on) {
           setState(() => _blocked = on);
@@ -2970,7 +2971,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       if (meta.canAssign)
         FilterChip(
           key: const ValueKey('filter-assigned-by-me'),
-          label: const Text('Assigned by me'),
+          label: const TrText('Assigned by me'),
           selected: _assignedByMe,
           onSelected: (on) {
             setState(() => _assignedByMe = on);
@@ -2981,7 +2982,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         TextButton(
           key: const ValueKey('filters-clear'),
           onPressed: _clearFilters,
-          child: const Text('Clear filters'),
+          child: const TrText('Clear filters'),
         ),
       if (_loading) const LogoLoading(),
     ];
@@ -2996,7 +2997,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
               key: const ValueKey('team-select-mode'),
               onPressed: () => setState(() => _chosen = {}),
               icon: const Icon(Icons.checklist_rtl, size: 18),
-              label: const Text('Select'),
+              label: const TrText('Select'),
             ),
           )
         : null;
@@ -3124,7 +3125,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                   onPressed: _busy.isNotEmpty
                       ? null
                       : () => _approveAll(waitingForMe),
-                  child: const Text('Approve all'),
+                  child: const TrText('Approve all'),
                 ),
             },
           ),
@@ -3183,7 +3184,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         icon: _exporting
             ? const LogoLoading(size: 14)
             : const Icon(Icons.download, size: 16),
-        label: const Text('Export'),
+        label: const TrText('Export'),
       ),
     );
     final scope = _scopeFilters();
@@ -3324,7 +3325,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                       else if (todayOnly) ...[
                         if (r.id != meta.myId)
                           r.remindedToday
-                              ? Text(
+                              ? TrText(
                                   'Reminded',
                                   key: ValueKey('reminded-${r.id}'),
                                   style: muted,
@@ -3469,7 +3470,7 @@ class _ReturnDialogState extends State<_ReturnDialog> {
     final theme = Theme.of(context);
     final t = widget.task;
     return AppDialog(
-      title: const Text('Return with comment'),
+      title: const TrText('Return with comment'),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -3516,7 +3517,7 @@ class _ReturnDialogState extends State<_ReturnDialog> {
         FilledButton(
           key: const ValueKey('review-confirm'),
           onPressed: _send,
-          child: const Text('Return'),
+          child: const TrText('Return'),
         ),
       ],
     );

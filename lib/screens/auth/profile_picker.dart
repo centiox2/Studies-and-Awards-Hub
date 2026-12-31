@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'sign_in_screen.dart';
+import '../../l10n/words.dart';
 
 /// The first screen at every launch: who is using the app. Admin opens the
 /// admin portal (its password); the other profiles open straight away, or
@@ -123,7 +124,7 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
                     style: theme.textTheme.bodySmall?.copyWith(color: muted),
                   ),
                   const SizedBox(height: Dt.s24),
-                  Text(
+                  TrText(
                     'Who’s using the app?',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium,
@@ -355,12 +356,12 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               dense: true,
-              title: const Text('Keep me signed in on this device'),
-              subtitle: const Text(
+              title: const TrText('Keep me signed in on this device'),
+              subtitle: const TrText(
                 'Opens straight into this profile. Switch profile signs out.',
               ),
             ),
-            Text(
+            TrText(
               'Ask the admin if you don’t know it.',
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: Dt.textMuted(Theme.of(context))),
@@ -376,7 +377,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         FilledButton(
           key: const ValueKey('profile-open'),
           onPressed: _busy ? null : _submit,
-          child: _busy ? const LogoLoading() : const Text('Open'),
+          child: _busy ? const LogoLoading() : const TrText('Open'),
         ),
       ],
     );

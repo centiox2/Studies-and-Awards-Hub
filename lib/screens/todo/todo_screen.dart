@@ -19,6 +19,7 @@ import 'todo_editor.dart';
 import 'todo_row.dart';
 import 'todo_send.dart';
 import '../../services/spell_check.dart';
+import '../../l10n/words.dart';
 
 export 'todo_send.dart' show canSendTodos;
 
@@ -720,12 +721,12 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         PopupMenuItem(
           height: Dt.menuRow,
           value: 'select',
-          child: Text('Select items'),
+          child: TrText('Select items'),
         ),
         PopupMenuItem(
           height: Dt.menuRow,
           value: 'settings',
-          child: Text('To-do settings'),
+          child: TrText('To-do settings'),
         ),
       ],
     );
@@ -738,10 +739,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [
-            ButtonSegment(value: false, label: Text('List')),
+            ButtonSegment(value: false, label: TrText('List')),
             ButtonSegment(
               value: true,
-              label: Text('History', key: ValueKey('todo-history')),
+              label: TrText('History', key: ValueKey('todo-history')),
             ),
           ],
           selected: {_history},
@@ -942,7 +943,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
               TextButton(
                 key: const ValueKey('todo-opt-more'),
                 onPressed: _addWithForm,
-                child: const Text('More…'),
+                child: const TrText('More…'),
               ),
               if (_optionsSet)
                 IconButton(
@@ -984,10 +985,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           visualDensity: VisualDensity(horizontal: -3, vertical: -3),
         ),
         segments: const [
-          ButtonSegment(value: false, label: Text('Mine')),
+          ButtonSegment(value: false, label: TrText('Mine')),
           ButtonSegment(
             value: true,
-            label: Text('Team', key: ValueKey('todo-to-team')),
+            label: TrText('Team', key: ValueKey('todo-to-team')),
           ),
         ],
         selected: {_toTeam},
@@ -1134,7 +1135,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                     _list.setDone(_selected, true);
                     _endSelect();
                   },
-            child: const Text('Done'),
+            child: const TrText('Done'),
           ),
           TextButton(
             key: const ValueKey('todo-bulk-today'),
@@ -1144,7 +1145,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                     _list.moveToToday(_selected);
                     _endSelect();
                   },
-            child: const Text('Today'),
+            child: const TrText('Today'),
           ),
           TextButton(
             key: const ValueKey('todo-bulk-later'),
@@ -1154,7 +1155,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                     _list.moveToLater(_selected);
                     _endSelect();
                   },
-            child: const Text('Later'),
+            child: const TrText('Later'),
           ),
           if (canSend)
             TextButton(
@@ -1170,7 +1171,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                       _endSelect();
                       if (items.isNotEmpty) _send(items);
                     },
-              child: const Text('Send'),
+              child: const TrText('Send'),
             ),
           TextButton(
             key: const ValueKey('todo-bulk-delete'),
@@ -1180,7 +1181,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                     _delete({..._selected});
                     _endSelect();
                   },
-            child: Text(
+            child: TrText(
               'Delete',
               style: TextStyle(color: theme.colorScheme.error),
             ),
@@ -1207,7 +1208,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                       key: const ValueKey('todo-send'),
                       onPressed: () => _send(unsent),
                       icon: const Icon(Icons.outbox_outlined, size: 16),
-                      label: const Text('Send to My week'),
+                      label: const TrText('Send to My week'),
                     )
                   : null;
               // Narrow: the bar gets the whole width, the button goes below.
@@ -1247,13 +1248,13 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
               key: const ValueKey('todo-carry-today'),
               onPressed: () =>
                   _list.moveToToday([for (final t in earlier) t.key]),
-              child: const Text('Bring to today'),
+              child: const TrText('Bring to today'),
             ),
             TextButton(
               key: const ValueKey('todo-carry-later'),
               onPressed: () =>
                   _list.moveToLater([for (final t in earlier) t.key]),
-              child: const Text('Later'),
+              child: const TrText('Later'),
             ),
           ],
         ),
@@ -1306,7 +1307,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             TextButton(
               key: const ValueKey('todo-clear-done'),
               onPressed: () => _clearDone(done),
-              child: const Text('Clear done'),
+              child: const TrText('Clear done'),
             ),
           ],
         ),
@@ -1453,18 +1454,18 @@ class _PaneEmpty extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Details', style: theme.textTheme.titleMedium),
+          TrText('Details', style: theme.textTheme.titleMedium),
           const SizedBox(height: 6),
-          Text(
+          TrText(
             'Click a to-do to see and change it here: notes, steps, '
             'deadline, repeat.',
             style: muted,
           ),
           const SizedBox(height: 20),
-          Text('Reminders today', style: theme.textTheme.titleSmall),
+          TrText('Reminders today', style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
           if (timed.isEmpty)
-            Text(
+            TrText(
               'Nothing with a time today. Give a to-do a time (e.g. '
               '“Call the embassy 3pm”) and you’ll be reminded then.',
               style: muted,

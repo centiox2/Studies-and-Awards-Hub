@@ -15,6 +15,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/panels.dart';
 import '../news/country_flag.dart';
 import '../news/news_screen.dart' show showNewsArticle;
+import '../../l10n/words.dart';
 
 /// "View all" in a card's header: opens the page the card summarises.
 class OverviewViewAll extends StatelessWidget {
@@ -405,7 +406,7 @@ class NewsHeadlinesPanel extends ConsumerWidget {
           const Expanded(child: _Empty('News could not be loaded.')),
           TextButton(
             onPressed: () => ref.invalidate(newsHighlightsProvider),
-            child: const Text('Try again'),
+            child: const TrText('Try again'),
           ),
         ],
       );

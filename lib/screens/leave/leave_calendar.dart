@@ -6,6 +6,7 @@ import '../../models/holidays.dart';
 import '../../models/leave.dart';
 import '../../widgets/empty_state.dart';
 import 'leave_widgets.dart';
+import '../../l10n/words.dart';
 
 /// "Mary W." for a calendar day's small chips.
 String leaveShortName(String name) {
@@ -97,7 +98,7 @@ class LeaveMonthCalendar extends StatelessWidget {
               onMonth(thisMonth);
               onSelect(today);
             },
-            child: const Text('This month'),
+            child: const TrText('This month'),
           )
         else
           Text(

@@ -20,6 +20,7 @@ import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart' show gridTypeIcon;
 import 'grid_manage.dart' show gridTypeName;
+import '../../l10n/words.dart';
 
 /// Makes a new table and returns its id, with something to say about it.
 /// Null when none was made. [from]: what it starts from, which can still be
@@ -436,7 +437,7 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
             FilledButton(
               key: const ValueKey('grid-make-leave'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Leave'),
+              child: const TrText('Leave'),
             ),
           ],
         ),
@@ -1043,7 +1044,7 @@ Future<String?> deleteGridTable(
         FilledButton(
           key: const ValueKey('grid-table-delete-yes'),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Delete'),
+          child: const TrText('Delete'),
         ),
       ],
     ),

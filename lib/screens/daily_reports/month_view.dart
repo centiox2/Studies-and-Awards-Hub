@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'week_view.dart';
+import '../../l10n/words.dart';
 
 final _monthTitle = DateFormat('MMMM y');
 final _dayTitle = DateFormat('EEEE d MMMM');
@@ -154,7 +155,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
             ),
           ),
           onPressed: _thisMonth ? null : _goToday,
-          child: const Text('Today'),
+          child: const TrText('Today'),
         ),
         const SizedBox(width: 6),
         IconButton(
@@ -195,7 +196,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
     final olderNote = older
         ? Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
+            child: TrText(
               'Finished work shows here for the last 60 days only.',
               key: const ValueKey('month-older-note'),
               style: small?.copyWith(color: c.textMuted),
@@ -792,7 +793,7 @@ class _DayPanel extends StatelessWidget {
                   ),
                   onPressed: onAdd,
                   icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add task'),
+                  label: const TrText('Add task'),
                 ),
               IconButton(
                 key: const ValueKey('month-day-close'),
@@ -814,7 +815,7 @@ class _DayPanel extends StatelessWidget {
           if (tasks.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
+              child: TrText(
                 'Nothing due this day.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               ),
@@ -893,7 +894,7 @@ class _AgendaDay extends StatelessWidget {
         if (tasks.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
+            child: TrText(
               'Nothing due today.',
               style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
             ),

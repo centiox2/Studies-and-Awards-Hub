@@ -37,6 +37,7 @@ import '../../widgets/today_reports_panel.dart';
 import 'overview_cards.dart';
 import 'team_activity.dart';
 import '../../widgets/chart_tip.dart';
+import '../../l10n/words.dart';
 
 /// The Overview: the week's clients beside the money that came in, then a
 /// board of cards (pipeline, client trend, AI summary, today) that can be
@@ -926,7 +927,7 @@ class _MixPanel extends ConsumerWidget {
       // Lined up with the "View all" text on the other cards.
       trailingWidget: Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: Text(
+        child: TrText(
           'This week',
           style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
         ),

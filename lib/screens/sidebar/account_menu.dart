@@ -9,6 +9,7 @@ import '../quick_search/shortcuts_dialog.dart';
 import '../recent_changes/recent_changes_dialog.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
 import '../settings/about_section.dart';
+import '../../l10n/words.dart';
 
 /// Who's signed in, at the foot of the sidebar. Pressed, it has all that's
 /// theirs: light or dark, their password and devices, and signing out.
@@ -46,13 +47,13 @@ class AccountMenu extends ConsumerWidget {
           MenuItemButton(
             leadingIcon: const Icon(Icons.key_outlined, size: 16),
             onPressed: () => showChangeOwnPassword(context),
-            child: const Text('Change password'),
+            child: const TrText('Change password'),
           ),
           MenuItemButton(
             key: const ValueKey('menu-sessions'),
             leadingIcon: const Icon(Icons.devices_outlined, size: 16),
             onPressed: () => showSessions(context),
-            child: const Text('Your sessions'),
+            child: const TrText('Your sessions'),
           ),
         ],
         if (user != null || !ref.watch(accountsEnabledProvider))
@@ -60,23 +61,23 @@ class AccountMenu extends ConsumerWidget {
             key: const ValueKey('menu-recent-changes'),
             leadingIcon: const Icon(Icons.history_toggle_off, size: 16),
             onPressed: () => showRecentChanges(context),
-            child: const Text('Recent changes'),
+            child: const TrText('Recent changes'),
           ),
         MenuItemButton(
           key: const ValueKey('menu-text-size'),
           leadingIcon: const Icon(Icons.format_size, size: 16),
           onPressed: () => showTextSize(context),
-          child: const Text('Text size'),
+          child: const TrText('Text size'),
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.keyboard_outlined, size: 16),
           onPressed: () => showShortcutsDialog(context),
-          child: const Text('Keyboard shortcuts'),
+          child: const TrText('Keyboard shortcuts'),
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.refresh, size: 16),
           onPressed: () => ref.read(dataVersionProvider.notifier).bump(),
-          child: const Text('Refresh data'),
+          child: const TrText('Refresh data'),
         ),
         const Divider(height: 1),
         MenuItemButton(

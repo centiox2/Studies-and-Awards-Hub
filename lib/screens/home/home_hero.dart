@@ -10,6 +10,7 @@ import '../bar_actions.dart' show BarAction;
 import '../daily_reports/chat/chat_style.dart';
 import '../daily_reports/chat/chat_wallpaper.dart';
 import 'home_data.dart';
+import '../../l10n/words.dart';
 
 /// The top of Home, in the office's navy and gold: hello, the day in a
 /// line, and what to start. One gold button for what matters most now, the
@@ -155,7 +156,7 @@ class _Actions extends ConsumerWidget {
               onPressed: () => _more(context, button, ref, more),
               iconAlignment: IconAlignment.end,
               icon: const Icon(AppIcons.opensList, size: 18),
-              label: const Text('More'),
+              label: const TrText('More'),
             ),
           ),
       ],

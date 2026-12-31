@@ -17,6 +17,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart';
 import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
+import '../../l10n/words.dart';
 
 /// "Team today": what changed across the team (tasks finished, sent for
 /// review, approved, client numbers, payments, application milestones,
@@ -446,7 +447,7 @@ Future<void> openTeamEvent(
         if (!context.mounted) return;
         if (task == null) {
           messenger.showSnackBar(
-            const SnackBar(content: Text('That task has been deleted.')),
+            const SnackBar(content: TrText('That task has been deleted.')),
           );
           return;
         }
@@ -500,7 +501,7 @@ Future<void> showTeamActivity(
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Done'),
+            child: const TrText('Done'),
           ),
         ],
       );

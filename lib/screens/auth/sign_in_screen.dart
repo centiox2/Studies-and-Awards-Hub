@@ -10,6 +10,7 @@ import '../../repositories/auth_repository.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Opens the admin sign-in over the Reports view. Returns when the admin
 /// signs in (the workspace then shows) or goes back.
@@ -32,7 +33,7 @@ class SignInScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: () => Navigator.of(context).pop()),
-        title: const Text('Back to profiles'),
+        title: const TrText('Back to profiles'),
         titleTextStyle: Theme.of(context).textTheme.labelLarge,
       ),
       body: Center(
@@ -179,7 +180,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     final theme = Theme.of(context);
     return _Card(
       children: [
-        Text('Admin sign in', style: theme.textTheme.titleMedium),
+        TrText('Admin sign in', style: theme.textTheme.titleMedium),
         const SizedBox(height: Dt.s4),
         Text(
           ref.read(authRepositoryProvider).hasAdminPassword
@@ -212,7 +213,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
           TextButton(
             key: const ValueKey('forgot-password'),
             onPressed: _busy ? null : _forgot,
-            child: const Text('Forgot password?'),
+            child: const TrText('Forgot password?'),
           ),
         ],
       ],
@@ -275,7 +276,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                 }
 
                 return AppDialog(
-                  title: const Text('Set a new admin password'),
+                  title: const TrText('Set a new admin password'),
                   content: SizedBox(
                     width: 400,
                     child: Column(
@@ -429,7 +430,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     final theme = Theme.of(context);
     return _Card(
       children: [
-        Text('Create the admin password', style: theme.textTheme.titleMedium),
+        TrText('Create the admin password', style: theme.textTheme.titleMedium),
         const SizedBox(height: Dt.s4),
         Text(
           'Only the workspace (entering and editing numbers) needs this '

@@ -22,6 +22,7 @@ import 'todo_client.dart';
 import 'todo_send.dart';
 import '../../services/spell_check.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
 String todoDayLabel(DateTime d) {
@@ -846,7 +847,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
                     leftActions,
                     const Spacer(),
                     if (!dirty)
-                      Text(
+                      TrText(
                         'Saved',
                         key: const ValueKey('todo-pane-saved'),
                         style: muted,
@@ -858,13 +859,13 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
                           _reset();
                           _error = null;
                         }),
-                        child: const Text('Undo changes'),
+                        child: const TrText('Undo changes'),
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
                         key: const ValueKey('todo-edit-save'),
                         onPressed: _save,
-                        child: const Text('Save'),
+                        child: const TrText('Save'),
                       ),
                     ],
                   ],
@@ -976,13 +977,13 @@ class _PeoplePickerState extends ConsumerState<_PeoplePicker> {
           p,
     ];
     return AppDialog(
-      title: const Text('Give to a colleague'),
+      title: const TrText('Give to a colleague'),
       content: SizedBox(
         width: 420,
         height: 380,
         child: Column(
           children: [
-            Text(
+            TrText(
               'A copy goes on their to-do list, marked as from you.',
               style: muted,
             ),
@@ -1060,16 +1061,19 @@ class _TodoSettings extends ConsumerWidget {
           onSelected: (_) => onTap(),
         );
     return AppDialog(
-      title: const Text('To-do settings'),
+      title: const TrText('To-do settings'),
       content: SizedBox(
         width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('End-of-day reminder', style: theme.textTheme.titleSmall),
+            TrText('End-of-day reminder', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text('Offers to send what you finished to My week.', style: muted),
+            TrText(
+              'Offers to send what you finished to My week.',
+              style: muted,
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -1101,9 +1105,9 @@ class _TodoSettings extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 18),
-            Text('Clear done items', style: theme.textTheme.titleSmall),
+            TrText('Clear done items', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text('They stay in History either way.', style: muted),
+            TrText('They stay in History either way.', style: muted),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -1133,7 +1137,7 @@ class _TodoSettings extends ConsumerWidget {
       actions: [
         FilledButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
+          child: const TrText('Done'),
         ),
       ],
     );

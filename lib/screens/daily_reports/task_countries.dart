@@ -4,6 +4,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../services/news_service.dart' show NewsCountry;
 import '../news/country_flag.dart';
+import '../../l10n/words.dart';
 
 /// A task country's name and flag ('uk' → United Kingdom).
 NewsCountry? taskCountry(String id) => NewsCountry.of(id);
@@ -208,7 +209,7 @@ class CountryMenu extends StatelessWidget {
             key: ValueKey('$keyPrefix-clear'),
             leadingIcon: Icon(Icons.close, size: 16, color: c.textSecondary),
             onPressed: () => onChanged(const []),
-            child: const Text('Clear'),
+            child: const TrText('Clear'),
           ),
         ],
       ],

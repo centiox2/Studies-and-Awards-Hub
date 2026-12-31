@@ -20,6 +20,7 @@ import 'person_avatar.dart';
 import 'profile_photo.dart';
 import 'welcome_checklist.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// "Away until 24 Dec" / "Away 2 – 5 Jan": their approved leave now or in
 /// the next four weeks, from what the Overview's "Who's away" reads. Null
@@ -120,7 +121,7 @@ class PersonProfileDialog extends ConsumerWidget {
             const SizedBox(height: 6),
             TextButton(
               onPressed: () => ref.invalidate(staffProfileProvider(userId)),
-              child: const Text('Try again'),
+              child: const TrText('Try again'),
             ),
           ],
         ),
@@ -146,7 +147,7 @@ class PersonProfileDialog extends ConsumerWidget {
         FilledButton(
           key: const ValueKey('person-profile-close'),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+          child: const TrText('Close'),
         ),
       ],
     );
@@ -765,12 +766,12 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                               TextButton(
                                 key: const ValueKey('profile-photo-remove'),
                                 onPressed: busy ? null : _removePhoto,
-                                child: const Text('Remove'),
+                                child: const TrText('Remove'),
                               ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(
+                        TrText(
                           'A clear photo of your face works best. It’s cut '
                           'square and made small.',
                           style: muted,
@@ -834,7 +835,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Start date', style: muted),
+                        TrText('Start date', style: muted),
                         Text(
                           _start == null
                               ? 'Not added'
@@ -851,7 +852,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                         onPressed: busy
                             ? null
                             : () => setState(() => _start = null),
-                        child: const Text('Clear'),
+                        child: const TrText('Clear'),
                       ),
                     OutlinedButton(
                       key: const ValueKey('profile-start-pick'),
@@ -859,11 +860,11 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                       child: Text(_start == null ? 'Add' : 'Change'),
                     ),
                   ] else
-                    Text('Set by an admin', style: muted),
+                    TrText('Set by an admin', style: muted),
                 ],
               ),
               const SizedBox(height: Dt.s12),
-              Text(
+              TrText(
                 'Everyone signed in can see these work details. Your name '
                 'and department come from your account.',
                 style: muted,
@@ -928,7 +929,7 @@ class MyProfileCard extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => ref.invalidate(staffProfileProvider(me.id)),
-            child: const Text('Try again'),
+            child: const TrText('Try again'),
           ),
         ],
       );
@@ -993,12 +994,12 @@ class MyProfileCard extends ConsumerWidget {
                 key: const ValueKey('my-profile-edit'),
                 onPressed: () => showEditProfile(context, ref, p),
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit profile'),
+                label: const TrText('Edit profile'),
               ),
               OutlinedButton(
                 key: const ValueKey('my-profile-view'),
                 onPressed: () => showPersonProfile(context, ref, p.id),
-                child: const Text('See it as others do'),
+                child: const TrText('See it as others do'),
               ),
               TextButton.icon(
                 key: const ValueKey('my-profile-welcome'),

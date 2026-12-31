@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../students/students_screen.dart' show showStudentDetails;
+import '../../l10n/words.dart';
 
 /// A to-do's link to a student in Student tracker: `student:<id>`.
 String studentClientKey(String studentId) => 'student:$studentId';
@@ -43,7 +44,7 @@ Future<void> openTodoClient(
 
   if (!ref.read(availableAppTabsProvider).contains(AppTab.students)) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('You don’t have the Students page.')),
+      const SnackBar(content: TrText('You don’t have the Students page.')),
     );
     return;
   }
@@ -56,7 +57,7 @@ Future<void> openTodoClient(
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Couldn’t open Students. Check the internet.'),
+          content: TrText('Couldn’t open Students. Check the internet.'),
         ),
       );
       return;
@@ -71,7 +72,7 @@ Future<void> openTodoClient(
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Couldn’t open Students. Check the internet.'),
+          content: TrText('Couldn’t open Students. Check the internet.'),
         ),
       );
       return;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_dialog.dart';
 import '../design/app_theme.dart';
 import 'motion.dart';
+import '../l10n/words.dart';
 
 /// A long list of updates in a dialog, so a card on the page stays short:
 /// a search box, optional filters ("Notes", "Steps") and the rows, built
@@ -107,7 +108,7 @@ class _UpdatesDialogState<T> extends State<_UpdatesDialog<T>> {
             if (widget.filters.isNotEmpty) ...[
               ChoiceChip(
                 key: const ValueKey('updates-filter-all'),
-                label: const Text('All'),
+                label: const TrText('All'),
                 selected: _filter == null,
                 onSelected: (_) => setState(() => _filter = null),
               ),

@@ -44,6 +44,7 @@ import '../news/country_flag.dart';
 import 'staff_work.dart';
 import '../../services/favourites_service.dart';
 import '../../widgets/star_button.dart';
+import '../../l10n/words.dart';
 
 part 'quick_view.dart';
 part 'report_charts.dart';
@@ -672,7 +673,7 @@ class _Toolbar extends ConsumerWidget {
     final segments = SegmentedButton<ReportPeriod>(
       key: const ValueKey('reports-period'),
       segments: [
-        const ButtonSegment(value: ReportPeriod.day, label: Text('Day')),
+        const ButtonSegment(value: ReportPeriod.day, label: TrText('Day')),
         const ButtonSegment(value: ReportPeriod.week, label: Text('Week')),
         const ButtonSegment(value: ReportPeriod.month, label: Text('Month')),
         const ButtonSegment(value: ReportPeriod.year, label: Text('Year')),
@@ -751,7 +752,7 @@ class _Toolbar extends ConsumerWidget {
         // (Phones: behind the dots.)
         if (!isCurrent && !phone) ...[
           const SizedBox(width: 8),
-          TextButton(onPressed: onToday, child: const Text('Today')),
+          TextButton(onPressed: onToday, child: const TrText('Today')),
         ],
       ],
     );
@@ -1471,15 +1472,15 @@ class _StaffTable extends StatelessWidget {
           header: true,
           widths: widths,
           cells: [
-            Text('Staff', style: head),
-            Text('New', style: head),
+            TrText('Staff', style: head),
+            TrText('New', style: head),
             Text('Existing', style: head),
             Text('Total', style: head),
             if (!compact) ...[
               if (before != null)
                 Tooltip(
                   message: 'Change vs $against',
-                  child: Text('Change', style: head),
+                  child: TrText('Change', style: head),
                 ),
               Text('Share of clients', style: head),
               Text('Avg / day', style: head),
@@ -1650,8 +1651,8 @@ class _DayTable extends StatelessWidget {
           header: true,
           widths: widths,
           cells: [
-            Text('Day', style: head),
-            Text('New', style: head),
+            TrText('Day', style: head),
+            TrText('New', style: head),
             Text('Existing', style: head),
             Text('Total', style: head),
             if (!compact) Text('Staff off', style: head),
@@ -1697,7 +1698,7 @@ class _DayTable extends StatelessWidget {
                     ),
                     if (_sameDay(d.date, now)) ...[
                       const SizedBox(width: 8),
-                      Text(
+                      TrText(
                         'Today',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: Dt.textMuted(theme),
@@ -1965,7 +1966,7 @@ class _DownloadMenu extends ConsumerWidget {
         child: OutlinedButton.icon(
           onPressed: () {},
           icon: const Icon(Icons.download_outlined, size: 14),
-          label: const Text('Download'),
+          label: const TrText('Download'),
         ),
       ),
     );

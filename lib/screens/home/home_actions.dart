@@ -20,6 +20,7 @@ import '../open_link.dart';
 import '../revenue/scan_payments.dart' show scanPaymentPhotos;
 import '../tables/grid_tabs.dart' show gridTableGroups;
 import '../todo/quick_todo.dart' show showQuickTodo;
+import '../../l10n/words.dart';
 
 /// The tables this person may add records to.
 final _addableTablesProvider = Provider.autoDispose<List<GridTable>>(
@@ -188,7 +189,7 @@ class _TablePickerState extends State<_TablePicker> {
     final groups = gridTableGroups(widget.tables, _find);
     return AppDialog(
       key: const ValueKey('home-table-picker'),
-      title: const Text('Add a record to'),
+      title: const TrText('Add a record to'),
       contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       content: SizedBox(
         width: 420,
@@ -216,7 +217,7 @@ class _TablePickerState extends State<_TablePicker> {
                   if (groups.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(
+                      child: TrText(
                         'No table like that',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: c.textMuted),

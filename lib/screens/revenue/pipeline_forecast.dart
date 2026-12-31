@@ -15,6 +15,7 @@ import '../../widgets/chart_tip.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import '../../l10n/words.dart';
 
 /// One part of the open pipeline.
 class ForecastStage {
@@ -550,7 +551,7 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
                       minimumSize: const Size(0, 32),
                     ),
                     onPressed: () => _editPerCoe(currency, fromHistory),
-                    child: const Text('Change'),
+                    child: const TrText('Change'),
                   ),
                   FilterChip(
                     key: const ValueKey('forecast-on-hold'),

@@ -15,6 +15,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../state/mobile_navigation.dart';
 import '../dashboard/people_cards.dart' show overviewStudentsProvider;
+import '../../l10n/words.dart';
 
 /// What Home shows, put together from what the app already keeps: the
 /// tasks, to-dos, students, leave and notifications. The few things only
@@ -50,7 +51,7 @@ String homeGreeting(DateTime now, String? fullName) {
       ? 'afternoon'
       : 'evening';
   final first = (fullName ?? '').trim().split(RegExp(r'\s+')).first;
-  return 'Good $part${first.isEmpty ? '' : ', $first'}';
+  return '${tr('Good $part')}${first.isEmpty ? '' : ', $first'}';
 }
 
 final homeGreetingProvider = Provider<String>(

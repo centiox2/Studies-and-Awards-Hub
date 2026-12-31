@@ -9,6 +9,7 @@ import '../../services/students_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../open_link.dart';
+import '../../l10n/words.dart';
 
 /// Opens a student's record in Airtable. A provider so tests can see what
 /// would be opened.
@@ -102,7 +103,7 @@ class _WorkloadDialog extends StatelessWidget {
     );
 
     return AppDialog(
-      title: const Text('Workload'),
+      title: const TrText('Workload'),
       content: SizedBox(
         width: width,
         child: Column(
@@ -136,7 +137,7 @@ class _WorkloadDialog extends StatelessWidget {
                           children: [
                             SizedBox(
                               width: nameWidth,
-                              child: Text(
+                              child: TrText(
                                 'Contact person',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.w600,
@@ -300,7 +301,7 @@ class _DataCheckDialog extends ConsumerWidget {
     );
 
     return AppDialog(
-      title: const Text('Check the students’ data'),
+      title: const TrText('Check the students’ data'),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,

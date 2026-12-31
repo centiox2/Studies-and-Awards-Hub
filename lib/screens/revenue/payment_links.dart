@@ -14,6 +14,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import 'revenue_screen.dart' show payerOf;
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// Every transaction ↔ task link this person may see, by transaction id.
 /// Read again whenever a task changes (linking one counts).
@@ -328,7 +329,7 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
         FilledButton(
           key: const ValueKey('link-task-done'),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
+          child: const TrText('Done'),
         ),
       ],
     );

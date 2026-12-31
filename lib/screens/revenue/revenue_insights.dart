@@ -12,6 +12,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import 'revenue_download.dart';
 import '../../widgets/chart_tip.dart';
+import '../../l10n/words.dart';
 
 /// The period Insights looks at.
 enum InsightsPeriod { week, month, year, custom }
@@ -744,11 +745,15 @@ class _MoneyTable extends StatelessWidget {
             Expanded(child: Text('Period', style: head)),
             SizedBox(
               width: 140,
-              child: Text('Revenue', style: head, textAlign: TextAlign.right),
+              child: TrText('Revenue', style: head, textAlign: TextAlign.right),
             ),
             SizedBox(
               width: 80,
-              child: Text('Payments', style: head, textAlign: TextAlign.right),
+              child: TrText(
+                'Payments',
+                style: head,
+                textAlign: TextAlign.right,
+              ),
             ),
           ]),
           for (final b in bars.reversed)

@@ -18,6 +18,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'page_editor.dart';
 import 'take_drag.dart';
+import '../../l10n/words.dart';
 
 /// Puts signatures, words and ticks on the pages of [item].
 Future<void> showSignEditor(BuildContext context, ConverterItem item) =>
@@ -307,7 +308,7 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
           TextButton(
             key: const ValueKey('sign-remove'),
             onPressed: () => _remove(chosen.id),
-            child: const Text('Remove'),
+            child: const TrText('Remove'),
           ),
         ],
       ],
@@ -753,7 +754,7 @@ class _SignatureDialogState extends ConsumerState<SignatureDialog> {
                   onPressed: _strokes.isEmpty
                       ? null
                       : () => setState(_strokes.clear),
-                  child: const Text('Clear'),
+                  child: const TrText('Clear'),
                 ),
                 TextButton.icon(
                   key: const ValueKey('signature-picture'),

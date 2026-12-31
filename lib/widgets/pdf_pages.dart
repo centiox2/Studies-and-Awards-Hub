@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import 'parts/messages.dart';
+import '../l10n/words.dart';
 
 /// Draws pages of a PDF.
 typedef PdfDraw = Stream<PdfRaster> Function(
@@ -213,7 +214,7 @@ class _PdfPageState extends State<_PdfPage> {
   Widget build(BuildContext context) {
     if (_failed) {
       return const Center(
-        child: Text(
+        child: TrText(
           'This page can’t be shown here.',
           // On white paper, in dark mode too.
           style: TextStyle(color: Color(0xFF66656E)),

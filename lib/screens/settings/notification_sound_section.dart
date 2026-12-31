@@ -7,6 +7,7 @@ import '../../services/alert_sound.dart';
 import '../../services/desktop_alerts.dart';
 import '../../state/app_state.dart';
 import '../daily_reports/report_ui.dart' show FilterPills;
+import '../../l10n/words.dart';
 
 /// Settings › Notifications › Sound: which one (kept on this device), with
 /// a preview, and a test which says what stops notifications here.
@@ -94,7 +95,7 @@ class _NotificationSoundSectionState
               key: const ValueKey('notify-sound-preview'),
               onPressed: sound == AlertSound.off ? null : () => _preview(sound),
               icon: const Icon(Icons.volume_up_outlined, size: 18),
-              label: const Text('Preview'),
+              label: const TrText('Preview'),
             ),
             OutlinedButton.icon(
               key: const ValueKey('notify-test'),

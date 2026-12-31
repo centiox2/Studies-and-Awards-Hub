@@ -27,6 +27,7 @@ import 'receipt_preview.dart';
 import 'scan_payments.dart';
 import '../../widgets/app_select.dart';
 import '../inbox/share_things.dart';
+import '../../l10n/words.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -818,7 +819,7 @@ class _DayNavigator extends StatelessWidget {
         ),
         if (!isToday) ...[
           const SizedBox(width: 8),
-          TextButton(onPressed: onToday, child: const Text('Today')),
+          TextButton(onPressed: onToday, child: const TrText('Today')),
         ],
       ],
     );
@@ -1023,7 +1024,7 @@ class _AddPanel extends StatelessWidget {
           : null,
       onPressed: onSubmit,
       icon: const Icon(Icons.add, size: 16),
-      label: const Text('Add'),
+      label: const TrText('Add'),
     );
     final theme = Theme.of(context);
     final paste = OutlinedButton.icon(
@@ -1490,7 +1491,7 @@ class RevenueEntryRow extends StatelessWidget {
                           key: ValueKey('revenue-share-${entry.id}'),
                           height: Dt.menuRow,
                           onTap: onShare,
-                          child: const Text('Share to a chat'),
+                          child: const TrText('Share to a chat'),
                         ),
                       if (onPayer != null)
                         PopupMenuItem(
@@ -1502,7 +1503,7 @@ class RevenueEntryRow extends StatelessWidget {
                         PopupMenuItem(
                           height: Dt.menuRow,
                           onTap: onDelete,
-                          child: Text(
+                          child: TrText(
                             'Remove',
                             style: TextStyle(color: theme.colorScheme.error),
                           ),
@@ -1843,7 +1844,7 @@ Future<void> showEditRevenueDialog(
               'Cancel',
               onPressed: () => Navigator.of(context).pop(),
             ),
-            FilledButton(onPressed: save, child: const Text('Save')),
+            FilledButton(onPressed: save, child: const TrText('Save')),
           ],
         );
       },

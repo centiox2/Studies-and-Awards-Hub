@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import '../motion.dart';
+import '../../l10n/words.dart';
 
 /// Two to four short ways to look at the same thing (Day, Week, Month), on
 /// a grey track with the chosen one raised. More than four: a select.
@@ -63,7 +64,7 @@ class AppSegments<T> extends StatelessWidget {
                   child: Center(
                     widthFactor: 1,
                     heightFactor: 1,
-                    child: Text(
+                    child: TrText(
                       label,
                       textAlign: TextAlign.center,
                       maxLines: 1,
@@ -140,10 +141,10 @@ class AppChip extends StatelessWidget {
       showCheckmark: false,
       selected: selected,
       label: count == null
-          ? Text(label)
+          ? TrText(label)
           : Text.rich(
               TextSpan(
-                text: label,
+                text: tr(label),
                 children: [
                   TextSpan(
                     text: '  $count',
@@ -155,7 +156,7 @@ class AppChip extends StatelessWidget {
       onSelected: tap == null ? null : (_) => tap(),
       isEnabled: tap != null,
       deleteIcon: const Icon(AppIcons.close, size: 16),
-      deleteButtonTooltipMessage: 'Clear',
+      deleteButtonTooltipMessage: tr('Clear'),
       onDeleted: onClear,
     );
   }
@@ -252,7 +253,7 @@ class TickLine extends StatelessWidget {
                 TickMark(on: on, shape: shape, enabled: change != null),
                 SizedBox(width: sizes.isTouch ? 12 : 8),
                 Flexible(
-                  child: Text(
+                  child: TrText(
                     label,
                     style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: change == null ? c.textMuted : null),

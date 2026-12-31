@@ -18,6 +18,7 @@ import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/file_preview.dart';
+import '../../l10n/words.dart';
 
 /// An icon for a file by its name (or a folder).
 IconData driveIcon(DriveItem f) {
@@ -547,7 +548,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
       padding: const EdgeInsets.only(top: 16, bottom: 6),
       child: Row(
         children: [
-          Text('Files', style: theme.textTheme.titleSmall),
+          TrText('Files', style: theme.textTheme.titleSmall),
           const SizedBox(width: 8),
           Icon(Icons.add_to_drive_outlined, size: 14, color: c.textMuted),
           const SizedBox(width: 4),
@@ -572,7 +573,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
               icon: uploading
                   ? const LogoLoading(size: 14)
                   : const Icon(Icons.upload_outlined, size: 16),
-              label: const Text('Upload'),
+              label: const TrText('Upload'),
             ),
             PopupMenuButton<String>(
               key: const ValueKey('drive-folder-menu'),
@@ -583,7 +584,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                 if (v == 'refresh') _load();
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+                const PopupMenuItem(value: 'refresh', child: TrText('Refresh')),
                 if (ref.read(mayDoProvider(ActionRight.driveFolders)))
                   const PopupMenuItem(
                     key: ValueKey('drive-unlink'),
@@ -607,7 +608,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
       body = Row(
         children: [
           Expanded(child: Text(_error ?? '', style: muted)),
-          TextButton(onPressed: _load, child: const Text('Try again')),
+          TextButton(onPressed: _load, child: const TrText('Try again')),
         ],
       );
     } else if (folder == null) {
@@ -1087,7 +1088,7 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,
-      title: const Text('Search Google Drive'),
+      title: const TrText('Search Google Drive'),
       content: SizedBox(
         width: 560,
         height: 460,

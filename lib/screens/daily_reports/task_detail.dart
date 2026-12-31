@@ -45,6 +45,7 @@ import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 import '../inbox/share_things.dart';
+import '../../l10n/words.dart';
 
 /// From this width the task opens as a window over the page; narrower, it
 /// fills the screen with a back arrow.
@@ -362,7 +363,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       builder: (context) => ReportTheme(
         child: AppDialog(
           key: const ValueKey('unsaved-task-dialog'),
-          title: const Text('Close without saving?'),
+          title: const TrText('Close without saving?'),
           content: SizedBox(
             width: 360,
             child: Text(
@@ -374,13 +375,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             TextButton(
               key: const ValueKey('keep-editing'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep editing'),
+              child: const TrText('Keep editing'),
             ),
             TextButton(
               key: const ValueKey('close-unsaved'),
               style: TextButton.styleFrom(foregroundColor: c.negativeFg),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Close anyway'),
+              child: const TrText('Close anyway'),
             ),
           ],
         ),
@@ -885,7 +886,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             TextButton(
               key: const ValueKey('keep-task'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep it'),
+              child: const TrText('Keep it'),
             ),
             TextButton(
               key: const ValueKey('confirm-delete-task'),
@@ -1521,12 +1522,12 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   const PopupMenuItem(
                     key: ValueKey('share-task'),
                     value: 'share',
-                    child: Text('Share to a chat'),
+                    child: TrText('Share to a chat'),
                   ),
                 const PopupMenuItem(
                   key: ValueKey('copy-task-link'),
                   value: 'link',
-                  child: Text('Copy link'),
+                  child: TrText('Copy link'),
                 ),
                 PopupMenuItem(
                   key: const ValueKey('copy-task-ref'),
@@ -1536,7 +1537,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 const PopupMenuItem(
                   key: ValueKey('duplicate-task'),
                   value: 'duplicate',
-                  child: Text('Duplicate this task…'),
+                  child: TrText('Duplicate this task…'),
                 ),
               ],
             ),
@@ -1723,7 +1724,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Title and details', style: muted)),
+              Expanded(child: TrText('Title and details', style: muted)),
               edit,
             ],
           ),
@@ -2472,14 +2473,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             children: [
               TextButton(
                 onPressed: () => setState(() => _blocking = null),
-                child: const Text('Cancel'),
+                child: const TrText('Cancel'),
               ),
               const SizedBox(width: 8),
               FilledButton(
                 key: const ValueKey('detail-blocker-save'),
                 style: inkButton(theme),
                 onPressed: _busy ? null : _saveBlocked,
-                child: const Text('Save'),
+                child: const TrText('Save'),
               ),
             ],
           ),
@@ -2728,7 +2729,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           icon: t.dueDate == null
               ? const Icon(Icons.check_rounded, size: 15)
               : null,
-          label: const Text('No date'),
+          label: const TrText('No date'),
         ),
         if (t.dueDate != null)
           Row(
@@ -2896,7 +2897,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         : '';
     final reviewers = _reviewers(t);
     return [
-      Text('People', style: _sectionStyle(theme)),
+      TrText('People', style: _sectionStyle(theme)),
       const SizedBox(height: 4),
       _fact(
         theme,
@@ -2919,7 +2920,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                   style: quietOutline(theme),
                   onPressed: _busy ? null : _giveAway,
                   icon: const Icon(Icons.swap_horiz_rounded, size: 17),
-                  label: const Text('Give it to someone else…'),
+                  label: const TrText('Give it to someone else…'),
                 ),
               )
             : null,
@@ -2970,7 +2971,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                           if (h.id != meta.myId) h.id,
                       ], leaving: true),
                 icon: const Icon(Icons.logout_rounded, size: 16),
-                label: const Text('Stop helping'),
+                label: const TrText('Stop helping'),
               ),
             ),
           ),
@@ -3167,7 +3168,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         ? const []
         : [
             SizedBox(height: gap),
-            Text('Linked to', style: _sectionStyle(theme)),
+            TrText('Linked to', style: _sectionStyle(theme)),
             const SizedBox(height: 4),
             ...rows,
           ];
@@ -3324,7 +3325,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         !t.pending;
     final title = [
       SizedBox(height: gap),
-      Text('Counts', style: _sectionStyle(theme)),
+      TrText('Counts', style: _sectionStyle(theme)),
       const SizedBox(height: 6),
     ];
     if (dept == null || dept.outputs.isEmpty) {
@@ -3585,7 +3586,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       _returning = false;
                       _returnError = null;
                     }),
-              child: const Text('Cancel'),
+              child: const TrText('Cancel'),
             ),
           ),
           const SizedBox(width: 9),
@@ -3652,7 +3653,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            TrText(
               'They get a notification and decide; the due date stays as '
               'it is until they change it.',
               style: theme.textTheme.bodySmall,
@@ -3699,7 +3700,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
           key: const ValueKey('ask-time-send'),
           onPressed: () =>
               Navigator.of(context).pop((_until, _note.text.trim())),
-          child: const Text('Ask'),
+          child: const TrText('Ask'),
         ),
       ],
     );
@@ -3747,7 +3748,7 @@ class _GiveDialogState extends State<_GiveDialog> {
     final to = _to;
     return AppDialog(
       key: const ValueKey('give-dialog'),
-      title: const Text('Give it to someone else'),
+      title: const TrText('Give it to someone else'),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -3780,7 +3781,7 @@ class _GiveDialogState extends State<_GiveDialog> {
               child: shown.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(
+                      child: TrText(
                         'Nobody by that name',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -3957,7 +3958,7 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
     final who = widget.to == 'Management' ? 'management' : widget.to;
     return AppDialog(
       key: const ValueKey('ask-take-back-dialog'),
-      title: const Text('Ask to take it back'),
+      title: const TrText('Ask to take it back'),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -3994,7 +3995,7 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
         FilledButton(
           key: const ValueKey('ask-take-back-send'),
           onPressed: () => Navigator.of(context).pop(_note.text.trim()),
-          child: const Text('Ask'),
+          child: const TrText('Ask'),
         ),
       ],
     );

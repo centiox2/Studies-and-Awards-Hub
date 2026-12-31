@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../design/app_theme.dart';
 import 'motion.dart';
 import 'chart_tip.dart';
+import '../l10n/words.dart';
 
 /// A card's look: the usual surface, or the calm amber tint used for AI
 /// output and insights.
@@ -77,11 +78,14 @@ class AppPanel extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(title, style: theme.textTheme.titleMedium),
+                        child: TrText(
+                          title,
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 4),
-                        Text(
+                        TrText(
                           subtitle!,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: c.textMuted,

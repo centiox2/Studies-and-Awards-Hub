@@ -29,6 +29,7 @@ import 'home_moved_note.dart';
 import 'home_needs_card.dart';
 import 'home_pages_card.dart';
 import 'home_side_cards.dart';
+import '../../l10n/words.dart';
 
 /// Home, the page the app opens on: hello, the day in a line and what to
 /// start, then what needs the person, their day and where they left
@@ -165,7 +166,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                     onPressed: customise,
                     icon: const Icon(Icons.tune, size: 18),
-                    label: const Text('Customise Home'),
+                    label: const TrText('Customise Home'),
                   ),
                 ),
               ],

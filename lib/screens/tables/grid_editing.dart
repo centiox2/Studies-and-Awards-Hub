@@ -24,6 +24,7 @@ import 'grid_files.dart';
 import 'grid_import_dialog.dart' show gridWhen;
 import 'grid_links.dart';
 import 'grid_undo.dart';
+import '../../l10n/words.dart';
 
 /// Above the line under a sheet, where the buttons for ticked records are
 /// (two lines of them on a phone).
@@ -754,7 +755,7 @@ class GridEditing {
           FilledButton(
             key: const ValueKey('grid-delete-many-yes'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -1346,13 +1347,13 @@ class _PickListState extends State<_PickList> {
                   key: const ValueKey('grid-pick-clear'),
                   onPressed: () =>
                       _many ? setState(_chosen.clear) : _close(null),
-                  child: const Text('Clear'),
+                  child: const TrText('Clear'),
                 ),
               if (_many)
                 FilledButton(
                   key: const ValueKey('grid-pick-done'),
                   onPressed: _done,
-                  child: const Text('Done'),
+                  child: const TrText('Done'),
                 ),
             ],
           ),
@@ -1461,7 +1462,7 @@ class _TextDialogState extends State<_TextDialog> {
         FilledButton(
           key: const ValueKey('grid-text-save'),
           onPressed: _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

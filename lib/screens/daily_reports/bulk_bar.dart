@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
+import '../../l10n/words.dart';
 
 /// One thing to do with every chosen card.
 class BulkAction {
@@ -165,7 +166,7 @@ class BulkBar extends StatelessWidget {
                       foregroundColor: c.textSecondary,
                       visualDensity: VisualDensity.compact,
                     ),
-                    child: const Text('All'),
+                    child: const TrText('All'),
                   ),
                 Tooltip(
                   message: 'Done (Esc)',
@@ -290,7 +291,7 @@ class _PersonDialogState extends State<_PersonDialog> {
               child: shown.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Text(
+                      child: TrText(
                         'No one matches.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: c.textMuted,

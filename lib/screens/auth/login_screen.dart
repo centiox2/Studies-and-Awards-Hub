@@ -19,6 +19,7 @@ import '../../services/app_diagnostic_log.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
+import '../../l10n/words.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -497,7 +498,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     );
     return _Card(
       children: [
-        Text('Sign in', style: theme.textTheme.titleMedium),
+        TrText('Sign in', style: theme.textTheme.titleMedium),
         const SizedBox(height: Dt.s16),
         TextField(
           key: const ValueKey('login-username'),
@@ -535,8 +536,8 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             dense: true,
-            title: const Text('Remember me'),
-            subtitle: const Text(
+            title: const TrText('Remember me'),
+            subtitle: const TrText(
               'Stay signed in on this device for 30 days. Leave unticked on a '
               'shared computer.',
             ),
@@ -548,7 +549,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
           child: _spinnerOr(_busy, 'Sign in'),
         ),
         const SizedBox(height: Dt.s12),
-        Text(
+        TrText(
           'Forgot your password? Ask an admin to reset it.',
           textAlign: TextAlign.center,
           style: muted,
@@ -638,7 +639,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
     final theme = Theme.of(context);
     return _Card(
       children: [
-        Text(
+        TrText(
           'Create the first admin account',
           style: theme.textTheme.titleMedium,
         ),
@@ -829,7 +830,7 @@ class _NewPasswordFormState extends ConsumerState<_NewPasswordForm> {
         const SizedBox(height: Dt.s8),
         TextButton(
           onPressed: _busy ? null : widget.onCancel,
-          child: const Text('Back'),
+          child: const TrText('Back'),
         ),
       ],
     );
@@ -860,7 +861,7 @@ Future<void> showChangeOwnPassword(BuildContext context) async {
   if (changed == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
+        content: TrText(
           'Password changed. Other devices signed in as you will need to '
           'sign in again.',
         ),
@@ -942,7 +943,7 @@ class _ChangeOwnPasswordDialogState
 
   @override
   Widget build(BuildContext context) => AppDialog(
-    title: const Text('Change your password'),
+    title: const TrText('Change your password'),
     content: SizedBox(
       width: 360,
       child: Column(

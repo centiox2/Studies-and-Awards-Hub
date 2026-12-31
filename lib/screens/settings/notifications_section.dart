@@ -13,6 +13,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import 'notification_sound_section.dart';
+import '../../l10n/words.dart';
 
 /// On this device: whether to-dos with a time pop up a reminder.
 const todoRemindersPref = 'todo.time_reminders';
@@ -338,7 +339,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
               style: muted,
             ),
           ),
-          TextButton(onPressed: _load, child: const Text('Try again')),
+          TextButton(onPressed: _load, child: const TrText('Try again')),
         ],
       );
     } else if (_s == null) {

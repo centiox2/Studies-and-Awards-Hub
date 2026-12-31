@@ -4,6 +4,7 @@ import '../../design/app_theme.dart';
 import '../../services/app_info.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../l10n/words.dart';
 
 /// One page of the 3.0 tour.
 typedef TourPage = ({IconData icon, String title, String text});
@@ -169,7 +170,7 @@ class _TourDialogState extends State<_TourDialog> {
           TextButton(
             key: const ValueKey('tour-back'),
             onPressed: () => _go(_page - 1),
-            child: const Text('Back'),
+            child: const TrText('Back'),
           ),
         FilledButton(
           key: const ValueKey('tour-next'),

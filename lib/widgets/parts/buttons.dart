@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../design/app_theme.dart';
 import 'logo_loading.dart';
 import 'tags.dart';
+import '../../l10n/words.dart';
 
 /// A button of the design system. How strong it looks says how much it
 /// matters ([ButtonKind]); a page or window has one [ButtonKind.main].
@@ -62,7 +63,7 @@ class AppButton extends StatelessWidget {
           const SizedBox(width: Dt.s6),
         ],
         Flexible(
-          child: Text(
+          child: TrText(
             label,
             maxLines: large ? 2 : 1,
             overflow: TextOverflow.ellipsis,
@@ -144,7 +145,7 @@ class AppIconButton extends StatelessWidget {
     final c = context.clarity;
     final side = small && !sizes.isTouch ? sizes.small : sizes.control;
     final button = IconButton(
-      tooltip: [name, if (count > 0) '$count new', ?shortcut].join(', '),
+      tooltip: [tr(name), if (count > 0) '$count new', ?shortcut].join(', '),
       onPressed: onPressed,
       isSelected: on ? true : null,
       visualDensity: VisualDensity.standard,
@@ -240,7 +241,7 @@ class FloatingAction extends StatelessWidget {
                     Icon(icon, size: 24, color: c.onAccent),
                     const SizedBox(width: Dt.s8),
                     Flexible(
-                      child: Text(
+                      child: TrText(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

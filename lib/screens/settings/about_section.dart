@@ -20,6 +20,7 @@ import 'activity_log.dart';
 import 'tour_dialog.dart';
 import 'updates_section.dart' show showWhatsNew;
 import '../../widgets/app_select.dart';
+import '../../l10n/words.dart';
 
 String _when(DateTime? t) {
   if (t == null) return '—';
@@ -101,7 +102,7 @@ class TextSizePicker extends ConsumerWidget {
 Future<void> showTextSize(BuildContext context) => showAppDialog<void>(
   context: context,
   builder: (context) => AppDialog(
-    title: const Text('Text size'),
+    title: const TrText('Text size'),
     content: const Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,7 +118,7 @@ Future<void> showTextSize(BuildContext context) => showAppDialog<void>(
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Done'),
+        child: const TrText('Done'),
       ),
     ],
   ),
@@ -271,7 +272,7 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
                               style: TextButton.styleFrom(
                                 foregroundColor: c.negativeFg,
                               ),
-                              child: const Text('Sign out'),
+                              child: const TrText('Sign out'),
                             ),
                         ],
                       ),
@@ -292,7 +293,7 @@ class _SessionsDialogState extends ConsumerState<_SessionsDialog> {
           ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: const TrText('Done'),
         ),
       ],
     );
@@ -419,7 +420,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                 OutlinedButton.icon(
                   onPressed: () => showShortcutsDialog(context),
                   icon: const Icon(Icons.keyboard_outlined),
-                  label: const Text('Keyboard shortcuts'),
+                  label: const TrText('Keyboard shortcuts'),
                 ),
                 if (widget.online && widget.admin)
                   OutlinedButton.icon(

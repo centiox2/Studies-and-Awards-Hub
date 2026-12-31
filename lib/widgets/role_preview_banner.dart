@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import '../state/app_state.dart';
+import '../l10n/words.dart';
 
 /// Above the whole app while an admin previews a role: which one, what it
 /// means, and the way back.
@@ -22,7 +23,7 @@ class RolePreviewBanner extends ConsumerWidget {
       key: const ValueKey('role-preview-stop'),
       onPressed: () => ref.read(currentUserProvider.notifier).endPreview(),
       icon: const Icon(Icons.close, size: 16),
-      label: const Text('Stop preview'),
+      label: const TrText('Stop preview'),
     );
     return Column(
       children: [

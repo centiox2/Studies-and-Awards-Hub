@@ -30,6 +30,7 @@ import 'grid_tasks.dart';
 import 'grid_print_dialog.dart';
 import '../inbox/share_things.dart';
 import 'grid_table_menu.dart' show gridTableName;
+import '../../l10n/words.dart';
 
 /// Everything in one record of [table], and its history; changed here too
 /// by whoever may ([editing]: as the page it's opened from does). [among]:
@@ -467,7 +468,7 @@ class _RecordDialogState extends ConsumerState<_RecordDialog> {
             style: TextButton.styleFrom(foregroundColor: c.negativeFg),
             onPressed: () => remove(row),
             icon: const Icon(Icons.delete_outline, size: 18),
-            label: const Text('Delete'),
+            label: const TrText('Delete'),
           ),
         if (widget.another case final another? when editing != null)
           TextButton.icon(

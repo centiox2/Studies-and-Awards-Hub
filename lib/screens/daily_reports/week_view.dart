@@ -6,6 +6,7 @@ import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'task_slip.dart';
+import '../../l10n/words.dart';
 
 final _dayNum = DateFormat('EEE d');
 final _weekday = DateFormat('EEE');
@@ -212,7 +213,7 @@ class _WeekViewState extends State<WeekView> {
           key: const ValueKey('week-today'),
           style: quietOutline(theme),
           onPressed: thisWeek ? null : () => setState(() => _week = 0),
-          child: const Text('Today'),
+          child: const TrText('Today'),
         ),
         const SizedBox(width: 6),
         IconButton(
@@ -274,7 +275,7 @@ class _WeekViewState extends State<WeekView> {
               Text(s.label, style: small?.copyWith(color: c.textSecondary)),
             ],
           ),
-        Text(
+        TrText(
           'Drag a card to another day to change when it’s due.',
           style: small?.copyWith(color: c.textMuted),
         ),
@@ -515,7 +516,7 @@ class _DayColumn extends StatelessWidget {
                       color: Dt.brandGold,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(
+                    child: TrText(
                       'Today',
                       style: microLabel(theme, color: Clarity.onGold),
                     ),
@@ -598,7 +599,7 @@ class _DayColumn extends StatelessWidget {
                   ),
                   onPressed: onAdd,
                   icon: const Icon(Icons.add, size: 15),
-                  label: const Text('Add task'),
+                  label: const TrText('Add task'),
                 ),
               ),
           ],
@@ -1019,7 +1020,7 @@ class TodayReportBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        TrText(
           'Today’s report',
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w600,
@@ -1056,7 +1057,7 @@ class TodayReportBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(
+            child: TrText(
               'Review and send',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

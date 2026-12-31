@@ -4,6 +4,7 @@ import '../../design/app_theme.dart';
 import '../../design/tone.dart';
 import 'buttons.dart';
 import 'logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Something true for the whole page or window until it changes (offline, a
 /// file that couldn't be read), above what it's about. A calm tint; only
@@ -35,14 +36,14 @@ class AppNote extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        TrText(
           title,
           style: theme.textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.w600,
           ),
         ),
         if (text case final text?)
-          Text(
+          TrText(
             text,
             style: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.w400,
@@ -156,7 +157,7 @@ class EmptyMessage extends StatelessWidget {
             ),
             const SizedBox(height: Dt.s12),
           ],
-          Text(
+          TrText(
             title,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium,
@@ -165,7 +166,7 @@ class EmptyMessage extends StatelessWidget {
             const SizedBox(height: Dt.s4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
-              child: Text(
+              child: TrText(
                 text,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),

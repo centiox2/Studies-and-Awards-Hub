@@ -11,6 +11,7 @@ import '../../state/mobile_navigation.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/app_layout.dart';
+import '../../l10n/words.dart';
 
 class NavigationSection extends ConsumerWidget {
   const NavigationSection({super.key});
@@ -190,7 +191,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
                     foregroundColor: c.textSecondary,
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: const Text('Reset'),
+                  child: const TrText('Reset'),
                 ),
               ],
             ),
@@ -237,7 +238,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add'),
+                        label: const TrText('Add'),
                       ),
                     ),
                 ],
@@ -264,7 +265,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
                       : settings.save([for (final e in _pinned) e.page]);
                   Navigator.pop(context);
                 },
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

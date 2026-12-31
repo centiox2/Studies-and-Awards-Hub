@@ -22,6 +22,7 @@ import 'news_sources_screen.dart';
 import 'news_today.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -356,7 +357,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                               .read(newsFeedProvider.notifier)
                               .loadMore()
                               .catchError((_) {}),
-                          child: const Text('Show more'),
+                          child: const TrText('Show more'),
                         ),
                 ),
               ),
@@ -840,7 +841,7 @@ class _ArticleDialog extends ConsumerWidget {
                 key: const ValueKey('news-edit'),
                 onPressed: () => showNewsArticleEditor(context, a),
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit'),
+                label: const TrText('Edit'),
               ),
             OutlinedButton.icon(
               key: const ValueKey('news-details-save'),
@@ -1071,7 +1072,7 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                         setState(() => _effective = picked);
                       }
                     },
-                    child: const Text('Set date'),
+                    child: const TrText('Set date'),
                   ),
                 ],
               ),
@@ -1094,7 +1095,7 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
         FilledButton(
           key: const ValueKey('news-edit-save'),
           onPressed: _saving ? null : _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

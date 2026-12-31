@@ -13,6 +13,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'report_editor.dart';
+import '../../l10n/words.dart';
 
 /// "Wrap up my day": your open tasks with tick boxes (what you were doing
 /// is ticked already) and counts if your department records them; submits
@@ -109,7 +110,7 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
       },
       child: AppDialog(
-        title: const Text('Wrap up my day'),
+        title: const TrText('Wrap up my day'),
         scrollable: true,
         content: SizedBox(
           width: 560,

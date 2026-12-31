@@ -13,6 +13,7 @@ import '../../widgets/panels.dart';
 import 'news_pictures.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 Future<void> openNewsSources(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const NewsSourcesScreen()));
@@ -491,7 +492,7 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
         FilledButton(
           key: const ValueKey('news-source-save'),
           onPressed: _saving ? null : _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

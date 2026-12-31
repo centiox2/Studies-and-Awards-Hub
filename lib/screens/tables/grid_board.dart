@@ -16,6 +16,7 @@ import 'grid_cells.dart';
 import 'grid_editing.dart' show gridTouch, showGridNear;
 import 'grid_here.dart' show GridHereCard;
 import 'grid_talk.dart' show GridCardMarks;
+import '../../l10n/words.dart';
 
 /// A column of a board: the records with one choice, or with none.
 class GridBoardColumn {
@@ -320,7 +321,7 @@ class _GridBoardState extends State<GridBoard> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
+              child: const TrText('Done'),
             ),
           ],
         ),

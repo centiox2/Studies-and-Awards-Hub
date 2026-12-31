@@ -10,6 +10,7 @@ import '../../services/photo_text_types.dart' show maxPhotoEdge;
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pdf_pages.dart';
+import '../../l10n/words.dart';
 
 /// What a file can be looked at as, inside the app.
 enum PreviewKind { image, pdf, text, none }
@@ -199,7 +200,7 @@ class _PreviewState extends State<_Preview> {
                               'another name.',
                             ),
                       icon: const Icon(Icons.download_outlined, size: 18),
-                      label: const Text('Save a copy'),
+                      label: const TrText('Save a copy'),
                     );
                     final open = FilledButton.tonalIcon(
                       key: const ValueKey('file-preview-open'),
@@ -211,7 +212,7 @@ class _PreviewState extends State<_Preview> {
                               'It couldn’t be opened. Try Save a copy.',
                             ),
                       icon: const Icon(Icons.open_in_new, size: 18),
-                      label: const Text('Open in app'),
+                      label: const TrText('Open in app'),
                     );
                     final close = IconButton(
                       key: const ValueKey('file-preview-close'),
@@ -294,7 +295,7 @@ class _PreviewState extends State<_Preview> {
                   centered: true,
                   onRetry: _fetch,
                 )
-              : Text(
+              : TrText(
                   'This file can’t be shown here. Use Open in app instead.',
                   key: const ValueKey('file-preview-error'),
                   textAlign: TextAlign.center,
@@ -319,7 +320,7 @@ class _PreviewState extends State<_Preview> {
             child: Image(
               image: _photo!,
               fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Text(
+              errorBuilder: (_, _, _) => TrText(
                 'This photo can’t be shown here. Use Open in app.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
               ),
@@ -338,7 +339,7 @@ class _PreviewState extends State<_Preview> {
           empty: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(
+              child: TrText(
                 'This PDF can’t be shown here. Use Open in app instead.',
                 key: const ValueKey('file-preview-pdf-empty'),
                 textAlign: TextAlign.center,
@@ -362,7 +363,7 @@ class _PreviewState extends State<_Preview> {
         );
       case PreviewKind.none:
         return Center(
-          child: Text(
+          child: TrText(
             'No preview for this kind of file. Use Open in app.',
             style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
           ),

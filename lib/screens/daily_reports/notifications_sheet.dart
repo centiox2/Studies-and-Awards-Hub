@@ -14,6 +14,7 @@ import 'report_editor.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// The bell: the number of unread notifications. Opens the list.
 ///
@@ -59,7 +60,7 @@ class ReportBell extends ConsumerWidget {
           label: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Notifications'),
+              const TrText('Notifications'),
               if (unread > 0) ...[
                 const SizedBox(width: 8),
                 Container(
@@ -439,7 +440,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                         OutlinedButton(
                           key: const ValueKey('notifications-retry'),
                           onPressed: _load,
-                          child: const Text('Try again'),
+                          child: const TrText('Try again'),
                         ),
                       ],
                     ),
@@ -518,7 +519,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                 child: Row(
                   children: [
                     Flexible(
-                      child: Text(
+                      child: TrText(
                         'Notifications',
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
@@ -627,7 +628,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                   key: const ValueKey('notifications-read-all'),
                   style: TextButton.styleFrom(foregroundColor: c.text),
                   onPressed: unread > 0 ? () => _markRead() : null,
-                  child: const Text(
+                  child: const TrText(
                     'Mark all as read',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -717,17 +718,17 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         icon: Icon(Icons.more_horiz, size: 18, color: c.textMuted),
         onSelected: (run) => run(),
         itemBuilder: (_) => [
-          PopupMenuItem(value: () => _choose(n), child: const Text('Open')),
+          PopupMenuItem(value: () => _choose(n), child: const TrText('Open')),
           if (!n.read)
             PopupMenuItem(
               value: () => _markRead([n.id]),
-              child: const Text('Mark as read'),
+              child: const TrText('Mark as read'),
             ),
           const PopupMenuDivider(),
           PopupMenuItem(
             enabled: false,
             height: 32,
-            child: Text(
+            child: TrText(
               'Remind me',
               style: Theme.of(context).textTheme.labelMedium
                   ?.copyWith(color: c.textMuted),

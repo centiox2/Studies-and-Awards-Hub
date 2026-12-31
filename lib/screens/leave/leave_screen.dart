@@ -17,6 +17,7 @@ import 'leave_request_dialog.dart';
 import 'leave_widgets.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// The parts of the Leave page.
 enum LeaveTab { calendar, mine, approvals }
@@ -139,7 +140,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
       context: context,
       builder: (context) => AppDialog(
         key: const ValueKey('leave-cancel-confirm'),
-        title: const Text('Cancel this leave?'),
+        title: const TrText('Cancel this leave?'),
         content: Text(
           '${r.type?.name ?? 'Leave'}, ${leaveDates(r.start, r.end)}. '
           '${r.status == LeaveStatus.approved ? 'Whoever approved it is told.' : 'It’s taken off the approvals list.'}',
@@ -147,12 +148,12 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep it'),
+            child: const TrText('Keep it'),
           ),
           FilledButton(
             key: const ValueKey('leave-cancel-go'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Cancel leave'),
+            child: const TrText('Cancel leave'),
           ),
         ],
       ),
@@ -198,7 +199,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
         children: [
           if (!framed) ...[const PhoneBackButton(), const SizedBox(width: 4)],
           Expanded(
-            child: Text(
+            child: TrText(
               'Leave',
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w600,
@@ -230,7 +231,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
                         showLeaveAllowancesDialog(context)
                             .then((_) => mounted ? _load() : null),
                     icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: const Text('Allowances'),
+                    label: const TrText('Allowances'),
                   ),
           const SizedBox(width: 6),
           FilledButton.icon(
@@ -393,7 +394,7 @@ class _ErrorLine extends StatelessWidget {
                 ?.copyWith(color: c.negativeFg),
           ),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Try again')),
+        TextButton(onPressed: onRetry, child: const TrText('Try again')),
       ],
     );
   }
@@ -429,14 +430,14 @@ class _MyLeave extends StatelessWidget {
           const SizedBox(height: 10),
           LeaveBalanceTiles(balances: b),
           const SizedBox(height: 8),
-          Text(
+          TrText(
             'Working days, Monday to Friday. Waiting requests aren’t taken '
             'off until they’re approved.',
             style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
           ),
           const SizedBox(height: 22),
         ],
-        Text('Your requests', style: theme.textTheme.titleSmall),
+        TrText('Your requests', style: theme.textTheme.titleSmall),
         const SizedBox(height: 10),
         if (data.mine.isEmpty)
           Padding(
@@ -468,7 +469,7 @@ class _MyLeave extends StatelessWidget {
                           onPressed: busy.contains(r.id)
                               ? null
                               : () => onCancel(r),
-                          child: const Text('Cancel'),
+                          child: const TrText('Cancel'),
                         )
                       : null,
                 ),
@@ -538,14 +539,14 @@ class _Approvals extends StatelessWidget {
                       onPressed: busy.contains(r.id)
                           ? null
                           : () => onDecide(r, approve: false),
-                      child: const Text('Decline'),
+                      child: const TrText('Decline'),
                     ),
                     FilledButton(
                       key: ValueKey('leave-approve-${r.id}'),
                       onPressed: busy.contains(r.id)
                           ? null
                           : () => onDecide(r, approve: true),
-                      child: const Text('Approve'),
+                      child: const TrText('Approve'),
                     ),
                   ],
                 ),
@@ -633,12 +634,12 @@ class _DeclineDialogState extends State<_DeclineDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Back'),
+          child: const TrText('Back'),
         ),
         FilledButton(
           key: const ValueKey('leave-decline-go'),
           onPressed: () => Navigator.pop(context, _note.text.trim()),
-          child: const Text('Decline'),
+          child: const TrText('Decline'),
         ),
       ],
     );

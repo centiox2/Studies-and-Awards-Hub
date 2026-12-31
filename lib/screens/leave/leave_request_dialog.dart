@@ -9,6 +9,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/choices.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
 /// what's left after. Returns the request sent, or null.
@@ -224,7 +225,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
             if (after != null && after < 0)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text(
+                child: TrText(
                   'More than you have left. It can still be approved.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.warningFg,
@@ -241,7 +242,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
           : null,
-      title: const Text('Ask for leave'),
+      title: const TrText('Ask for leave'),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -249,7 +250,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              TrText(
                 'Your department head answers it; an admin when your '
                 'department has none.',
                 style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
@@ -362,7 +363,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
         FilledButton(
           key: const ValueKey('leave-request-send'),
           onPressed: _busy ? null : _send,
-          child: _busy ? const LogoLoading() : const Text('Send request'),
+          child: _busy ? const LogoLoading() : const TrText('Send request'),
         ),
       ],
     );

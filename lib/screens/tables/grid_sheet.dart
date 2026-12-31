@@ -20,6 +20,7 @@ import 'grid_here.dart';
 import 'grid_talk.dart';
 import 'grid_peek.dart';
 import 'grid_totals.dart';
+import '../../l10n/words.dart';
 
 /// Lets the page around a sheet reach into it.
 class GridSheetLink {
@@ -1398,7 +1399,7 @@ class _GridSheetState extends State<GridSheet> {
             key: const ValueKey('grid-ticked-copy'),
             onPressed: () => copy(rows),
             icon: const Icon(Icons.copy_outlined, size: 15),
-            label: const Text('Copy'),
+            label: const TrText('Copy'),
           ),
         if (widget.editing != null)
           TextButton.icon(
@@ -1413,7 +1414,7 @@ class _GridSheetState extends State<GridSheet> {
             style: TextButton.styleFrom(foregroundColor: c.negativeFg),
             onPressed: () => _deleteTicked(rows),
             icon: const Icon(Icons.delete_outline, size: 16),
-            label: const Text('Delete'),
+            label: const TrText('Delete'),
           ),
         TextButton(
           key: const ValueKey('grid-ticked-clear'),

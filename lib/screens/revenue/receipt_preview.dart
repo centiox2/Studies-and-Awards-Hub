@@ -21,6 +21,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
 import 'revenue_screen.dart' show payerOf;
+import '../../l10n/words.dart';
 
 /// Opens [entry]'s receipt: numbered, previewed, then saved, shared or
 /// printed. Refunds don't get receipts.
@@ -741,7 +742,7 @@ class _Controls extends StatelessWidget {
             key: const ValueKey('receipt-print'),
             onPressed: ready ? onPrint : null,
             icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Print'),
+            label: const TrText('Print'),
           ),
         const SizedBox(height: 8),
         Row(
@@ -753,7 +754,7 @@ class _Controls extends StatelessWidget {
                   style: quietOutline(theme),
                   onPressed: ready ? onShare : null,
                   icon: const Icon(Icons.ios_share, size: 18),
-                  label: const Text('Share'),
+                  label: const TrText('Share'),
                 ),
               ),
               const SizedBox(width: 8),

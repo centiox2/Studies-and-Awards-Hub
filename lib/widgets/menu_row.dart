@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
+import '../l10n/words.dart';
 
 /// A menu row in the desktop-app style: a muted 16px icon, the label, and
 /// the keyboard shortcut (if any) in a quiet key cap at the end.
@@ -33,7 +34,7 @@ class MenuRow extends StatelessWidget {
           const SizedBox(width: 10),
         ],
         Expanded(
-          child: Text(
+          child: TrText(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

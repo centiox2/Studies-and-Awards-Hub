@@ -23,6 +23,7 @@ import '../daily_reports/drive_link_picker.dart';
 import '../drive/drive_files.dart';
 import 'grid_editing.dart';
 import 'grid_photo.dart';
+import '../../l10n/words.dart';
 
 /// Why a file on a record couldn't be opened or added, in words.
 String describeGridFileError(Object e) => switch (e is CloudException
@@ -319,7 +320,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
           FilledButton(
             key: const ValueKey('grid-file-remove-yes'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Take it off'),
+            child: const TrText('Take it off'),
           ),
         ],
       ),
@@ -417,7 +418,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
                       ? null
                       : () => _fromDrive(room),
                   icon: const Icon(Icons.add_to_drive_outlined, size: 16),
-                  label: const Text('From Drive'),
+                  label: const TrText('From Drive'),
                 ),
             ],
           )

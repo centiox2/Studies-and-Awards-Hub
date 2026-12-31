@@ -12,6 +12,7 @@ import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
 import 'grid_editing.dart' show showGridNear;
+import '../../l10n/words.dart';
 
 /// What a tool's panel does with a change: shown at once, as in Airtable.
 /// None (phones): a page of its own, with Apply.
@@ -131,7 +132,7 @@ Widget _toolFrame(
       FilledButton(
         key: ValueKey('grid-$name-apply'),
         onPressed: onApply,
-        child: const Text('Apply'),
+        child: const TrText('Apply'),
       ),
     ],
   );
@@ -1118,7 +1119,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
       FilledButton(
         key: const ValueKey('grid-view-save'),
         onPressed: _name.text.trim().isEmpty ? null : _save,
-        child: const Text('Save'),
+        child: const TrText('Save'),
       ),
     ],
   );

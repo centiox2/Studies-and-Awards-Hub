@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design/app_theme.dart';
 import 'parts/buttons.dart';
 import 'parts/messages.dart';
+import '../l10n/words.dart';
 
 /// A whole page with nothing in it: what would be here, and the button that
 /// starts it.
@@ -71,7 +72,7 @@ class InlineEmpty extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
+          child: TrText(
             text,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: Dt.textMuted(theme),

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../repositories/client_count_repository.dart';
 import '../../repositories/notes_settings_repository.dart';
 import '../../state/app_state.dart';
+import '../../l10n/words.dart';
 
 /// Opens the day editor: a short note for the day ("System down 2–4pm"),
 /// then who is off — with a "Holiday" switch that marks the whole team off.
@@ -177,7 +178,7 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
             );
             Navigator.pop(context);
           },
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

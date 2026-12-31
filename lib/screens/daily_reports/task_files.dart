@@ -27,6 +27,7 @@ import 'drive_link_picker.dart';
 import 'file_actions.dart';
 import 'file_preview.dart';
 import 'report_editor.dart' show reportSnack;
+import '../../l10n/words.dart';
 
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
@@ -401,7 +402,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
       context: context,
       builder: (context) => ReportTheme(
         child: AppDialog(
-          title: const Text('Remove this file?'),
+          title: const TrText('Remove this file?'),
           content: Text(
             f.inDrive
                 ? '“${f.name}” is removed from the task for everyone. It '
@@ -416,7 +417,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
             FilledButton(
               key: const ValueKey('file-remove-confirm'),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remove'),
+              child: const TrText('Remove'),
             ),
           ],
         ),
@@ -552,7 +553,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
                       icon: linking
                           ? spinner
                           : const Icon(Icons.add_to_drive_outlined, size: 16),
-                      label: const Text('From Drive'),
+                      label: const TrText('From Drive'),
                     ),
                   Tooltip(
                     message: photoDropSupported
@@ -563,7 +564,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
                       style: link,
                       onPressed: adding || linking ? null : attach,
                       icon: adding ? spinner : const Icon(Icons.add, size: 16),
-                      label: const Text('Attach a file'),
+                      label: const TrText('Attach a file'),
                     ),
                   ),
                 ],
@@ -593,7 +594,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
         if (files == null)
           const Skeleton(lines: 2)
         else if (_offline)
-          Text(
+          TrText(
             'Files show when you’re online.',
             key: const ValueKey('files-offline'),
             style: muted,

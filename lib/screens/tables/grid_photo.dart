@@ -11,6 +11,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'grid_files.dart' show describeGridFileError;
+import '../../l10n/words.dart';
 
 /// A photo straight from the camera to a file field: taken, looked at, then
 /// added. One that couldn't be sent is kept to try again.
@@ -163,7 +164,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Keep it'),
+              child: const TrText('Keep it'),
             ),
             FilledButton(
               key: const ValueKey('grid-photo-away'),
@@ -248,7 +249,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
           TextButton(
             key: const ValueKey('grid-photo-cancel'),
             onPressed: _busy ? null : _close,
-            child: const Text('Cancel'),
+            child: const TrText('Cancel'),
           ),
           TextButton(
             key: const ValueKey('grid-photo-again'),

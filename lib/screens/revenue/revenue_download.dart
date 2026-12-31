@@ -5,6 +5,7 @@ import '../../repositories/revenue_repository.dart';
 import '../../services/export_actions.dart' show deliverFile;
 import '../../services/print_views.dart';
 import '../../services/revenue_export.dart';
+import '../../l10n/words.dart';
 
 /// Download a period's payments: Excel (to work with) or PDF (to print or
 /// send to the accountant).
@@ -96,7 +97,7 @@ class RevenueDownloadButton extends StatelessWidget {
           : OutlinedButton.icon(
               onPressed: () {},
               icon: const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Download'),
+              label: const TrText('Download'),
             ),
     ),
   );

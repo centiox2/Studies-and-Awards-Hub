@@ -3928,7 +3928,7 @@ void main() {
           .widget<Text>(
             find.descendant(
               of: find.byKey(const ValueKey('board-count-review')),
-              matching: find.byType(Text),
+              matching: find.bySubtype<Text>(),
             ),
           )
           .data,
@@ -5926,7 +5926,7 @@ void main() {
         .widget<Text>(
           find.descendant(
             of: find.byKey(ValueKey('board-count-$name')),
-            matching: find.byType(Text),
+            matching: find.bySubtype<Text>(),
           ),
         )
         .data!;

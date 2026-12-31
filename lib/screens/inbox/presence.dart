@@ -10,6 +10,7 @@ import '../../services/inbox_service.dart';
 import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';
 import '../daily_reports/chat/send_later.dart' show pickTimeAhead;
+import '../../l10n/words.dart';
 
 /// "With a client until 15:00", "Working from home until 4 January".
 String statusWords(PersonStatus status, [DateTime? now]) {
@@ -244,7 +245,7 @@ class _StatusWindowState extends ConsumerState<_StatusWindow> {
             ),
             if (words.isNotEmpty) ...[
               const SizedBox(height: Dt.s16),
-              Text('Until', style: theme.textTheme.labelMedium),
+              TrText('Until', style: theme.textTheme.labelMedium),
               const SizedBox(height: Dt.s8),
               Wrap(
                 spacing: Dt.s6,
@@ -270,8 +271,8 @@ class _StatusWindowState extends ConsumerState<_StatusWindow> {
             SwitchListTile(
               key: const ValueKey('status-seen'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show when I was last here'),
-              subtitle: const Text(
+              title: const TrText('Show when I was last here'),
+              subtitle: const TrText(
                 'Turned off, you don’t see when others were here either.',
               ),
               value: _show,

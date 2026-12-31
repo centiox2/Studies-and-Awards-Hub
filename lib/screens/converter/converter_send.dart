@@ -11,6 +11,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// Where this person may put what was made: only what works for them is
 /// offered (the online database checks again).
@@ -290,7 +291,7 @@ class _SendState extends ConsumerState<_Send> {
                     if (list.isEmpty && !_loading)
                       TextButton(
                         onPressed: _load,
-                        child: const Text('Try again'),
+                        child: const TrText('Try again'),
                       ),
                   ],
                 ),

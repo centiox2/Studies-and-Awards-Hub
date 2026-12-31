@@ -19,6 +19,7 @@ import '../tables/grid_find.dart';
 import '../tables/grid_record.dart';
 import '../tables/grid_undo.dart';
 import 'report_editor.dart' show reportSnack;
+import '../../l10n/words.dart';
 
 /// As the task window's other links ("Attach a file").
 ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
@@ -123,7 +124,7 @@ class TaskRecordsBox extends ConsumerWidget {
               onPressed: () =>
                   linkTaskRecord(context, ref, task, records.linked),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Link from Airtable'),
+              label: const TrText('Link from Airtable'),
             ),
           ),
       ],
@@ -444,7 +445,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                     onPressed: _reading ? null : _all,
                     child: _reading
                         ? const LogoLoading(label: 'Opening the record')
-                        : const Text('Show all fields'),
+                        : const TrText('Show all fields'),
                   ),
                 ),
               ),

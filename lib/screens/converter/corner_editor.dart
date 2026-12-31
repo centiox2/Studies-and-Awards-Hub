@@ -11,6 +11,7 @@ import '../../services/converter/scan/page_finder.dart';
 import '../../widgets/motion.dart';
 import 'page_thumbs.dart';
 import 'take_drag.dart';
+import '../../l10n/words.dart';
 
 /// Sets the four corners of the page in a photo by hand.
 Future<void> showCornerEditor(BuildContext context, ConverterItem item) =>
@@ -75,7 +76,7 @@ class _CornerEditorState extends ConsumerState<_CornerEditor> {
               FilledButton(
                 key: const ValueKey('corners-done'),
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Done'),
+                child: const TrText('Done'),
               ),
             ],
           ),

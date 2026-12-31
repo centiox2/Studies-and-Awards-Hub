@@ -13,6 +13,7 @@ import 'report_ui.dart';
 import 'week_view.dart' show clockText;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// Task templates: pick one to fill in the task form ("Use a template"),
 /// keep a filled form as one ("Save as template"), and rename, change,
@@ -125,7 +126,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
       context: context,
       builder: (context) => ReportTheme(
         child: AppDialog(
-          title: const Text('Delete template?'),
+          title: const TrText('Delete template?'),
           content: Text(
             t.scope == TemplateScope.mine
                 ? '“${t.name}” will be deleted. Tasks made from it stay.'
@@ -140,7 +141,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
             FilledButton(
               key: const ValueKey('template-delete-confirm'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete'),
+              child: const TrText('Delete'),
             ),
           ],
         ),
@@ -197,7 +198,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
                 setState(() => _error = null);
                 _load();
               },
-              child: const Text('Try again'),
+              child: const TrText('Try again'),
             ),
           ],
         ),
@@ -210,7 +211,7 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
           children: [
             Icon(Icons.bookmarks_outlined, size: 32, color: c.textMuted),
             const SizedBox(height: 12),
-            Text(
+            TrText(
               'No templates yet',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,

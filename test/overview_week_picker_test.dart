@@ -92,7 +92,7 @@ void main() {
     final weekValue = tester.widgetList<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('quick-week')),
-        matching: find.byType(Text),
+        matching: find.bySubtype<Text>(),
       ),
     );
     expect(weekValue.map((t) => t.data), contains('3'));

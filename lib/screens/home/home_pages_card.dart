@@ -13,6 +13,7 @@ import '../dashboard/overview_cards.dart' show overviewApplicationsProvider;
 import '../menu_stars.dart';
 import 'home_data.dart';
 import 'home_rows.dart';
+import '../../l10n/words.dart';
 
 String _count(int n, String one, [String? many]) =>
     '$n ${n == 1 ? one : many ?? '${one}s'}';
@@ -156,13 +157,13 @@ class HomePagesCard extends ConsumerWidget {
                 if (stars.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 12, 8, 2),
-                    child: Text('Starred', style: microLabel(theme)),
+                    child: TrText('Starred', style: microLabel(theme)),
                   ),
                   for (final s in stars)
                     HomeRow(
                       key: ValueKey('home-${s.id}'),
                       icon: s.icon,
-                      title: s.label,
+                      title: tr(s.label),
                       trailing: Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: Icon(Icons.star, size: 15, color: c.warningFg),
@@ -190,7 +191,7 @@ class _PageTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => HomeRow(
     key: ValueKey('home-page-${entry.lead.name}'),
     icon: entry.icon,
-    title: entry.label,
+    title: tr(entry.label),
     titleLines: 2,
     detail: ref.watch(homePageLineProvider(entry.lead)),
     trailing: starred

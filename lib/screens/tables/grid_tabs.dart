@@ -14,6 +14,7 @@ import 'grid_make_dialog.dart' show GridMakeFrom;
 import 'grid_table_menu.dart';
 import 'grid_here.dart' show GridBusyFaces;
 import 'grid_talk.dart' show GridNewsDot;
+import '../../l10n/words.dart';
 
 /// More tables than this get a box to find one by name.
 const gridFindTables = 8;
@@ -753,7 +754,7 @@ class _AllTablesState extends ConsumerState<_AllTables> {
                       if (groups.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(12),
-                          child: Text(
+                          child: TrText(
                             'No table like that',
                             style: TextStyle(color: c.textMuted),
                           ),

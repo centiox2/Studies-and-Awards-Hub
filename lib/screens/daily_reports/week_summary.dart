@@ -9,6 +9,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import 'report_ui.dart';
+import '../../l10n/words.dart';
 
 /// The week for managers: for everyone they oversee, what was given,
 /// sent (and how much by its due time), approved and returned that week,
@@ -121,7 +122,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    TrText(
                       'Week summary',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
@@ -168,7 +169,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
           else if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: Text('No one to summarise.', style: muted),
+              child: TrText('No one to summarise.', style: muted),
             )
           else ...[
             Padding(
@@ -262,7 +263,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
             children: [
-              Expanded(child: Text('Person', style: style)),
+              Expanded(child: TrText('Person', style: style)),
               for (final (label, _) in narrow ? _cols.where(_narrowCol) : _cols)
                 SizedBox(
                   width: 64,

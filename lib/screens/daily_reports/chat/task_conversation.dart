@@ -28,6 +28,7 @@ import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
 import 'message_info.dart';
 import 'send_later.dart';
+import '../../../l10n/words.dart';
 
 /// "Mike", "Mike and Ian", "Mike, Ian and Ada".
 String namesText(List<String> names) => names.length < 2
@@ -135,7 +136,7 @@ class ChatHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (named)
-                      Text(
+                      TrText(
                         'Conversation',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontSize: 15,
@@ -702,7 +703,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             FilledButton(
               key: const ValueKey('chat-delete-go'),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Delete'),
+              child: const TrText('Delete'),
             ),
           ],
         ),
@@ -1112,7 +1113,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                     child: ColoredBox(
                       color: c.paper.withValues(alpha: .9),
                       child: const Center(
-                        child: Text('Drop to send in the conversation'),
+                        child: TrText('Drop to send in the conversation'),
                       ),
                     ),
                   ),
@@ -1239,7 +1240,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    TrText(
                       'The conversation shows when you’re online.',
                       key: const ValueKey('chat-offline'),
                       textAlign: TextAlign.center,
@@ -1247,7 +1248,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                     ),
                     TextButton(
                       onPressed: _chat.refresh,
-                      child: const Text('Try again'),
+                      child: const TrText('Try again'),
                     ),
                   ],
                 ),

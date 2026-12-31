@@ -9,6 +9,7 @@ import '../../design/app_theme.dart';
 import '../../services/converter/converter_state.dart';
 import '../../services/converter/pictures.dart';
 import 'page_thumbs.dart';
+import '../../l10n/words.dart';
 
 /// The pages of a file, large, with something to do on each: signing,
 /// filling in, blacking out. What's done is kept as it's done, so closing
@@ -190,7 +191,7 @@ class _PageEditorState extends ConsumerState<PageEditor> {
               FilledButton(
                 key: const ValueKey('editor-done'),
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Done'),
+                child: const TrText('Done'),
               ),
               const SizedBox(width: 4),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
+import '../l10n/words.dart';
 
 /// Uppercase micro-label section header (e.g. "TODAY", "THIS WEEK") with an
 /// optional trailing widget. Pure typography — no decorative bars.
@@ -15,7 +16,7 @@ class SectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Text(title, style: microLabel(theme)),
+        TrText(title, style: microLabel(theme)),
         const Spacer(),
         ?trailing,
       ],

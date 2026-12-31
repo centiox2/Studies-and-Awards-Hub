@@ -177,7 +177,7 @@ void main() {
         find
             .descendant(
               of: find.byKey(ValueKey('overview-students-${st.name}')),
-              matching: find.byType(Text),
+              matching: find.bySubtype<Text>(),
             )
             .first,
       )).data!;
@@ -203,7 +203,7 @@ void main() {
               find
                   .descendant(
                     of: find.byKey(const ValueKey('overview-students-granted')),
-                    matching: find.byType(Text),
+                    matching: find.bySubtype<Text>(),
                   )
                   .first,
             )

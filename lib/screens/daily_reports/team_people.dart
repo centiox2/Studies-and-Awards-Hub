@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import 'report_editor.dart' show reportSnack;
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
+import '../../l10n/words.dart';
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -200,7 +201,7 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
               _load();
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: -1, child: Text('All departments')),
+              const PopupMenuItem(value: -1, child: TrText('All departments')),
               for (final d in departments)
                 PopupMenuItem(value: d.id, child: Text(d.name)),
             ],
@@ -353,7 +354,7 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
         if (people.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(
+            child: TrText(
               'Nobody here is expected to report.',
               style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
             ),
@@ -612,7 +613,7 @@ class _Grid extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 8, 14),
-              child: Text('Person', style: head),
+              child: TrText('Person', style: head),
             ),
             for (final d in week)
               Container(
@@ -635,7 +636,7 @@ class _Grid extends StatelessWidget {
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 14, 20, 14),
-              child: Text('This week', textAlign: TextAlign.end, style: head),
+              child: TrText('This week', textAlign: TextAlign.end, style: head),
             ),
           ],
         ),

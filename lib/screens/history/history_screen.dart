@@ -13,6 +13,7 @@ import '../../widgets/week_label.dart';
 import '../weekly_tracker/new_week_dialog.dart';
 import '../../services/search_text.dart';
 import '../../widgets/chart_tip.dart';
+import '../../l10n/words.dart';
 
 /// Every recorded week, grouped by month, searchable, with Open and Delete.
 /// Same panel style as the dashboard and Reports.
@@ -207,7 +208,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -425,7 +426,11 @@ class _MonthPanel extends StatelessWidget {
                   Expanded(child: Text('Week', style: head)),
                   SizedBox(
                     width: _numW,
-                    child: Text('New', style: head, textAlign: TextAlign.right),
+                    child: TrText(
+                      'New',
+                      style: head,
+                      textAlign: TextAlign.right,
+                    ),
                   ),
                   SizedBox(
                     width: _numW,
@@ -718,7 +723,7 @@ class _ThisWeekBadge extends StatelessWidget {
         border: Border.all(color: theme.colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(Dt.rPill),
       ),
-      child: Text(
+      child: TrText(
         'This week',
         style: theme.textTheme.labelSmall?.copyWith(
           fontSize: 9.5,

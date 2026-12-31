@@ -13,6 +13,7 @@ import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../widgets/panels.dart';
 import '../../services/spell_check.dart';
+import '../../l10n/words.dart';
 
 /// Bumped when departments or who is in them change here or in Users, so
 /// the other section shows it too.
@@ -232,7 +233,7 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -450,7 +451,7 @@ class _DepartmentCard extends StatelessWidget {
                     TextButton(
                       key: ValueKey('department-people-${d.id}'),
                       onPressed: busy ? null : onPeople,
-                      child: const Text('People'),
+                      child: const TrText('People'),
                     ),
                     MenuAnchor(
                       menuChildren: [
@@ -496,7 +497,7 @@ class _DepartmentCard extends StatelessWidget {
                             color: theme.colorScheme.error,
                           ),
                           onPressed: onDelete,
-                          child: Text(
+                          child: TrText(
                             'Delete…',
                             style: TextStyle(color: theme.colorScheme.error),
                           ),
@@ -1021,7 +1022,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
       FilledButton(
         key: const ValueKey('department-save'),
         onPressed: _busy ? null : _save,
-        child: const Text('Save'),
+        child: const TrText('Save'),
       ),
     ],
   );

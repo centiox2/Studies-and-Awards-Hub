@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../daily_reports/report_editor.dart' show showReportEditor;
 import '../revenue/payment_links.dart' show openLinkedTask;
+import '../../l10n/words.dart';
 
 /// The tasks a record is linked to, to open, and a new one about it
 /// ([name] and [tableName]: what the record and its table are called).
@@ -134,7 +135,7 @@ class _GridRecordTasksState extends ConsumerState<GridRecordTasks> {
                     key: const ValueKey('grid-record-task-new'),
                     onPressed: _busy ? null : _make,
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('New task'),
+                    label: const TrText('New task'),
                   ),
                 ],
               ),

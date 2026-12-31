@@ -8,6 +8,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../tables/grid_access_dialog.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// Settings › People › Tables staff can use (admins only): every table with
 /// who has it. Tick some to give them all to the same people at once, or
@@ -225,7 +226,7 @@ class _TableAccessState extends ConsumerState<TableAccessSection> {
                   TextButton(
                     key: const ValueKey('table-access-again'),
                     onPressed: _load,
-                    child: const Text('Try again'),
+                    child: const TrText('Try again'),
                   ),
                 ],
               )

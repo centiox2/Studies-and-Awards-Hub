@@ -11,6 +11,7 @@ import '../../services/news_service.dart';
 import '../../widgets/clarity.dart';
 import 'news_pictures.dart';
 import 'news_screen.dart' show newsLinkOpenerProvider;
+import '../../l10n/words.dart';
 
 /// Downloads an official page. A provider so tests can serve pages.
 final newsPageLoaderProvider = Provider<Future<String> Function(Uri url)>(
@@ -279,7 +280,7 @@ class _Unavailable extends StatelessWidget {
                 OutlinedButton(
                   key: const ValueKey('news-reader-retry'),
                   onPressed: onRetry,
-                  child: const Text('Try again'),
+                  child: const TrText('Try again'),
                 ),
               FilledButton.icon(
                 onPressed: onOpen,

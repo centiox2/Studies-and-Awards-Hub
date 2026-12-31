@@ -12,6 +12,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
+import '../../l10n/words.dart';
 
 /// Picks files that are already in the office Google Drive, to link to a
 /// task (or another [holder]): nothing is uploaded, and whoever can see it
@@ -169,7 +170,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
     final n = _chosen.length;
     return AppDialog(
       key: const ValueKey('drive-link-picker'),
-      title: const Text('Link files from Google Drive'),
+      title: const TrText('Link files from Google Drive'),
       content: SizedBox(
         width: 560,
         // Shorter phones keep the buttons on screen.

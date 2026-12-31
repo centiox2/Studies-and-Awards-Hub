@@ -12,6 +12,7 @@ import '../../widgets/app_layout.dart';
 import '../../widgets/motion.dart';
 import 'page_editor.dart';
 import 'take_drag.dart';
+import '../../l10n/words.dart';
 
 /// Draws black boxes over details on the pages of [item].
 Future<void> showCoverEditor(BuildContext context, ConverterItem item) =>
@@ -140,7 +141,7 @@ class _CoverEditorState extends ConsumerState<_CoverEditor> {
           TextButton(
             key: const ValueKey('cover-remove'),
             onPressed: () => _remove(chosen.id),
-            child: const Text('Remove'),
+            child: const TrText('Remove'),
           ),
         ],
       ],

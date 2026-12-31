@@ -57,6 +57,7 @@ import 'client_follow_up.dart';
 import 'student_documents_section.dart';
 import '../../widgets/parts/messages.dart';
 import '../inbox/share_things.dart';
+import '../../l10n/words.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -506,7 +507,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                       key: const ValueKey('students-retry'),
                       onPressed: _loading ? null : _load,
                       icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Try again'),
+                      label: const TrText('Try again'),
                     ),
                   ],
                 ),
@@ -610,7 +611,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                TrText(
                   'No students have you as their contact person (POC) yet. '
                   'When they do, they show here with everything about them.',
                   key: const ValueKey('students-none-mine'),
@@ -620,7 +621,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 FilledButton.tonal(
                   key: const ValueKey('students-see-all'),
                   onPressed: () => setState(() => _tab = _Tab.all),
-                  child: const Text('See all students'),
+                  child: const TrText('See all students'),
                 ),
               ],
             ),
@@ -912,7 +913,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             key: const ValueKey('students-manage'),
             onPressed: () => _manage(data),
             icon: const Icon(Icons.visibility_outlined, size: 16),
-            label: const Text('Who sees what'),
+            label: const TrText('Who sees what'),
           );
     const tabs = [
       (_Tab.mine, 'My students'),
@@ -998,7 +999,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           style: theme.textTheme.bodyMedium,
           decoration: InputDecoration(labelText: label, isDense: true),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('All')),
+            const DropdownMenuItem<String?>(value: null, child: TrText('All')),
             for (final (v, l) in all)
               DropdownMenuItem<String?>(
                 value: v,
@@ -1277,7 +1278,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 child: TextButton(
                   key: const ValueKey('students-clear'),
                   onPressed: _clearFilters,
-                  child: const Text('Clear filters'),
+                  child: const TrText('Clear filters'),
                 ),
               ),
           ],
@@ -1302,7 +1303,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       if (stars && starredCount > 0 && !_starredOnly)
         FilterChip(
           key: const ValueKey('students-starred-first'),
-          label: const Text('Starred first'),
+          label: const TrText('Starred first'),
           tooltip: 'Show your starred students at the top',
           selected: _starredFirst,
           onSelected: (v) => setState(() => _starredFirst = v),
@@ -1364,12 +1365,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         const ButtonSegment(
           value: _View.list,
           icon: Icon(Icons.view_agenda_outlined, size: 16),
-          label: Text('List'),
+          label: TrText('List'),
         ),
         const ButtonSegment(
           value: _View.table,
           icon: Icon(Icons.table_chart_outlined, size: 16),
-          label: Text('Table'),
+          label: TrText('Table'),
         ),
       ],
       selected: {_view},
@@ -1428,14 +1429,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   if (_expiring)
                     InputChip(
                       key: const ValueKey('students-expiring-chip'),
-                      label: const Text('Expiring soon'),
+                      label: const TrText('Expiring soon'),
                       onDeleted: () => setState(() => _expiring = false),
                     ),
                   TextButton.icon(
                     key: const ValueKey('students-clear'),
                     onPressed: _clearFilters,
                     icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                    label: const Text('Clear filters'),
+                    label: const TrText('Clear filters'),
                   ),
                 ],
               ),
@@ -1474,7 +1475,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               children: [
                 Icon(Icons.bookmarks_outlined, size: 15, color: c.textMuted),
                 const SizedBox(width: 6),
-                Text(
+                TrText(
                   'Views',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: c.textMuted,
@@ -1503,7 +1504,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             key: const ValueKey('students-view-save'),
             onPressed: () => _saveView(tab),
             icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-            label: const Text('Save view'),
+            label: const TrText('Save view'),
           ),
       ],
     );
@@ -1790,7 +1791,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     if (items.isEmpty) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Nothing to change: they have it already.'),
+          content: TrText('Nothing to change: they have it already.'),
         ),
       );
       return;
@@ -1956,7 +1957,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       context: context,
       builder: (context) => AppDialog(
         key: const ValueKey('students-reassign-confirm'),
-        title: const Text('Change contact person?'),
+        title: const TrText('Change contact person?'),
         content: Text(
           '${ids.length} ${ids.length == 1 ? 'student' : 'students'} will '
           'have $who as their contact person.',
@@ -1969,7 +1970,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           FilledButton(
             key: const ValueKey('students-reassign-go'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Change'),
+            child: const TrText('Change'),
           ),
         ],
       ),
@@ -2167,8 +2168,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       builder: (_) => _ManageDialog(data: data),
     );
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Students access saved')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: TrText('Students access saved')));
       await _load();
     }
   }
@@ -2600,7 +2602,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
   @override
   Widget build(BuildContext context) => AppDialog(
     key: const ValueKey('students-view-dialog'),
-    title: const Text('Save this view'),
+    title: const TrText('Save this view'),
     content: SizedBox(
       width: 360,
       child: Column(
@@ -2637,7 +2639,7 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
       FilledButton(
         key: const ValueKey('students-view-name-save'),
         onPressed: _name.text.trim().isEmpty ? null : _save,
-        child: const Text('Save'),
+        child: const TrText('Save'),
       ),
     ],
   );
@@ -2720,7 +2722,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         setState(() => _busy = null);
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
-            content: Text(
+            content: TrText(
               'Saved on this device. It’s sent when you’re back online.',
             ),
             duration: Duration(seconds: 4),
@@ -2769,12 +2771,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
           context: context,
           builder: (context) => AppDialog(
             key: const ValueKey('student-save-error'),
-            title: const Text('Not saved'),
+            title: const TrText('Not saved'),
             content: Text(describeStudentsError(e)),
             actions: [
               FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
+                child: const TrText('OK'),
               ),
             ],
           ),
@@ -3234,9 +3236,9 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                           ? _editContact
                           : null,
                       child: s.unassigned
-                          ? const Text('No contact person yet')
+                          ? const TrText('No contact person yet')
                           : s.finished
-                          ? const Text('No further tracking needed')
+                          ? const TrText('No further tracking needed')
                           : Wrap(
                               spacing: 8,
                               crossAxisAlignment: WrapCrossAlignment.center,
@@ -3271,7 +3273,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                         Icon(Icons.lock_outline, size: 16, color: c.noticeFg),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
+                          child: TrText(
                             'You see the basics. Everything else is for their '
                             'contact person, managers, and anyone an admin or '
                             'manager allows.',
@@ -3386,7 +3388,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                               '${byName.length == 1 ? 'payment' : 'payments'}',
                   ),
                   if (byName.isEmpty)
-                    Text(
+                    TrText(
                       'No payment was put on them, or has this name as the payer or '
                       'account.',
                       style: muted,
@@ -3396,7 +3398,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     Text('and ${byName.length - 10} more', style: muted),
                   if (bySurname.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    Text(
+                    TrText(
                       'Same surname, perhaps a parent:',
                       key: const ValueKey('student-payments-surname'),
                       style: theme.textTheme.labelMedium,
@@ -3487,7 +3489,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                               key: const ValueKey('student-notes-retry'),
                               onPressed: _loadNotes,
                               icon: const Icon(Icons.refresh, size: 16),
-                              label: const Text(
+                              label: const TrText(
                                 'Only the latest entry: load the rest',
                               ),
                             ),
@@ -3507,13 +3509,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
             OutlinedButton(
               key: const ValueKey('student-todo'),
               onPressed: addTodo,
-              child: const Text('Add to-do'),
+              child: const TrText('Add to-do'),
             ),
           if (canEdit && hasNotesColumn)
             FilledButton(
               key: const ValueKey('student-add-note'),
               onPressed: _busy == null ? () => _writeNote(writer) : null,
-              child: const Text('Add note'),
+              child: const TrText('Add note'),
             ),
         ] else ...[
           if (s.full && data.recordOpens(s))
@@ -3528,7 +3530,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               key: const ValueKey('student-todo'),
               onPressed: addTodo,
               icon: const Icon(Icons.add_task, size: 16),
-              label: const Text('Add to my to-do'),
+              label: const TrText('Add to my to-do'),
             ),
         ],
         DismissButton('Close', onPressed: () => Navigator.pop(context)),
@@ -3660,7 +3662,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
     final people = access?.people ?? const <StudentViewer>[];
     final calls = access?.callsThisMonth ?? data.callsThisMonth;
     return AppDialog(
-      title: const Text('Who sees what'),
+      title: const TrText('Who sees what'),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -3765,7 +3767,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                               ),
                               const DropdownMenuItem<Object?>(
                                 value: null,
-                                child: Text('Nobody'),
+                                child: TrText('Nobody'),
                               ),
                               for (final p in people)
                                 DropdownMenuItem<Object?>(
@@ -3801,7 +3803,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                     key: const ValueKey('students-sync'),
                     onPressed: _busy ? null : _sync,
                     icon: const Icon(Icons.sync, size: 16),
-                    label: const Text('Check for changes now'),
+                    label: const TrText('Check for changes now'),
                   ),
                   if (_syncNote != null)
                     Text(
@@ -3834,7 +3836,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
                     alignment: Alignment.centerLeft,
                     child: TextButton(
                       onPressed: _loadAccess,
-                      child: const Text('Try again'),
+                      child: const TrText('Try again'),
                     ),
                   ),
               ],
@@ -3850,7 +3852,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
         FilledButton(
           key: const ValueKey('students-manage-save'),
           onPressed: _busy || access == null ? null : _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

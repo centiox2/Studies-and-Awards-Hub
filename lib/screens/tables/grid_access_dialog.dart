@@ -9,6 +9,7 @@ import '../../widgets/app_select.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../people/person_avatar.dart';
+import '../../l10n/words.dart';
 
 /// Who has a table, and what each may do with it (admins, and whoever made
 /// the table: someone given one to manage can't pass it on). Only admins
@@ -403,7 +404,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
         FilledButton(
           key: const ValueKey('grid-access-save'),
           onPressed: access == null || _busy || !_changed ? null : _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );
@@ -494,7 +495,7 @@ class _WhoDialogState extends State<_WhoDialog> {
             Expanded(
               child: shown.isEmpty
                   ? Center(
-                      child: Text(
+                      child: TrText(
                         'Nobody by that name',
                         style: TextStyle(color: c.textMuted),
                       ),

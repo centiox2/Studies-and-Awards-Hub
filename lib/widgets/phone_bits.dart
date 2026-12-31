@@ -5,6 +5,7 @@ import 'menu_row.dart';
 import 'parts/buttons.dart';
 import 'parts/tags.dart';
 import 'parts/people.dart' show PersonFace;
+import '../l10n/words.dart';
 
 /// Phones: a page's main action, floating over the bottom right corner.
 class PhoneFab extends StatelessWidget {
@@ -164,7 +165,7 @@ class PhoneChoice<T> extends StatelessWidget {
                       height: context.sizes.menuRow,
                       child: Row(
                         children: [
-                          Expanded(child: Text(label)),
+                          Expanded(child: TrText(label)),
                           if (n != null && n > 0) ...[
                             const SizedBox(width: 16),
                             CountBadge(n),
@@ -252,7 +253,7 @@ Future<void> showPhoneFilters(
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: Text(
+                      child: TrText(
                         title,
                         style: Theme.of(sheet).textTheme.titleLarge,
                       ),
@@ -284,7 +285,7 @@ Future<void> showPhoneFilters(
                     OutlinedButton(
                       key: const ValueKey('filters-clear'),
                       onPressed: clear,
-                      child: const Text('Clear'),
+                      child: const TrText('Clear'),
                     ),
                     const SizedBox(width: 12),
                   ],
@@ -372,7 +373,7 @@ class PhoneFilterRow<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+              Expanded(child: TrText(label, style: theme.textTheme.bodyMedium)),
               const SizedBox(width: 12),
               Flexible(
                 child: Text(
@@ -411,7 +412,7 @@ class PhoneFilterSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwitchListTile(
     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-    title: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+    title: TrText(label, style: Theme.of(context).textTheme.bodyMedium),
     value: value,
     onChanged: onChanged,
   );

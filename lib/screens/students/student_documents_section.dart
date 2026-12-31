@@ -9,6 +9,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 final _day = DateFormat('d MMM y');
 
@@ -77,7 +78,7 @@ class StudentDocumentsSection extends ConsumerWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    TrText(
                       'Documents & expiry',
                       style: theme.textTheme.titleSmall,
                     ),
@@ -91,7 +92,7 @@ class StudentDocumentsSection extends ConsumerWidget {
                   key: const ValueKey('student-document-add'),
                   onPressed: edit,
                   icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add'),
+                  label: const TrText('Add'),
                 ),
             ],
           ),
@@ -106,7 +107,7 @@ class StudentDocumentsSection extends ConsumerWidget {
                   style: muted,
                 ),
               ),
-              TextButton(onPressed: onRetry, child: const Text('Try again')),
+              TextButton(onPressed: onRetry, child: const TrText('Try again')),
             ],
           )
         else if (list == null)
@@ -323,7 +324,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
           FilledButton(
             key: const ValueKey('student-document-delete-go'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
+            child: const TrText('Remove'),
           ),
         ],
       ),
@@ -473,7 +474,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
             key: const ValueKey('student-document-delete'),
             style: TextButton.styleFrom(foregroundColor: c.negativeFg),
             onPressed: _busy ? null : _delete,
-            child: const Text('Remove'),
+            child: const TrText('Remove'),
           ),
         DismissButton(
           'Cancel',

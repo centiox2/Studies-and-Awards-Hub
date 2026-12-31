@@ -7,6 +7,7 @@ import '../design/app_theme.dart';
 import '../state/app_state.dart';
 import 'app_dialog.dart';
 import 'motion.dart';
+import '../l10n/words.dart';
 
 /// Which columns of a table show and in what order, as someone arranged
 /// them (Columns). Empty: the table's own order, everything shown.
@@ -134,7 +135,7 @@ class ColumnsButton extends StatelessWidget {
     child: OutlinedButton.icon(
       onPressed: onPressed,
       icon: const Icon(Icons.view_column_outlined, size: 16),
-      label: const Text('Columns'),
+      label: const TrText('Columns'),
     ),
   );
 }
@@ -356,7 +357,7 @@ class _ColumnChooserState extends State<_ColumnChooser> {
           key: const ValueKey('columns-reset'),
           onPressed: () => setState(() => _from(ColumnLayout.standard)),
           icon: const Icon(Icons.restart_alt, size: 16),
-          label: const Text('Reset to default'),
+          label: const TrText('Reset to default'),
         ),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -366,7 +367,7 @@ class _ColumnChooserState extends State<_ColumnChooser> {
             FilledButton(
               key: const ValueKey('columns-apply'),
               onPressed: () => Navigator.pop(context, _result),
-              child: const Text('Apply'),
+              child: const TrText('Apply'),
             ),
           ],
         ),

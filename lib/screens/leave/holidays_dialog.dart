@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/holidays_service.dart';
 import '../../services/leave_service.dart';
 import '../../widgets/parts/parts.dart';
+import '../../l10n/words.dart';
 
 /// Admins: the public holidays, which nobody's leave counts and no report is
 /// expected on. The usual ones are there already; the moon decides some, and
@@ -90,7 +91,7 @@ class _HolidaysDialogState extends ConsumerState<HolidaysDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          const TrText(
             'Days nobody works. They don’t count as leave, no report is '
             'expected, and daily averages skip them. A holiday on a Sunday '
             'moves to the Monday.',

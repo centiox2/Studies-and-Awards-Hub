@@ -7,6 +7,7 @@ import '../screens/todo/quick_todo.dart' show todoNewCountProvider;
 import '../state/menu_pages.dart';
 import 'app_layout.dart';
 import 'clarity.dart';
+import '../l10n/words.dart';
 
 /// The tabs along the top of a page of the menu, the same row in the same
 /// place whichever of its views is open: going from Tasks' My week to To-do
@@ -57,7 +58,7 @@ class SectionTabs extends ConsumerWidget {
     final pad = clarityHPad(context);
     final tabRow = UnderlineTabs<SectionTab>(
       key: const ValueKey('section-tabs'),
-      tabs: [for (final t in tabs) (t, t.label)],
+      tabs: [for (final t in tabs) (t, tr(t.label))],
       selected: tab,
       badges: _badges(ref, tabs),
       trailing: trailing,

@@ -17,6 +17,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
+import '../../l10n/words.dart';
 
 /// Shows [job] as it will be printed, with the paper and the buttons. For
 /// a record, [job] is asked for with or without its empty fields.
@@ -518,7 +519,7 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
                 ? () => _do((pdf) => output.print(pdf, _job.fileName, _layout))
                 : null,
             icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Print'),
+            label: const TrText('Print'),
           ),
         const SizedBox(height: 8),
         Row(
@@ -532,7 +533,7 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
                       ? () => _do((pdf) => output.share(pdf, _job.fileName))
                       : null,
                   icon: const Icon(Icons.ios_share, size: 18),
-                  label: const Text('Share'),
+                  label: const TrText('Share'),
                 ),
               ),
               const SizedBox(width: 8),

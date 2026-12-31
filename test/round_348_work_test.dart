@@ -479,7 +479,9 @@ void main() {
           },
         );
         await shot('call-again');
-        await tapKey(tester, 'follow-up-1');
+        // (On a phone its buttons are in its middle.)
+        await tester.tap(find.text('Ask about the bank letter'));
+        await tester.pumpAndSettle();
         await shot('call-again-window');
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();

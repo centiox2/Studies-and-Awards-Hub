@@ -17,6 +17,7 @@ import '../settings/updates_section.dart' show showWhatsNew;
 import '../settings/tour_dialog.dart';
 import 'person_avatar.dart';
 import 'profile_sheet.dart';
+import '../../l10n/words.dart';
 
 /// The tour for someone new: a look around, not what changed lately.
 const newcomerTour = <TourPage>[
@@ -335,7 +336,7 @@ class _WelcomeChecklistState extends ConsumerState<WelcomeChecklist> {
               ),
               const SizedBox(height: 16),
               if (async.hasError && status == null)
-                Text(
+                TrText(
                   'The checklist couldn’t be read. Check the internet and '
                   'open it again.',
                   style: muted,
@@ -386,7 +387,7 @@ class _WelcomeChecklistState extends ConsumerState<WelcomeChecklist> {
           TextButton(
             key: const ValueKey('welcome-later'),
             onPressed: _busy != null ? null : _later,
-            child: const Text('Finish later'),
+            child: const TrText('Finish later'),
           ),
         FilledButton(
           key: const ValueKey('welcome-close'),
@@ -476,7 +477,7 @@ class _StepRow extends StatelessWidget {
               if (busy)
                 const LogoLoading(size: 18)
               else if (done)
-                Text(
+                TrText(
                   'Done',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: c.positiveFg,
@@ -556,7 +557,7 @@ class WhosWhoDialog extends ConsumerWidget {
         child: AppLoading(),
       );
     } else if (dept == null || team.isEmpty) {
-      body = Text(
+      body = TrText(
         'You’re not in a department yet. An admin can add you; your head '
         'and team show here then.',
         key: const ValueKey('whos-who-none'),

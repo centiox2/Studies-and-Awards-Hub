@@ -11,6 +11,7 @@ import '../../services/converter/pictures.dart';
 import '../../widgets/clarity.dart';
 import 'converter_preview.dart';
 import 'converter_send.dart';
+import '../../l10n/words.dart';
 
 /// What was made this session, newest first. It's only kept here: nothing
 /// is on the device until it's saved.
@@ -155,11 +156,11 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
           child: const Text('Copy text'),
         ),
       if (opensFiles)
-        OutlinedButton(onPressed: () => _open(f), child: const Text('Open')),
+        OutlinedButton(onPressed: () => _open(f), child: const TrText('Open')),
       if (sharesFiles)
         OutlinedButton(
           onPressed: () => _share([f]),
-          child: const Text('Share'),
+          child: const TrText('Share'),
         ),
       FilledButton(
         key: const ValueKey('converter-preview-save'),
@@ -311,19 +312,19 @@ class _ResultCardState extends ConsumerState<_ResultCard> {
                 OutlinedButton(
                   key: ValueKey('converter-preview-${_r.id}'),
                   onPressed: () => _look(files.single),
-                  child: const Text('Preview'),
+                  child: const TrText('Preview'),
                 ),
               if (one && opensFiles)
                 OutlinedButton(
                   key: ValueKey('converter-open-${_r.id}'),
                   onPressed: _busy ? null : () => _open(files.single),
-                  child: const Text('Open'),
+                  child: const TrText('Open'),
                 ),
               if (sharesFiles)
                 OutlinedButton(
                   key: ValueKey('converter-share-${_r.id}'),
                   onPressed: _busy ? null : () => _share(files),
-                  child: const Text('Share'),
+                  child: const TrText('Share'),
                 ),
               if (one && files.single.isPdf && files.single.password == null)
                 Tooltip(

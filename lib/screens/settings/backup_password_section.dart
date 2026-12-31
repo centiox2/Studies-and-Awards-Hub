@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/dispose_with.dart';
+import '../../l10n/words.dart';
 
 /// Changes whenever the backup password is set, so the section redraws.
 final backupPasswordVersionProvider = NotifierProvider<_Version, int>(
@@ -82,7 +83,7 @@ Future<String?> askBackupPassword(
           FilledButton(
             key: const ValueKey('backup-password-ok'),
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Open'),
+            child: const TrText('Open'),
           ),
         ],
       ),
@@ -332,7 +333,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         FilledButton(
           key: const ValueKey('backup-password-save'),
           onPressed: _submit,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

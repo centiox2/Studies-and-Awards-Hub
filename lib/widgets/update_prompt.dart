@@ -12,6 +12,7 @@ import 'app_dialog.dart';
 import 'motion.dart';
 import 'parts/windows.dart';
 import 'typed_text.dart';
+import '../l10n/words.dart';
 
 /// "Restart" (on Android "Update now", or "Install" where the phone asks):
 /// installs the version that's ready. Asks
@@ -71,7 +72,7 @@ Future<void> restartToUpdate(BuildContext context, WidgetRef ref) async {
           FilledButton(
             key: const ValueKey('update-not-yet'),
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Not yet'),
+            child: const TrText('Not yet'),
           ),
         ],
       ),
@@ -213,7 +214,7 @@ class UpdateRow extends ConsumerWidget {
         style: main,
         onPressed: () => downloadUpdate(ref),
         icon: const Icon(Icons.download_outlined),
-        label: const Text('Download'),
+        label: const TrText('Download'),
       ),
       UpdatePhase.none || UpdatePhase.downloading => OutlinedButton.icon(
         key: const ValueKey('update-check'),
@@ -222,7 +223,7 @@ class UpdateRow extends ConsumerWidget {
             ? null
             : ref.read(updateCheckProvider.notifier).check,
         icon: const Icon(Icons.refresh),
-        label: const Text('Check for updates'),
+        label: const TrText('Check for updates'),
       ),
     };
     return Semantics(

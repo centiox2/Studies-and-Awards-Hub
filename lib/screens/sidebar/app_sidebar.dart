@@ -20,6 +20,7 @@ import '../open_link.dart';
 import '../todo/quick_todo.dart';
 import 'account_menu.dart';
 import 'edge_fade.dart';
+import '../../l10n/words.dart';
 
 /// Opens or closes the sidebar, the page keeping its width while it moves.
 void moveSidebar(WidgetRef ref, {required bool collapsed}) {
@@ -544,7 +545,7 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                             ),
                           ),
                         ),
-                        Text(
+                        TrText(
                           'Back up',
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w600,
@@ -785,7 +786,7 @@ class _RowState extends State<_Row> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  w.label,
+                  tr(w.label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -830,7 +831,7 @@ class _RowState extends State<_Row> {
           child: Semantics(
             selected: w.active,
             button: true,
-            label: w.strip ? w.label : null,
+            label: w.strip ? tr(w.label) : null,
             // As wide as the menu: on the strip the icon is in its middle.
             child: SizedBox(
               height: w.height,
@@ -851,7 +852,7 @@ class _RowState extends State<_Row> {
     if (w.strip) {
       row = Tooltip(
         message: [
-          w.hint == null ? w.label : '${w.label} (${w.hint})',
+          w.hint == null ? tr(w.label) : '${tr(w.label)} (${w.hint})',
           ?waiting?.words,
         ].join('\n'),
         preferBelow: false,
@@ -997,7 +998,7 @@ class _HeadingState extends State<_Heading> {
                     children: [
                       Flexible(
                         child: Text(
-                          w.text,
+                          tr(w.text),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: microLabel(Theme.of(context)),
@@ -1029,7 +1030,7 @@ class _HeadingState extends State<_Heading> {
       child: Semantics(
         button: true,
         expanded: !w.folded,
-        label: w.strip ? w.text : null,
+        label: w.strip ? tr(w.text) : null,
         child: InkWell(
           onTap: w.onTap,
           onFocusChange: (on) => setState(() => _hover = on),
@@ -1158,7 +1159,7 @@ class _SearchBox extends StatelessWidget {
                       icon,
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
+                        child: TrText(
                           'Search…',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

@@ -12,6 +12,7 @@ import 'report_ui.dart';
 import 'task_countries.dart';
 import 'task_slip.dart';
 import '../../widgets/mentions.dart';
+import '../../l10n/words.dart';
 
 /// The columns of both boards, left to right: To do, In review (Needs
 /// review on the team board) and Approved. Everything still on someone's
@@ -1399,7 +1400,7 @@ class _Card extends StatelessWidget {
                       ? quietOutline(theme)
                       : quietOutline(theme).merge(_small),
                   onPressed: busy ? null : onReturn,
-                  child: const Text('Return'),
+                  child: const TrText('Return'),
                 ),
               ),
             if (onReturn != null && onApprove != null)
@@ -1414,7 +1415,7 @@ class _Card extends StatelessWidget {
                       : quietOutline(theme).merge(_small),
                   onPressed: busy ? null : onApprove,
                   icon: const Icon(Icons.check_rounded, size: 17),
-                  label: const Text('Approve', maxLines: 1, softWrap: false),
+                  label: const TrText('Approve', maxLines: 1, softWrap: false),
                 ),
               ),
           ],
@@ -1887,7 +1888,7 @@ class _CardMenuState extends State<_CardMenu> {
           key: ValueKey('board-open-${t.id}'),
           leadingIcon: const Icon(Icons.open_in_new, size: 18),
           onPressed: onOpen,
-          child: const Text('Open'),
+          child: const TrText('Open'),
         ),
         if (onStatus != null) ...[
           if (t.status == ReportStatus.blocked)
@@ -1927,10 +1928,10 @@ class _CardMenuState extends State<_CardMenu> {
                   final day = await pickSnoozeDay(context, today!);
                   if (day != null) onSnooze!(day);
                 },
-                child: const Text('Pick a day…'),
+                child: const TrText('Pick a day…'),
               ),
             ],
-            child: const Text('Snooze'),
+            child: const TrText('Snooze'),
           ),
         if (onSend != null)
           MenuItemButton(
@@ -1948,21 +1949,21 @@ class _CardMenuState extends State<_CardMenu> {
             key: ValueKey('board-take-back-${t.id}'),
             leadingIcon: const Icon(Icons.undo, size: 18),
             onPressed: onTakeBack,
-            child: const Text('Take back'),
+            child: const TrText('Take back'),
           ),
         if (onApprove != null)
           MenuItemButton(
             key: ValueKey('board-approve-${t.id}'),
             leadingIcon: const Icon(Icons.check, size: 18),
             onPressed: onApprove,
-            child: const Text('Approve'),
+            child: const TrText('Approve'),
           ),
         if (onReturn != null)
           MenuItemButton(
             key: ValueKey('board-return-${t.id}'),
             leadingIcon: const Icon(Icons.reply, size: 18),
             onPressed: onReturn,
-            child: const Text('Return with comment…'),
+            child: const TrText('Return with comment…'),
           ),
         if (onPin != null)
           MenuItemButton(
@@ -1979,7 +1980,7 @@ class _CardMenuState extends State<_CardMenu> {
             key: ValueKey('board-duplicate-${t.id}'),
             leadingIcon: const Icon(Icons.copy_all_outlined, size: 18),
             onPressed: onDuplicate,
-            child: const Text('Duplicate…'),
+            child: const TrText('Duplicate…'),
           ),
         if (onDelete != null) ...[
           const Divider(height: 8),
@@ -1991,7 +1992,7 @@ class _CardMenuState extends State<_CardMenu> {
               color: Clarity.of(Theme.of(context)).negativeFg,
             ),
             onPressed: onDelete,
-            child: Text(
+            child: TrText(
               'Delete…',
               style: TextStyle(color: Clarity.of(Theme.of(context)).negativeFg),
             ),
@@ -2121,7 +2122,7 @@ class _SnoozedRow extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                child: const Text('Wake'),
+                child: const TrText('Wake'),
               ),
           ],
         ),

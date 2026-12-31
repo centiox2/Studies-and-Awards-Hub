@@ -23,6 +23,7 @@ import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show Initial;
 import 'grid_editing.dart' show gridTouch;
 import 'grid_import_dialog.dart' show gridWhen;
+import '../../l10n/words.dart';
 
 /// What people do together in a table, as it's shown: a record's comments,
 /// following it, its link, and the marks on records and tabs. How it is read
@@ -521,7 +522,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
               backgroundColor: context.clarity.negativeFg,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -754,7 +755,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                 TextButton(
                   key: const ValueKey('grid-comment-edit-cancel'),
                   onPressed: _busy ? null : _stopEdit,
-                  child: const Text('Cancel'),
+                  child: const TrText('Cancel'),
                 ),
                 ListenableBuilder(
                   listenable: _edit!,
@@ -763,7 +764,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                     onPressed: _busy || _edit!.text.trim().isEmpty
                         ? null
                         : () => _saveEdit(m),
-                    child: const Text('Save'),
+                    child: const TrText('Save'),
                   ),
                 ),
               ],

@@ -8,6 +8,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Recent changes: what the person signed in changed on this device, newest
 /// first, each with Undo.
@@ -163,7 +164,7 @@ class _RecentChangesDialogState extends ConsumerState<RecentChangesDialog> {
 
     return AppDialog(
       key: const ValueKey('recent-changes'),
-      title: const Text('Recent changes'),
+      title: const TrText('Recent changes'),
       content: SizedBox(
         width: 620,
         height: 560,
@@ -318,7 +319,7 @@ class _ChangeRow extends StatelessWidget {
               icon: busy
                   ? const LogoLoading(size: 14)
                   : const Icon(Icons.undo, size: 16),
-              label: const Text('Undo'),
+              label: const TrText('Undo'),
             ),
         ],
       ),

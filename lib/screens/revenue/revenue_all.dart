@@ -16,6 +16,7 @@ import 'revenue_download.dart';
 import 'revenue_screen.dart'
     show RevenueEntryRow, deleteRevenueWithUndo, payerOf, showEditRevenueDialog;
 import 'scan_payments.dart' show revenueEarliestDate;
+import '../../l10n/words.dart';
 
 /// Every transaction, a month at a time (newest first, grouped by day), or
 /// everything matching a search on any date. Tap one to change its amount,
@@ -159,7 +160,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
         if (!atThisMonth)
           TextButton(
             onPressed: () => setState(() => _month = _thisMonth()),
-            child: const Text('This month'),
+            child: const TrText('This month'),
           ),
       ],
     );

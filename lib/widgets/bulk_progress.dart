@@ -6,6 +6,7 @@ import '../services/edit_queue.dart' show EditWaiting;
 import 'app_dialog.dart';
 import 'motion.dart';
 import 'parts/windows.dart';
+import '../l10n/words.dart';
 
 /// How a change made to many rows at once went.
 class BulkOutcome<T> {
@@ -226,7 +227,7 @@ Future<void> showBulkProblems<T>(
         FilledButton(
           key: const ValueKey('bulk-problems-ok'),
           onPressed: () => Navigator.pop(context),
-          child: const Text('OK'),
+          child: const TrText('OK'),
         ),
       ],
     );

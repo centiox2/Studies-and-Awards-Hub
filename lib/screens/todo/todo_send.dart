@@ -11,6 +11,7 @@ import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
+import '../../l10n/words.dart';
 
 /// Whether this person can send to-dos to Daily reports (signed in, with
 /// the Daily reports page).
@@ -43,7 +44,7 @@ Future<void> openSentTask(BuildContext context, WidgetRef ref, int id) async {
     if (!context.mounted) return;
     if (task == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('That task has been deleted.')),
+        const SnackBar(content: TrText('That task has been deleted.')),
       );
       return;
     }
@@ -134,7 +135,7 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _go,
       },
       child: AppDialog(
-        title: const Text('Send to My week'),
+        title: const TrText('Send to My week'),
         scrollable: true,
         content: SizedBox(
           width: 520,

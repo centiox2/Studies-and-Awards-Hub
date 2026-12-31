@@ -7,6 +7,7 @@ import '../../services/follow_ups.dart';
 import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
+import '../../l10n/words.dart';
 
 /// "Tuesday 12 January", with the year when it isn't this one.
 String followUpDay(DateTime day, DateTime today) =>
@@ -95,7 +96,7 @@ class _ClientFollowUpSectionState extends ConsumerState<ClientFollowUpSection> {
           child: Row(
             children: [
               Expanded(
-                child: Text('Call again', style: theme.textTheme.titleSmall),
+                child: TrText('Call again', style: theme.textTheme.titleSmall),
               ),
               if (all != null && mine == null)
                 AppButton(

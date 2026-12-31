@@ -9,6 +9,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/client_count_repository.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
+import '../../l10n/words.dart';
 
 /// Every edit to a client number — which staff member's day, from what to
 /// what, and when — newest first. [weekId] opens it on one week; the week
@@ -123,7 +124,7 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
                   items: [
                     const DropdownMenuItem(
                       value: null,
-                      child: Text('Everyone'),
+                      child: TrText('Everyone'),
                     ),
                     for (final n in names)
                       DropdownMenuItem(value: n, child: Text(n)),

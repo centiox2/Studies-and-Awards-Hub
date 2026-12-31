@@ -4,6 +4,7 @@ import '../../widgets/motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../l10n/words.dart';
 
 /// The "?" help sheet: every keyboard shortcut the app supports.
 Future<void> showShortcutsDialog(BuildContext context) => showAppDialog<void>(
@@ -72,7 +73,7 @@ class _ShortcutsDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return AppDialog(
-      title: const Text('Keyboard shortcuts'),
+      title: const TrText('Keyboard shortcuts'),
       // A short window: the list scrolls rather than being cut off.
       scrollable: true,
       content: ConstrainedBox(

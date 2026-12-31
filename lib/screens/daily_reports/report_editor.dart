@@ -35,6 +35,7 @@ import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import '../../services/spell_check.dart';
+import '../../l10n/words.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -1257,7 +1258,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               icon: _due == null
                   ? const Icon(Icons.check_rounded, size: 15)
                   : null,
-              label: Text('No date', style: small),
+              label: TrText('No date', style: small),
             ),
             if (_due != null) ...[
               dot,
@@ -1554,7 +1555,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   style: navyButton(context, main: false),
                   onPressed: _busy ? null : _useTemplate,
                   icon: const Icon(Icons.bookmarks_outlined, size: 17),
-                  label: const Text('Use a template'),
+                  label: const TrText('Use a template'),
                 ),
                 const SizedBox(width: 4),
                 IconButton(
@@ -2257,7 +2258,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(
+                    child: TrText(
                       'They see it on their week, tick its steps and join the '
                       'conversation, and get a notification.',
                       style: muted,
@@ -2298,7 +2299,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                                     _capitalised(_listed(extras)),
                                     style: theme.textTheme.titleSmall,
                                   ),
-                                  Text(
+                                  TrText(
                                     'Break it into steps, or have it come '
                                     'back every week or month',
                                     style: muted,
@@ -2476,7 +2477,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                                 ),
                               ),
                               Flexible(
-                                child: Text(
+                                child: TrText(
                                   'Create another',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -2607,7 +2608,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         ),
       ],
       const SizedBox(height: 6),
-      Text(
+      TrText(
         'Each person gets their own copy and a notification. It comes back '
         'to you for review.',
         style: muted,
@@ -2731,7 +2732,7 @@ class _PersonSearchFieldState extends State<_PersonSearchField> {
               child: list.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Text(
+                      child: TrText(
                         'Nobody matches.',
                         style: theme.textTheme.bodySmall,
                       ),
@@ -2927,7 +2928,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
+              TrText(
                 'What you sent before is filled in. Change what was asked '
                 'for and send it again.',
                 style: muted,
@@ -2973,7 +2974,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
             ),
             const SizedBox(height: 12),
             if (dept != null && dept.outputs.isNotEmpty) ...[
-              Text(
+              TrText(
                 'Department counts',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../repositories/client_count_repository.dart';
 import '../../state/app_state.dart';
+import '../../l10n/words.dart';
 
 /// Opens the per-week time-off editor for one staff member: pick the days
 /// (Mon–Fri) they are not working this week, or mark the whole week off.
@@ -154,7 +155,7 @@ class _TimeOffDialogState extends ConsumerState<_TimeOffDialog> {
             }
             Navigator.pop(context);
           },
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

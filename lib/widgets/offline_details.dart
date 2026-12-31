@@ -7,6 +7,7 @@ import '../services/edit_queue.dart';
 import '../state/cloud_sync.dart';
 import 'parts/parts.dart';
 import 'queued_edits.dart';
+import '../l10n/words.dart';
 
 /// "You're offline": since when, what waits on this device, what still
 /// works, and Try again.
@@ -103,7 +104,7 @@ class _OfflineDetailsState extends ConsumerState<_OfflineDetails> {
           if (_tried && offline && !_trying)
             Padding(
               padding: const EdgeInsets.only(top: Dt.s8),
-              child: Text(
+              child: TrText(
                 'Still no connection. Check the Wi-Fi or mobile data.',
                 key: const ValueKey('offline-still'),
                 style: theme.textTheme.bodySmall?.copyWith(color: c.warningFg),

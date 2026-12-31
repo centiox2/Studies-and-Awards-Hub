@@ -16,6 +16,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show driveIcon, openDriveFile;
 import '../revenue/payment_links.dart' show openLinkedTask;
 import 'student_documents_section.dart' show expiryTone;
+import '../../l10n/words.dart';
 
 /// What a line of a client's timeline is.
 enum TimelineKind {
@@ -536,7 +537,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
                     if (_tasksFailed) _loadTasks();
                     if (_filesFailed) _loadFiles();
                   },
-                  child: const Text('Try again'),
+                  child: const TrText('Try again'),
                 ),
               ],
             ),
@@ -552,7 +553,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
         if (!loading && upcoming.isEmpty && past.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text(
+            child: TrText(
               'Nothing dated about them yet: notes with a date, step dates, '
               'tasks about them, payments and Drive files show here.',
               key: const ValueKey('timeline-empty'),

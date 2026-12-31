@@ -9,6 +9,7 @@ import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
+import '../../l10n/words.dart';
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -172,7 +173,7 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
                 key: const ValueKey('insights-department-all'),
                 value: -1,
                 checked: _department == null,
-                child: const Text('All departments'),
+                child: const TrText('All departments'),
               ),
               for (final d in departments)
                 CheckedPopupMenuItem(
@@ -409,7 +410,7 @@ class _Legend extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Fewer', style: small),
+        TrText('Fewer', style: small),
         const SizedBox(width: 6),
         for (final r in const [0.2, 0.6, 0.85, 1.0]) ...[
           Container(
@@ -423,7 +424,7 @@ class _Legend extends StatelessWidget {
           const SizedBox(width: 3),
         ],
         const SizedBox(width: 3),
-        Text('All', style: small),
+        TrText('All', style: small),
       ],
     );
   }
@@ -742,7 +743,7 @@ class _DepartmentBars extends StatelessWidget {
         return s(b.value).compareTo(s(a.value));
       });
     if (rows.isEmpty) {
-      return Text(
+      return TrText(
         'No working days to show yet.',
         style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
       );

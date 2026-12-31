@@ -44,6 +44,7 @@ import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../open_link.dart';
 import '../inbox/share_things.dart';
+import '../../l10n/words.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -289,7 +290,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('OK'),
+              child: const TrText('OK'),
             ),
           ],
         ),
@@ -574,7 +575,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               key: const ValueKey('applications-select-mode'),
               onPressed: () => setState(() => _chosen = {}),
               icon: const Icon(Icons.checklist_rtl, size: 16),
-              label: const Text('Select'),
+              label: const TrText('Select'),
             ),
         ],
       );
@@ -1207,7 +1208,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       if (count > 0 && !_starredOnly)
         FilterChip(
           key: const ValueKey('applications-starred-first'),
-          label: const Text('Starred first'),
+          label: const TrText('Starred first'),
           tooltip: 'Show your starred applications at the top',
           selected: _starredFirst,
           onSelected: (v) => setState(() => _starredFirst = v),
@@ -1519,7 +1520,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             key: const ValueKey('applications-clear-filters'),
             onPressed: _clearFilters,
             icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-            label: const Text('Clear filters'),
+            label: const TrText('Clear filters'),
           ),
       ],
     );
@@ -1552,7 +1553,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         style: theme.textTheme.bodyMedium,
         decoration: InputDecoration(labelText: label, isDense: true),
         items: [
-          const DropdownMenuItem(value: null, child: Text('All')),
+          const DropdownMenuItem(value: null, child: TrText('All')),
           for (final v in values)
             DropdownMenuItem(
               value: v,
@@ -1844,7 +1845,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             child: TextButton(
               key: const ValueKey('applications-clear-filters'),
               onPressed: _clearFilters,
-              child: const Text('Clear filters'),
+              child: const TrText('Clear filters'),
             ),
           ),
         ],
@@ -2421,7 +2422,7 @@ Future<void> showApplicationDetails(
                 if (a.followUp.isNotEmpty) field('Follow-up', text(a.followUp)),
                 StudentLinkSection(app: a),
                 const SizedBox(height: 10),
-                Text('History', style: theme.textTheme.titleSmall),
+                TrText('History', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 4),
                 if (history.isEmpty)
                   Text(
@@ -2459,20 +2460,20 @@ Future<void> showApplicationDetails(
             FilledButton(
               key: const ValueKey('application-todo'),
               onPressed: addTodo,
-              child: const Text('Add to-do'),
+              child: const TrText('Add to-do'),
             )
           else ...[
             TextButton.icon(
               key: const ValueKey('application-todo'),
               onPressed: addTodo,
               icon: const Icon(Icons.add_task, size: 16),
-              label: const Text('Add to my to-do'),
+              label: const TrText('Add to my to-do'),
             ),
             TextButton.icon(
               key: const ValueKey('application-print'),
               onPressed: printApplication,
               icon: const Icon(Icons.print_outlined, size: 16),
-              label: const Text('Print'),
+              label: const TrText('Print'),
             ),
           ],
           DismissButton('Close', onPressed: () => Navigator.of(context).pop()),
@@ -2667,7 +2668,7 @@ class _SaveFilterDialogState extends State<_SaveFilterDialog> {
       FilledButton(
         key: const ValueKey('saved-filter-save'),
         onPressed: () => Navigator.of(context).pop(_name.text),
-        child: const Text('Save'),
+        child: const TrText('Save'),
       ),
     ],
   );

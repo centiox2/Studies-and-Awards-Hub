@@ -13,6 +13,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
+import '../../l10n/words.dart';
 
 final _checkedTime = DateFormat('HH:mm');
 final _checkedDay = DateFormat('EEE d MMM, HH:mm');
@@ -253,14 +254,14 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
                     mode: LaunchMode.externalApplication,
                   ),
                   icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const Text('Open in Drive'),
+                  label: const TrText('Open in Drive'),
                 ),
               if (hasFolder)
                 TextButton.icon(
                   key: const ValueKey('visa-panel-copy'),
                   onPressed: _copy,
                   icon: const Icon(Icons.link, size: 16),
-                  label: const Text('Copy link'),
+                  label: const TrText('Copy link'),
                 ),
               if (widget.canChange && _open)
                 TextButton.icon(
@@ -276,7 +277,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
                   icon: _checking
                       ? const LogoLoading(size: 14)
                       : const Icon(Icons.refresh, size: 16),
-                  label: const Text('Check now'),
+                  label: const TrText('Check now'),
                 ),
             ],
           ),
@@ -354,7 +355,7 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AppDialog(
-      title: const Text('The client’s Drive folder'),
+      title: const TrText('The client’s Drive folder'),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -395,7 +396,7 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
         FilledButton(
           key: const ValueKey('visa-panel-link-use'),
           onPressed: _busy ? null : _use,
-          child: _busy ? const LogoLoading() : const Text('Use this folder'),
+          child: _busy ? const LogoLoading() : const TrText('Use this folder'),
         ),
       ],
     );

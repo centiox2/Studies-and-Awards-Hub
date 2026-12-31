@@ -4,6 +4,7 @@ import '../../../design/app_theme.dart';
 import '../../../models/inbox.dart';
 import '../../../widgets/parts/parts.dart';
 import 'chat_style.dart';
+import '../../../l10n/words.dart';
 
 /// "3 votes", "No votes yet".
 String votesText(int n) => n == 0
@@ -210,7 +211,7 @@ Future<void> showPollVotes(
           GroupHeading(o.text, count: o.userIds.length),
           const SizedBox(height: Dt.s8),
           if (o.userIds.isEmpty)
-            Text(
+            TrText(
               'Nobody chose this.',
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: context.clarity.textMuted),
@@ -376,7 +377,7 @@ class _PollMakerState extends State<_PollMaker> {
           AppNote(title: problem, tone: Tone.red),
         ],
         const SizedBox(height: Dt.s12),
-        Text(
+        TrText(
           'Everyone in the chat sees who chose what.',
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: context.clarity.textMuted),

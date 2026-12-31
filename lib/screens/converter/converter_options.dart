@@ -18,6 +18,7 @@ import 'more_options.dart';
 import 'option_fields.dart';
 import 'page_thumbs.dart';
 import 'take_drag.dart';
+import '../../l10n/words.dart';
 
 const _noReading =
     'Photos and scans can only be read in the Windows and Android app.';
@@ -558,7 +559,7 @@ class _PresetNameState extends State<_PresetName> {
       FilledButton(
         key: const ValueKey('converter-preset-save'),
         onPressed: _text.text.trim().isEmpty ? null : _save,
-        child: const Text('Save'),
+        child: const TrText('Save'),
       ),
     ],
   );

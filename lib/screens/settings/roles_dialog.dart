@@ -12,6 +12,7 @@ import '../../widgets/parts/logo_loading.dart';
 import 'action_rights_field.dart';
 import 'users_section.dart'
     show describeAccountError, overviewCardChoices, pagesForRole;
+import '../../l10n/words.dart';
 
 /// What a role gives, in a few words: "Team · Operations manager · every
 /// page · Department card".
@@ -236,7 +237,7 @@ class _RolesDialogState extends ConsumerState<RolesDialog> {
         FilledButton(
           key: const ValueKey('roles-done'),
           onPressed: () => Navigator.pop(context, _changed),
-          child: const Text('Done'),
+          child: const TrText('Done'),
         ),
       ],
     );

@@ -8,6 +8,7 @@ import 'app_dialog.dart';
 import 'motion.dart';
 import 'unmeasured.dart';
 import '../state/app_state.dart';
+import '../l10n/words.dart';
 
 /// One card on a [CardBoard].
 class BoardCard {
@@ -219,7 +220,7 @@ Future<void> showBoardCardPicker(
         final screen = MediaQuery.sizeOf(context);
         return AppDialog(
           key: const ValueKey('board-picker'),
-          title: const Text('Customise'),
+          title: const TrText('Customise'),
           contentPadding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
           content: SizedBox(
             width: 420,
@@ -228,7 +229,7 @@ Future<void> showBoardCardPicker(
               child: CustomScrollView(
                 slivers: [
                   SliverToBoxAdapter(
-                    child: Text(
+                    child: TrText(
                       'Switch parts on or off, and drag a card by its handle '
                       'to change the order. On the page, press and hold a '
                       'card to move it to the other column.',
@@ -304,12 +305,12 @@ Future<void> showBoardCardPicker(
                 order = readOrder();
                 bump();
               }),
-              child: const Text('Reset'),
+              child: const TrText('Reset'),
             ),
             FilledButton(
               key: const ValueKey('board-done'),
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Done'),
+              child: const TrText('Done'),
             ),
           ],
         );
@@ -478,7 +479,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
             ),
             alignment: Alignment.center,
             child: _dragging
-                ? Text(
+                ? TrText(
                     'Drop here',
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: c.textMuted),
@@ -537,7 +538,7 @@ class BoardFoot extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: Dt.s8,
       children: [
-        Text(
+        TrText(
           'Press and hold a card to move it.',
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: context.clarity.textMuted),
@@ -553,7 +554,7 @@ class BoardFoot extends ConsumerWidget {
               maxColumns: maxColumns,
             ),
             icon: const Icon(Icons.tune, size: 16),
-            label: const Text('Choose cards'),
+            label: const TrText('Choose cards'),
           ),
       ],
     ),

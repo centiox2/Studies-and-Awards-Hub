@@ -27,6 +27,7 @@ import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/kept_pages.dart' show PageActivity;
 import '../../widgets/panels.dart';
+import '../../widgets/parts/parts.dart';
 import '../../widgets/sync_status.dart';
 import '../../widgets/motion.dart';
 import '../auth/login_screen.dart' show showChangeOwnPassword;
@@ -62,6 +63,8 @@ import 'chat_storage_section.dart';
 import 'online_backup_section.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/detail_pane.dart' show isTouchDevice;
+import '../../l10n/language.dart';
+import '../../l10n/words.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -217,9 +220,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               SegmentedButton<ThemeMode>(
                 segments: const [
-                  ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                  ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                  ButtonSegment(value: ThemeMode.light, label: TrText('Light')),
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    label: TrText('System'),
+                  ),
+                  ButtonSegment(value: ThemeMode.dark, label: TrText('Dark')),
                 ],
                 selected: {themeMode},
                 showSelectedIcon: false,
@@ -231,8 +237,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 SegmentedButton<bool>(
                   key: const ValueKey('row-height'),
                   segments: const [
-                    ButtonSegment(value: false, label: Text('Comfortable')),
-                    ButtonSegment(value: true, label: Text('Compact')),
+                    ButtonSegment(value: false, label: TrText('Comfortable')),
+                    ButtonSegment(value: true, label: TrText('Compact')),
                   ],
                   selected: {ref.watch(compactProvider)},
                   showSelectedIcon: false,
@@ -250,6 +256,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onSelected: ref.read(menuRecentProvider.notifier).set,
                 ),
             ],
+          ),
+        ),
+      ),
+      _Entry(
+        'language',
+        'Language',
+        'swahili kiswahili english lugha translate words',
+        _Section(
+          title: 'Language',
+          icon: Icons.translate,
+          description:
+              'The menu, buttons and everyday pages change. Dates, reports, '
+              'files and what people write stay as they are.',
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppSegments<AppLanguage>(
+              options: [
+                for (final l in AppLanguage.values)
+                  (l, l.label, ValueKey('language-${l.code}')),
+              ],
+              selected: ref.watch(languageProvider),
+              onChanged: ref.read(languageProvider.notifier).set,
+            ),
           ),
         ),
       ),
@@ -284,7 +313,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 );
               },
               icon: const Icon(Icons.dashboard_customize_outlined, size: 16),
-              label: const Text('Reset card order'),
+              label: const TrText('Reset card order'),
             ),
           ),
         ),
@@ -965,7 +994,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             key: const ValueKey('settings-back'),
             onPressed: _closePart,
             icon: const Icon(Icons.arrow_back, size: 18),
-            label: const Text('All settings'),
+            label: const TrText('All settings'),
           ),
         );
         return PopScope(
@@ -1065,7 +1094,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               icon: const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Save a copy'),
+              label: const TrText('Save a copy'),
             ),
             OutlinedButton(
               key: const ValueKey('held-back-retry'),
@@ -1073,7 +1102,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 sync.retryHeldBack();
                 setState(() {});
               },
-              child: const Text('Try again'),
+              child: const TrText('Try again'),
             ),
             TextButton(
               key: const ValueKey('held-back-discard'),
@@ -1081,7 +1110,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 sync.discardHeldBack();
                 setState(() {});
               },
-              child: const Text('Discard'),
+              child: const TrText('Discard'),
             ),
           ],
         ),
@@ -1397,7 +1426,7 @@ class _OnlineSyncSection extends ConsumerWidget {
                   key: const ValueKey('create-recovery'),
                   onPressed: () => _createRecoveryCode(context, ref),
                   icon: const Icon(Icons.key_outlined, size: 16),
-                  label: const Text('Recovery code'),
+                  label: const TrText('Recovery code'),
                 ),
               if (s.phase == SyncPhase.error || s.pending > 0)
                 TextButton(
@@ -1423,7 +1452,7 @@ class _OnlineSyncSection extends ConsumerWidget {
                           ),
                           FilledButton(
                             onPressed: () => Navigator.pop(context, true),
-                            child: const Text('Download'),
+                            child: const TrText('Download'),
                           ),
                         ],
                       ),
@@ -1460,7 +1489,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
   final go = await showAppDialog<bool>(
     context: context,
     builder: (context) => AppDialog(
-      title: const Text('Recovery code'),
+      title: const TrText('Recovery code'),
       content: SizedBox(
         width: 420,
         child: Text(
@@ -1528,7 +1557,7 @@ Future<void> _createRecoveryCode(BuildContext context, WidgetRef ref) async {
         TextButton.icon(
           onPressed: () => Clipboard.setData(ClipboardData(text: code)),
           icon: const Icon(Icons.copy, size: 16),
-          label: const Text('Copy'),
+          label: const TrText('Copy'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context),
@@ -1890,17 +1919,17 @@ class _YouSection extends ConsumerWidget {
                 OutlinedButton.icon(
                   onPressed: () => showChangeOwnPassword(context),
                   icon: const Icon(Icons.key_outlined, size: 16),
-                  label: const Text('Change password'),
+                  label: const TrText('Change password'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => showSessions(context),
                   icon: const Icon(Icons.devices_outlined, size: 16),
-                  label: const Text('Your sessions'),
+                  label: const TrText('Your sessions'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => ref.read(sessionProvider.notifier).signOut(),
                   icon: const Icon(Icons.logout, size: 16),
-                  label: const Text('Sign out'),
+                  label: const TrText('Sign out'),
                 ),
               ],
             ),
@@ -2060,7 +2089,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );
@@ -2277,7 +2306,7 @@ class _ProfilePasswordDialogState extends State<_ProfilePasswordDialog> {
       FilledButton(
         key: const ValueKey('profile-save-password'),
         onPressed: _submit,
-        child: const Text('Save'),
+        child: const TrText('Save'),
       ),
     ],
   );

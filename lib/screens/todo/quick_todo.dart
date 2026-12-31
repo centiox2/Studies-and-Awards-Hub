@@ -20,6 +20,7 @@ import '../../state/mobile_navigation.dart';
 import 'todo_editor.dart' show todoDayLabel;
 import 'todo_send.dart' show canSendTodos;
 import '../../services/spell_check.dart';
+import '../../l10n/words.dart';
 
 /// Adds a to-do from anywhere (the + in the top bar, the T key, a client's
 /// card). [title] starts the box; [clientKey]/[clientName] link a client.
@@ -125,7 +126,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
         ? null
         : parseTodoLine(_text.text, allowTeam: list.teamName != null);
     return AppDialog(
-      title: const Text('Add a to-do'),
+      title: const TrText('Add a to-do'),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -192,7 +193,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
         FilledButton(
           key: const ValueKey('quick-todo-add'),
           onPressed: _text.text.trim().isEmpty ? null : _add,
-          child: const Text('Add'),
+          child: const TrText('Add'),
         ),
       ],
     );

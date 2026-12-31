@@ -11,6 +11,7 @@ import '../../services/file_delivery.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Picks an .xlsx file in the old spreadsheet layout, shows what was found,
 /// lets the admin match names to staff, and imports it.
@@ -33,7 +34,7 @@ Future<void> importFromExcel(BuildContext context, WidgetRef ref) async {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: const TrText('OK'),
           ),
         ],
       ),
@@ -149,7 +150,7 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: const TrText('OK'),
           ),
         ],
       );

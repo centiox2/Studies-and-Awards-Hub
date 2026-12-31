@@ -18,6 +18,7 @@ import '../../state/app_state.dart';
 import 'revenue_screen.dart' show PickerBox, PurposeField;
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/windows.dart';
+import '../../l10n/words.dart';
 
 /// Image files that can be dropped or picked.
 const photoExtensions = {
@@ -876,7 +877,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final actions = [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
+        child: const TrText('Cancel'),
       ),
       FilledButton(
         onPressed: chosen.isEmpty
@@ -1384,7 +1385,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
         FilledButton(
           key: const ValueKey('detail-save'),
           onPressed: _save,
-          child: const Text('Save'),
+          child: const TrText('Save'),
         ),
       ],
     );

@@ -25,6 +25,7 @@ import 'future_day_guard.dart';
 import 'new_week_dialog.dart';
 import 'time_off_dialog.dart';
 import '../../widgets/app_select.dart';
+import '../../l10n/words.dart';
 
 /// "Now" for the tracker's today column (tests set it).
 @visibleForTesting
@@ -156,7 +157,7 @@ class LeaveButton extends ConsumerWidget {
       key: const ValueKey('tracker-leave'),
       onPressed: () => showLeaveDialog(context),
       icon: const Icon(Icons.luggage_outlined, size: 16),
-      label: const Text('Leave'),
+      label: const TrText('Leave'),
     );
   }
 }
@@ -496,7 +497,7 @@ class _DayOffStatus extends StatelessWidget {
           border: Border.all(color: theme.colorScheme.outlineVariant),
           borderRadius: BorderRadius.circular(Dt.rPill),
         ),
-        child: Text(
+        child: TrText(
           'Holiday',
           style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 9.5,
@@ -871,7 +872,7 @@ class _BoardTable extends ConsumerWidget {
                       // Narrow columns: "Today" gives way first (the
                       // column is tinted and marked on top anyway).
                       Flexible(
-                        child: Text(
+                        child: TrText(
                           'Today',
                           maxLines: 1,
                           overflow: TextOverflow.clip,
@@ -940,7 +941,7 @@ class _BoardTable extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(Dt.s16, 0, 0, 9),
                   child: Align(
                     alignment: Alignment.bottomLeft,
-                    child: Text('Staff', style: _subLabel(theme)),
+                    child: TrText('Staff', style: _subLabel(theme)),
                   ),
                 ),
               ),
@@ -2153,7 +2154,7 @@ class _MobileHeadings extends StatelessWidget {
           if (stacked)
             const Spacer()
           else
-            Expanded(child: Text('Staff', style: microLabel(theme))),
+            Expanded(child: TrText('Staff', style: microLabel(theme))),
           head('New', _mobileFieldWidth, dot: Dt.newGreen(theme.brightness)),
           const SizedBox(width: Dt.s8),
           head(

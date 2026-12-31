@@ -6,6 +6,7 @@ import '../../services/receipts/receipt_details.dart';
 import '../../widgets/panels.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'receipt_preview.dart' show showSampleReceipt;
+import '../../l10n/words.dart';
 
 /// Settings › Business › Receipts: the name, address and contacts printed
 /// at the top of every receipt, the tax PIN, the closing line, the logo
@@ -236,7 +237,7 @@ class _ReceiptDetailsSectionState extends ConsumerState<ReceiptDetailsSection> {
                 FilledButton(
                   key: const ValueKey('receipt-details-save'),
                   onPressed: dirty ? _save : null,
-                  child: const Text('Save changes'),
+                  child: const TrText('Save changes'),
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('receipt-sample'),
@@ -248,7 +249,7 @@ class _ReceiptDetailsSectionState extends ConsumerState<ReceiptDetailsSection> {
                   TextButton(
                     key: const ValueKey('receipt-details-undo'),
                     onPressed: () => setState(_reset),
-                    child: const Text('Undo changes'),
+                    child: const TrText('Undo changes'),
                   )
                 else
                   Text('All saved', style: muted),

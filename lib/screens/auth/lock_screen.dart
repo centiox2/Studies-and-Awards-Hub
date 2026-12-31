@@ -7,6 +7,7 @@ import '../../state/app_lock.dart';
 import '../../state/app_state.dart';
 import '../../state/app_visibility.dart';
 import '../../widgets/parts/parts.dart';
+import '../../l10n/words.dart';
 
 /// Covers the whole app, windows and menus too, while it's locked. What's
 /// under it stays as it was, out of sight and out of reach.
@@ -163,7 +164,7 @@ class _AppLockSwitchState extends ConsumerState<AppLockSwitch> {
     if (said == UnlockAnswer.cannot) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: TrText(
             'Set up a PIN, fingerprint or Windows Hello on this device first.',
           ),
         ),
@@ -184,8 +185,8 @@ class _AppLockSwitchState extends ConsumerState<AppLockSwitch> {
           contentPadding: EdgeInsets.zero,
           value: on,
           onChanged: _busy ? null : _set,
-          title: const Text('Ask who it is when the app opens'),
-          subtitle: const Text(
+          title: const TrText('Ask who it is when the app opens'),
+          subtitle: const TrText(
             'With this device’s fingerprint, face or PIN. It also asks after '
             'five minutes away.',
           ),

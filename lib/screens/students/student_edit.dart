@@ -10,6 +10,7 @@ import '../../widgets/detail_pane.dart' show isTouchDevice;
 import '../../widgets/motion.dart';
 import '../../services/spell_check.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Changing a student from the app: what's written goes straight to the
 /// Airtable tracker (the online database does the writing).
@@ -92,7 +93,7 @@ class _ChoiceDialogState extends State<_ChoiceDialog> {
               child: shown.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Text(
+                      child: TrText(
                         'Nothing matches.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: c.textMuted,
@@ -215,13 +216,13 @@ Future<StepPick?> pickStepDay(
           TextButton(
             key: const ValueKey('step-clear'),
             onPressed: () => Navigator.pop(context, 'clear'),
-            child: const Text('Clear the date'),
+            child: const TrText('Clear the date'),
           ),
           DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             key: const ValueKey('step-change'),
             onPressed: () => Navigator.pop(context, 'change'),
-            child: const Text('Change date'),
+            child: const TrText('Change date'),
           ),
         ],
       ),
@@ -422,7 +423,7 @@ class _TimelineRow extends StatelessWidget {
                               color: c.accentSoft,
                               borderRadius: BorderRadius.circular(Dt.rPill),
                             ),
-                            child: Text(
+                            child: TrText(
                               'Next',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: c.accent,
@@ -611,7 +612,7 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
               Icon(Icons.cloud_upload_outlined, size: 14, color: c.textMuted),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
+                child: TrText(
                   'Added at the top of their notes',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.textMuted,
@@ -627,7 +628,7 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
                 icon: _busy
                     ? const LogoLoading(size: 14)
                     : const Icon(Icons.add, size: 16),
-                label: const Text('Add note'),
+                label: const TrText('Add note'),
               ),
             ],
           ),

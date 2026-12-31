@@ -7,6 +7,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
 import '../tables/grid_find.dart' show GridTinted, gridTintPattern;
+import '../../l10n/words.dart';
 
 /// One thing to pick, as a row.
 class PickRow<T> {
@@ -428,7 +429,7 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
             if (_many && n >= widget.most)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('That’s the most at once.', style: muted),
+                child: TrText('That’s the most at once.', style: muted),
               ),
           ],
         ),

@@ -5,6 +5,7 @@ import '../app_dialog.dart';
 import '../motion.dart';
 import 'buttons.dart';
 import 'logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// Opens [builder]'s [AppWindow]. On a phone, whatever is wider than
 /// [WindowWidth.small] is a page of its own.
@@ -66,7 +67,7 @@ class AppWindow extends StatelessWidget {
 
     if (page) {
       return PhonePageFrame(
-        title: Text(title),
+        title: TrText(title),
         actions: [?extra, ?main],
         child: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 8, bottom: 20),
@@ -85,7 +86,7 @@ class AppWindow extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
+              child: TrText(
                 title,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,

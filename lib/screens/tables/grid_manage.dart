@@ -15,6 +15,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import 'grid_cells.dart';
 import 'grid_import_dialog.dart' show gridWhen;
+import '../../l10n/words.dart';
 
 /// Managing a table's fields (docs/tables.md, T6): adding, renaming and
 /// ordering them, their options, who sees them, taking one away and
@@ -167,7 +168,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
       FilledButton(
         key: const ValueKey('grid-field-delete-yes'),
         onPressed: _busy ? null : _delete,
-        child: const Text('Delete'),
+        child: const TrText('Delete'),
       ),
     ],
   );

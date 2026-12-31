@@ -14,6 +14,7 @@ import '../../widgets/parts/people.dart';
 import '../../widgets/undo_snack.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
 import '../../widgets/dispose_with.dart';
+import '../../l10n/words.dart';
 
 /// The team: order, rename, deactivate or delete staff, and add new ones.
 /// Same panel style as the dashboard and Reports.
@@ -203,7 +204,7 @@ Future<String?> _promptName(
           DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Save'),
+            child: const TrText('Save'),
           ),
         ],
       ),
@@ -256,11 +257,11 @@ class _StaffTable extends ConsumerWidget {
       child: Row(
         children: [
           SizedBox(width: (readOnly ? 14 : _gripW) + _avatarW),
-          Expanded(child: Text('Name', style: head)),
+          Expanded(child: TrText('Name', style: head)),
           if (!compact)
             SizedBox(
               width: _statusW,
-              child: Text('Status', style: head),
+              child: TrText('Status', style: head),
             ),
           SizedBox(
             width: compact ? 52 : _weekW,
@@ -364,7 +365,7 @@ class _StaffTable extends ConsumerWidget {
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -549,7 +550,7 @@ class _StaffRow extends StatelessWidget {
                   const PopupMenuItem(
                     height: Dt.menuRow,
                     value: 'rename',
-                    child: Text('Rename'),
+                    child: TrText('Rename'),
                   ),
                   PopupMenuItem(
                     height: Dt.menuRow,

@@ -17,6 +17,7 @@ import '../todo/todo_editor.dart' show showTodoEditor, todoDayLabel;
 import 'home_actions.dart' show writeTodaysReport;
 import 'home_data.dart';
 import 'home_rows.dart';
+import '../../l10n/words.dart';
 
 /// What was typed in "Add a to-do" and not added yet: kept while the app
 /// is open, also when Home is put away for other pages.
@@ -136,7 +137,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
               key: const ValueKey('home-write-report'),
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => writeTodaysReport(context, ref),
-              child: const Text('Write it'),
+              child: const TrText('Write it'),
             ),
       onTap: () => ref.read(appActionsProvider).selectTab(AppTab.dailyReports),
     );
@@ -283,7 +284,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
               if (todos.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                  child: Text(
+                  child: TrText(
                     'No to-dos for today.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: c.textMuted,
@@ -307,7 +308,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
             if (reported == null && !hasTodo && away == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                child: Text(
+                child: TrText(
                   'Nothing for today yet.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: c.textMuted,

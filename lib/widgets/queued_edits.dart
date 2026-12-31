@@ -7,6 +7,7 @@ import '../services/edit_queue.dart';
 import 'app_dialog.dart';
 import 'motion.dart';
 import 'parts/logo_loading.dart';
+import '../l10n/words.dart';
 
 /// Edits made offline to one task, student or record of a table, waiting to be sent: what
 /// each is, when it was made, and Try again / Discard. Nothing when none
@@ -133,7 +134,7 @@ class QueuedEditRow extends ConsumerWidget {
                 foregroundColor: c.text,
               ),
               onPressed: () => queue.retry(q.id),
-              child: const Text('Try again'),
+              child: const TrText('Try again'),
             ),
           TextButton(
             key: ValueKey('queued-discard-${q.id}'),
@@ -142,7 +143,7 @@ class QueuedEditRow extends ConsumerWidget {
               foregroundColor: c.textSecondary,
             ),
             onPressed: () => _discard(context, queue, q),
-            child: const Text('Discard'),
+            child: const TrText('Discard'),
           ),
         ],
       ),
@@ -160,19 +161,19 @@ class QueuedEditRow extends ConsumerWidget {
         context: context,
         builder: (context) => AppDialog(
           key: const ValueKey('queued-discard-dialog'),
-          title: const Text('Discard it?'),
-          content: const Text(
+          title: const TrText('Discard it?'),
+          content: const TrText(
             'It hasn’t been sent, so it will be gone from this device too.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep'),
+              child: const TrText('Keep'),
             ),
             FilledButton(
               key: const ValueKey('queued-discard-confirm'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Discard'),
+              child: const TrText('Discard'),
             ),
           ],
         ),
@@ -212,11 +213,11 @@ class _QueuedEditsDialogState extends ConsumerState<_QueuedEditsDialog> {
     final c = context.clarity;
     return AppDialog(
       key: const ValueKey('queued-edits-dialog'),
-      title: const Text('Waiting to send'),
+      title: const TrText('Waiting to send'),
       content: SizedBox(
         width: 460,
         child: edits.isEmpty
-            ? Text(
+            ? TrText(
                 'Everything has been sent.',
                 style: TextStyle(color: c.textSecondary),
               )
@@ -225,7 +226,7 @@ class _QueuedEditsDialogState extends ConsumerState<_QueuedEditsDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
+                    TrText(
                       'Made while offline. They’re sent by themselves when '
                       'the connection is back.',
                       style: TextStyle(color: c.textSecondary),
@@ -248,7 +249,7 @@ class _QueuedEditsDialogState extends ConsumerState<_QueuedEditsDialog> {
             icon: _sending
                 ? const LogoLoading(size: 14)
                 : const Icon(Icons.cloud_upload_outlined, size: 18),
-            label: const Text('Send now'),
+            label: const TrText('Send now'),
           ),
       ],
     );

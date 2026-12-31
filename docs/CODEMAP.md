@@ -122,6 +122,14 @@ Design tokens: sizes, colours, the light and dark palettes.
 | [logo_shapes.dart](../lib/design/logo_shapes.dart) | The size the shapes are drawn at. |  |
 | [tone.dart](../lib/design/tone.dart) | The tones a tag, notice or notification can take (their colours, light and dark: toneColors in screens/daily_reports/report_style.dart). | Tone |
 
+### `lib/l10n/`
+
+| File | What it is | Declares |
+| --- | --- | --- |
+| [language.dart](../lib/l10n/language.dart) | The language on this device. | languageProvider, LanguageNotifier |
+| [swahili.dart](../lib/l10n/swahili.dart) | The app's words in Swahili, by the English ones in its pages. A phrase that isn't here shows in English (docs/languages.md). |  |
+| [words.dart](../lib/l10n/words.dart) | The languages the app can be in (docs/languages.md). | AppLanguage, useLanguage(), tr(), TrText |
+
 ### `lib/models/`
 
 Plain data classes and the rules on them (no Flutter UI).
@@ -1877,6 +1885,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
 | [inbox_test.dart](../test/inbox_test.dart) | Tests: the list: kept at the top, put away, and by kind; a chat opens beside the list, is read, and answered; why the Inbox can’t be read is said in its own words |
+| [language_test.dart](../test/language_test.dart) | The app in Swahili (docs/languages.md). |
 | [leave_calendar_test.dart](../test/leave_calendar_test.dart) | The leave calendar: asking for leave, approving it, days left, the team's calendar, "Who's away" on the Overview, the Weekly tracker's "On leave" and the leave notifications. |
 | [less_work_test.dart](../test/less_work_test.dart) | Work the app no longer does: drawing again what didn't change, and making what isn't in sight. |
 | [logo_loading_test.dart](../test/logo_loading_test.dart) | Tests: a round starts with the whole logo and ends with it; navy letters in light, light ones in dark, and it moves; less motion: it only fades |
@@ -2028,5 +2037,6 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [daily-reports.md](../docs/daily-reports.md): Daily reports
 - [design-system.md](../docs/design-system.md): The design system in short
 - [inbox.md](../docs/inbox.md): Inbox
+- [languages.md](../docs/languages.md): Languages
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)

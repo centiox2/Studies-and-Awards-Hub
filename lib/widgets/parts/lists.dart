@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
 import 'buttons.dart';
+import '../../l10n/words.dart';
 
 /// One thing in a list. In order: a tick, a person or icon, the title with
 /// a line under it, then urgency, status or date, then "more". Pressing it
@@ -200,7 +201,7 @@ class GroupHeading extends StatelessWidget {
         Flexible(
           child: Semantics(
             header: true,
-            child: Text(
+            child: TrText(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

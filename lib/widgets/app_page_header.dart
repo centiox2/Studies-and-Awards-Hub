@@ -13,6 +13,7 @@ import 'app_layout.dart';
 import 'star_button.dart';
 import 'sync_status.dart';
 import 'week_label.dart';
+import '../l10n/words.dart';
 
 /// The page title, a line about the page ([pageSublineProvider]), and
 /// its toolbar — the sync status first, then [actions] (at most one
@@ -81,7 +82,7 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
         AppLayout.sidebar(context);
     final header = PageHeader(
       subtitle: ref.watch(pageSublineProvider((widget.tab, today))),
-      title: widget.title ?? widget.tab.label,
+      title: widget.title ?? tr(widget.tab.label),
       actions: [
         if (widget.tab != AppTab.settings)
           StarButton(
@@ -160,14 +161,14 @@ class WeekRangeButton extends ConsumerWidget {
           MenuItemButton(
             onPressed: () =>
                 ref.read(appActionsProvider).selectTab(AppTab.history),
-            child: const Text('Past weeks…'),
+            child: const TrText('Past weeks…'),
           ),
         if (canStart)
           MenuItemButton(
             key: const ValueKey('new-week-menu'),
             leadingIcon: const Icon(Icons.add, size: 16),
             onPressed: () => showNewWeekDialog(context, ref),
-            child: const Text('New week…'),
+            child: const TrText('New week…'),
           ),
       ],
       builder: (context, controller, _) => iconOnly

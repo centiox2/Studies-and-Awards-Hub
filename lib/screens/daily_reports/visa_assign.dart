@@ -14,6 +14,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'checklist.dart';
 import 'task_countries.dart';
+import '../../l10n/words.dart';
 
 /// The saved visa document lists (read when the Visa tab opens).
 final visaListsProvider = FutureProvider.autoDispose<List<VisaList>>(
@@ -350,12 +351,12 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
+            child: const TrText('Keep it'),
           ),
           FilledButton(
             key: const ValueKey('visa-list-delete-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -388,14 +389,14 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Client', style: microLabel(theme)),
+        TrText('Client', style: microLabel(theme)),
         const SizedBox(height: 6),
         if (_v.client == null)
           _ClientField(enabled: widget.enabled, onPicked: _pickClient)
         else
           _clientCard(theme, c),
         const SizedBox(height: 16),
-        Text('Country', style: microLabel(theme)),
+        TrText('Country', style: microLabel(theme)),
         const SizedBox(height: 6),
         CountryPicker(
           keyPrefix: 'visa-country',
@@ -408,7 +409,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
               : null,
         ),
         const SizedBox(height: 16),
-        Text('Google Drive folder', style: microLabel(theme)),
+        TrText('Google Drive folder', style: microLabel(theme)),
         const SizedBox(height: 6),
         _folderCard(theme, c, muted),
         const SizedBox(height: 18),
@@ -495,13 +496,13 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
     final state = _v.folderState;
     final Widget body;
     if (_v.client == null) {
-      body = Text('Choose the client first.', style: muted);
+      body = TrText('Choose the client first.', style: muted);
     } else if (state == VisaFolderState.finding) {
       body = Row(
         children: [
           const LogoLoading(size: 14),
           const SizedBox(width: 10),
-          Text('Looking in Google Drive…', style: muted),
+          TrText('Looking in Google Drive…', style: muted),
         ],
       );
     } else if (state == VisaFolderState.offline) {
@@ -606,7 +607,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
                 FilledButton.tonal(
                   key: const ValueKey('visa-folder-use'),
                   onPressed: _useLink,
-                  child: const Text('Use'),
+                  child: const TrText('Use'),
                 ),
                 IconButton(
                   tooltip: 'Cancel',
@@ -653,7 +654,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (saved != null && !same && _v.fromList?.id == saved.id)
-            Text('Changed from the saved list.', style: muted),
+            TrText('Changed from the saved list.', style: muted),
           if (saved != null && !same && _v.fromList?.id != saved.id)
             TextButton.icon(
               key: const ValueKey('visa-list-use'),
@@ -698,7 +699,7 @@ class _VisaFieldsState extends ConsumerState<VisaFields> {
               key: const ValueKey('visa-list-delete'),
               style: TextButton.styleFrom(foregroundColor: c.textMuted),
               onPressed: widget.enabled ? () => _deleteList(saved) : null,
-              child: const Text('Delete list'),
+              child: const TrText('Delete list'),
             ),
           if (_listNote != null)
             Text(
@@ -791,7 +792,7 @@ class _ClientFieldState extends ConsumerState<_ClientField> {
               _failed = false;
               _asked = false;
             }),
-            child: const Text('Try again'),
+            child: const TrText('Try again'),
           ),
         ],
       );

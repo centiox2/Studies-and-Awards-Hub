@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
 import 'app_layout.dart';
+import '../l10n/words.dart';
 
 /// Told by what's on a phone page that it draws the top bar itself, with
 /// its title beside the back arrow. Without that, the page
@@ -359,5 +360,5 @@ class DismissButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      TextButton(onPressed: onPressed, child: Text(label));
+      TextButton(onPressed: onPressed, child: TrText(label));
 }

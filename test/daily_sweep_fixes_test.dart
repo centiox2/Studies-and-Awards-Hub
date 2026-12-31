@@ -212,7 +212,7 @@ void main() {
     await openCard(tester, 1);
     final role = find.descendant(
       of: find.byKey(const ValueKey('detail-role')),
-      matching: find.byType(Text),
+      matching: find.bySubtype<Text>(),
     );
     wholeLine(tester, role);
     expect(tester.widget<Text>(role).data, 'Your own task');

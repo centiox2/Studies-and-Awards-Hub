@@ -7,6 +7,7 @@ import '../../services/ai_summary_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../l10n/words.dart';
 
 /// AI summary › Ask (admins and managers): a question about the figures
 /// (today, this and last week, month and year, per person), answered by
@@ -179,7 +180,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
                     ),
                     TextButton(
                       onPressed: () => ref.invalidate(aiAskProvider),
-                      child: const Text('Try again'),
+                      child: const TrText('Try again'),
                     ),
                   ],
                 ),

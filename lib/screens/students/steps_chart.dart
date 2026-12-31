@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
+import '../../l10n/words.dart';
 
 /// Months or quarters along the chart.
 enum StepsPeriod { month, quarter }
@@ -173,8 +174,11 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [
-            ButtonSegment(value: StepsPeriod.month, label: Text('Months')),
-            ButtonSegment(value: StepsPeriod.quarter, label: Text('Quarters')),
+            ButtonSegment(value: StepsPeriod.month, label: TrText('Months')),
+            ButtonSegment(
+              value: StepsPeriod.quarter,
+              label: TrText('Quarters'),
+            ),
           ],
           selected: {_period},
           onSelectionChanged: (v) => setState(() {
@@ -188,10 +192,10 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             segments: const [
-              ButtonSegment(value: StepsSplit.step, label: Text('By step')),
+              ButtonSegment(value: StepsSplit.step, label: TrText('By step')),
               ButtonSegment(
                 value: StepsSplit.contact,
-                label: Text('By contact'),
+                label: TrText('By contact'),
               ),
             ],
             selected: {_split},

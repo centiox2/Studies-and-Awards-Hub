@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'l10n/language.dart';
+
 import 'design/app_theme.dart';
 import 'design/tone.dart';
 import 'screens/news/news_screen.dart';
@@ -84,6 +86,7 @@ import 'services/export_mark.dart';
 import 'services/change_history.dart';
 import 'services/grid_tables.dart' show gridTablesProvider;
 import 'screens/recent_changes/recent_changes_dialog.dart';
+import 'l10n/words.dart';
 
 /// Signed out (or someone else signed in): whatever was open over the
 /// last person's screens goes with them, not left over the sign-in page.
@@ -127,6 +130,8 @@ class ClientTrackerApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final scale = ref.watch(textScaleProvider);
     final compact = !isTouchDevice && ref.watch(compactProvider);
+    // Before anything is drawn: the words of the pages.
+    ref.watch(languageProvider);
     // Windows: the tray, from the sign-in page on.
     ref.watch(desktopShellProvider);
     return MaterialApp(
@@ -1244,7 +1249,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                               Icon(e.icon),
                             ),
                             selectedIcon: Icon(e.icon),
-                            label: e.shortLabel,
+                            label: tr(e.shortLabel),
                             // Holding opens quick actions, not a tooltip.
                             tooltip: '',
                           ),

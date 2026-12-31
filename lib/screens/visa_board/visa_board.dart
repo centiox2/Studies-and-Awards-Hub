@@ -18,6 +18,7 @@ import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/visa_assign.dart' show visaCountryName;
 import 'visa_board_data.dart';
 import '../../widgets/parts/messages.dart';
+import '../../l10n/words.dart';
 
 /// Opens the visa board: every open visa task the person may see, with
 /// how far each checklist has got.
@@ -158,7 +159,7 @@ class _VisaBoardState extends ConsumerState<VisaBoard> {
       return ReportTheme(
         child: PhonePageFrame(
           key: const ValueKey('visa-board'),
-          title: const Text('Visa checklists'),
+          title: const TrText('Visa checklists'),
           padding: EdgeInsets.zero,
           fill: true,
           child: RefreshIndicator(
@@ -246,7 +247,10 @@ class _Header extends StatelessWidget {
                 children: [
                   // A phone page says it in its bar.
                   if (!page) ...[
-                    Text('Visa checklists', style: theme.textTheme.titleLarge),
+                    TrText(
+                      'Visa checklists',
+                      style: theme.textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 2),
                   ],
                   Text(
@@ -780,7 +784,7 @@ class _Card extends StatelessWidget {
     final overdue = task.isOverdue(today);
     final dueToday = task.isDueToday(today);
     final dueTag = due == null
-        ? Text('No due day', style: muted)
+        ? TrText('No due day', style: muted)
         : ToneTag(
             overdue
                 ? 'Overdue · ${_day.format(due)}'

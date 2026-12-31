@@ -15,6 +15,7 @@ import '../../widgets/motion.dart';
 import '../daily_reports/report_style.dart' show quietOutline;
 import 'grid_cells.dart';
 import 'grid_editing.dart' show gridTouch;
+import '../../l10n/words.dart';
 
 final _monthTitle = DateFormat('MMMM y');
 final _weekday = DateFormat('EEE');
@@ -330,7 +331,7 @@ class _GridCalendarState extends State<GridCalendar> {
                 minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
               ),
               onPressed: here && _picked == _today ? null : _goToday,
-              child: const Text('Today'),
+              child: const TrText('Today'),
             ),
             const SizedBox(width: 4),
             IconButton(
@@ -727,7 +728,7 @@ class _GridCalendarState extends State<GridCalendar> {
                 key: const ValueKey('grid-day-add'),
                 onPressed: () => add(_picked),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add'),
+                label: const TrText('Add'),
               ),
           ],
         ),

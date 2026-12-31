@@ -9,6 +9,7 @@ import '../../widgets/panels.dart';
 import '../../widgets/updates_dialog.dart';
 import '../../widgets/mentions.dart';
 import 'steps_chart.dart';
+import '../../l10n/words.dart';
 
 /// The Student tracker at a glance, for whoever follows up: who needs a
 /// call (no note for a month), the latest updates (dated notes and steps,
@@ -322,7 +323,7 @@ class StudentsQuickView extends StatelessWidget {
                     const Spacer(),
                     SizedBox(
                       width: 84,
-                      child: Text(
+                      child: TrText(
                         'This week',
                         textAlign: TextAlign.right,
                         style: muted,
@@ -330,7 +331,7 @@ class StudentsQuickView extends StatelessWidget {
                     ),
                     SizedBox(
                       width: 84,
-                      child: Text(
+                      child: TrText(
                         'This month',
                         textAlign: TextAlign.right,
                         style: muted,

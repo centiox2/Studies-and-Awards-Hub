@@ -23,6 +23,7 @@ import 'converter_results.dart';
 import 'more_options.dart';
 import 'page_grid.dart';
 import 'page_thumbs.dart';
+import '../../l10n/words.dart';
 
 const _pictureEndings = [
   'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', //
@@ -1040,7 +1041,7 @@ class _MoreFiles extends ConsumerWidget {
         onPressed: state.busy
             ? null
             : ref.read(converterProvider.notifier).startAgain,
-        child: const Text('Clear'),
+        child: const TrText('Clear'),
       ),
       const SizedBox(width: 4),
       if (onScan != null) ...[
@@ -1499,7 +1500,7 @@ class _RunBar extends ConsumerWidget {
                 OutlinedButton(
                   key: const ValueKey('converter-cancel'),
                   onPressed: ref.read(converterProvider.notifier).cancel,
-                  child: const Text('Cancel'),
+                  child: const TrText('Cancel'),
                 ),
               ],
             )

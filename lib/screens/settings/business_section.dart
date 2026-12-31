@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/panels.dart';
 import '../../services/spell_check.dart';
+import '../../l10n/words.dart';
 
 /// Settings › Business: the daily target, the revenue currency and what
 /// payments can be for, edited together and saved with one button.
@@ -264,7 +265,7 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
                         onPressed: _newPurpose.text.trim().isEmpty
                             ? null
                             : _addPurpose,
-                        child: const Text('Add'),
+                        child: const TrText('Add'),
                       ),
                     ],
                   ),
@@ -279,13 +280,13 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
                 FilledButton(
                   key: const ValueKey('business-save'),
                   onPressed: dirty ? _save : null,
-                  child: const Text('Save changes'),
+                  child: const TrText('Save changes'),
                 ),
                 if (dirty)
                   TextButton(
                     key: const ValueKey('business-undo'),
                     onPressed: () => setState(_reset),
-                    child: const Text('Undo changes'),
+                    child: const TrText('Undo changes'),
                   )
                 else
                   Text('All saved', style: muted),

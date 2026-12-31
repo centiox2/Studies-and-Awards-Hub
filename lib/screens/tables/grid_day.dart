@@ -4,6 +4,7 @@ import '../../services/grid_tables.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import 'grid_editing.dart' show showGridNear;
+import '../../l10n/words.dart';
 
 /// Which day goes in a cell of [f]: a small calendar by the cell at [near],
 /// or in a dialog of its own. [day] null empties the cell; [now] is this
@@ -90,7 +91,7 @@ class _DayPanel extends StatelessWidget {
                 TextButton(
                   key: const ValueKey('grid-day-clear'),
                   onPressed: () => pick(null),
-                  child: const Text('Clear'),
+                  child: const TrText('Clear'),
                 ),
             ],
           ),

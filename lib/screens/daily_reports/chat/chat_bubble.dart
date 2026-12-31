@@ -14,6 +14,7 @@ import 'chat_poll.dart';
 import 'chat_shared_card.dart';
 import 'chat_style.dart';
 import 'chat_ticks.dart';
+import '../../../l10n/words.dart';
 
 final _clock = DateFormat('HH:mm');
 
@@ -357,7 +358,7 @@ class _ChatBubbleState extends State<ChatBubble> {
               children: [
                 Icon(Icons.shortcut_rounded, size: 14, color: muted),
                 const SizedBox(width: 4),
-                Text(
+                TrText(
                   'Forwarded',
                   style: small.copyWith(
                     fontSize: 12.5,
@@ -930,7 +931,7 @@ class _ChatPhotoState extends State<_ChatPhoto> {
             width: widget.width,
             height: widget.height,
             child: _failed
-                ? const Center(child: Text('Press to load the photo'))
+                ? const Center(child: TrText('Press to load the photo'))
                 : _image == null
                 ? null
                 : Image(
