@@ -74,7 +74,7 @@ of your own. To move: restore the nightly copy there, deploy the functions
 in `supabase/functions`, set their secrets, and build the app with the new
 address (`SUPABASE_URL` and `SUPABASE_KEY`, see `lib/config/cloud_config.dart`). The files needn't move.
 
-The secrets in Vault aren't in the nightly copy. `inbox_key` opens the
-Inbox's messages and every stored file: **without it they can't be read
-again**. Keep a copy of it in a password manager, and put it in the new
-Vault before anyone signs in.
+`inbox_key` in Vault opens the Inbox's messages and every stored file:
+**without it they can't be read again**. It's in the locked nightly copy
+(`inbox-key.csv`): put it in the new Vault before anyone signs in. The other
+secrets aren't in the copy and are made again.
