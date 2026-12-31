@@ -295,4 +295,44 @@ for (const t of ["file_places", "stored_files", "file_store_config"]) {
   assert.equal(await scalar(`select has_table_privilege('anon', 'private.${t}', 'select')`), false);
   assert.equal(await scalar("select relrowsecurity from pg_class where oid = $1::regclass", [`private.${t}`]), true);
 }
+
+// ---- With a real storage (MINIO=host:port, on GitHub): files go in, move
+// to another bucket, open, and are deleted, with the function's own code.
+if (process.env.MINIO) {
+  const { run } = await import("../supabase/functions/file-store/run.ts");
+  // The links are https; the try-out server isn't.
+  const plain = (link, init) => fetch(link.replace("https://", "http://"), init);
+  const rpc = (name, p = {}) => call(name, job, ...Object.values(p));
+  const go = async () => {
+    const r = await run(rpc, plain);
+    assert.equal(r.problem, null, JSON.stringify(r));
+    return r;
+  };
+  await db.exec("delete from public.report_files; delete from private.inbox_files; delete from private.stored_files; update private.file_store_config set place = null; delete from private.file_places");
+  for (const bucket of ["first", "second"]) {
+    await db.query("insert into private.file_places values ($1, $2, 'us-east-1', $3)", [bucket, process.env.MINIO, `${bucket}-bucket`]);
+    await db.query("select vault.create_secret('minioadmin', $1), vault.create_secret('minioadmin', $2)", [`files_${bucket}_key_id`, `files_${bucket}_key`]);
+  }
+  await db.exec("update private.file_store_config set place = 'first', on_now = true");
+  const id = await scalar("insert into public.report_files(report_id, user_id, name, size, data) values (1, 2, 'a.jpg', 5000, $1) returning id", [photo]);
+  const fetched = async (g) => Buffer.from(await (await plain(g.link)).arrayBuffer());
+  assert.equal((await go()).stored, 1);
+  const first = await call("report_file_get", "t2", id, true);
+  assert.ok(opened(first, await fetched(first)).equals(photo));
+  await db.exec("update private.file_store_config set place = 'second'");
+  assert.equal((await go()).stored, 1);
+  const second = await call("report_file_get", "t2", id, true);
+  assert.match(second.link, /second-bucket/);
+  assert.ok(opened(second, await fetched(second)).equals(photo));
+  // Changed, or without its signature: refused.
+  assert.equal((await plain(second.link.replace("second-bucket", "first-bucket"))).status, 403);
+  assert.equal((await plain(second.link.split("?")[0])).status, 403);
+  await db.exec("delete from public.report_files; select private.file_store_sweep(); update private.stored_files set drop_after = now() - interval '1 day'");
+  assert.equal((await go()).deleted, 1);
+  assert.equal((await plain(second.link)).status, 404);
+  await db.exec("update vault.secrets set decrypted_secret = 'wrong wrong' where name = 'files_second_key'");
+  await db.query("insert into public.report_files(report_id, user_id, name, size, data) values (1, 2, 'a.jpg', 5000, $1)", [photo]);
+  assert.equal((await run(rpc, plain)).problem, "refused");
+  console.log("file store with a real storage: ok");
+}
 console.log("file store: ok");

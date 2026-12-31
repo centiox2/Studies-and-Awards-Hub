@@ -152,6 +152,19 @@ jobs:
       - name: Test the file store
         run: deno test supabase/functions/file-store/
 
+      # The storage of a server of one's own, thrown away after: the links
+      # the database signs are tried on it for real.
+      - name: File store with a real storage
+        run: |
+          docker run -d --name minio -p 127.0.0.1:9000:9000 --entrypoint sh \
+            quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z \
+            -c 'mkdir -p /data/first-bucket /data/second-bucket && minio server /data'
+          for _ in $(seq 30); do
+            curl -fs http://127.0.0.1:9000/minio/health/live && break
+            sleep 1
+          done
+          MINIO=127.0.0.1:9000 deno run --node-modules-dir=none --no-lock -A tool/file_store_sql_test.mjs
+
       # Isolated PGlite databases with Vault/network stubs; they never
       # contact the live database or Gemini.
       - name: SQL tests
