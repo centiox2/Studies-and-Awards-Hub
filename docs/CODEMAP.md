@@ -529,7 +529,7 @@ Reading and writing the device database.
 | [fill_text.dart](../lib/screens/templates/fill_text.dart) | A message made from a template: what the app filled in is tinted blue, what's still to be filled in yellow. | FillController |
 | [message_client.dart](../lib/screens/templates/message_client.dart) | Writes to a client from a template: their details filled in, then opened in WhatsApp or an email, where it's sent. | showMessageClient(), whatsAppUri(), emailUri() |
 | [template_editor.dart](../lib/screens/templates/template_editor.dart) | Makes a message template, or changes [now]. [body]: words to begin with. | showTemplateEditor() |
-| [template_list.dart](../lib/screens/templates/template_list.dart) | The templates this person may use, found as they type; a press chooses one. The pencil changes those they may change. | TemplateList, pickTemplate() |
+| [template_list.dart](../lib/screens/templates/template_list.dart) | The templates this person may use, found as they type; a press chooses one. The pencil changes those they may change. | MessageTemplateList, pickTemplate() |
 
 ### `lib/screens/todo/`
 
