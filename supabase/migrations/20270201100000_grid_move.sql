@@ -374,7 +374,7 @@ begin
 
     -- Added without an answer: there after all, or to be sent again.
     for m in select * from private.grid_mirror
-              where table_id = p_table and unsure and tried_at < v_start loop
+              where table_id = p_table and unsure and tried_at <= v_start loop
       select g.rec into v_found from private.grid_staged g
        where g.table_id = p_table and g.created_at > m.tried_at - interval '1 minute'
          and not exists (select 1 from private.grid_mirror o

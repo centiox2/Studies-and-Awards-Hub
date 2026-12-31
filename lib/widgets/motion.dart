@@ -382,9 +382,10 @@ Future<T?> showAppDialog<T>({
             reverseDuration: Motion.fast,
           ),
     // As the app draws it, also over a phone page or a side pane: what fills
-    // those is drawn without corners, from the top.
-    builder: (_) => Theme(
-      data: Theme.of(context).copyWith(dialogTheme: app),
+    // those is drawn without corners, from the top. (Not by the page it was
+    // opened from: that may be gone while this still shows.)
+    builder: (here) => Theme(
+      data: Theme.of(here).copyWith(dialogTheme: app),
       child: Builder(
         builder: (context) => _DialogEntrance(child: builder(context)),
       ),
