@@ -267,14 +267,18 @@ class _FormsViewState extends ConsumerState<FormsView> {
           const SizedBox(height: Dt.s8),
           Row(
             children: [
-              AppButton(
-                'Send on WhatsApp',
-                key: ValueKey('form-send-${f.id}'),
-                size: ButtonSize.small,
-                icon: Icons.chat_outlined,
-                onPressed: () => _send(f),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppButton(
+                    'Send on WhatsApp',
+                    key: ValueKey('form-send-${f.id}'),
+                    size: ButtonSize.small,
+                    icon: Icons.chat_outlined,
+                    onPressed: () => _send(f),
+                  ),
+                ),
               ),
-              const Spacer(),
               PhoneMoreMenu(
                 key: ValueKey('form-more-${f.id}'),
                 items: [

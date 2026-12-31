@@ -570,23 +570,28 @@ class _WorkingState extends ConsumerState<_Working> {
                       ),
                     ),
                   ),
-                AppField(
-                  'Shillings to 1 ${money.short}',
-                  hint: [
-                    if (w.rate != null)
-                      tr('For this client')
-                    else if (office)
-                      tr('The office’s rate')
-                    else if (today != null)
-                      tr('Today’s rate'),
-                    if (today != null && (w.rate != null || office))
-                      '${tr('today')} ${amountText((today * 100).roundToDouble() / 100)}',
-                  ].join(', '),
-                  child: AmountField(
-                    key: const ValueKey('cost-rate'),
-                    name: 'Shillings to 1 ${money.short}',
-                    value: rate,
-                    onChanged: (n) => _work.rate(n == 0 ? null : n),
+                SizedBox(
+                  width: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.3)
+                      .scale(240),
+                  child: AppField(
+                    'Shillings to 1 ${money.short}',
+                    hint: [
+                      if (w.rate != null)
+                        tr('For this client')
+                      else if (office)
+                        tr('The office’s rate')
+                      else if (today != null)
+                        tr('Today’s rate'),
+                      if (today != null && (w.rate != null || office))
+                        '${tr('today')} ${amountText((today * 100).roundToDouble() / 100)}',
+                    ].join(', '),
+                    child: AmountField(
+                      key: const ValueKey('cost-rate'),
+                      name: 'Shillings to 1 ${money.short}',
+                      value: rate,
+                      onChanged: (n) => _work.rate(n == 0 ? null : n),
+                    ),
                   ),
                 ),
               ],
@@ -835,7 +840,7 @@ class _WorkingState extends ConsumerState<_Working> {
                     }),
                   ),
                 AppButton(
-                  'Save as PDF',
+                  'Save PDF',
                   key: const ValueKey('cost-pdf'),
                   icon: AppIcons.download,
                   onPressed: () => _out(w, rate, _pdf),

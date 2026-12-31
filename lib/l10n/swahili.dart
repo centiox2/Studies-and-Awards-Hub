@@ -565,6 +565,7 @@ const swahili = <String, String>{
   'Save': 'Hifadhi',
   'Save a copy': 'Hifadhi nakala',
   'Save as PDF': 'Hifadhi kama PDF',
+  'Save PDF': 'Hifadhi PDF',
   'Save as template': 'Hifadhi kama kiolezo',
   'Save changes': 'Hifadhi mabadiliko',
   'Save this view': 'Hifadhi mwonekano huu',
