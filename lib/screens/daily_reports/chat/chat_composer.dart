@@ -13,23 +13,19 @@ import '../../../models/daily_report.dart';
 import '../../../services/camera_photo.dart';
 import '../../../services/drafts.dart';
 import '../../../services/handed_over.dart';
-import '../../../services/message_templates.dart';
 import '../../../services/photo_text.dart'
     show photoDropSupported, photoPasteSupported;
 import '../../../services/risky_files.dart';
 import '../../../services/small_photo.dart';
 import '../../../services/spell_check.dart';
 import '../../../services/voice.dart';
-import '../../../state/app_state.dart' show currentUserProvider;
 import '../../../widgets/draft_line.dart';
 import '../../../widgets/emoji_sheet.dart';
 import '../../../widgets/mentions.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/parts/logo_loading.dart';
-import '../../../widgets/suggest_box.dart';
 import '../../inbox/pick_things.dart' show PickIcon;
 import '../../revenue/scan_payments.dart' show ClipboardPhotos;
-import '../../templates/template_list.dart' show pickTemplate;
 import 'chat_controller.dart';
 import 'chat_motion.dart';
 import 'chat_poll.dart' show showPollMaker;
@@ -380,51 +376,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     );
     if (mounted) widget.onSent?.call();
   }
-
-  /// Puts a message template where the cursor is, chosen from the list.
-  Future<void> _template() async {
-    final t = await pickTemplate(context);
-    if (t == null || !mounted) return;
-    final at = _text.selection;
-    _putTemplate(
-      t,
-      at.isValid ? at : TextSelection.collapsed(offset: _text.text.length),
-    );
-    _focus.requestFocus();
-  }
-
-  /// [t] in place of [at], with their own name filled in; the first thing
-  /// still to fill in is chosen, to be typed over.
-  void _putTemplate(MessageTemplate t, TextSelection at) {
-    final words = _text.text;
-    final made = fillTemplate(
-      t.body,
-      templateFills(me: ref.read(currentUserProvider)?.fullName),
-    ).text;
-    if (words.length - (at.end - at.start) + made.length > _maxLetters) {
-      setState(
-        () => _problem = 'There’s no room for “${t.name}” in this message.',
-      );
-      return;
-    }
-    final blank = templateBlank.firstMatch(made);
-    setState(() {
-      _problem = null;
-      _text.value = TextEditingValue(
-        text: words.replaceRange(at.start, at.end, made),
-        selection: blank == null
-            ? TextSelection.collapsed(offset: at.start + made.length)
-            : TextSelection(
-                baseOffset: at.start + blank.start,
-                extentOffset: at.start + blank.end,
-              ),
-      );
-    });
-    _draft.changed();
-  }
-
-  /// "/doc" and nothing else in the box: the templates it could be.
-  static final _slash = RegExp(r'^/([^\n/]*)$');
 
   /// Words that didn't go, back in the box to be changed. False: something
   /// else is being written there.
@@ -929,10 +880,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     final clarity = Clarity.of(theme);
     final editing = _editing != null;
     final talk = _empty && !editing && _reading == 0 && voiceSupported;
-    // (Read online only once somebody types a "/".)
-    final templates = !editing && _slash.hasMatch(_text.text)
-        ? ref.watch(messageTemplatesProvider).value
-        : null;
     OutlineInputBorder edge(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(22),
       borderSide: BorderSide(color: color),
@@ -998,19 +945,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
             );
           },
         ),
-        if (!editing && !context.sizes.isTouch)
-          IconButton(
-            key: const ValueKey('chat-template'),
-            tooltip: 'Message templates, or type /',
-            constraints: const BoxConstraints.tightFor(width: 40, height: 44),
-            padding: EdgeInsets.zero,
-            onPressed: _template,
-            icon: Icon(
-              AppIcons.template,
-              size: 21,
-              color: clarity.textSecondary,
-            ),
-          ),
         const SizedBox(width: 2),
         Expanded(
           child: CallbackShortcuts(
@@ -1030,31 +964,12 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               else if (_reply != null)
                 const SingleActivator(LogicalKeyboardKey.escape): _stopReply,
             },
-            child: SuggestBox<MessageTemplate>(
+            child: MentionAutocomplete(
               controller: _text,
-              matches: (c) {
-                final typed = _editing == null
-                    ? _slash.firstMatch(c.text)
-                    : null;
-                return typed == null
-                    ? const []
-                    : ref
-                              .read(messageTemplatesProvider)
-                              .value
-                              ?.find(typed[1]!) ??
-                          const [];
-              },
-              insert: (c, t) => _putTemplate(
-                t,
-                TextSelection(baseOffset: 0, extentOffset: c.text.length),
-              ),
-              idOf: (t) => '${t.id}',
-              keyPrefix: 'slash',
-              version: templates,
-              row: (context, t, _) => _TemplateRow(t),
-              child: MentionAutocomplete(
-                controller: _text,
-                people: widget.meta.mentionable,
+              people: widget.meta.mentionable,
+              // Another line, or a long message gone: not in one jump.
+              child: SmoothSize(
+                alignment: Alignment.bottomCenter,
                 child: field,
               ),
             ),
@@ -1099,21 +1014,28 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     VoidCallback? onLater,
   }) => GestureDetector(
     onSecondaryTap: onLater,
-    child: IconButton.filled(
-      key: key,
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        backgroundColor: c.gold,
-        foregroundColor: Clarity.onGold,
-        disabledBackgroundColor: c.gold.withValues(alpha: .4),
-        disabledForegroundColor: Clarity.onGold.withValues(alpha: .6),
-        shape: const CircleBorder(),
-        fixedSize: const Size.square(44),
-        minimumSize: const Size.square(44),
+    // One button for another (record, send): it springs up in its place.
+    child: SwapPop(
+      child: Pressed(
+        key: ValueKey(key),
+        to: .88,
+        child: IconButton.filled(
+          key: key,
+          tooltip: tooltip,
+          style: IconButton.styleFrom(
+            backgroundColor: c.gold,
+            foregroundColor: Clarity.onGold,
+            disabledBackgroundColor: c.gold.withValues(alpha: .4),
+            disabledForegroundColor: Clarity.onGold.withValues(alpha: .6),
+            shape: const CircleBorder(),
+            fixedSize: const Size.square(44),
+            minimumSize: const Size.square(44),
+          ),
+          onPressed: onPressed,
+          onLongPress: onLater,
+          icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 22)),
+        ),
       ),
-      onPressed: onPressed,
-      onLongPress: onLater,
-      icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 22)),
     ),
   );
 
@@ -1127,13 +1049,19 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
 
   Widget _plus(Clarity c) {
     final share = widget.share?.choices ?? const [];
-    Widget button(VoidCallback onPressed) => IconButton(
+    Widget button(VoidCallback onPressed, {bool open = false}) => IconButton(
       key: const ValueKey('chat-attach'),
       tooltip: share.isEmpty ? 'Photos and files' : 'Photos, files and more',
       constraints: const BoxConstraints.tightFor(width: 40, height: 44),
       padding: EdgeInsets.zero,
       onPressed: onPressed,
-      icon: Icon(Icons.add_rounded, size: 25, color: c.textSecondary),
+      // (Turned, it's a cross: pressed again, the menu closes.)
+      icon: AnimatedRotation(
+        turns: open ? .125 : 0,
+        duration: Motion.of(context, Motion.medium),
+        curve: Motion.curve,
+        child: Icon(Icons.add_rounded, size: 25, color: c.textSecondary),
+      ),
     );
     final all = [
       if (cameraPhotoSupported)
@@ -1153,16 +1081,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         short: 'Files',
         run: _pick,
       ),
-      // (With a mouse it has a button of its own.)
-      if (context.sizes.isTouch)
-        (
-          key: 'chat-attach-template',
-          icon: AppIcons.template,
-          tone: Tone.amber,
-          label: 'Message template',
-          short: 'Template',
-          run: _template,
-        ),
       if (_inbox != null) ...[
         (
           key: 'chat-attach-poll',
@@ -1270,66 +1188,83 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
           ),
         ],
       ],
-      builder: (_, menu, _) =>
-          button(() => menu.isOpen ? menu.close() : menu.open()),
+      builder: (_, menu, _) => button(
+        () => menu.isOpen ? menu.close() : menu.open(),
+        open: menu.isOpen,
+      ),
     );
   }
 
-  Widget _recordingBar(ThemeData theme, ChatColors c, Clarity clarity) => Row(
-    key: const ValueKey('chat-recording'),
-    children: [
-      IconButton(
-        key: const ValueKey('chat-record-cancel'),
-        tooltip: 'Throw it away',
-        onPressed: _cancelRecording,
-        icon: Icon(
-          Icons.delete_outline_rounded,
-          size: 22,
-          color: clarity.negativeFg,
-        ),
-      ),
-      Expanded(
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: clarity.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: clarity.border),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.circle, size: 11, color: clarity.negativeFg),
-              const SizedBox(width: 8),
-              Text(
-                clockText(_clock.elapsed),
-                semanticsLabel: 'Recording, ${clockText(_clock.elapsed)}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+  Widget _recordingBar(ThemeData theme, ChatColors c, Clarity clarity) =>
+      SideIn(
+        child: Row(
+          key: const ValueKey('chat-recording'),
+          children: [
+            IconButton(
+              key: const ValueKey('chat-record-cancel'),
+              tooltip: 'Throw it away',
+              onPressed: _cancelRecording,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 22,
+                color: clarity.negativeFg,
+              ),
+            ),
+            Expanded(
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: clarity.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: clarity.border),
+                ),
+                child: Row(
+                  children: [
+                    // On and off, a second each.
+                    AnimatedOpacity(
+                      opacity: _clock.elapsed.inSeconds.isEven ? 1 : .3,
+                      duration: Motion.of(
+                        context,
+                        const Duration(milliseconds: 600),
+                      ),
+                      child: Icon(
+                        Icons.circle,
+                        size: 11,
+                        color: clarity.negativeFg,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      clockText(_clock.elapsed),
+                      semanticsLabel: 'Recording, ${clockText(_clock.elapsed)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: CustomPaint(
+                        size: const Size(double.infinity, 26),
+                        painter: _LivePainter(_levels, _levels.length, c.wave),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CustomPaint(
-                  size: const Size(double.infinity, 26),
-                  painter: _LivePainter(_levels, _levels.length, c.wave),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            _round(
+              c,
+              key: const ValueKey('chat-record-send'),
+              tooltip: 'Send the voice message',
+              icon: Icons.arrow_upward_rounded,
+              onPressed: () => _stopRecording(send: true),
+            ),
+          ],
         ),
-      ),
-      const SizedBox(width: 8),
-      _round(
-        c,
-        key: const ValueKey('chat-record-send'),
-        tooltip: 'Send the voice message',
-        icon: Icons.arrow_upward_rounded,
-        onPressed: () => _stopRecording(send: true),
-      ),
-    ],
-  );
+      );
 }
 
 /// The last few seconds of what's being recorded, newest on the right.
@@ -1457,41 +1392,3 @@ class _EmojiButton extends StatelessWidget {
 
 /// Whether photos and files can be dropped on the conversation.
 bool get chatTakesDrops => photoDropSupported;
-
-/// A template in the list a "/" opens: its name, then how it begins.
-class _TemplateRow extends StatelessWidget {
-  const _TemplateRow(this.template);
-
-  final MessageTemplate template;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.clarity;
-    return Row(
-      children: [
-        Icon(AppIcons.template, size: 18, color: c.textMuted),
-        const SizedBox(width: Dt.s8),
-        Flexible(
-          flex: 3,
-          child: Text(
-            template.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall,
-          ),
-        ),
-        const SizedBox(width: Dt.s8),
-        Flexible(
-          flex: 2,
-          child: Text(
-            template.body.replaceAll(RegExp(r'\s+'), ' '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-          ),
-        ),
-      ],
-    );
-  }
-}

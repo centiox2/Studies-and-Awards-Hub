@@ -70,7 +70,8 @@ class _ArriveState extends State<Arrive> with SingleTickerProviderStateMixin {
             child: Opacity(
               opacity: t,
               child: Transform.scale(
-                scale: .92 + .08 * t,
+                // (A little past its size and back.)
+                scale: .84 + .16 * Curves.easeOutBack.transform(run.value),
                 alignment: from,
                 child: child,
               ),
@@ -134,8 +135,8 @@ class SwapPop extends StatelessWidget {
 }
 
 /// A row of a list that has changed places: it slides from where it was, or
-/// from further away than a row, fades in where it now is. [turn] changes
-/// when the list shows something else altogether, which doesn't move.
+/// from further away than a row, rises and fades in where it now is. [turn]
+/// changes when the list shows something else altogether, which doesn't move.
 class RowGlide extends StatefulWidget {
   const RowGlide({
     super.key,
@@ -156,8 +157,9 @@ class _RowGlideState extends State<RowGlide>
     with SingleTickerProviderStateMixin {
   AnimationController? _move;
 
-  /// How far it has to come, in pixels (0: it fades in).
+  /// How far it has to come, in pixels.
   double _from = 0;
+  bool _far = false;
 
   @override
   void didUpdateWidget(RowGlide old) {
@@ -167,7 +169,8 @@ class _RowGlideState extends State<RowGlide>
     final time = Motion.of(context, Motion.slow);
     final box = context.findRenderObject();
     if (time == Duration.zero || box is! RenderBox || !box.hasSize) return;
-    _from = moved.abs() == 1 ? moved * box.size.height : 0;
+    _far = moved.abs() > 1;
+    _from = (_far ? moved.sign * .4 : moved) * box.size.height;
     (_move ??= AnimationController(vsync: this))
       ..duration = time
       ..forward(from: 0);
@@ -189,15 +192,168 @@ class _RowGlideState extends State<RowGlide>
       builder: (context, child) {
         final t = move == null ? 1.0 : Motion.curve.transform(move.value);
         return Opacity(
-          opacity: _from == 0 ? t : 1,
+          opacity: _far ? t : 1,
           child: Transform.translate(
-            offset: Offset(0, (_from == 0 ? -10 : _from) * (1 - t)),
+            offset: Offset(0, _from * (1 - t)),
             child: child,
           ),
         );
       },
     );
   }
+}
+
+/// Lights up and fades as [count] goes up: something new came. Nothing is
+/// kept for a row that nothing comes to.
+class Glow extends StatefulWidget {
+  const Glow({
+    super.key,
+    required this.count,
+    required this.color,
+    required this.child,
+  });
+
+  final int count;
+  final Color color;
+  final Widget child;
+
+  @override
+  State<Glow> createState() => _GlowState();
+}
+
+class _GlowState extends State<Glow> with SingleTickerProviderStateMixin {
+  AnimationController? _run;
+
+  @override
+  void didUpdateWidget(Glow old) {
+    super.didUpdateWidget(old);
+    if (widget.count <= old.count ||
+        Motion.of(context, Motion.slow) == Duration.zero) {
+      return;
+    }
+    (_run ??= AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )).forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _run?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _run ?? kAlwaysCompleteAnimation,
+    child: widget.child,
+    builder: (context, child) {
+      final left = 1 - Curves.easeInOut.transform(_run?.value ?? 1);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: widget.color.withValues(alpha: widget.color.a * left),
+        ),
+        child: child,
+      );
+    },
+  );
+}
+
+/// Comes in from the side it's opened towards (a chat beside its list), once.
+/// Give it a key of what it shows.
+class SideIn extends StatelessWidget {
+  const SideIn({super.key, required this.child, this.from = 18});
+
+  final Widget child;
+
+  /// Pixels: more than 0 from the right.
+  final double from;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = Motion.of(context, Motion.slow);
+    if (time == Duration.zero) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: time,
+      curve: Motion.curve,
+      child: child,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(from * (1 - t), 0),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Changes a line for another: the new one rises in as the old one fades.
+/// Give each child a key of its own.
+class SwapLine extends StatelessWidget {
+  const SwapLine({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: Motion.of(context, Motion.medium),
+    reverseDuration: Motion.of(context, Motion.press),
+    switchInCurve: Motion.curve,
+    layoutBuilder: (now, before) =>
+        Stack(alignment: Alignment.centerLeft, children: [...before, ?now]),
+    transitionBuilder: (child, t) => FadeTransition(
+      opacity: t,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, .45),
+          end: Offset.zero,
+        ).animate(t),
+        child: child,
+      ),
+    ),
+    child: child,
+  );
+}
+
+/// Gives a little under the finger or the mouse, and springs back. It only
+/// looks on: the press itself is for what's in it.
+class Pressed extends StatefulWidget {
+  const Pressed({super.key, required this.child, this.to = .98});
+
+  final Widget child;
+
+  /// How small it gets.
+  final double to;
+
+  @override
+  State<Pressed> createState() => _PressedState();
+}
+
+class _PressedState extends State<Pressed> {
+  bool _down = false;
+
+  void _is(bool down) {
+    if (down != _down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _is(true),
+    // (Drawn along: the list moves, it isn't pressed.)
+    onPointerMove: (e) {
+      if (_down && e.localDelta.distanceSquared > 9) _is(false);
+    },
+    onPointerUp: (_) => _is(false),
+    onPointerCancel: (_) => _is(false),
+    child: AnimatedScale(
+      scale: _down ? widget.to : 1,
+      duration: Motion.of(context, _down ? Motion.press : Motion.medium),
+      curve: _down ? Curves.easeOut : Curves.easeOutBack,
+      child: widget.child,
+    ),
+  );
 }
 
 /// Three dots, one after the other: someone is writing.

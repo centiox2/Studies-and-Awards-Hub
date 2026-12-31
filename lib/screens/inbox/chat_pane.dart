@@ -15,6 +15,7 @@ import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
 import '../daily_reports/chat/chat_composer.dart' show ChatShare;
 import '../daily_reports/chat/chat_controller.dart';
+import '../daily_reports/chat/chat_motion.dart' show SwapLine;
 import '../daily_reports/chat/chat_source.dart';
 import '../daily_reports/chat/chat_style.dart';
 import '../daily_reports/chat/task_conversation.dart';
@@ -425,14 +426,20 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
                 ],
               ),
               if (_line.isNotEmpty)
-                Text(
-                  _line,
-                  key: const ValueKey('chat-people'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: typing ? c.tone(Tone.green).fg : c.textMuted,
-                    fontWeight: typing ? FontWeight.w600 : null,
+                SwapLine(
+                  child: KeyedSubtree(
+                    // (Who's writing may change; the line stays.)
+                    key: ValueKey(typing),
+                    child: Text(
+                      _line,
+                      key: const ValueKey('chat-people'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: typing ? c.tone(Tone.green).fg : c.textMuted,
+                        fontWeight: typing ? FontWeight.w600 : null,
+                      ),
+                    ),
                   ),
                 ),
             ],

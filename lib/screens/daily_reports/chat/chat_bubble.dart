@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/parts/logo_loading.dart';
 import '../../../widgets/parts/people.dart';
 import '../comment_reactions.dart' show reactedBy;
@@ -126,7 +128,8 @@ class ChatBubble extends StatefulWidget {
   State<ChatBubble> createState() => _ChatBubbleState();
 }
 
-class _ChatBubbleState extends State<ChatBubble> {
+class _ChatBubbleState extends State<ChatBubble>
+    with SingleTickerProviderStateMixin {
   bool _over = false;
   bool _focused = false;
 
@@ -136,10 +139,35 @@ class _ChatBubbleState extends State<ChatBubble> {
       r.emoji,
   };
 
+  /// Gone to from a reply or a search: it lights up, and goes out slowly.
+  AnimationController? _light;
+
   @override
   void initState() {
     super.initState();
     _had;
+    if (widget.lit) _lit();
+  }
+
+  void _lit() {
+    final light = _light ??= AnimationController(
+      vsync: this,
+      duration: Motion.medium,
+      reverseDuration: const Duration(milliseconds: 700),
+    );
+    unawaited(widget.lit ? light.forward() : light.reverse());
+  }
+
+  @override
+  void didUpdateWidget(ChatBubble old) {
+    super.didUpdateWidget(old);
+    if (widget.lit != old.lit) _lit();
+  }
+
+  @override
+  void dispose() {
+    _light?.dispose();
+    super.dispose();
   }
 
   /// Others' initials sit in this much room.
@@ -164,7 +192,13 @@ class _ChatBubbleState extends State<ChatBubble> {
           mainAxisSize: MainAxisSize.min,
           children: [
             bubble,
-            if (reactions.isNotEmpty) _reactions(theme, c, reactions),
+            // (The first one makes room for itself.)
+            if (reactions.isNotEmpty)
+              Arrive(
+                play: _had.isEmpty,
+                mine: w.mine,
+                child: _reactions(theme, c, reactions),
+              ),
             ?w.below,
           ],
         );
@@ -395,20 +429,8 @@ class _ChatBubbleState extends State<ChatBubble> {
         if (words == null) SizedBox(height: stampRoom.height + 2),
       ],
     );
-    final painted = CustomPaint(
-      painter: BubblePainter(
-        color: w.lit
-            ? Color.alphaBlend(
-                c.gold.withValues(alpha: .28),
-                w.mine ? c.mine : c.theirs,
-              )
-            : w.mine
-            ? c.mine
-            : c.theirs,
-        mine: w.mine,
-        tail: w.first,
-        shadow: theme.brightness == Brightness.light,
-      ),
+    final painted = AnimatedBuilder(
+      animation: _light ?? kAlwaysDismissedAnimation,
       child: Stack(
         children: [
           Padding(
@@ -423,6 +445,21 @@ class _ChatBubbleState extends State<ChatBubble> {
           Positioned(right: 11, bottom: 6, child: stamp),
         ],
       ),
+      builder: (context, child) {
+        final own = w.mine ? c.mine : c.theirs;
+        final light = _light?.value ?? 0;
+        return CustomPaint(
+          painter: BubblePainter(
+            color: light == 0
+                ? own
+                : Color.alphaBlend(c.gold.withValues(alpha: .3 * light), own),
+            mine: w.mine,
+            tail: w.first,
+            shadow: theme.brightness == Brightness.light,
+          ),
+          child: child,
+        );
+      },
     );
     final open = w.onMenu;
     if (open == null) return painted;
@@ -635,40 +672,43 @@ class _ChatBubbleState extends State<ChatBubble> {
               PopIn(
                 key: ValueKey('pop-${r.emoji}'),
                 play: !_had.contains(r.emoji),
-                child: Tooltip(
-                  message: meta == null ? '' : reactedBy(r, meta),
-                  triggerMode: TooltipTriggerMode.longPress,
-                  child: Material(
-                    color: c.chip,
-                    shape: StadiumBorder(
-                      side: BorderSide(
-                        color: meta != null && r.userIds.contains(meta.myId)
-                            ? c.gold
-                            : c.paper,
-                        width: 1.2,
-                      ),
-                    ),
-                    child: InkWell(
-                      key: ValueKey('reaction-$id-${r.emoji}'),
-                      customBorder: const StadiumBorder(),
-                      onTap: widget.onReact == null
-                          ? null
-                          : () => widget.onReact!(r.emoji),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
+                child: Pressed(
+                  to: .88,
+                  child: Tooltip(
+                    message: meta == null ? '' : reactedBy(r, meta),
+                    triggerMode: TooltipTriggerMode.longPress,
+                    child: Material(
+                      color: c.chip,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: meta != null && r.userIds.contains(meta.myId)
+                              ? c.gold
+                              : c.paper,
+                          width: 1.2,
                         ),
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(text: r.emoji, style: emojiFont),
-                              if (r.count > 1) TextSpan(text: ' ${r.count}'),
-                            ],
+                      ),
+                      child: InkWell(
+                        key: ValueKey('reaction-$id-${r.emoji}'),
+                        customBorder: const StadiumBorder(),
+                        onTap: widget.onReact == null
+                            ? null
+                            : () => widget.onReact!(r.emoji),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
                           ),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: c.chipText,
-                            fontWeight: FontWeight.w600,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: r.emoji, style: emojiFont),
+                                if (r.count > 1) TextSpan(text: ' ${r.count}'),
+                              ],
+                            ),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: c.chipText,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),

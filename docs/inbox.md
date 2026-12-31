@@ -58,8 +58,9 @@ app; anything else in square brackets is for whoever sends it.
 - For a client: the speech bubble on their page
   (`lib/screens/templates/message_client.dart`). It opens WhatsApp or an email
   with the message in it; the app itself sends nothing.
-- In a chat or a task's conversation: `/` in an empty box, or the button by
-  the box (on a phone, in the + menu). Only one's own name is filled in there.
+- On Tools › Templates since 3.50 ([tools.md](tools.md)), to be copied, filled in,
+  or pasted in many at once. They're for clients, so the message box of a chat no
+  longer has them.
 
 They're read online when first wanted, never at the start.
 
@@ -124,7 +125,8 @@ all of this (`20270201090000_inbox_better.sql`):
   files and links (`inbox_things`, `chat_things.dart`).
 
 What moves is in `chat_motion.dart`. All of it follows the device's setting for less
-movement.
+movement, plays once when something happens, and keeps nothing for a row or message
+that nothing happens to. Only the typing dots go on, for a minute at most.
 
 On phones the conversation is moved with the keyboard as a picture and laid
 out once, when the keyboard is there (`lib/widgets/keyboard_lift.dart`).
