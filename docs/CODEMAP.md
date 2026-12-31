@@ -1402,7 +1402,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `tracker_table` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `tracker_trouble` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `tracker_version` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
-| `trackers_refresh` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
+| `trackers_refresh` | [20270131100000_trackers_never_wait.sql](../supabase/migrations/20270131100000_trackers_never_wait.sql) |  |
 | `upsert_rows` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
 | `user_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
@@ -1655,6 +1655,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270129090000_step_links.sql](../supabase/migrations/20270129090000_step_links.sql): Records and files on a checklist's steps (docs/tables.md). * A step keeps which records of the Tables page and which of the task's files it is about, by number only: {"records": [{"table", "rec"}], "files": [1, 2]}.
 - [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql): What is shared, after the Inbox's first days. * A payment's number is made on the device and has 16 digits: a link to one took 15 at most, so no payment could be shared.
 - [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql): Applications and Student tracker come from the app's own tables. Until now each asked Airtable by itself, every five minutes and again in full, for records the Tables page already keeps.
+- [20270131100000_trackers_never_wait.sql](../supabase/migrations/20270131100000_trackers_never_wait.sql): The trackers' minute and the tables' reading of Airtable start at the same second and mark the same two rows, in either order:
 
 ## Edge functions (`supabase/functions/`)
 

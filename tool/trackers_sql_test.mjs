@@ -194,6 +194,7 @@ const wasColumns = await scalar("select columns from private.student_state");
 await said();
 
 for (let i = 0; i < 2; i++) await db.exec(sql("20270131090000_trackers_from_tables"));
+for (let i = 0; i < 2; i++) await db.exec(sql("20270131100000_trackers_never_wait"));
 assert.deepEqual((await db.query("select jobname from cron.job where jobname ~ 'airtable|student|tracker'")).rows, [{ jobname: "trackers-refresh" }]);
 const refresh = () => scalar("select private.trackers_refresh()");
 
