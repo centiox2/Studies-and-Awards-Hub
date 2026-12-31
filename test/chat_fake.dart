@@ -162,10 +162,20 @@ Future<void> openTalkTab(WidgetTester tester) async {
 /// Opens what can be done with message [id].
 Future<void> openMessageMenu(WidgetTester tester, int id) async {
   final f = find.byKey(ValueKey('message-$id'));
-  await tester.ensureVisible(
-    // One just past the edge of the list too.
-    find.byKey(ValueKey('message-$id'), skipOffstage: false),
-  );
+  // One just past the edge of the list too.
+  final any = find.byKey(ValueKey('message-$id'), skipOffstage: false);
+  // Further away it isn't built yet: up the list, then down.
+  for (final by in const [200.0, -200.0]) {
+    for (var i = 0; i < 12 && any.evaluate().isEmpty; i++) {
+      await tester.drag(
+        find.byKey(const ValueKey('chat-list')),
+        Offset(0, by),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+    }
+  }
+  await tester.ensureVisible(any);
   await tester.pumpAndSettle();
   // As it's opened there: a right click on Windows, else a long press.
   final windows = defaultTargetPlatform == TargetPlatform.windows;

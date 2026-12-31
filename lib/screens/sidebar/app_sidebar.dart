@@ -547,7 +547,8 @@ class _AppSidebarState extends ConsumerState<AppSidebar> {
                         ),
                         const SizedBox(width: Dt.s8),
                         // (In a language where it's long it gives way.)
-                        Flexible(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 84),
                           child: TrText(
                             'Back up',
                             maxLines: 1,

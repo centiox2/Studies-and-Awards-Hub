@@ -297,7 +297,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
                 child: TextButton(
                   key: const ValueKey('home-open-todo'),
                   onPressed: openTodo,
-                  child: Text(more > 1 ? '$more more' : 'See all to-dos'),
+                  child: TrText(more > 1 ? '$more more' : 'See all to-dos'),
                 ),
               ),
             ],

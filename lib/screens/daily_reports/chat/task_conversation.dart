@@ -9,7 +9,6 @@ import 'package:intl/intl.dart';
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/edit_queue.dart';
-import '../../../widgets/app_dialog.dart';
 import '../../../widgets/emoji_sheet.dart';
 import '../../../widgets/kept_pages.dart';
 import '../../../widgets/motion.dart';

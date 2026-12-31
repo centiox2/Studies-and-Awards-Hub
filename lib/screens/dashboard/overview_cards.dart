@@ -39,7 +39,7 @@ class OverviewViewAll extends StatelessWidget {
         textStyle: Theme.of(context).textTheme.labelMedium
             ?.copyWith(fontWeight: FontWeight.w400),
       ),
-      child: const Text('View all'),
+      child: const TrText('View all'),
     ),
   );
 }
