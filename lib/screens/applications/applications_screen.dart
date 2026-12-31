@@ -44,6 +44,9 @@ import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../open_link.dart';
 import '../inbox/share_things.dart';
+import '../tables/grid_find.dart' show showGridFind;
+import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
+import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../l10n/words.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
@@ -378,7 +381,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       },
     );
 
-    if (!widget.canUpload || !photoDropSupported) return page;
+    if (!widget.canUpload || !photoDropSupported || _ownTable) return page;
     // Windows: drop the CSV onto the page.
     return DropTarget(
       enable: PageActivity.takesDrops(context),
@@ -432,6 +435,11 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   bool get _airtable =>
       ref.watch(airtableStatusProvider).value?.enabled ?? false;
 
+  /// The applications are the app's own table: a file from Airtable would
+  /// only be written over by it, so there's nothing to upload.
+  bool get _ownTable =>
+      _airtable && (ref.watch(airtableStatusProvider).value?.ownTable ?? false);
+
   Future<void> _syncNow() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _syncing = true);
@@ -475,13 +483,15 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            key: const ValueKey('upload-applications'),
-            tooltip: 'Upload a CSV instead',
-            onPressed: _busy || _syncing ? null : _pickCsv,
-            icon: _busy ? spinner : const Icon(Icons.upload_file, size: 18),
-          ),
-          const SizedBox(width: 4),
+          if (!_ownTable) ...[
+            IconButton(
+              key: const ValueKey('upload-applications'),
+              tooltip: 'Upload a CSV instead',
+              onPressed: _busy || _syncing ? null : _pickCsv,
+              icon: _busy ? spinner : const Icon(Icons.upload_file, size: 18),
+            ),
+            const SizedBox(width: 4),
+          ],
           FilledButton.icon(
             key: const ValueKey('sync-airtable'),
             onPressed: _busy || _syncing ? null : _syncNow,
@@ -1554,7 +1564,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         decoration: InputDecoration(labelText: label, isDense: true),
         items: [
           const DropdownMenuItem(value: null, child: TrText('All')),
-          for (final v in values)
+          // The chosen one stays listed even when nothing has it any more.
+          for (final v in {...values, ?value})
             DropdownMenuItem(
               value: v,
               child: Text(v, overflow: TextOverflow.ellipsis),
@@ -1678,12 +1689,13 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             label: 'Sync now',
             onTap: _syncNow,
           ),
-        (
-          key: const ValueKey('upload-applications'),
-          icon: Icons.upload_file,
-          label: 'Upload a CSV',
-          onTap: _pickCsv,
-        ),
+        if (!_ownTable)
+          (
+            key: const ValueKey('upload-applications'),
+            icon: Icons.upload_file,
+            label: 'Upload a CSV',
+            onTap: _pickCsv,
+          ),
       ],
     ],
   );
@@ -2318,6 +2330,9 @@ Future<void> showApplicationDetails(
         clientKey: a.key,
         clientName: a.student,
       );
+      // Their rows on Tables: where an application is changed.
+      final tables = ref.read(availableAppTabsProvider).contains(AppTab.tables);
+      void find() => showGridFind(context, query: a.student);
       void printApplication() => savePrintable(
         context,
         fileName:
@@ -2342,10 +2357,24 @@ Future<void> showApplicationDetails(
                   ? () => shareToChat(context, clientCard(a.student))
                   : null,
             ),
+            if (!page && tables)
+              AppIconButton(
+                Icons.table_view_outlined,
+                key: const ValueKey('application-records'),
+                name: 'Find their records in Tables',
+                onPressed: find,
+              ),
             if (page)
               PhoneMoreMenu(
                 key: const ValueKey('application-more'),
                 items: [
+                  if (tables)
+                    (
+                      key: const ValueKey('application-records'),
+                      icon: Icons.table_view_outlined,
+                      label: 'Find their records in Tables',
+                      onTap: find,
+                    ),
                   (
                     key: const ValueKey('application-print'),
                     icon: Icons.print_outlined,

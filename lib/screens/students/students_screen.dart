@@ -60,6 +60,7 @@ import 'student_documents_section.dart';
 import '../../widgets/parts/messages.dart';
 import '../inbox/share_things.dart';
 import '../templates/message_client.dart';
+import '../tables/grid_find.dart' show showGridFind;
 import '../tools/costs_view.dart' show workOutCostsFor;
 import '../../l10n/words.dart';
 
@@ -3060,6 +3061,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
         s.full &&
         ref.watch(currentUserProvider) != null &&
         ref.watch(availableAppTabsProvider).contains(AppTab.converter);
+    final tables = ref.watch(availableAppTabsProvider).contains(AppTab.tables);
     void addTodo() => showQuickTodo(
       context,
       title: 'Follow up ${s.name} ',
@@ -3178,7 +3180,14 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
               name: 'Work out their costs',
               onPressed: () => workOutCostsFor(context, ref, s.name),
             ),
-          if (page && (costs || s.full && data.recordOpens(s)))
+          if (tables && !page)
+            AppIconButton(
+              Icons.table_view_outlined,
+              key: const ValueKey('student-records'),
+              name: 'Find their records in Tables',
+              onPressed: () => showGridFind(context, query: s.name),
+            ),
+          if (page && (costs || tables || s.full && data.recordOpens(s)))
             PhoneMoreMenu(
               key: const ValueKey('student-more'),
               items: [
@@ -3188,6 +3197,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     icon: Icons.calculate_outlined,
                     label: 'Work out their costs',
                     onTap: () => workOutCostsFor(context, ref, s.name),
+                  ),
+                if (tables)
+                  (
+                    key: const ValueKey('student-records'),
+                    icon: Icons.table_view_outlined,
+                    label: 'Find their records in Tables',
+                    onTap: () => showGridFind(context, query: s.name),
                   ),
                 if (s.full && data.recordOpens(s))
                   (
