@@ -895,7 +895,14 @@ void main() {
   group('Links', () {
     testWidgets('are opened, copied, found and put in groups', (tester) async {
       String? copied;
+      final opened = <String>[];
       final messenger = tester.binding.defaultBinaryMessenger;
+      const browser = MethodChannel('plugins.flutter.io/url_launcher');
+      messenger.setMockMethodCallHandler(browser, (c) async {
+        if (c.method == 'launch') opened.add('${(c.arguments as Map)['url']}');
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(browser, null));
       messenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
         if (c.method == 'Clipboard.setData') {
           copied = (c.arguments as Map)['text'] as String;
@@ -910,8 +917,8 @@ void main() {
       expect(find.text('visa.example.com'), findsOne);
       expect(find.text('Added by Ellis Ndegwa'), findsOne);
       await tap(tester, 'link-card-1');
-      // (No browser in a test: it's copied instead.)
-      expect(copied, 'https://visa.example.com/apply?lang=en');
+      expect(opened, ['https://visa.example.com/apply?lang=en']);
+      expect(copied, isNull);
       await tap(tester, 'link-copy-2');
       expect(copied, 'https://www.example.org/biometrics');
 
