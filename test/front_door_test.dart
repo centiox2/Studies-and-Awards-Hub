@@ -109,6 +109,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('can be left before the drawings are there', (tester) async {
+    DriftingDrawings.moves = true;
+    await pump(tester, home: const FrontDoor(child: SizedBox(height: 200)));
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   test('a drawing starts in its place and never goes far', () {
     for (final kind in ['jet', 'star', 'cap']) {
       final (off, turn, strong) = drawingSway(kind, 42, 0);

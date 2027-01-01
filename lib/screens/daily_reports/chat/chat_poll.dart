@@ -69,12 +69,20 @@ class _ChatPollCardState extends State<ChatPollCard> {
 
   Set<int> get _had => widget.poll.chosenBy(widget.me);
 
+  /// Who had voted for what as it came in sight: only faces that come after
+  /// that spring in.
+  late final Set<(int, int)> _there = {
+    for (final (i, o) in widget.poll.options.indexed)
+      for (final id in o.userIds) (i, id),
+  };
+
   /// Until it ends by itself, while it's looked at.
   Timer? _end;
 
   @override
   void initState() {
     super.initState();
+    _there;
     _wait();
   }
 
@@ -100,7 +108,8 @@ class _ChatPollCardState extends State<ChatPollCard> {
     if (widget.poll.closed || left == null || left.isNegative) return;
     // (Nobody looks at one chat for longer than a day.)
     if (left > const Duration(days: 1)) return;
-    _end = Timer(left, () {
+    // (A moment after it, so that it has surely passed.)
+    _end = Timer(left + const Duration(seconds: 1), () {
       if (mounted) setState(() {});
     });
   }
@@ -188,7 +197,8 @@ class _ChatPollCardState extends State<ChatPollCard> {
                     ? const []
                     : [
                         for (final (n, id) in o.userIds.indexed)
-                          if (id != w.me) o.names[n],
+                          if (id != w.me)
+                            (id, o.names[n], !_there.contains((i, id))),
                       ],
                 base: w.base,
                 small: w.small,
@@ -282,8 +292,8 @@ class _Answer extends StatelessWidget {
   final bool many;
   final bool won;
 
-  /// Who else chose it.
-  final List<String> faces;
+  /// Who else chose it, and whether they did just now.
+  final List<(int, String, bool)> faces;
   final TextStyle base;
   final TextStyle small;
   final Color mark;
@@ -337,14 +347,15 @@ class _Answer extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: Dt.s8),
-                      for (final (i, name) in faces.take(_faces).indexed)
+                      for (final (i, (id, name, fresh))
+                          in faces.take(_faces).indexed)
                         Align(
                           // One over the edge of the next.
                           widthFactor: i == 0 ? 1 : .72,
                           alignment: AlignmentDirectional.centerEnd,
                           child: PopIn(
-                            key: ValueKey('face-$name'),
-                            play: true,
+                            key: ValueKey('face-$id'),
+                            play: fresh,
                             child: PersonFace(name, size: 18),
                           ),
                         ),

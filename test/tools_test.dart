@@ -491,6 +491,49 @@ void main() {
     });
   });
 
+  test('a form is read once for its picture, also when it has none', () async {
+    const good = OfficeForm(id: 1, name: 'A', fileName: 'a.pdf', size: 9);
+    const locked = OfficeForm(id: 2, name: 'B', fileName: 'b.pdf', size: 9);
+    const broken = OfficeForm(id: 3, name: 'C', fileName: 'c.pdf', size: 9);
+    final read = <int>[];
+    // Each of these is the app opened anew.
+    FormPreviews opened() => FormPreviews(
+      UiPrefs(db),
+      (id) async {
+        read.add(id);
+        return Uint8List(9);
+      },
+      (name, _) async => switch (name) {
+        'a.pdf' => _page,
+        'b.pdf' => null,
+        _ => throw const FormatException(),
+      },
+    );
+    Future<Uint8List?> get(FormPreviews p, OfficeForm f) =>
+        p.get(f, wanted: () => true);
+
+    var p = opened();
+    expect(await get(p, good), _page);
+    expect(await get(p, locked), isNull);
+    expect(await get(p, broken), isNull);
+    expect(await get(p, broken), isNull);
+    expect(read, [1, 2, 3]);
+    p = opened();
+    expect(await get(p, good), _page);
+    expect(await get(p, locked), isNull);
+    // What went wrong may go right another day.
+    expect(await get(p, broken), isNull);
+    expect(read, [1, 2, 3, 3]);
+    // Another file took its place, of the same name and size.
+    var told = 0;
+    p.forgotten.addListener(() => told++);
+    p.forget(1);
+    expect(told, 1);
+    expect(p.knows(good), isFalse);
+    expect(await get(p, good), _page);
+    expect(read, [1, 2, 3, 3, 1]);
+  });
+
   test('a form’s link', () {
     expect(formLink('example.com/form'), 'https://example.com/form');
     expect(formLink('http://example.com'), 'http://example.com');

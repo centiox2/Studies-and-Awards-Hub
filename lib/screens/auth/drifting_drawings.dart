@@ -40,7 +40,7 @@ class DriftingDrawings extends StatefulWidget {
 
 class _DriftingDrawingsState extends State<DriftingDrawings>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  late final Ticker _ticker;
   late final AppLifecycleListener _life;
 
   /// How long they have been moving, in seconds.
@@ -55,6 +55,7 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_tick);
     final now = SchedulerBinding.instance.lifecycleState;
     _used = now == null || now == AppLifecycleState.resumed;
     _life = AppLifecycleListener(

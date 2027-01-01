@@ -141,10 +141,8 @@ class _FormEditorState extends ConsumerState<_FormEditor> {
       return;
     }
     setState(() => _busy = true);
+    final previews = ref.read(formPreviewsProvider);
     try {
-      if (widget.now?.id case final id? when _file != null) {
-        ref.read(formPreviewsProvider).forget(id);
-      }
       await ref
           .read(officeFormsProvider.notifier)
           .change(
@@ -157,6 +155,10 @@ class _FormEditorState extends ConsumerState<_FormEditor> {
               file: _online ? null : _file,
             ),
           );
+      // (Once the new file is there, or the old one would be drawn again.)
+      if (widget.now?.id case final id? when _file != null) {
+        previews.forget(id);
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {

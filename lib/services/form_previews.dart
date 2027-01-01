@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, compute, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart' show UiPrefs, uiPrefProvider;
@@ -33,7 +34,7 @@ class FormPreviews {
 
   static const _key = 'forms.picture.';
 
-  /// Those that can't be drawn, until the app is opened again.
+  /// Those that couldn't be drawn, until the app is opened again.
   final _never = <String>{};
   final _waiting = <(OfficeForm, bool Function(), Completer<Uint8List?>)>[];
   bool _busy = false;
@@ -50,17 +51,34 @@ class FormPreviews {
   /// The file it's of: another one takes its place with another picture.
   static String _mark(OfficeForm f) => '${f.size}.${f.fileName}';
 
-  /// The one there is already.
-  Uint8List? now(OfficeForm f) {
+  /// What's kept of [f]: its picture, or that there can't be one.
+  ({Uint8List? jpg})? _kept(OfficeForm f) {
     final kept = _prefs.get('$_key${f.id}');
     if (kept == null) return null;
     try {
       final j = jsonDecode(kept) as Map;
-      return j['of'] == _mark(f) ? base64Decode(j['jpg'] as String) : null;
+      if (j['of'] != _mark(f)) return null;
+      final jpg = j['jpg'] as String?;
+      return (jpg: jpg == null ? null : base64Decode(jpg));
     } catch (_) {
       return null;
     }
   }
+
+  void _keep(OfficeForm f, Uint8List? jpg) => _prefs.set(
+    '$_key${f.id}',
+    jsonEncode({'of': _mark(f), 'jpg': jpg == null ? null : base64Encode(jpg)}),
+  );
+
+  /// Whether it's known what it looks like, or that it can't be shown.
+  bool knows(OfficeForm f) => _kept(f) != null;
+
+  /// The one there is already.
+  Uint8List? now(OfficeForm f) => _kept(f)?.jpg;
+
+  /// Changes when a picture was forgotten: the one shown may be an old one.
+  ValueListenable<int> get forgotten => _forgotten;
+  final _forgotten = ValueNotifier<int>(0);
 
   /// The picture of [f]; null when there's none to be had now, or nobody
   /// [wanted] it any more when its turn came.
@@ -68,7 +86,8 @@ class FormPreviews {
     if (!has(f) || _never.contains('${f.id}.${_mark(f)}')) {
       return Future.value();
     }
-    if (now(f) case final kept?) return Future.value(kept);
+    // (Also that it can't be drawn: it isn't fetched again to find out.)
+    if (_kept(f) case final kept?) return Future.value(kept.jpg);
     final to = Completer<Uint8List?>();
     _waiting.add((f, wanted, to));
     unawaited(_work());
@@ -83,7 +102,8 @@ class FormPreviews {
       Uint8List? made;
       if (wanted()) {
         // (The same one may have been asked for twice.)
-        made = now(f) ?? await _make(f);
+        final kept = _kept(f);
+        made = kept != null ? kept.jpg : await _make(f);
       }
       to.complete(made);
     }
@@ -98,25 +118,23 @@ class FormPreviews {
       // No internet: the next time it's looked at.
       return null;
     }
-    Uint8List? made;
     try {
-      made = await _draw(f.fileName!, bytes);
+      final made = await _draw(f.fileName!, bytes);
+      _keep(f, made);
+      return made;
     } catch (_) {
-      // Shown as the kind of file it is.
-    }
-    if (made == null) {
+      // Shown as the kind of file it is; perhaps it goes another time.
       _never.add('${f.id}.${_mark(f)}');
-    } else {
-      _prefs.set(
-        '$_key${f.id}',
-        jsonEncode({'of': _mark(f), 'jpg': base64Encode(made)}),
-      );
+      return null;
     }
-    return made;
   }
 
   /// Another file may have taken its place.
-  void forget(int id) => _prefs.remove('$_key$id');
+  void forget(int id) {
+    _prefs.remove('$_key$id');
+    _never.removeWhere((k) => k.startsWith('$id.'));
+    _forgotten.value++;
+  }
 }
 
 /// The top of the first page of a form, as a small JPEG. Null: it can't be

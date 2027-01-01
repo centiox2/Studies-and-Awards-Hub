@@ -31,10 +31,27 @@ class _FormPictureState extends ConsumerState<FormPicture> {
   /// It was there as the card came: it doesn't fade in again.
   bool _had = false;
 
+  late final _forgotten = ref.read(formPreviewsProvider).forgotten;
+
   @override
   void initState() {
     super.initState();
+    _forgotten.addListener(_again);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _forgotten.removeListener(_again);
+    super.dispose();
+  }
+
+  /// Its file may be another one now, even of the same name and size.
+  void _again() {
+    final f = widget.form;
+    if (_coming || !FormPreviews.has(f)) return;
+    if (ref.read(formPreviewsProvider).knows(f)) return;
+    setState(_load);
   }
 
   @override

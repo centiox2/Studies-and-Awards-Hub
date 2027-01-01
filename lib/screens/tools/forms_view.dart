@@ -153,10 +153,12 @@ class _FormsViewState extends ConsumerState<FormsView> {
       actionKey: const ValueKey('form-delete-sure'),
     );
     if (!sure || !mounted) return;
+    final previews = ref.read(formPreviewsProvider);
     try {
       await ref
           .read(officeFormsProvider.notifier)
           .change((s) => s.delete(f.id));
+      previews.forget(f.id);
     } catch (e) {
       if (mounted) _say(describeFormError(e));
     }
