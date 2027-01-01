@@ -12,7 +12,6 @@ import '../../state/app_visibility.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/clarity.dart';
-import '../../widgets/drifting_drawings.dart';
 import '../../widgets/empty_state.dart' show InlineEmpty;
 import '../../widgets/keyboard_lift.dart';
 import '../../widgets/menu_row.dart';
@@ -858,42 +857,26 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 }
 
-/// Beside the list, until a chat is opened: the chats' own paper, with its
-/// drawings afloat.
+/// Beside the list, until a chat is opened.
 class _NothingOpen extends StatelessWidget {
   const _NothingOpen();
 
   @override
-  Widget build(BuildContext context) {
-    final look = ChatColors.of(context);
-    return DriftingDrawings(
-      look.paper,
-      line: look.wallLine,
-      gold: look.wallGold,
-      rests: true,
-      child: Center(
-        child: FadeSlideIn(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: context.clarity.surface,
-              borderRadius: BorderRadius.circular(Dt.rLg),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.all(Dt.s8),
-              child: EmptyMessage(
-                key: ValueKey('inbox-nothing-open'),
-                icon: Icons.forum_outlined,
-                title: 'Pick a chat',
-                text:
-                    'Messages and files are stored encrypted, and only the '
-                    'people in a chat can open it.',
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.clarity.bg,
+    child: const Center(
+      child: FadeSlideIn(
+        child: EmptyMessage(
+          key: ValueKey('inbox-nothing-open'),
+          icon: Icons.forum_outlined,
+          title: 'Pick a chat',
+          text:
+              'Messages and files are stored encrypted, and only the people '
+              'in a chat can open it.',
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// "Archived 3".
