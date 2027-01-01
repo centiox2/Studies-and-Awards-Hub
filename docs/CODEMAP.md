@@ -2169,6 +2169,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 
 ## Other docs (`docs/`)
 
+- [client-file.md](../docs/client-file.md): Version 4.0: one client file
 - [daily-reports-design-brief.md](../docs/daily-reports-design-brief.md): Design brief: Daily reports redesign (S&A Hub)
 - [daily-reports-design-feedback-1.md](../docs/daily-reports-design-feedback-1.md): Daily reports design: changes, round 1
 - [daily-reports-review-2026-12.md](../docs/daily-reports-review-2026-12.md): Daily reports: review for staff and managers (December 2026)

@@ -18,6 +18,7 @@ import '../database/fast_dates.dart';
 import '../repositories/week_repository.dart';
 import '../services/app_diagnostic_log.dart';
 import '../services/change_history.dart';
+import '../services/memory_saver.dart' show Lighter;
 import 'providers.dart';
 
 export '../models/action_rights.dart';
