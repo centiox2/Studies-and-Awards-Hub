@@ -554,9 +554,11 @@ void main() {
       }
       await open(tester, c, InsightsView.visits);
       await tap(tester, 'insights-visit-1');
-      await tap(tester, 'visit-step-row-5');
+      for (var i = 0; i < 5; i++) {
+        await tap(tester, 'visit-next');
+      }
       await shot('visit');
-      await tester.tap(find.byTooltip('Close').first, warnIfMissed: false);
+      Navigator.of(tester.element(key('visit-window'))).pop();
       await tester.pumpAndSettle();
       await open(tester, c, InsightsView.problems);
       if (key('insights-problem-a').evaluate().isNotEmpty) {

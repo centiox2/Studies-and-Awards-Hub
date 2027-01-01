@@ -223,8 +223,11 @@ void markMobileNavigationAsked(WidgetRef ref) {
   ref.invalidate(mobileNavigationAskedProvider);
 }
 
-/// The first of [pages] they have, then the rest of the [menu].
+/// The first of [pages] they have, then the rest of the [menu] (but for App
+/// insights, which is looked at now and then).
 List<MenuEntry> _firstFour(List<MenuEntry> menu, List<MenuPage> pages) => [
   ..._entries(menu, pages),
-  ...menu.where((e) => !pages.contains(e.page)),
+  ...menu.where(
+    (e) => !pages.contains(e.page) && e.page != MenuPage.appInsights,
+  ),
 ].take(MobileNavigationNotifier.maxPinned).toList();
