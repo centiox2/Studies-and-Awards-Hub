@@ -30,7 +30,6 @@ import '../open_link.dart' show openAppLink;
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/parts.dart';
-import '../../widgets/parts/search_field.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
