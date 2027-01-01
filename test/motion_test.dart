@@ -55,6 +55,8 @@ void main() {
     const card = Size(300, 100), panel = Size(350, 280);
     expect((await at(.4, card)).fades, isTrue);
     expect((await at(1, card)).fades, isFalse);
+    // Coming in: there from the start.
+    await at(0, panel);
     var big = await at(.4, panel);
     expect(big.fades, isFalse);
     expect(big, colour);
