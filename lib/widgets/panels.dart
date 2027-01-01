@@ -20,6 +20,9 @@ class EvenRows extends StatelessWidget {
   final List<Widget> children;
   final double gap;
 
+  /// Two to a row and one left over: it takes the whole row.
+  bool _alone(int i) => perRow == 2 && i == children.length - 1;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,9 +33,8 @@ class EvenRows extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var j = i; j < i + perRow; j++) ...[
+              for (var j = i; j < (_alone(i) ? i + 1 : i + perRow); j++) ...[
                 if (j > i) SizedBox(width: gap),
-                // An odd one out keeps its column, with room beside it.
                 Expanded(
                   child: j < children.length
                       ? children[j]
