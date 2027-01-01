@@ -1263,6 +1263,11 @@ void main() {
       await tap(tester, 'poll-send');
       inbox.voteAs({2: 0, 3: 1, 4: 0});
       await tap(tester, 'poll-option-0');
+      await shot('poll-card');
+      await tap(tester, 'poll-votes');
+      await shot('poll-votes');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await openMessageMenu(tester, 104);
       await tap(tester, 'chat-top-104');
       await openMessageMenu(tester, 107);
