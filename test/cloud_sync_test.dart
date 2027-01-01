@@ -6442,6 +6442,8 @@ void main() {
     await settle(tester);
     final outbox = container.read(reportOutboxProvider.notifier);
 
+    container.read(navTabProvider.notifier).set(AppTab.start);
+    await settle(tester);
     cloud.offline = true;
     // One the server will refuse (no title), one it takes.
     await tester.runAsync(
@@ -6469,6 +6471,7 @@ void main() {
       findsOneWidget,
     );
     expect(outbox.refused, isNull);
+    expect(find.byKey(const ValueKey('refused-open')), findsOneWidget);
     final made = cloud.reports.values.where(
       (r) => r['description'] == 'Ring the bank',
     );

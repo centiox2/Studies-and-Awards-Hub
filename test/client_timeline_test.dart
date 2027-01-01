@@ -1090,8 +1090,24 @@ void main() {
       await tester.pumpAndSettle();
       await shot('expiring');
       await open(tester, 'recAAA');
+      // (In larger letters what's further down isn't built yet.)
+      final page = find
+          .ancestor(
+            of: find.byKey(const ValueKey('student-view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final top = tester.state<ScrollableState>(page);
+      Future<void> down(Finder to) async {
+        for (var i = 0; i < 40 && to.evaluate().isEmpty; i++) {
+          top.position.jumpTo(top.position.pixels + 200);
+          await tester.pump();
+        }
+        await tester.ensureVisible(to);
+      }
+
       final docs = find.byKey(const ValueKey('student-documents'));
-      await tester.ensureVisible(docs);
+      await down(docs);
       await tester.pumpAndSettle();
       await shot('documents');
       await tester.tap(find.byKey(const ValueKey('student-document-1')));
@@ -1100,8 +1116,7 @@ void main() {
       // (On a phone it's a page, with an arrow back.)
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      // (In larger letters the top isn't built this far down.)
-      Scrollable.of(tester.element(docs)).position.jumpTo(0);
+      top.position.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('student-view')));
       await tester.pumpAndSettle();
@@ -1112,7 +1127,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('student-drive')));
+      await down(find.byKey(const ValueKey('student-drive')));
       await tester.pumpAndSettle();
       tester
           .widget<DropTarget>(find.byKey(const ValueKey('drive-drop')))
