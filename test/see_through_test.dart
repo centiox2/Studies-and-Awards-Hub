@@ -103,13 +103,7 @@ void main() {
         o.getTransformTo(null),
         Offset.zero & o.size,
       );
-      // (Everything here is in the screen's dots.)
-      final seen = Rect.fromLTRB(
-        at.left / 2,
-        at.top / 2,
-        at.right / 2,
-        at.bottom / 2,
-      ).intersect(screen);
+      final seen = at.intersect(screen);
       if (seen.width > 0 && seen.height > 0) {
         found.add((
           seen.width * seen.height / (1500 * 1000),
