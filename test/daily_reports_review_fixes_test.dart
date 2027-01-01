@@ -4,7 +4,14 @@ import 'package:client_tracker/models/task_rights.dart';
 import 'package:client_tracker/screens/daily_reports/task_board.dart';
 import 'package:client_tracker/screens/daily_reports/week_view.dart';
 import 'package:flutter/material.dart';
+import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _NoBadge extends ReportBadgeNotifier {
+  @override
+  ReportBadge? build() => null;
+}
 
 /// Fixes from the daily reports code review.
 void main() {
@@ -85,32 +92,35 @@ void main() {
       people: const [],
     );
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(Brightness.light),
-        home: Scaffold(
-          body: WeekView(
-            meta: meta,
-            tasks: [
-              ActivityReport(
-                id: 1,
-                userId: 1,
-                departmentId: 1,
-                description: 'Due Tuesday',
-                dueDate: DateTime(2026, 12, 8),
-              ),
-              ActivityReport(
-                id: 2,
-                userId: 1,
-                departmentId: 1,
-                description: 'Due Friday',
-                dueDate: DateTime(2026, 12, 11),
-              ),
-            ],
-            sent: const [],
-            onOpen: (_) {},
-            onAdd: (_) {},
-            onMove: (_, _) {},
-            canMove: (_) => true,
+      ProviderScope(
+        overrides: [reportBadgeProvider.overrideWith(_NoBadge.new)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: WeekView(
+              meta: meta,
+              tasks: [
+                ActivityReport(
+                  id: 1,
+                  userId: 1,
+                  departmentId: 1,
+                  description: 'Due Tuesday',
+                  dueDate: DateTime(2026, 12, 8),
+                ),
+                ActivityReport(
+                  id: 2,
+                  userId: 1,
+                  departmentId: 1,
+                  description: 'Due Friday',
+                  dueDate: DateTime(2026, 12, 11),
+                ),
+              ],
+              sent: const [],
+              onOpen: (_) {},
+              onAdd: (_) {},
+              onMove: (_, _) {},
+              canMove: (_) => true,
+            ),
           ),
         ),
       ),

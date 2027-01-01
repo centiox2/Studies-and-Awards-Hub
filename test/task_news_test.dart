@@ -203,8 +203,8 @@ void main() {
     expect(number(tester, 2), 1);
     expect(number(tester, 3), 12);
     expect(number(tester, 4), isNull);
-    expect(find.bySemanticsLabel('3 new notifications'), findsOne);
-    expect(find.bySemanticsLabel('1 new notification'), findsOne);
+    expect(find.bySemanticsLabel(RegExp('3 new notifications')), findsOne);
+    expect(find.bySemanticsLabel(RegExp(r'\b1 new notification\b')), findsOne);
 
     await tap(tester, 'board-card-1');
     expect(key('task-detail'), findsOne);

@@ -2,7 +2,14 @@ import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/models/daily_report.dart';
 import 'package:client_tracker/screens/daily_reports/week_view.dart';
 import 'package:flutter/material.dart';
+import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _NoBadge extends ReportBadgeNotifier {
+  @override
+  ReportBadge? build() => null;
+}
 
 /// At the weekend My week shows the next week: work due before it (overdue,
 /// or due this weekend) is on its Monday, not lost.
@@ -29,21 +36,24 @@ void main() {
       dueDate: due,
     );
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(Brightness.light),
-        home: Scaffold(
-          body: WeekView(
-            meta: meta,
-            tasks: [
-              task(1, today), // due today
-              task(2, DateTime(today.year, today.month, today.day - 3)),
-              task(3, DateTime(today.year, today.month, today.day + 3)),
-            ],
-            sent: const [],
-            onOpen: (_) {},
-            onAdd: (_) {},
-            onMove: (_, _) {},
-            canMove: (_) => true,
+      ProviderScope(
+        overrides: [reportBadgeProvider.overrideWith(_NoBadge.new)],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: WeekView(
+              meta: meta,
+              tasks: [
+                task(1, today), // due today
+                task(2, DateTime(today.year, today.month, today.day - 3)),
+                task(3, DateTime(today.year, today.month, today.day + 3)),
+              ],
+              sent: const [],
+              onOpen: (_) {},
+              onAdd: (_) {},
+              onMove: (_, _) {},
+              canMove: (_) => true,
+            ),
           ),
         ),
       ),

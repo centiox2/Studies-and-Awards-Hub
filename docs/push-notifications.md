@@ -15,6 +15,13 @@ Outside the app a title starts with the part of the app it is from ("Inbox: …"
 "Tasks: …"): `ReportNotification.place` in the app, `placeOf` in
 `supabase/functions/push-sender/send.ts`. The two have to say the same.
 
+Which kinds pop up is the online database's to say
+(`private.notification_kinds.pops_up`); the rest wait under the bell. Messages
+on a task pop up for everyone on it. Each task shows how many of its
+notifications weren't opened (`report_badge`'s `tasks`, `TaskNews` in the app);
+opening the task, or reading its conversation, marks them read
+(`report_task_opened`, `notify_talk_read`).
+
 ## Instant notifications on Android (Firebase)
 
 Optional. Until it's set up, phones keep the 15-minute check. Once it
