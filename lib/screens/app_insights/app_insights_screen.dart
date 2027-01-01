@@ -162,6 +162,11 @@ class _Filters extends ConsumerWidget {
     final roles = {...?u?.roles, ?f.role}.toList()..sort();
     final platforms = {...?u?.platforms, ?f.platform}.toList()..sort();
     final visits = ref.watch(insightsViewProvider) == InsightsView.visits;
+    // Both beside each other, on a phone too.
+    final choice = math.min(
+      170.0,
+      (MediaQuery.sizeOf(context).width - 2 * Dt.s16 - Dt.s12) / 2,
+    );
     return Wrap(
       spacing: Dt.s12,
       runSpacing: Dt.s8,
@@ -178,7 +183,7 @@ class _Filters extends ConsumerWidget {
             onChanged: set.days,
           ),
         SizedBox(
-          width: 170,
+          width: choice,
           child: AppSelect<String?>(
             key: const ValueKey('insights-role'),
             isDense: true,
@@ -192,7 +197,7 @@ class _Filters extends ConsumerWidget {
           ),
         ),
         SizedBox(
-          width: 170,
+          width: choice,
           child: AppSelect<String?>(
             key: const ValueKey('insights-platform'),
             isDense: true,
