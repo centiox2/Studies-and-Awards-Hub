@@ -740,11 +740,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('All students'));
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('students-search')),
-          'i',
-        );
-        await tester.pumpAndSettle();
+        // (Narrower than a computer, the search is with the filters.)
+        final search = find.byKey(const ValueKey('students-search'));
+        if (size.width >= 1000) {
+          await tester.enterText(search, 'i');
+          await tester.pumpAndSettle();
+        }
         await tester.tap(find.byKey(const ValueKey('students-view-save')));
         await tester.pumpAndSettle();
         await tester.enterText(

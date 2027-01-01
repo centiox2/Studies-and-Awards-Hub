@@ -53,8 +53,6 @@ class _AppSegmentsState<T> extends State<AppSegments<T>> {
       for (final (value, _, _) in options)
         _places.putIfAbsent(value, GlobalKey.new),
     ];
-    Widget fit(Widget child) =>
-        expand ? FittedBox(fit: BoxFit.scaleDown, child: child) : child;
     Widget option(int i) {
       final (value, label, key) = options[i];
       final on = value == selected;
@@ -76,14 +74,15 @@ class _AppSegmentsState<T> extends State<AppSegments<T>> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: sizes.control - 2 * inset),
               child: Padding(
-                // (Sharing a phone's width, a word gets all there is, and
-                // is made smaller before it's cut.)
+                // (A word is made smaller before it's cut, and gets all
+                // there is when a phone's width is shared.)
                 padding: EdgeInsets.symmetric(horizontal: expand ? 6 : 12),
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: fit(
-                    Row(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (icons[value] case final icon?) ...[
