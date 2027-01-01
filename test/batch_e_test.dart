@@ -374,7 +374,7 @@ void main() {
         200,
         scrollable: find
             .ancestor(
-              of: find.byKey(const ValueKey('applications-filters')),
+              of: find.text('Sort by'),
               matching: find.byType(Scrollable),
             )
             .first,
