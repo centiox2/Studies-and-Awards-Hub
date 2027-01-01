@@ -39,7 +39,9 @@ Future<bool> deliverFile(
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Couldn’t save it. ${plainError('export', error)}'),
+          content: Text(
+            'Couldn’t save the file. ${plainError('export', error)}',
+          ),
         ),
       );
     }
