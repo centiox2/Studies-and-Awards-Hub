@@ -246,6 +246,8 @@ DateTime weekMonth(DateTime start) {
   return DateTime(thursday.year, thursday.month);
 }
 
+final _wholeMonth = DateFormat('MMMM y');
+
 /// Matches a week summary against a search query.
 ///
 /// Weeks are searchable by their month-name label ("September") AND by any
@@ -254,10 +256,12 @@ DateTime weekMonth(DateTime start) {
 bool weekMatchesQuery(WeekSummary summary, String rawQuery) {
   final query = rawQuery.trim().toLowerCase();
   if (query.isEmpty) return true;
-  final label = shortRangeLabel(
-    summary.week.startDate,
-    summary.week.endDate,
-  ).toLowerCase();
+  // (The label has its months in short, "Sep": the whole names are found too.)
+  final label = [
+    shortRangeLabel(summary.week.startDate, summary.week.endDate),
+    _wholeMonth.format(summary.week.startDate),
+    _wholeMonth.format(summary.week.endDate),
+  ].join(' ').toLowerCase();
   if (label.contains(query) || TextSearch(rawQuery).matches(label)) {
     return true;
   }

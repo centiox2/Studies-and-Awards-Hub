@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/kept_pages.dart';
 import '../../services/news_service.dart';
+import '../../state/app_visibility.dart';
 import 'country_flag.dart';
 import 'news_pictures.dart';
 import 'news_screen.dart';
@@ -44,8 +45,10 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
     if (count < 2 || MediaQuery.disableAnimationsOf(context)) return;
     _timer = Timer.periodic(highlightInterval, (_) {
       if (!mounted || _hovered || !_pages.hasClients) return;
-      if (!PageActivity.read(context)) return;
-      _go((_index + 1) % count, count);
+      if (!PageActivity.read(context) || !ref.read(appInFrontProvider)) return;
+      // (As many as there are now: the news is read again meanwhile.)
+      final now = ref.read(newsHighlightsProvider).value?.length ?? 0;
+      if (now > 1) _go((_index + 1) % now, now);
     });
   }
 

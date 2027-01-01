@@ -281,6 +281,15 @@ class _PreviewState extends State<_Preview> {
     );
   }
 
+  /// The most of a text file that's laid out: a long list or log would hold
+  /// the app up. All of it is in the file itself.
+  static const _mostText = 200000;
+
+  static String _beginning(Uint8List bytes) => bytes.length <= _mostText
+      ? utf8.decode(bytes, allowMalformed: true)
+      : '${utf8.decode(Uint8List.sublistView(bytes, 0, _mostText), allowMalformed: true)}'
+            '…\n\n${tr('This is only the beginning. Use Open in app to see all of it.')}';
+
   Widget _body(ThemeData theme, Clarity c) {
     final bytes = _bytes;
     if (_error != null) {
@@ -353,7 +362,7 @@ class _PreviewState extends State<_Preview> {
           key: const ValueKey('file-preview-text'),
           padding: const EdgeInsets.all(20),
           child: SelectableText(
-            utf8.decode(bytes, allowMalformed: true),
+            _beginning(bytes),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontFamily: 'monospace',
               fontSize: 13,

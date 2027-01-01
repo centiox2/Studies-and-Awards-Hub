@@ -1116,10 +1116,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('leave-allowances')));
       await tester.pumpAndSettle();
       await shot('allowances');
-      await tester.tap(find.text('Cancel'));
+      // (A page with an arrow on a phone, a window with Cancel elsewhere.)
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('leave-tab-calendar')));
       await tester.pumpAndSettle();
+      // Next Monday may be in the next month.
+      if (_monday.month != _today.month) {
+        await tester.tap(find.byKey(const ValueKey('leave-month-next')));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(
         find.byKey(
           ValueKey('leave-day-${_monday.year}-${_monday.month}-${_monday.day}'),

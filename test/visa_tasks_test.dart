@@ -441,8 +441,17 @@ void main() {
       expect(title(), 'Visa review: Doreen Kiptoo (UK)');
       await tester.tap(find.byKey(const ValueKey('visa-client-clear')));
       await tester.pumpAndSettle();
+      expect(title(), isEmpty);
       await pickClient(tester, 'ivy', 'recIvy0000001');
       expect(title(), 'Visa review: Ivy Bungei');
+      // One that was typed is nobody else's to change.
+      await tester.enterText(
+        find.byKey(const ValueKey('report-description')),
+        'Ivy’s visa, before Friday',
+      );
+      await tester.tap(find.byKey(const ValueKey('visa-client-clear')));
+      await tester.pumpAndSettle();
+      expect(title(), 'Ivy’s visa, before Friday');
     });
 
     testWidgets('a client, their folder and a saved list become a visa task', (

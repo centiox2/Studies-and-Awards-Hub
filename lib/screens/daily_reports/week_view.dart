@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/detail_pane.dart' show isTouchDevice;
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'task_slip.dart';
@@ -763,10 +764,7 @@ class WeekCard extends StatelessWidget {
     final card = _face(context);
     if (!draggable) return card;
     // Touch (a tablet): held first, so a swipe still scrolls the page.
-    final touch = switch (Theme.of(context).platform) {
-      TargetPlatform.android || TargetPlatform.iOS => true,
-      _ => false,
-    };
+    final touch = isTouchDevice;
     return LayoutBuilder(
       builder: (context, box) {
         final feedback = Material(

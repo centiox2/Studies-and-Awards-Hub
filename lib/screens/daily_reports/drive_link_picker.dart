@@ -10,6 +10,7 @@ import '../../services/risky_files.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/messages.dart';
 import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
 import '../../l10n/words.dart';
@@ -63,6 +64,9 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
   /// Ticked files, in the order they were ticked.
   final _chosen = <String, DriveItem>{};
 
+  /// The folder last asked for.
+  String? _asking;
+
   /// Answers to older requests are dropped.
   int _asked = 0;
 
@@ -85,6 +89,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
 
   Future<void> _go(String? folderId) async {
     final asked = ++_asked;
+    _asking = folderId;
     setState(() {
       _loading = true;
       _error = null;
@@ -140,6 +145,12 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
     } finally {
       if (mounted && asked == _asked) setState(() => _loading = false);
     }
+  }
+
+  /// What couldn't be read, once more.
+  Future<void> _again() {
+    final t = _query.text.trim();
+    return t.length < 2 ? _go(_asking) : _search(t);
   }
 
   void _openFolder(DriveItem f) {
@@ -241,12 +252,10 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
+                child: LoadFailed(
                   _error!,
                   key: const ValueKey('drive-link-error'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.negativeFg,
-                  ),
+                  onRetry: _again,
                 ),
               ),
             Expanded(

@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'chat_fake.dart';
+import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
 
 class _Me extends CurrentUserNotifier {
   @override
@@ -189,6 +190,7 @@ ReportsMeta _meta({List<OutputField> outputs = const []}) => ReportsMeta(
 );
 
 void main() {
+  setUpAll(loadShotFonts);
   late _Online online;
   late ProviderContainer container;
 
@@ -457,15 +459,18 @@ void main() {
     WidgetTester tester,
     Future<Object?> Function(BuildContext) open, {
     Size size = const Size(1200, 1000),
+    double ratio = 1,
+    Brightness brightness = Brightness.light,
   }) async {
     tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
+    tester.view.devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildAppTheme(Brightness.light),
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(brightness),
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -568,6 +573,8 @@ void main() {
     expect(made.title, 'Read: Fees go up on Monday');
     final today = todoToday();
     expect(made.day, DateTime(today.year, today.month, today.day + 1));
+    // (It's sent online a moment after.)
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('files that couldn’t be read say so, and Try again reads them', (
@@ -594,6 +601,56 @@ void main() {
     expect(find.text('January files.pdf'), findsOneWidget);
     expect(find.byKey(const ValueKey('file-attach')), findsOneWidget);
   });
+  // UI_REVIEW_CAPTURE=1: pictures of what's new here, at each size.
+  for (final (mode, size, _, ratio, brightness) in shotModes) {
+    testWidgets('pictures: $mode', skip: !captureShots, (tester) async {
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-people-$name.png'),
+      );
+      final today = nairobiToday();
+      start(_Online(_got));
+      online.team = [
+        _leave(7, 'Brian Otieno', today, today.add(const Duration(days: 2))),
+      ];
+      Future<void> open(Future<Object?> Function(BuildContext) what) async {
+        await tester.pumpWidget(const SizedBox());
+        await pump(
+          tester,
+          what,
+          size: size,
+          ratio: ratio,
+          brightness: brightness,
+        );
+      }
+
+      await open(
+        (context) => showReportEditor(context, meta: _meta(), assign: true),
+      );
+      await tester.tap(find.byKey(const ValueKey('assign-person')));
+      await tester.pumpAndSettle();
+      await shot('assign-choose');
+      await tester.tap(find.byKey(const ValueKey('assign-7')));
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await shot('assign-away');
+      await open(
+        (context) => showSubmitDialog(context, meta: _meta(), task: _got),
+      );
+      await shot('submit');
+      online.filesDown = true;
+      await open(
+        (context) => showDialog<void>(
+          context: context,
+          builder: (_) => Dialog(
+            child: TaskFiles(task: _got, meta: _meta(), admin: false),
+          ),
+        ),
+      );
+      await shot('files-failed');
+    });
+  }
 }
 
 /// Refuses every save.
