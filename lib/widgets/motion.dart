@@ -269,9 +269,10 @@ class FadeSlideIn extends StatelessWidget {
   Widget build(BuildContext context) {
     final delay = (index.clamp(0, 8) * 0.06);
     final duration = Motion.of(context, Motion.slow);
-    if (duration == Duration.zero) return child;
+    // With less motion it's all there from the start. The same widgets
+    // either way: what's in it isn't started over as the setting changes.
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: duration == Duration.zero ? 1 : 0, end: 1),
       duration: duration,
       curve: Interval(delay / (1 + delay), 1, curve: Motion.curve),
       child: child,
@@ -387,10 +388,11 @@ class GrowIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duration = Motion.of(context, Motion.slow);
-    if (duration == Duration.zero) return child;
+    // With less motion it's all there from the start. The same widgets
+    // either way: what's in it isn't started over as the setting changes.
     final delay = index.clamp(0, 20) * 0.035;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: duration == Duration.zero ? 1 : 0, end: 1),
       duration: duration,
       curve: Interval(delay / (1 + delay), 1, curve: Motion.curve),
       child: child,

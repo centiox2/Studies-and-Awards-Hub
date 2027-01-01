@@ -272,9 +272,10 @@ class SideIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final time = Motion.of(context, Motion.slow);
-    if (time == Duration.zero) return child;
+    // With less motion it's all there from the start. The same widgets
+    // either way: what's in it isn't started over as the setting changes.
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: time == Duration.zero ? 1 : 0, end: 1),
       duration: time,
       curve: Motion.curve,
       child: child,
