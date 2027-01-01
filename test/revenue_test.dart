@@ -420,6 +420,9 @@ void main() {
     final repo = RevenueRepository(db);
     repo.add(today(), 1000000, note: 'M-Pesa · Jane · AB12CD34EF');
     repo.add(today(), 300000, note: 'Cash');
+    final lastYear = DateTime(today().year - 1, 6, 15);
+    repo.add(lastYear, 500000, note: 'M-Pesa · Jane · AB12CD34EG');
+    repo.add(lastYear, 200000, note: 'Cash');
     await pumpApp(tester, admin: false);
     await tester.tap(find.text('Revenue').last);
     await tester.pumpAndSettle();
@@ -442,6 +445,9 @@ void main() {
     await tester.ensureVisible(find.text('Year'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    // (Last year: in January this one is still shown by day.)
+    await tester.tap(find.byTooltip('Earlier'));
     await tester.pumpAndSettle();
     expect(find.text('By month'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -623,7 +629,7 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Read'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('3 Oct, 10:53 AM'), findsOneWidget);
+    expect(find.textContaining('3 Oct 2026, 10:53 AM'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('edit-payment-0')));
     await tester.pumpAndSettle();

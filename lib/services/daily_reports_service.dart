@@ -1142,7 +1142,7 @@ String describeReportError(Object e) {
     'needs_update' =>
       'The online database hasn’t been set up for this version yet. Ask '
           'the admin to apply the update.',
-    _ => 'That didn’t work (${e.code}).',
+    _ => 'That didn’t work. Try again in a minute.',
   };
 }
 

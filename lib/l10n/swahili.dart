@@ -51,6 +51,7 @@ const swahili = <String, String>{
   'All time': 'Muda wote',
   'All your pages': 'Kurasa zako zote',
   'Allowances': 'Siku zinazoruhusiwa',
+  'Also away then': 'Wengine watakaokuwa likizo',
   'Always first': 'Daima ya kwanza',
   'Announcements': 'Matangazo',
   'Another day and time': 'Siku na saa nyingine',
@@ -505,6 +506,7 @@ const swahili = <String, String>{
       'Hakuna cha kubadilisha: tayari iko hivyo.',
   'Nothing to hand over': 'Hakuna cha kukabidhi',
   'Nothing waiting': 'Hakuna kinachosubiri',
+  'Nothing waiting for review.': 'Hakuna kinachosubiri kukaguliwa.',
   'Nothing waits here': 'Hakuna kinachosubiri hapa',
   'Nothing with a time today. Give a to-do a time (e.g. “Call the embassy 3pm”) and you’ll be reminded then.': 'Hakuna chenye saa leo. Lipe jambo saa (k.m. “Call the embassy 3pm”) na utakumbushwa wakati huo.',
   'Notifications': 'Arifa',
@@ -768,10 +770,14 @@ const swahili = <String, String>{
   'Team': 'Timu',
   'Template name': 'Jina la kiolezo',
   'Text size': 'Ukubwa wa maandishi',
+  'That didn’t work. Try again in a minute.':
+      'Haikufaulu. Jaribu tena baada ya dakika moja.',
   'That student isn’t in the list you can see any more.':
       'Mwanafunzi huyo hayupo tena kwenye orodha unayoweza kuona.',
   'That task has been deleted.': 'Kazi hiyo imefutwa.',
   'That’s the most at once.': 'Hicho ndicho kiwango cha juu kwa mara moja.',
+  'The browser didn’t open. Copy the link instead.':
+      'Kivinjari hakikufunguka. Nakili kiungo badala yake.',
   'The checklist couldn’t be read. Check the internet and open it again.':
       'Orodha haikuweza kusomwa. Angalia intaneti kisha uifungue tena.',
   'The client’s copy': 'Nakala ya mteja',
@@ -806,6 +812,7 @@ const swahili = <String, String>{
   'This is only the beginning. Use Open in app to see all of it.':
       'Huu ni mwanzo tu. Tumia Fungua kwenye programu kuona yote.',
   'This month': 'Mwezi huu',
+  'This month couldn’t be read.': 'Mwezi huu haukuweza kusomwa.',
   'This page can’t be shown here.': 'Ukurasa huu hauwezi kuonyeshwa hapa.',
   'This payment was removed on the Revenue page.':
       'Malipo haya yaliondolewa kwenye ukurasa wa Mapato.',
@@ -894,7 +901,10 @@ const swahili = <String, String>{
   'What needs changing? (optional)':
       'Nini kinahitaji kubadilishwa? (si lazima)',
   'What the group is for': 'Kikundi ni cha nini',
+  'What was said can’t be searched now. Check the internet.':
+      'Ujumbe hauwezi kutafutwa sasa. Angalia intaneti.',
   'What you did': 'Ulichofanya',
+  'What you did (optional)': 'Ulichofanya (si lazima)',
   'What you sent before is filled in. Change what was asked for and send it again.':
       'Ulichotuma awali kimejazwa. Badilisha ulichoombwa kisha utume tena.',
   'WhatsApp to': 'WhatsApp kwa',
