@@ -1019,11 +1019,11 @@ class _AddPanel extends StatelessWidget {
     );
     final button = FilledButton.icon(
       // Its edge in line with the boxes beside it.
-      style: wide
-          ? FilledButton.styleFrom(
+      style: phone
+          ? null
+          : FilledButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            )
-          : null,
+            ),
       onPressed: onSubmit,
       icon: const Icon(Icons.add, size: 16),
       label: const TrText('Add'),
@@ -1085,7 +1085,7 @@ class _AddPanel extends StatelessWidget {
                 ],
                 Expanded(flex: studentBox == null ? 6 : 4, child: noteField),
                 const SizedBox(width: 10),
-                button,
+                BesideFields(child: button),
               ],
             ),
             const SizedBox(height: 10),
@@ -1163,10 +1163,7 @@ class _AddPanel extends StatelessWidget {
                         child: noteField,
                       ),
                       const SizedBox(width: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: button,
-                      ),
+                      BesideFields(child: button),
                     ],
                   ),
                   const SizedBox(height: 4),

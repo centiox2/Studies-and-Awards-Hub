@@ -95,6 +95,27 @@ class AppField extends StatelessWidget {
   }
 }
 
+/// A button in the same row as [AppField]s: it stands level with the boxes,
+/// not with the labels above them, at any text size.
+class BesideFields extends StatelessWidget {
+  const BesideFields({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      // As tall as a label.
+      ExcludeSemantics(
+        child: Text('', style: Theme.of(context).textTheme.labelMedium),
+      ),
+      const SizedBox(height: Dt.s6),
+      child,
+    ],
+  );
+}
+
 /// Something chosen in a window of its own (a day): it looks like the fields
 /// beside it, and a press opens the window.
 class AppPickField extends StatelessWidget {
