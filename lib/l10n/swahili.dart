@@ -786,6 +786,8 @@ const swahili = <String, String>{
   'The menu, buttons and everyday pages change. Dates, reports, files and what people write stay as they are.': 'Menyu, vitufe na kurasa za kila siku vinabadilika. Tarehe, ripoti, faili na wanachoandika watu hubaki vilivyo.',
   'The names on the tracker, their order and records.':
       'Majina ya ufuatiliaji, mpangilio na rekodi zao.',
+  'The students couldn’t be reached. Check the internet and try again.':
+      'Wanafunzi hawakupatikana. Angalia intaneti kisha ujaribu tena.',
   'The week after': 'Wiki inayofuata',
   'The work done, results, anything left over':
       'Kazi iliyofanyika, matokeo, na kilichobaki',
@@ -801,6 +803,8 @@ const swahili = <String, String>{
       'Zinafutwa kwa kila mtu. Hili haliwezi kutenduliwa.',
   'This file can’t be shown here. Use Open in app instead.':
       'Faili hii haiwezi kuonyeshwa hapa. Tumia Fungua kwenye programu.',
+  'This is only the beginning. Use Open in app to see all of it.':
+      'Huu ni mwanzo tu. Tumia Fungua kwenye programu kuona yote.',
   'This month': 'Mwezi huu',
   'This page can’t be shown here.': 'Ukurasa huu hauwezi kuonyeshwa hapa.',
   'This payment was removed on the Revenue page.':
