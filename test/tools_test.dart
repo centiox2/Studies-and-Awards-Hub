@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tools/cost_slip.dart';
-import 'package:client_tracker/screens/tools/costs_view.dart' show costsChanged;
 import 'package:client_tracker/screens/tools/form_editor.dart';
 import 'package:client_tracker/screens/tools/tools_screen.dart';
 import 'package:client_tracker/screens/tools/tools_view.dart';
@@ -528,7 +527,7 @@ void main() {
       expect(p['p_id'], isNull);
       expect(p['p_office'], isFalse);
       expect(p['p_client'], 'Wren Hale');
-      expect(costsChanged(container.read(costWorkProvider)!), isFalse);
+      expect(container.read(costWorkProvider)!.changed, isFalse);
       await tap(tester, 'cost-back');
       expect(find.text('Your saved costs'), findsOne);
       expect(find.text('Diploma of baking'), findsOne);
@@ -561,6 +560,8 @@ void main() {
       await tap(tester, 'cost-sheet-90');
       final w = container.read(costWorkProvider)!;
       expect((w.rate, w.bankToo, w.typed['living']), (80, true, 30000));
+      // (Nor is there, so an update of the app isn't held back.)
+      expect(w.changed, isFalse);
       await tap(tester, 'cost-back');
       expect(key('cost-list'), findsOne);
     });
@@ -596,7 +597,7 @@ void main() {
       await tap(tester, 'cost-sheet-1');
       await type(tester, 'cost-amount-0', '9');
       await tap(tester, 'cost-again');
-      expect(costsChanged(container.read(costWorkProvider)!), isFalse);
+      expect(container.read(costWorkProvider)!.changed, isFalse);
       expect(find.text('KSh 252,050'), findsWidgets);
       final first = container.read(costWorkProvider)!.ids.first;
       await type(tester, 'cost-amount-$first', '9');

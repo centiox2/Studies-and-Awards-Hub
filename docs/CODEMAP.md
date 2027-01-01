@@ -554,7 +554,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [cost_slip.dart](../lib/screens/tools/cost_slip.dart) | What the client gets: the costs that are on, under their headings, and the total. Always in light colours and at its own size, however the app looks, because it's sent as a picture. | CostSlip, slipPicture(), slipPdf(), slipName() |
 | [cost_windows.dart](../lib/screens/tools/cost_windows.dart) | Writes a new cost, or changes [now]. [money]: what the course is paid in. | showCostLine(), showCostSave(), showCostFigures() |
-| [costs_view.dart](../lib/screens/tools/costs_view.dart) | Tools › Costs: what a course costs a client. A course is chosen, its costs are put on, taken off or changed, and the client gets a clean copy. | costsChanged(), openCosts(), workOutCostsFor(), CostsView |
+| [costs_view.dart](../lib/screens/tools/costs_view.dart) | Tools › Costs: what a course costs a client. A course is chosen, its costs are put on, taken off or changed, and the client gets a clean copy. | openCosts(), workOutCostsFor(), CostsView |
 | [form_editor.dart](../lib/screens/tools/form_editor.dart) | Adds a form, or changes [now]. [topic]: the group to begin in. | showFormEditor() |
 | [forms_view.dart](../lib/screens/tools/forms_view.dart) | Tools › Forms: the forms the office sends to clients, looked at here and sent on WhatsApp. | FormsView |
 | [templates_view.dart](../lib/screens/tools/templates_view.dart) | Tools › Templates: the messages the office sends to clients again and again, in groups. Copied with one press, or filled in first. | TemplatesView |

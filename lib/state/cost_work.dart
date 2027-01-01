@@ -47,6 +47,24 @@ class CostWork {
   /// The client's copy shows what the bank needs as well.
   final bool bankToo;
 
+  /// What would be kept with it now, besides its lines.
+  CostExtra get extra =>
+      CostExtra(rate: rate, years: years, bankToo: bankToo, typed: typed);
+
+  /// Changed since it was opened or saved. (What a saved one had of its own,
+  /// its rate say, isn't a change.)
+  bool get changed =>
+      !listEquals(sheet.lines, from.lines) ||
+      sheet.client != from.client ||
+      sheet.money != from.money ||
+      sheet.name != from.name ||
+      sheet.place != from.place ||
+      rate != from.extra.rate ||
+      !mapEquals(typed, from.extra.typed) ||
+      // (Looking at another length of a new or an office course isn't
+      // work to lose; on a client's own it is.)
+      (from.id != null && !from.office && extra != from.extra);
+
   CostWork copyWith({
     CostSheet? sheet,
     List<int>? ids,
