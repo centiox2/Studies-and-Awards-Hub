@@ -85,7 +85,7 @@ void main() {
   setUpAll(() => loadReviewFonts(always: true));
 
   group('who has what in the menu', () {
-    test('everything: twelve pages, in their groups', () {
+    test('everything: thirteen pages, in their groups', () {
       final menu = menuEntriesFor(AppTab.values);
       expect(
         [for (final e in menu) e.label],
