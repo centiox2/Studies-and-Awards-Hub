@@ -335,8 +335,15 @@ void main() {
             pages: {},
           ),
         );
-    // Home, the Inbox, Settings and Tools are everyone's.
-    const own = [AppTab.start, AppTab.inbox, AppTab.converter, AppTab.settings];
+    // Home, the Inbox, Settings and Tools are everyone's, App insights every
+    // admin's.
+    const own = [
+      AppTab.start,
+      AppTab.inbox,
+      AppTab.converter,
+      AppTab.appInsights,
+      AppTab.settings,
+    ];
     expect(container.read(availableAppTabsProvider), own);
     expect(bar(), [
       MenuPage.home,
