@@ -54,6 +54,10 @@ void main() {
       expect((d.title, d.starred), ('Send invoices', true));
       d = parseTodoLine('Tidy the files someday', now: now);
       expect((d.title, d.later), ('Tidy the files', true));
+      // With a day too, it's that day.
+      d = parseTodoLine('Tidy the files friday later', now: now);
+      expect((d.title, d.later), ('Tidy the files', false));
+      expect(d.day?.weekday, DateTime.friday);
       d = parseTodoLine('Check email daily !', now: now);
       expect(
         (d.title, d.repeat, d.starred),

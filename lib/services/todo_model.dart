@@ -552,7 +552,8 @@ TodoDraft parseTodoLine(String text, {DateTime? now, bool allowTeam = false}) {
   }
   return TodoDraft(
     title: title,
-    day: later ? null : (day == today ? null : day),
+    // (A day says more than "later": "Call the bank Friday later".)
+    day: day == today ? null : day,
     later: later && day == null,
     due: due,
     dueTime: dueTime,

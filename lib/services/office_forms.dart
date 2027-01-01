@@ -21,6 +21,7 @@ class OfficeForm {
     this.link,
     this.fileName,
     this.size = 0,
+    this.changed = '',
   });
 
   final int id;
@@ -36,6 +37,9 @@ class OfficeForm {
   final String? link;
   final String? fileName;
   final int size;
+
+  /// When it was last changed, as the online database says it.
+  final String changed;
 
   /// "PDF", "DOCX"; "Link" when it's a page.
   String get kind {
@@ -56,6 +60,7 @@ class OfficeForm {
           link: j['link'] as String?,
           fileName: j['file_name'] as String?,
           size: (j['size'] as num?)?.toInt() ?? 0,
+          changed: '${j['updated_at'] ?? ''}',
         )
       : null;
 }
