@@ -4,11 +4,11 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
+import '../../widgets/drifting_drawings.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/menu_row.dart';
 import '../bar_actions.dart' show BarAction;
 import '../daily_reports/chat/chat_style.dart';
-import '../daily_reports/chat/chat_wallpaper.dart';
 import 'home_data.dart';
 import '../../l10n/words.dart';
 
@@ -53,12 +53,10 @@ class HomeHero extends ConsumerWidget {
     return ClipRRect(
       key: const ValueKey('home-hero'),
       borderRadius: BorderRadius.circular(Dt.rLg),
-      child: CustomPaint(
-        painter: NavyPanel(
-          look.mine,
-          line: look.mineText.withValues(alpha: .07),
-          gold: look.gold.withValues(alpha: .22),
-        ),
+      child: DriftingDrawings.panel(
+        look.mine,
+        line: look.mineText.withValues(alpha: .07),
+        gold: look.gold.withValues(alpha: .22),
         child: Padding(
           padding: EdgeInsets.all(sidebar ? Dt.s24 : Dt.s16),
           child: Column(

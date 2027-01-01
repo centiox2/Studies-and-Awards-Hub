@@ -345,40 +345,68 @@ const wallpaperPlaces = <(String, double, double, double)>[
   ('ring', 88, 90, 0),
 ];
 
+/// How strong a drawing is at [x] of a panel this [wide] with words on its
+/// left: faint behind them, in full on the right.
+double softBeside(double x, double wide) =>
+    .3 + .7 * Curves.easeInOut.transform((x / wide * 2 - .5).clamp(0.0, 1.0));
+
 /// The panel's colour with the conversations' drawings faintly on it.
 class NavyPanel extends CustomPainter {
   const NavyPanel(
     this.color, {
     required this.line,
     required this.gold,
-    this.all = false,
+    this.soft = false,
   });
-
-  /// Over the whole of it, not only beside the words.
-  final bool all;
 
   final Color color;
   final Color line;
   final Color gold;
+
+  /// Fainter on the left ([softBeside]).
+  final bool soft;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..drawRect(Offset.zero & size, Paint()..color = color)
       ..clipRect(Offset.zero & size);
-    // On the right half only: the words are on the left.
-    final from = all
-        ? 0.0
-        : size.width > 700
-        ? size.width * .55
-        : size.width * .7;
-    for (var x = from; x < size.width; x += wallpaperTile.width) {
-      for (var y = 0.0; y < size.height; y += wallpaperTile.height) {
-        canvas
-          ..save()
-          ..translate(x, y);
-        paintWallpaperTile(canvas, line: line, gold: gold);
-        canvas.restore();
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final paths = {
+      for (final MapEntry(:key, :value) in wallpaperDrawings.entries)
+        key: wallpaperPath(value),
+    };
+    final (w, h) = (wallpaperTile.width, wallpaperTile.height);
+    // The widest drawing reaches this far from its middle.
+    const reach = 40.0;
+    for (final (name, x, y, turn) in wallpaperPlaces) {
+      // (One near an edge also comes in from the other side.)
+      for (var dx = x - w; dx < size.width + reach; dx += w) {
+        for (var dy = y - h; dy < size.height + reach; dy += h) {
+          if (dx < -reach || dy < -reach) continue;
+          final strong = soft ? softBeside(dx, size.width) : 1.0;
+          canvas
+            ..save()
+            ..translate(dx, dy)
+            ..rotate(turn * pi / 180)
+            ..scale(.92)
+            ..translate(-24, -24)
+            ..drawPath(
+              paths[name]!,
+              pen..color = line.withValues(alpha: line.a * strong),
+            );
+          if (name == 'mark') {
+            canvas.drawPath(
+              paths['swoosh']!,
+              pen..color = gold.withValues(alpha: gold.a * strong),
+            );
+          }
+          canvas.restore();
+        }
       }
     }
   }
@@ -388,5 +416,5 @@ class NavyPanel extends CustomPainter {
       old.color != color ||
       old.line != line ||
       old.gold != gold ||
-      old.all != all;
+      old.soft != soft;
 }

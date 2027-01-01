@@ -1,3 +1,4 @@
+import '../../widgets/drifting_drawings.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart' show PhoneMoreMenu;
@@ -5,7 +6,6 @@ import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
 import '../inbox/pick_things.dart' show PickIcon;
 import 'chat/chat_style.dart' show ChatColors, navyButton;
-import 'chat/chat_wallpaper.dart' show NavyPanel;
 import 'checklist.dart';
 import 'checklist_links.dart';
 import '../leave/away_note.dart';
@@ -1502,12 +1502,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final small = IconButton.styleFrom(foregroundColor: look.mineMuted);
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(Dt.rLg)),
-      child: CustomPaint(
-        painter: NavyPanel(
-          look.mine,
-          line: look.mineText.withValues(alpha: .07),
-          gold: look.gold.withValues(alpha: .22),
-        ),
+      child: DriftingDrawings.panel(
+        look.mine,
+        line: look.mineText.withValues(alpha: .07),
+        gold: look.gold.withValues(alpha: .22),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
           child: Row(

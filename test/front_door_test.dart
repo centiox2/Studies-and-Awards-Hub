@@ -4,10 +4,13 @@ import 'dart:ui' as ui;
 
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/design/logo_shapes.dart';
-import 'package:client_tracker/screens/auth/drifting_drawings.dart';
+import 'package:client_tracker/widgets/drifting_drawings.dart';
 import 'package:client_tracker/screens/auth/front_door.dart';
 import 'package:client_tracker/screens/auth/login_screen.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/screens/daily_reports/chat/chat_wallpaper.dart'
+    show softBeside;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
 import 'test_helpers.dart';
+
+const _tenth = Duration(milliseconds: 100);
 
 void main() {
   setUpAll(loadShotFonts);
@@ -107,6 +112,53 @@ void main() {
     await ready();
     expect(tester.hasRunningAnimations, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a page that stays open they come to rest, and set off '
+      'again when pointed at', (tester) async {
+    DriftingDrawings.moves = true;
+    await pump(
+      tester,
+      home: const Center(
+        child: DriftingDrawings.panel(
+          Color(0xFF001844),
+          line: Color(0x12FFFFFF),
+          gold: Color(0x38F5B301),
+          child: SizedBox(width: 300, height: 120),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.hasRunningAnimations, isTrue);
+    // (Each tick counts for a tenth of a second at most.)
+    Future<void> wait(Duration time) async {
+      for (var t = Duration.zero; t < time; t += _tenth) {
+        await tester.pump(_tenth);
+      }
+    }
+
+    await wait(DriftingDrawings.restsAfter + const Duration(seconds: 4));
+    expect(tester.hasRunningAnimations, isFalse);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(DriftingDrawings)));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isTrue);
+    await wait(DriftingDrawings.restsAfter + const Duration(seconds: 4));
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a panel’s drawings are fainter behind its words', () {
+    expect(softBeside(0, 800), closeTo(.3, .001));
+    expect(softBeside(790, 800), 1);
+    expect(softBeside(400, 800), inInclusiveRange(.4, .9));
   });
 
   testWidgets('can be left before the drawings are there', (tester) async {

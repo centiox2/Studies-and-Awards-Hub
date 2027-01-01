@@ -20,7 +20,6 @@ import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/os_version.dart';
-import 'screens/auth/drifting_drawings.dart';
 import 'services/app_info.dart';
 import 'services/alert_sound.dart';
 import 'services/app_links.dart';
@@ -43,6 +42,7 @@ import 'widgets/detail_pane.dart';
 import 'widgets/typed_text.dart';
 import 'services/spell_check.dart';
 import 'widgets/parts/password_field.dart';
+import 'widgets/drifting_drawings.dart';
 
 /// From launch: how long the database and the first screen took (noted in
 /// the device log, Settings › Problems).

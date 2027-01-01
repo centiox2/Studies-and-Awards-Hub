@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../daily_reports/chat/chat_wallpaper.dart';
+import '../screens/daily_reports/chat/chat_wallpaper.dart';
 
 /// [child] on [color], with the office's small drawings floating behind it:
 /// all of them drift slowly across, each sways on its own, and the stars
@@ -16,23 +16,47 @@ import '../daily_reports/chat/chat_wallpaper.dart';
 /// places with a single call each time: that is next to no work, and no
 /// more than a megabyte or so. They stand still with less motion asked for,
 /// and while the app isn't the one being used.
+///
+/// On a page that's open all day they also come to [rests]: after a while
+/// they slow down and stop, and from then on nothing is drawn. They set off
+/// again when the page is come back to, or the panel pointed at.
 class DriftingDrawings extends StatefulWidget {
   const DriftingDrawings(
     this.color, {
     super.key,
     required this.line,
     required this.gold,
+    this.soft = false,
+    this.rests = false,
     required this.child,
   });
+
+  /// As the office's navy panels are: fainter behind the words on the left,
+  /// and coming to rest.
+  const DriftingDrawings.panel(
+    this.color, {
+    super.key,
+    required this.line,
+    required this.gold,
+    required this.child,
+  }) : soft = true,
+       rests = true;
 
   final Color color;
   final Color line;
   final Color gold;
+
+  /// Fainter on the left, where the words are.
+  final bool soft;
+  final bool rests;
   final Widget child;
 
   /// Whether they move at all (the real app only: a test that waits for
   /// everything to settle would wait forever).
   static bool moves = false;
+
+  /// How long they move before they come to rest.
+  static const restsAfter = Duration(seconds: 24);
 
   @override
   State<DriftingDrawings> createState() => _DriftingDrawingsState();
@@ -45,8 +69,16 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
 
   /// How long they have been moving, in seconds.
   final _time = ValueNotifier<double>(0);
-  double _before = 0;
+  Duration _last = Duration.zero;
   bool _used = true;
+
+  /// Whether the page they're on is the one showing.
+  bool _showing = true;
+
+  /// How long since they were set off, and how fast they go by now: 0
+  /// (still) to 1. They never start or stop with a jerk.
+  double _awake = 0;
+  double _speed = 0;
 
   ui.Image? _sheet;
   double _ratio = 1;
@@ -60,7 +92,9 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
     _used = now == null || now == AppLifecycleState.resumed;
     _life = AppLifecycleListener(
       onStateChange: (s) {
-        _used = s == AppLifecycleState.resumed;
+        final used = s == AppLifecycleState.resumed;
+        if (used && !_used) _awake = 0;
+        _used = used;
         _startOrStop();
       },
     );
@@ -68,8 +102,25 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
 
   /// Thirty times a second is smooth for something this slow.
   void _tick(Duration t) {
-    final now = _before + t.inMicroseconds / 1e6;
-    if (now - _time.value >= 1 / 31) _time.value = now;
+    // (After a pause, on from where they were.)
+    final gone = math.min((t - _last).inMicroseconds / 1e6, .1);
+    if (gone < 1 / 31) return;
+    _last = t;
+    _awake += gone;
+    final tired =
+        widget.rests &&
+        _awake > DriftingDrawings.restsAfter.inMilliseconds / 1000;
+    // Two seconds to come to rest, one to set off.
+    _speed = (_speed + (tired ? -gone / 2 : gone)).clamp(0.0, 1.0);
+    _time.value += gone * Curves.easeInOut.transform(_speed);
+    if (tired && _speed == 0) _ticker.stop();
+  }
+
+  /// Sets them off again, or keeps them going.
+  void _wake() {
+    if (!widget.rests) return;
+    _awake = 0;
+    _startOrStop();
   }
 
   void _startOrStop() {
@@ -77,20 +128,28 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
         mounted &&
         DriftingDrawings.moves &&
         _used &&
+        _showing &&
         _sheet != null &&
+        !(widget.rests &&
+            _speed == 0 &&
+            _awake > DriftingDrawings.restsAfter.inMilliseconds / 1000) &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (go == _ticker.isActive) return;
     if (go) {
+      _last = Duration.zero;
       _ticker.start();
     } else {
       _ticker.stop();
-      _before = _time.value;
+      _speed = 0;
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final showing = TickerMode.valuesOf(context).enabled;
+    if (showing && !_showing) _awake = 0;
+    _showing = showing;
     _make();
   }
 
@@ -139,7 +198,7 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
   @override
   Widget build(BuildContext context) {
     final sheet = _sheet;
-    return Stack(
+    final all = Stack(
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
@@ -151,7 +210,7 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
                       widget.color,
                       line: widget.line,
                       gold: widget.gold,
-                      all: true,
+                      soft: widget.soft,
                     )
                   : _DriftPainter(
                       _time,
@@ -159,12 +218,18 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
                       _ratio,
                       widget.color,
                       widget.gold.a,
+                      soft: widget.soft,
                     ),
             ),
           ),
         ),
         widget.child,
       ],
+    );
+    if (!widget.rests) return all;
+    return MouseRegion(
+      onEnter: (_) => _wake(),
+      child: Listener(onPointerDown: (_) => _wake(), child: all),
     );
   }
 }
@@ -251,14 +316,21 @@ Future<ui.Image> drawingsSheet({
 }
 
 class _DriftPainter extends CustomPainter {
-  _DriftPainter(this.time, this.sheet, this.ratio, this.color, this.strength)
-    : super(repaint: time);
+  _DriftPainter(
+    this.time,
+    this.sheet,
+    this.ratio,
+    this.color,
+    this.strength, {
+    required this.soft,
+  }) : super(repaint: time);
 
   final ValueNotifier<double> time;
   final ui.Image sheet;
   final double ratio;
   final Color color;
   final double strength;
+  final bool soft;
 
   /// How far all of them go in a second.
   static const _drift = Offset(-5, -3.5);
@@ -314,7 +386,10 @@ class _DriftPainter extends CustomPainter {
             ..add(top)
             ..add(left + cell)
             ..add(top + cell);
-          final alpha = (strength * shine * 255).round().clamp(0, 255);
+          final beside = soft
+              ? softBeside(x0 + c * w + off.dx, size.width)
+              : 1.0;
+          final alpha = (strength * shine * beside * 255).round().clamp(0, 255);
           strong.add((alpha << 24) | 0xFFFFFF);
         }
       }
@@ -335,5 +410,6 @@ class _DriftPainter extends CustomPainter {
       old.sheet != sheet ||
       old.ratio != ratio ||
       old.color != color ||
-      old.strength != strength;
+      old.strength != strength ||
+      old.soft != soft;
 }

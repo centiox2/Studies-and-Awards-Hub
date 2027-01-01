@@ -7,6 +7,7 @@ import '../../services/app_info.dart';
 import '../../services/update_check.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/drifting_drawings.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
@@ -93,7 +94,8 @@ Future<void> showWhatsNew(BuildContext context) => showAppDialog<void>(
 // ----------------------------------------------------------- the version --
 
 /// The version on navy, with the logo very large beside it: its gold line
-/// is drawn in when this opens, and fills as a new version downloads.
+/// is drawn in when this opens, and fills as a new version downloads. The
+/// office's small drawings float behind it.
 class UpdatesPanel extends ConsumerStatefulWidget {
   const UpdatesPanel({super.key, this.brief = false});
 
@@ -191,11 +193,13 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
         return ClipRRect(
           key: const ValueKey('updates-panel'),
           borderRadius: BorderRadius.circular(Dt.rLg),
-          child: RepaintBoundary(
+          child: DriftingDrawings.panel(
+            look.mine,
+            line: look.mineText.withValues(alpha: .07),
+            gold: look.gold.withValues(alpha: .22),
             child: CustomPaint(
               painter: _PanelPainter(
                 loading == null ? _line : _fill,
-                color: look.mine,
                 letters: look.mineText.withValues(alpha: .07),
                 gold: look.gold,
                 wide: wide,
@@ -246,7 +250,6 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
 class _PanelPainter extends CustomPainter {
   _PanelPainter(
     this.drawn, {
-    required this.color,
     required this.letters,
     required this.gold,
     required this.wide,
@@ -254,16 +257,13 @@ class _PanelPainter extends CustomPainter {
 
   /// How much of the gold line is there.
   final Animation<double> drawn;
-  final Color color;
   final Color letters;
   final Color gold;
   final bool wide;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas
-      ..clipRect(Offset.zero & size)
-      ..drawRect(Offset.zero & size, Paint()..color = color);
+    canvas.clipRect(Offset.zero & size);
     // Large and cut off by the edges when there's room beside the words;
     // whole, in the corner, when there isn't.
     final scale = wide
@@ -292,7 +292,6 @@ class _PanelPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PanelPainter old) =>
       old.drawn != drawn ||
-      old.color != color ||
       old.letters != letters ||
       old.gold != gold ||
       old.wide != wide;

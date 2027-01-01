@@ -134,9 +134,40 @@ void main() {
     }
     nav.set(AppTab.start);
     await step('left alone', () => settle(4000));
+    // What the app costs with Home open and nobody touching it: just after
+    // it opened (its drawings may move), and when that has come to rest.
+    Future<double> used() async {
+      final said = await Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        '(Get-Process -Id $pid).TotalProcessorTime.TotalMilliseconds',
+      ]);
+      return double.tryParse('${said.stdout}'.trim()) ?? 0;
+    }
+
+    Future<int> busy() async {
+      final from = await used();
+      final clock = Stopwatch()..start();
+      await Future<void>.delayed(const Duration(seconds: 8));
+      final to = await used();
+      return ((to - from) / clock.elapsedMilliseconds * 100).round();
+    }
+
+    nav.set(AppTab.todo);
+    await settle(700);
+    nav.set(AppTab.start);
+    await settle(700);
+    final opened = await busy();
+    await Future<void>.delayed(const Duration(seconds: 20));
+    final rested = await busy();
     lines
       ..add('')
-      ..add('Jumps added up: $jumps MB. Highest: $most MB.');
+      ..add('Jumps added up: $jumps MB. Highest: $most MB.')
+      ..add('')
+      ..add(
+        'Home left open: $opened% of one processor core at first, $rested% '
+        'once at rest.',
+      );
     (binding.reportData ??= {})['memory'] = lines;
     watch.stop();
     await tester.pumpWidget(const SizedBox());

@@ -8,7 +8,7 @@ import '../../l10n/words.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/chat/chat_style.dart';
 import '../home/home_data.dart' show homeGreeting;
-import 'drifting_drawings.dart';
+import '../../widgets/drifting_drawings.dart';
 
 /// What everyone meets first, whoever they are: the office's navy with its
 /// logo being drawn, and beside it (under it on a phone) what opens the app.
