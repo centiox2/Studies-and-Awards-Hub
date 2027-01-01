@@ -8,6 +8,7 @@ enum ToolsView {
   costs('Costs'),
   templates('Templates'),
   forms('Forms'),
+  links('Links'),
   currencies('Currencies');
 
   const ToolsView(this.label);

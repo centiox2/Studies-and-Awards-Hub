@@ -46,6 +46,7 @@ abstract final class AppInfo {
       'Signing in: the drawings behind the logo float and the stars twinkle. On a phone the page is filled from top to bottom, with the form on a sheet of its own.',
       'Inbox: votes in a poll move as they’re given, and small faces show who chose what. A poll can end by itself, keep votes secret and let others add answers, and it says who hasn’t voted yet.',
       'Tools: forms show a picture of their first page. Choose List for the short cards.',
+      'Tools: Links keeps the pages everyone looks for, like visa portals and where biometrics are booked. Anyone can add one, and Ctrl+K finds them.',
       'Tasks: each level of urgency has its icon wherever it’s chosen and on the board. Urgent has one of its own, so it isn’t told by colour alone.',
       'The gold line in the logo follows its curves as it’s drawn, while something loads and while an update downloads.',
     ]),

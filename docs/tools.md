@@ -12,6 +12,7 @@ one from elsewhere.
 | Costs | What a course costs a client | Online |
 | Templates | Messages sent to clients again and again | Online |
 | Forms | Files and links sent to clients | Online |
+| Links | Pages online everyone needs again and again | Online |
 | Currencies | One amount in another currency, and the rate's past | Rates read once a day |
 
 ## Who may do what
@@ -20,6 +21,11 @@ Everyone uses all of it. The office's courses, figures, templates and forms
 are changed by admins and heads of department (`private.keeps_office`).
 Anyone keeps templates and worked-out costs of their own, which only they
 see.
+
+**Links** are everyone's: anyone adds one, and whoever added it, an admin or a
+head of department changes or deletes it. The same page can't be added twice, and
+a link with a name before its host (`https://bank.example@elsewhere`) is refused,
+because it hides where it goes. Quick search (Ctrl+K) finds them too.
 
 ## Costs
 
@@ -58,5 +64,5 @@ itself.
 
 ## Limits
 
-Forms: 200 of them, 10 MB each, 100 MB in all; programs and scripts are
+Links: 500. Forms: 200 of them, 10 MB each, 100 MB in all; programs and scripts are
 refused. Templates: 300 a person, 4,000 characters each, 100 pasted at once.

@@ -559,6 +559,8 @@ Reading and writing the device database.
 | [form_editor.dart](../lib/screens/tools/form_editor.dart) | Adds a form, or changes [now]. [topic]: the group to begin in. | showFormEditor() |
 | [form_picture.dart](../lib/screens/tools/form_picture.dart) | The top of a form's first page, as a sheet of paper coming up in the card; [face], the kind of file it is, where that can't be shown. | FormPicture |
 | [forms_view.dart](../lib/screens/tools/forms_view.dart) | Tools › Forms: the forms the office sends to clients, looked at here and sent on WhatsApp. | FormsView, FormsLook, FormFace |
+| [link_editor.dart](../lib/screens/tools/link_editor.dart) | Adds a link, or changes [now]. [topic]: the group to begin in. | showLinkEditor() |
+| [links_view.dart](../lib/screens/tools/links_view.dart) | Tools › Links: the pages online the office needs again and again. A press opens one; everyone adds to them. | openOfficeLink(), LinksView |
 | [templates_view.dart](../lib/screens/tools/templates_view.dart) | Tools › Templates: the messages the office sends to clients again and again, in groups. Copied with one press, or filled in first. | TemplatesView |
 | [tool_library.dart](../lib/screens/tools/tool_library.dart) | Things kept in groups, to be found and used: the search and what can be added on top, a chip for each group, then the cards under their group's name. Only the cards in sight are built. | ToolLibrary, ToolCard, TopicField |
 | [tools_screen.dart](../lib/screens/tools/tools_screen.dart) | Tools: what helps with the work and belongs to no other page. Everyone has it, whatever pages they were given. | ToolsScreen |
@@ -662,6 +664,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [news_reader.dart](../lib/services/news_reader.dart) | The in-app reader: the official page is downloaded when someone opens it, and only its readable part (headings, paragraphs, lists, pictures) is shown. Nothing is stored or sent anywhere; | ReaderBlockKind, ReaderBlock, ReaderPage, ReaderException, downloadNewsPage(), extractArticle() |
 | [news_service.dart](../lib/services/news_service.dart) | The countries the News Centre follows, in display order. | NewsCountry, NewsCategory, SourceKind, NewsHighlight, ChangeStatus, NewsArticle, newsPictureUrl(), NewsQuery, NewsView, NewsPage, NewsSource, NewsRun, newsErrorMessage(), sourceErrorLabel() +12 more |
 | [office_forms.dart](../lib/services/office_forms.dart) | A form the office sends to clients: a file, or a page they fill in. | OfficeForm, OfficeForms, formLink(), OfficeFormsService, officeFormsServiceProvider, officeFormsProvider, OfficeFormsNotifier, describeFormError() |
+| [office_links.dart](../lib/services/office_links.dart) | A page online the office needs again and again: a visa portal, where biometrics are booked. | OfficeLink, OfficeLinks, officeLink(), OfficeLinksService, officeLinksServiceProvider, officeLinksProvider, OfficeLinksNotifier, describeLinkError() |
 | [os_version.dart](../lib/services/os_version.dart) | Exports os_version_stub.dart. |  |
 | [os_version_io.dart](../lib/services/os_version_io.dart) | The system's name and version, e.g. "Windows 11 Pro 10.0 (Build 26300)", shortened. | osVersion() |
 | [os_version_stub.dart](../lib/services/os_version_stub.dart) | The system's name and version (none in a browser). | osVersion() |
@@ -1129,6 +1132,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `office_form_get` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
 | `office_form_save` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
 | `office_forms` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [office_forms.dart](../lib/services/office_forms.dart) |
+| `office_link_delete` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |  | [office_links.dart](../lib/services/office_links.dart) |
+| `office_link_save` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |  | [office_links.dart](../lib/services/office_links.dart) |
+| `office_links` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |  | [office_links.dart](../lib/services/office_links.dart) |
 | `onboarding_mark` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `onboarding_status` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `profile_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
@@ -1519,6 +1525,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `notify_step_mentions` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `off_today` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  |
 | `office_forms_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
+| `office_links_json` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |  |
 | `on_leave` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `patch_function` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `push_wake` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
@@ -1695,6 +1702,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.notification_kinds` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |
 | `private.office_form_files` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.office_forms` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
+| `private.office_links` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |
 | `private.payment_receipts` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
 | `private.profile_secret` | [schema.sql](../supabase/schema.sql) |
 | `private.push_config` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |
@@ -1894,6 +1902,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270209100000_cost_sheet_extras.sql](../supabase/migrations/20270209100000_cost_sheet_extras.sql): Costs kept for a client come back as they were left: the exchange rate agreed with them, how long the course is, the bank figures typed in, and whether their copy shows those. A course for everyone keeps only its length:
 - [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql): Two small gaps. * An article's effective date can be taken off again: '-infinity' says so. (Nothing still leaves it as it is, as older apps send.) * A leave request taken back before anyone answered it:
 - [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql): More that a poll can do, all of it chosen by whoever asks: * it ends by itself at a time; * who chose what is kept from everyone in the chat (the counts are not); * others may add an answer.
+- [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql): 3.53: Tools › Links. The pages online everyone needs again and again (a visa portal, where biometrics are booked), kept once for the whole office. Everyone may add one;
 
 ## Edge functions (`supabase/functions/`)
 
@@ -2123,6 +2132,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [message_templates_sql_test.mjs](../tool/message_templates_sql_test.mjs) | 3.49's 20270206090000_message_templates.sql: who sees, adds, changes and |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [notifications_sql_test.mjs](../tool/notifications_sql_test.mjs) | Notifications on their own: the accounts, tasks and tables they look at |
+| [office_links_sql_test.mjs](../tool/office_links_sql_test.mjs) | 20270211100000_office_links.sql: who adds and changes the office's links, |
 | [payment_students_sql_test.mjs](../tool/payment_students_sql_test.mjs) | The student on a payment, and rows from an app that doesn't know of the |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |

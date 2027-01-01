@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/quick_search/quick_search_dialog.dart';
 import 'package:client_tracker/screens/tools/cost_slip.dart';
 import 'package:client_tracker/screens/tools/form_editor.dart';
 import 'package:client_tracker/screens/tools/form_picture.dart';
@@ -17,6 +18,9 @@ import 'package:client_tracker/services/exchange_rates.dart' show Money;
 import 'package:client_tracker/services/form_previews.dart';
 import 'package:client_tracker/services/message_templates.dart';
 import 'package:client_tracker/services/office_forms.dart';
+import 'package:client_tracker/services/office_links.dart';
+import 'package:client_tracker/services/profile_service.dart'
+    show staffDirectoryProvider;
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cost_work.dart';
 import 'package:client_tracker/widgets/amount_field.dart';
@@ -196,6 +200,36 @@ class _Office {
     },
   ];
 
+  List<Map<String, Object?>> links = [
+    {
+      'id': 1,
+      'name': 'German visa portal',
+      'topic': 'Germany',
+      'note': 'Have the passport and the admission letter at hand.',
+      'link': 'https://visa.example.com/apply?lang=en',
+      'by': 'Ellis Ndegwa',
+      'may_edit': false,
+    },
+    {
+      'id': 2,
+      'name': 'Book biometrics',
+      'topic': 'Australia',
+      'note': '',
+      'link': 'https://www.example.org/biometrics',
+      'by': 'Amina Wanjiku',
+      'may_edit': true,
+    },
+    {
+      'id': 3,
+      'name': 'Check a visa',
+      'topic': 'Australia',
+      'note': 'With the grant number and the date of birth.',
+      'link': 'https://check.example.net',
+      'by': null,
+      'may_edit': true,
+    },
+  ];
+
   Future<Object?> call(String name, [Map<String, Object?>? params]) async {
     final p = params ?? const <String, Object?>{};
     calls.add((name, p));
@@ -262,6 +296,16 @@ class _Office {
           'file_name': p['p_file_name'],
           'size': 3,
         });
+      case 'office_link_save':
+        links = put(links, {
+          'name': p['p_name'],
+          'topic': p['p_topic'],
+          'note': p['p_note'],
+          'link': p['p_link'],
+          'by': 'Amina Wanjiku',
+        });
+      case 'office_link_delete':
+        links = without(links);
       case 'office_form_delete':
         forms = without(forms);
       case 'office_form_get':
@@ -278,6 +322,7 @@ class _Office {
         'figures': figures,
         'saved': saved,
       },
+      _ when name.startsWith('office_link') => {'links': links},
       _ when name.startsWith('office_form') => {
         'may_edit': heads,
         'forms': forms,
@@ -336,6 +381,7 @@ void main() {
     double ratio = 1,
     double text = 1,
     Brightness brightness = Brightness.light,
+    bool onlyTools = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
@@ -347,11 +393,18 @@ void main() {
         currentUserProvider.overrideWith(_Me.new),
         adminSessionProvider.overrideWith(SignedInSession.new),
         accountsEnabledProvider.overrideWithValue(true),
+        if (onlyTools) ...[
+          availableAppTabsProvider.overrideWithValue(const [AppTab.converter]),
+          staffDirectoryProvider.overrideWith((ref) async => const []),
+        ],
         costSheetsServiceProvider.overrideWithValue(
           CostSheetsService(office.call),
         ),
         officeFormsServiceProvider.overrideWithValue(
           OfficeFormsService(office.call),
+        ),
+        officeLinksServiceProvider.overrideWithValue(
+          OfficeLinksService(office.call),
         ),
         formPreviewsProvider.overrideWithValue(
           FormPreviews(
@@ -815,6 +868,120 @@ void main() {
     });
   });
 
+  test('what is a link', () {
+    expect(officeLink(' example.com/visa '), 'https://example.com/visa');
+    expect(officeLink('http://example.com'), 'http://example.com');
+    expect(
+      officeLink('https://example.com/?to=a@b'),
+      'https://example.com/?to=a@b',
+    );
+    for (final bad in [
+      '',
+      'visa',
+      'two words.com',
+      'javascript:alert(1)',
+      'ftp://example.com',
+      'https://bank.example@elsewhere.example',
+    ]) {
+      expect(officeLink(bad), isNull, reason: bad);
+    }
+    const www = OfficeLink(id: 1, name: 'A', link: 'https://www.example.com/a');
+    expect(www.site, 'example.com');
+  });
+
+  group('Links', () {
+    testWidgets('are opened, copied, found and put in groups', (tester) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        if (c.method == 'Clipboard.setData') {
+          copied = (c.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await pump(tester, ToolsView.links);
+      expect(find.text('visa.example.com'), findsOne);
+      expect(find.text('Added by Ellis Ndegwa'), findsOne);
+      await tap(tester, 'link-card-1');
+      // (No browser in a test: it's copied instead.)
+      expect(copied, 'https://visa.example.com/apply?lang=en');
+      await tap(tester, 'link-copy-2');
+      expect(copied, 'https://www.example.org/biometrics');
+
+      await tap(tester, 'topic-Australia');
+      expect(key('link-card-1'), findsNothing);
+      expect(key('link-card-3'), findsOne);
+      await tap(tester, 'topic-all');
+      await type(tester, 'tool-search', 'admission');
+      expect(key('link-card-1'), findsOne);
+      expect(key('link-card-2'), findsNothing);
+      await type(tester, 'tool-search', 'nothing like it');
+      expect(find.text('Nothing found'), findsOne);
+    });
+
+    testWidgets('are added, changed and deleted', (tester) async {
+      await pump(tester, ToolsView.links);
+      await tap(tester, 'links-new');
+      await tap(tester, 'link-save-it');
+      expect(find.text('Give it a name.'), findsOne);
+      expect(find.textContaining('Write the whole link'), findsOne);
+      await type(tester, 'link-address', 'example.com/new');
+      await type(tester, 'link-name', 'New page');
+      await tap(tester, 'topic-put-Germany');
+      office.refuse = 'link_there';
+      await tap(tester, 'link-save-it');
+      expect(find.text('That link is here already.'), findsOne);
+      office.refuse = null;
+      await tap(tester, 'link-save-it');
+      expect(key('link-editor'), findsNothing);
+      expect(office.calls.last.$2, {
+        'p_id': null,
+        'p_name': 'New page',
+        'p_topic': 'Germany',
+        'p_note': '',
+        'p_link': 'https://example.com/new',
+      });
+      expect(key('link-card-90'), findsOne);
+
+      // Someone else's is only used.
+      await tap(tester, 'link-more-1');
+      expect(key('link-send'), findsOne);
+      expect(key('link-change'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await tap(tester, 'link-more-90');
+      await tap(tester, 'link-remove');
+      await tap(tester, 'link-delete-sure');
+      expect(key('link-card-90'), findsNothing);
+    });
+
+    testWidgets('are found by the quick search', (tester) async {
+      await pump(tester, ToolsView.converter, onlyTools: true);
+      showQuickSearch(tester.element(find.byType(ToolsScreen))).ignore();
+      await tester.pumpAndSettle();
+      await tester.enterText(key('quick-search-field'), 'germ');
+      await tester.pumpAndSettle();
+      Finder found(String words) => find.descendant(
+        of: key('quick-search'),
+        matching: find.text(words, findRichText: true),
+      );
+      expect(found('German visa portal'), findsOne);
+      expect(found('visa.example.com · Germany'), findsOne);
+      expect(found('Book biometrics'), findsNothing);
+    });
+
+    testWidgets('say why they can’t be read', (tester) async {
+      office.refuse = 'needs_update';
+      await pump(tester, ToolsView.links);
+      expect(find.textContaining('online database update'), findsOne);
+      expect(key('links-new'), findsNothing);
+    });
+  });
+
   for (final (name, size, text, ratio, brightness) in [
     ...shotModes,
     ('phone-large', const Size(375, 812), 1.6, 1.0, Brightness.light),
@@ -880,6 +1047,12 @@ void main() {
       await shot('forms-list');
       await tap(tester, 'forms-new');
       await shot('add-form');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await open(ToolsView.links);
+      await shot('links');
+      await tap(tester, 'links-new');
+      await shot('add-link');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await open(ToolsView.currencies);
