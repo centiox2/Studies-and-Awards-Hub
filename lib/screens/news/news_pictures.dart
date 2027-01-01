@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/news_service.dart';
+import '../../widgets/motion.dart';
 
 /// Loads a news picture or logo. Pictures come straight from the official
 /// site; a provider so tests can supply them without the network.
@@ -149,7 +150,7 @@ class NewsPicture extends ConsumerWidget {
         frameBuilder: (_, child, frame, sync) => sync
             ? child
             : AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
+                duration: Motion.medium,
                 child: frame == null ? stand : child,
               ),
       ),

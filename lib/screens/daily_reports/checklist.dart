@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
-import '../../design/tone.dart';
 import '../../widgets/app_dialog.dart';
 import 'chat/chat_style.dart' show ChatColors;
 import '../../state/app_state.dart';
@@ -14,6 +13,7 @@ import 'checklist_links.dart';
 import '../../services/spell_check.dart';
 import '../../services/todo_model.dart' show cutText;
 import '../../l10n/words.dart';
+import '../../widgets/parts/parts.dart';
 
 /// A task's checklist: a progress line, each item with its box (tap the
 /// text to change it, drag the handle to move it, × to remove it), and a
@@ -383,8 +383,10 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     );
   }
 
-  void _toggle(CheckItem i) =>
-      _set([for (final x in _items) x.id == i.id ? x.ticked(!x.done) : x]);
+  void _toggle(CheckItem i) {
+    tickFelt(context);
+    _set([for (final x in _items) x.id == i.id ? x.ticked(!x.done) : x]);
+  }
 
   /// Whoever gave a visa task changes the words a document is looked for
   /// by in Drive.
@@ -547,8 +549,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     final add = widget.canAdd ?? widget.enabled;
     final change = widget.canChange ?? widget.enabled;
     final links = widget.links;
-    final heading = theme.textTheme.titleSmall?.copyWith(
-      fontSize: 15,
+    final heading = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
     return Column(
@@ -575,17 +576,16 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         if (total > 0) ...[
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(Dt.rMark),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: done / total),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => LinearProgressIndicator(
+              duration: Motion.medium,
+              curve: Motion.curve,
+              builder: (context, v, _) => FilledBar(
                 key: const ValueKey('checklist-progress'),
-                value: v,
-                minHeight: 4,
-                backgroundColor: c.track,
+                share: v,
                 color: done == total ? c.positiveFg : c.accent,
+                height: 4,
               ),
             ),
           ),
@@ -883,7 +883,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               SizedBox(height: 32, child: handle(hover)),
             if (canLink || (widget.inPanel && enabled))
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 100),
+                duration: Motion.press,
                 opacity: hover ? 1 : 0,
                 alwaysIncludeSemantics: true,
                 child: PopupMenuButton<void>(
@@ -901,7 +901,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                         )
                       : null,
                   icon: Icon(
-                    widget.inPanel ? Icons.more_vert_rounded : Icons.add_link,
+                    widget.inPanel ? AppIcons.more : Icons.add_link,
                     size: 17,
                     color: c.textMuted,
                   ),
@@ -936,7 +936,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               ),
             if (enabled && !widget.inPanel)
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 100),
+                duration: Motion.press,
                 opacity: hover ? 1 : 0,
                 alwaysIncludeSemantics: true,
                 child: IconButton(
@@ -1009,16 +1009,18 @@ class _MatchWordsDialogState extends State<_MatchWordsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('match-words-field'),
-              controller: _text,
-              autofocus: true,
-              maxLength: 300,
-              onSubmitted: (_) => _done(),
-              decoration: const InputDecoration(
-                labelText: 'Words in the file’s name',
-                hintText: 'passport, bio page',
-                counterText: '',
+            AppField(
+              'Words in the file’s name',
+              child: TextField(
+                key: const ValueKey('match-words-field'),
+                controller: _text,
+                autofocus: true,
+                maxLength: 300,
+                onSubmitted: (_) => _done(),
+                decoration: const InputDecoration(
+                  hintText: 'passport, bio page',
+                  counterText: '',
+                ),
               ),
             ),
             const SizedBox(height: 8),

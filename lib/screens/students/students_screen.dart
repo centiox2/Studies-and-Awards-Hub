@@ -8,7 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
-import '../../widgets/parts/buttons.dart' show AppIconButton;
+import '../../widgets/parts/buttons.dart' show AppIconButton, WorkingWords;
 import '../../widgets/parts/choices.dart' show AppChip, AppSegments;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
@@ -63,6 +63,8 @@ import '../templates/message_client.dart';
 import '../tables/grid_find.dart' show showGridFind;
 import '../tools/costs_view.dart' show workOutCostsFor;
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -512,27 +514,17 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 padding: EdgeInsets.all(24),
                 child: Skeleton(cards: 2, lines: 8),
               )
-            : Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_search_outlined,
-                      size: 32,
-                      color: context.clarity.textMuted,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('students-retry'),
-                      onPressed: _loading ? null : _load,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const TrText('Try again'),
-                    ),
-                  ],
-                ),
+            : EmptyMessage(
+                icon: AppIcons.notSent,
+                title: 'The students can’t be read now',
+                text: _error,
+                actions: [
+                  TryAgainButton(
+                    _load,
+                    key: const ValueKey('students-retry'),
+                    icon: AppIcons.refresh,
+                  ),
+                ],
               ),
       );
     }
@@ -1013,22 +1005,28 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ];
       return SizedBox(
         width: 200,
-        child: AppSelect<String?>(
-          key: ValueKey(key),
-          value: value,
-          isExpanded: true,
-          isDense: true,
-          style: theme.textTheme.bodyMedium,
-          decoration: InputDecoration(labelText: label, isDense: true),
-          items: [
-            const DropdownMenuItem<String?>(value: null, child: TrText('All')),
-            for (final (v, l) in all)
-              DropdownMenuItem<String?>(
-                value: v,
-                child: Text(l, overflow: TextOverflow.ellipsis),
+        child: AppField(
+          label,
+          child: AppSelect<String?>(
+            key: ValueKey(key),
+            value: value,
+            isExpanded: true,
+            isDense: true,
+            style: theme.textTheme.bodyMedium,
+            decoration: InputDecoration(isDense: true),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: TrText('All'),
               ),
-          ],
-          onChanged: (v) => setState(() => onChanged(v)),
+              for (final (v, l) in all)
+                DropdownMenuItem<String?>(
+                  value: v,
+                  child: Text(l, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => setState(() => onChanged(v)),
+          ),
         ),
       );
     }
@@ -1158,7 +1156,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final starredCount = scope
         .where((s) => s.finished == _finished && starredIds.contains(s.id))
         .length;
-    final search = TextField(
+    final search = SearchField(
       key: const ValueKey('students-search'),
       controller: _search,
       onChanged: (_) {
@@ -1166,18 +1164,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         if (openTypedLink(context, ref, _search)) return;
         setState(() {});
       },
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: 'Name, status, department, note…',
-        isDense: !slim,
-        suffixIcon: _search.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => setState(_search.clear),
-              ),
-      ),
+      hint: 'Name, status, department, note…',
+      dense: !slim,
     );
     final loadingFinished = _finished && _loading && !data.withFinished;
     final none = Text(
@@ -1334,7 +1322,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final filters = Wrap(
       spacing: 10,
       runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
         SizedBox(width: 260, child: search),
         filter('students-status', 'Status', _status, [
@@ -1349,22 +1337,24 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           ], (v) => _contact = v),
         SizedBox(
           width: 230,
-          child: AppSelect<_Sort>(
-            key: const ValueKey('students-sort'),
-            value: _sort,
-            isExpanded: true,
-            isDense: true,
-            style: theme.textTheme.bodyMedium,
-            decoration: const InputDecoration(
-              labelText: 'Sort by',
+          child: AppField(
+            'Sort by',
+            child: AppSelect<_Sort>(
+              key: const ValueKey('students-sort'),
+              value: _sort,
+              isExpanded: true,
               isDense: true,
-              prefixIcon: Icon(Icons.sort, size: 18),
+              style: theme.textTheme.bodyMedium,
+              decoration: const InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.sort, size: 18),
+              ),
+              items: [
+                for (final s in _Sort.values)
+                  DropdownMenuItem(value: s, child: Text(s.label)),
+              ],
+              onChanged: (v) => setState(() => _sort = v ?? _Sort.status),
             ),
-            items: [
-              for (final s in _Sort.values)
-                DropdownMenuItem(value: s, child: Text(s.label)),
-            ],
-            onChanged: (v) => setState(() => _sort = v ?? _Sort.status),
           ),
         ),
         FilterChip(
@@ -2631,19 +2621,21 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
                 ?.copyWith(color: context.clarity.textMuted),
           ),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('students-view-name'),
-            controller: _name,
-            autofocus: true,
-            maxLength: 40,
-            textCapitalization: TextCapitalization.sentences,
-            spellCheckConfiguration: AppSpellCheck.configuration,
-            contextMenuBuilder: spellCheckMenu,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _save(),
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Visa stage, no update',
+          AppField(
+            'Name',
+            child: TextField(
+              key: const ValueKey('students-view-name'),
+              controller: _name,
+              autofocus: true,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+              decoration: const InputDecoration(
+                hintText: 'Visa stage, no update',
+              ),
             ),
           ),
         ],
@@ -2729,6 +2721,11 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   ) async {
     setState(() => _busy = what);
     final service = ref.read(studentsProvider);
+    // (The window may be closed before the answer comes.)
+    final cache = ref.read(studentsCacheProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final who = ref.read(currentUserProvider)?.id;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final String? notes;
       try {
@@ -2753,11 +2750,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       var refreshed = true;
       try {
         final data = await service.read(
-          since: ref.read(studentsCacheProvider),
+          since: container.read(studentsCacheProvider),
           withFinished: _data.withFinished,
         );
+        if (container.read(currentUserProvider)?.id != who) return true;
+        cache.put(data);
         if (!mounted) return true;
-        ref.read(studentsCacheProvider.notifier).put(data);
         _data = data;
         _s = data.students.firstWhere((x) => x.id == _s.id, orElse: () => _s);
       } catch (_) {
@@ -2781,7 +2779,19 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       );
       return true;
     } catch (e) {
-      if (!mounted) return false;
+      if (!mounted) {
+        // Closed already: said at the bottom of the app.
+        if (messenger != null && messenger.mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                '${_s.name}: not saved. ${describeStudentsError(e)}',
+              ),
+            ),
+          );
+        }
+        return false;
+      }
       setState(() => _busy = null);
       // Not awaited: the field and buttons are ready again behind it.
       unawaited(
@@ -3330,7 +3340,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     decoration: BoxDecoration(
                       color: c.noticeBg,
                       border: Border.all(color: c.noticeBorder),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(Dt.rMd),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3943,7 +3953,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
         FilledButton(
           key: const ValueKey('students-manage-save'),
           onPressed: _busy || access == null ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );

@@ -21,6 +21,8 @@ import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart' show gridTypeIcon;
 import 'grid_manage.dart' show gridTypeName;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Makes a new table and returns its id, with something to say about it.
 /// Null when none was made. [from]: what it starts from, which can still be
@@ -665,23 +667,26 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
       ),
       if (_book case final book? when book.sheets.length > 1) ...[
         const SizedBox(height: 12),
-        AppSelect<String>(
-          key: const ValueKey('grid-make-sheet'),
-          value: _sheet,
-          isExpanded: true,
-          isDense: true,
-          decoration: const InputDecoration(labelText: 'Sheet'),
-          items: [
-            for (final s in book.sheets.keys)
-              DropdownMenuItem(
-                value: s,
-                child: Text(s, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (s) {
-            _sheet = s;
-            _use(_rows);
-          },
+        AppField(
+          'Sheet',
+          child: AppSelect<String>(
+            key: const ValueKey('grid-make-sheet'),
+            value: _sheet,
+            isExpanded: true,
+            isDense: true,
+            decoration: const InputDecoration(),
+            items: [
+              for (final s in book.sheets.keys)
+                DropdownMenuItem(
+                  value: s,
+                  child: Text(s, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (s) {
+              _sheet = s;
+              _use(_rows);
+            },
+          ),
         ),
       ],
       if (_read.isNotEmpty) ...[
@@ -707,23 +712,24 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
           ),
         if (_read.length > 1) ...[
           const SizedBox(height: 6),
-          AppSelect<GridDraftField>(
-            key: const ValueKey('grid-make-name-by'),
-            value: _read.first,
-            isExpanded: true,
-            isDense: true,
-            menuMaxHeight: 420,
-            decoration: const InputDecoration(
-              labelText: 'Records are named by',
+          AppField(
+            'Records are named by',
+            child: AppSelect<GridDraftField>(
+              key: const ValueKey('grid-make-name-by'),
+              value: _read.first,
+              isExpanded: true,
+              isDense: true,
+              menuMaxHeight: 420,
+              decoration: const InputDecoration(),
+              items: [
+                for (final d in _read)
+                  DropdownMenuItem(
+                    value: d,
+                    child: Text(d.name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (d) => _nameBy(d!),
             ),
-            items: [
-              for (final d in _read)
-                DropdownMenuItem(
-                  value: d,
-                  child: Text(d.name, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (d) => _nameBy(d!),
           ),
         ],
         const SizedBox(height: 12),
@@ -763,14 +769,17 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
     ];
     return [
       const SizedBox(height: 6),
-      TextField(
-        key: const ValueKey('grid-make-name'),
-        controller: _name,
-        autofocus: true,
-        inputFormatters: [LengthLimitingTextInputFormatter(80)],
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Name of the table'),
-        onChanged: (_) => setState(() => _error = null),
+      AppField(
+        'Name of the table',
+        child: TextField(
+          key: const ValueKey('grid-make-name'),
+          controller: _name,
+          autofocus: true,
+          inputFormatters: [LengthLimitingTextInputFormatter(80)],
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(),
+          onChanged: (_) => setState(() => _error = null),
+        ),
       ),
       const SizedBox(height: 16),
       FittedBox(
@@ -806,27 +815,28 @@ class _MakeDialogState extends ConsumerState<_MakeDialog> {
       const SizedBox(height: 14),
       if (_from == GridMakeFrom.rows) ..._fromRows(theme, c),
       if (_from == GridMakeFrom.copy) ...[
-        AppSelect<int?>(
-          key: const ValueKey('grid-make-copy-of'),
-          value: _copyOf,
-          isExpanded: true,
-          isDense: true,
-          menuMaxHeight: 420,
-          decoration: const InputDecoration(
-            labelText: 'Table to take the fields from',
+        AppField(
+          'Table to take the fields from',
+          child: AppSelect<int?>(
+            key: const ValueKey('grid-make-copy-of'),
+            value: _copyOf,
+            isExpanded: true,
+            isDense: true,
+            menuMaxHeight: 420,
+            decoration: const InputDecoration(),
+            items: [
+              const DropdownMenuItem(child: Text('Choose a table')),
+              for (final t in tables)
+                DropdownMenuItem(
+                  value: t.id,
+                  child: Text(t.name, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (t) => setState(() {
+              _copyOf = t;
+              _error = null;
+            }),
           ),
-          items: [
-            const DropdownMenuItem(child: Text('Choose a table')),
-            for (final t in tables)
-              DropdownMenuItem(
-                value: t.id,
-                child: Text(t.name, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (t) => setState(() {
-            _copyOf = t;
-            _error = null;
-          }),
         ),
         const SizedBox(height: 8),
         Text(
@@ -1145,25 +1155,25 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 6),
-          TextField(
-            key: const ValueKey('grid-table-name'),
-            controller: _name,
-            autofocus: true,
-            minLines: widget.describe ? 3 : null,
-            maxLines: widget.describe ? 6 : 1,
-            textCapitalization: TextCapitalization.sentences,
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(widget.describe ? 1000 : 80),
-            ],
-            decoration: widget.describe
-                ? const InputDecoration(
-                    labelText: 'Description',
-                    helperText: 'Everyone who can open the table sees it.',
-                    alignLabelWithHint: true,
-                  )
-                : const InputDecoration(labelText: 'Name'),
-            onSubmitted: widget.describe ? null : (_) => _save(),
+          AppField(
+            widget.describe ? 'Description' : 'Name',
+            child: TextField(
+              key: const ValueKey('grid-table-name'),
+              controller: _name,
+              autofocus: true,
+              minLines: widget.describe ? 3 : null,
+              maxLines: widget.describe ? 6 : 1,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(widget.describe ? 1000 : 80),
+              ],
+              decoration: widget.describe
+                  ? const InputDecoration(
+                      helperText: 'Everyone who can open the table sees it.',
+                    )
+                  : const InputDecoration(),
+              onSubmitted: widget.describe ? null : (_) => _save(),
+            ),
           ),
           if (_error case final error?)
             Padding(
@@ -1183,7 +1193,7 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
       FilledButton(
         key: const ValueKey('grid-table-save'),
         onPressed: _busy ? null : _save,
-        child: Text(widget.back ? 'Put back' : 'Save'),
+        child: WorkingWords(_busy, Text(widget.back ? 'Put back' : 'Save')),
       ),
     ],
   );

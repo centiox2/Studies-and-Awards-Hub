@@ -80,22 +80,7 @@ class AppButton extends StatelessWidget {
         ],
       ],
     );
-    if (working) {
-      child = Stack(
-        alignment: Alignment.center,
-        children: [
-          // Still read out, and still as wide.
-          Opacity(opacity: 0, alwaysIncludeSemantics: true, child: child),
-          Builder(
-            builder: (context) => LogoLoading(
-              size: 14,
-              color: IconTheme.of(context).color,
-              label: 'Working',
-            ),
-          ),
-        ],
-      );
-    }
+    if (working) child = WorkingWords(true, child);
     final button = TextButton(
       onPressed: working ? null : onPressed,
       focusNode: focusNode,
@@ -109,6 +94,31 @@ class AppButton extends StatelessWidget {
     final why = onPressed == null && !working ? whyOff : null;
     return why == null ? sized : Tooltip(message: why, child: sized);
   }
+}
+
+/// A button's words, or a spinner in their place while it's [working]: as
+/// wide as before, so nothing beside it moves. (An [AppButton] has it.)
+class WorkingWords extends StatelessWidget {
+  const WorkingWords(this.working, this.words, {super.key});
+
+  final bool working;
+  final Widget words;
+
+  @override
+  Widget build(BuildContext context) => !working
+      ? words
+      : Stack(
+          alignment: Alignment.center,
+          children: [
+            // Still read out, and still as wide.
+            Opacity(opacity: 0, alwaysIncludeSemantics: true, child: words),
+            LogoLoading(
+              size: 14,
+              color: IconTheme.of(context).color,
+              label: 'Working',
+            ),
+          ],
+        );
 }
 
 /// An action people know from its picture. Always with its name, as a

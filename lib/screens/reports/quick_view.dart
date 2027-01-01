@@ -481,7 +481,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: 10),
           ExcludeSemantics(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(Dt.rMark),
               child: SizedBox(
                 height: 6,
                 width: double.infinity,
@@ -935,7 +935,7 @@ class _Bar extends StatelessWidget {
     return SizedBox(
       height: 6,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(Dt.rMark),
         child: Stack(
           children: [
             Container(color: scheme.onSurface.withValues(alpha: 0.08)),

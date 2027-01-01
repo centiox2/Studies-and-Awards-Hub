@@ -107,7 +107,7 @@ class _ValueBars extends StatelessWidget {
                                 ? Border.all(color: color, width: 1.2)
                                 : null,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(3),
+                              top: Radius.circular(Dt.rMark),
                             ),
                           ),
                         ),
@@ -640,7 +640,7 @@ class _SeriesLegend extends StatelessWidget {
                 height: 10,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(Dt.rMark),
                 ),
               ),
               const SizedBox(width: 5),
@@ -752,7 +752,7 @@ class _RevenueReport extends ConsumerWidget {
       icon: Icons.bar_chart,
       child: _ValueBars(
         key: const ValueKey('revenue-chart'),
-        color: c.positiveFg,
+        color: Dt.money(theme.brightness),
         axisFormat: (v) => formatMoneyShort(v.round(), currency),
         bars: [
           for (final b in buckets)
@@ -811,7 +811,7 @@ class _RevenueReport extends ConsumerWidget {
                     value: cents < 0 ? 0 : cents,
                     max: max,
                     valueLabel: money(cents),
-                    color: c.positiveFg,
+                    color: Dt.money(theme.brightness),
                   ),
                 ),
               if (rest.isNotEmpty)

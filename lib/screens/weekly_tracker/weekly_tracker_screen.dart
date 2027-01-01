@@ -27,6 +27,7 @@ import 'time_off_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
 import '../../widgets/section_tabs.dart';
+import '../../widgets/parts/fields.dart';
 
 /// "Now" for the tracker's today column (tests set it).
 @visibleForTesting
@@ -501,7 +502,7 @@ class _DayOffStatus extends StatelessWidget {
         child: TrText(
           'Holiday',
           style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 9.5,
+            fontSize: AppText.smallest.fontSize,
             fontWeight: FontWeight.w600,
             color: Dt.textMuted(theme),
           ),
@@ -514,7 +515,7 @@ class _DayOffStatus extends StatelessWidget {
       return Text(
         '$off off',
         style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 10,
+          fontSize: AppText.smallest.fontSize,
           color: Dt.textMuted(theme),
         ),
       );
@@ -969,8 +970,10 @@ class _BoardTable extends ConsumerWidget {
       final n = working.fold<int>(0, (a, r) => a + r.newClients);
       final e = working.fold<int>(0, (a, r) => a + r.existingClients);
       final logged = working.any((r) => r.total > 0);
-      final small = Dt.tab(theme.textTheme.labelSmall!)
-          .copyWith(fontSize: 10.5, color: Dt.textMuted(theme));
+      final small = Dt.tab(theme.textTheme.labelSmall!).copyWith(
+        fontSize: AppText.smallest.fontSize,
+        color: Dt.textMuted(theme),
+      );
       return Expanded(
         child: Container(
           decoration: BoxDecoration(
@@ -1122,7 +1125,7 @@ class _BoardTable extends ConsumerWidget {
 
   TextStyle _subLabel(ThemeData theme) =>
       (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-        fontSize: 10.5,
+        fontSize: AppText.smallest.fontSize,
         fontWeight: FontWeight.w500,
         color: Dt.textMuted(theme),
       );
@@ -1277,11 +1280,8 @@ class _BoardStaffRow extends ConsumerWidget {
                                 const SizedBox(width: 3),
                                 Text(
                                   '${offDayLabels.length}',
-                                  style: Dt.mono(
-                                    context,
-                                    size: 11,
-                                    color: Dt.textMuted(theme),
-                                  ),
+                                  style: Dt.tab(AppText.smallest)
+                                      .copyWith(color: Dt.textMuted(theme)),
                                 ),
                               ],
                             ),
@@ -1682,7 +1682,7 @@ class _LeaderRow extends StatelessWidget {
                 child: SizedBox(
                   height: 6,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(Dt.rMark),
                     child: Stack(
                       children: [
                         Container(
@@ -1760,7 +1760,7 @@ class _MixBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Dt.newGreen(theme.brightness),
                         borderRadius: BorderRadius.horizontal(
-                          left: const Radius.circular(4),
+                          left: const Radius.circular(Dt.rTag),
                           right: Radius.circular(existingCount == 0 ? 4 : 0),
                         ),
                       ),
@@ -1774,7 +1774,7 @@ class _MixBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Dt.existingBlue(theme.brightness),
                         borderRadius: BorderRadius.horizontal(
-                          right: const Radius.circular(4),
+                          right: const Radius.circular(Dt.rTag),
                           left: Radius.circular(newCount == 0 ? 4 : 0),
                         ),
                       ),
@@ -1896,21 +1896,26 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
             Dt.s4,
           ),
           child: narrowTextLayout
-              ? AppSelect<int>(
-                  key: ValueKey(day.day.id),
-                  value: index,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Day'),
-                  items: [
-                    for (final (i, entry) in days.indexed)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(DateFormat('EEEE').format(entry.day.date)),
-                      ),
-                  ],
-                  onChanged: (next) {
-                    if (next != null) selectDay(next);
-                  },
+              ? AppField(
+                  'Day',
+                  child: AppSelect<int>(
+                    key: ValueKey(day.day.id),
+                    value: index,
+                    isExpanded: true,
+                    decoration: const InputDecoration(),
+                    items: [
+                      for (final (i, entry) in days.indexed)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(
+                            DateFormat('EEEE').format(entry.day.date),
+                          ),
+                        ),
+                    ],
+                    onChanged: (next) {
+                      if (next != null) selectDay(next);
+                    },
+                  ),
                 )
               : UnderlineTabs<int>(
                   tabs: [
@@ -2107,7 +2112,7 @@ class InlineCountPair extends StatelessWidget {
       width: _mobileFieldWidth,
       height: 44,
       plusSize: 44,
-      fontSize: 15,
+      fontSize: AppText.title.fontSize!,
       accent: accent,
       valueColor: bright,
       placeholder: '–',
@@ -2365,7 +2370,7 @@ class OnLeaveMark extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: Dt.font,
-                  fontSize: 11,
+                  fontSize: AppText.smallest.fontSize,
                   fontWeight: FontWeight.w600,
                   color: c.accent,
                   height: 1.3,

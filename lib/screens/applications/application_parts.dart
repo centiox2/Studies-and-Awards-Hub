@@ -12,6 +12,7 @@ import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart' show Skeleton, showAppDialog;
 import '../../widgets/panels.dart';
+import '../../widgets/parts/search_field.dart';
 import '../../l10n/words.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 
@@ -694,16 +695,16 @@ class _StudentPickDialogState extends State<_StudentPickDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('student-pick-search'),
               controller: _search,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Student name',
-              ),
+              hint: 'Student name',
+              // Enter chooses the only one left.
+              onSubmitted: (_) {
+                if (shown.length == 1) Navigator.pop(context, shown.single);
+              },
             ),
             const SizedBox(height: 8),
             Expanded(

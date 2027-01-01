@@ -16,12 +16,13 @@ import '../../services/password_check.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../services/app_diagnostic_log.dart';
-import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/password_field.dart';
 import 'front_door.dart';
+import '../../widgets/parts/fields.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -160,8 +161,7 @@ class _Card extends StatelessWidget {
   );
 }
 
-Widget _spinnerOr(bool busy, String label) =>
-    busy ? const LogoLoading() : Text(label);
+Widget _spinnerOr(bool busy, String label) => WorkingWords(busy, Text(label));
 
 /// Usernames are typed in lower case.
 final _usernameFormatter = TextInputFormatter.withFunction(
@@ -351,22 +351,24 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
       children: [
         TrText('Sign in', style: theme.textTheme.headlineSmall),
         const SizedBox(height: Dt.s16),
-        TextField(
-          key: const ValueKey('login-username'),
-          controller: _username,
-          focusNode: _usernameFocus,
-          enabled: !_busy,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.username],
-          inputFormatters: [_usernameFormatter],
-          decoration: InputDecoration(
-            labelText: tr('Username'),
-            hintText: 'e.g. mary.wanjiku',
-            // As high as the password's box, which has a button.
-            suffixIcon: const SizedBox.shrink(),
-            suffixIconConstraints: PasswordField.endSize(context),
+        AppField(
+          'Username',
+          child: TextField(
+            key: const ValueKey('login-username'),
+            controller: _username,
+            focusNode: _usernameFocus,
+            enabled: !_busy,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.username],
+            inputFormatters: [_usernameFormatter],
+            decoration: InputDecoration(
+              hintText: 'e.g. mary.wanjiku',
+              // As high as the password's box, which has a button.
+              suffixIcon: const SizedBox.shrink(),
+              suffixIconConstraints: PasswordField.endSize(context),
+            ),
           ),
         ),
         const SizedBox(height: Dt.s12),
@@ -507,26 +509,34 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
           ),
         ),
         const SizedBox(height: Dt.s16),
-        TextField(
-          key: const ValueKey('setup-name'),
-          controller: _name,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Your name'),
-          onChanged: (v) {
-            if (!_usernameEdited) {
-              _username.text = AppUser.suggestUsername(v);
-            }
-          },
+        AppField(
+          'Your name',
+          child: TextField(
+            key: const ValueKey('setup-name'),
+            controller: _name,
+            textInputAction: TextInputAction.next,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(),
+            onChanged: (v) {
+              if (!_usernameEdited) {
+                _username.text = AppUser.suggestUsername(v);
+              }
+            },
+          ),
         ),
         const SizedBox(height: Dt.s12),
-        TextField(
-          key: const ValueKey('setup-username'),
-          controller: _username,
-          autocorrect: false,
-          inputFormatters: [_usernameFormatter],
-          onChanged: (_) => _usernameEdited = true,
-          decoration: const InputDecoration(labelText: 'Username'),
+        AppField(
+          'Username',
+          child: TextField(
+            key: const ValueKey('setup-username'),
+            controller: _username,
+            textInputAction: TextInputAction.next,
+            autocorrect: false,
+            inputFormatters: [_usernameFormatter],
+            onChanged: (_) => _usernameEdited = true,
+            decoration: const InputDecoration(),
+          ),
         ),
         const SizedBox(height: Dt.s12),
         PasswordField(

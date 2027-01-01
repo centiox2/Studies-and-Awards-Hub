@@ -170,22 +170,12 @@ class _CoursesState extends ConsumerState<_Courses> {
       for (final s in found)
         if (s.office) s,
     ];
-    final field = TextField(
+    final field = SearchField(
       key: const ValueKey('cost-search'),
       controller: _query,
       onChanged: (_) => setState(() {}),
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-        hintText: tr('Find a course, a college or a client'),
-        suffixIcon: _query.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: Icon(AppIcons.close, size: context.sizes.icon),
-                onPressed: () => setState(_query.clear),
-              ),
-      ),
+      hint: 'Find a course, a college or a client',
+      dense: false,
     );
     final buttons = [
       if (all?.mayShare ?? false)
@@ -472,7 +462,11 @@ class _WorkingState extends ConsumerState<_Working> {
     Future<void> Function(Uint8List png, String name) what,
   ) async {
     if (_busy) return;
-    if (rate <= 0) return _say('Write the exchange rate first.');
+    // (All in shillings needs none.)
+    if (rate <= 0 &&
+        (w.bankToo || w.sheet.lines.any((l) => l.on && l.money != Money.kes))) {
+      return _say('Write the exchange rate first.');
+    }
     if (!w.sheet.lines.any((l) => l.on)) return _say('Add a cost first.');
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);

@@ -132,7 +132,8 @@ class GridStepsOver extends StatelessWidget {
             child: Material(
               color: c.surfaceRaised,
               elevation: 3,
-              shadowColor: Colors.black.withValues(alpha: .3),
+              shadowColor: Theme.of(context).colorScheme.shadow
+                  .withValues(alpha: .3),
               shape: StadiumBorder(side: BorderSide(color: c.border)),
               child: Padding(
                 padding: const EdgeInsets.only(left: 16, right: 4),

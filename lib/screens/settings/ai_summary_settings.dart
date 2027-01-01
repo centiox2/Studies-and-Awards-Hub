@@ -10,6 +10,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/parts/password_field.dart';
+import '../../widgets/parts/fields.dart';
 
 class AiSummarySettings extends ConsumerStatefulWidget {
   const AiSummarySettings({super.key});
@@ -69,7 +70,7 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
         setState(() {
           saveError = true;
           message = saved
-              ? 'Settings saved. Could not verify the saved key. Retry loading settings.'
+              ? 'Settings saved. Couldn’t check the saved key. Try again.'
               : switch (error) {
                   CloudException(code: 'gemini_key_required') =>
                     'Add a Gemini API key to enable the daily schedule.',
@@ -77,7 +78,7 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                     'Check the Gemini API key and try again.',
                   CloudException(code: 'invalid_model') =>
                     'Enter a valid Gemini model name.',
-                  _ => 'Could not save AI settings. Check the connection and try again.',
+                  _ => 'Couldn’t save AI settings. Check the connection and try again.',
                 };
         });
       }
@@ -190,11 +191,12 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                           ),
                         ],
                         const SizedBox(height: 16),
-                        TextField(
-                          controller: modelInput,
-                          enabled: !busy,
-                          decoration: const InputDecoration(
-                            labelText: 'Gemini model',
+                        AppField(
+                          'Gemini model',
+                          child: TextField(
+                            controller: modelInput,
+                            enabled: !busy,
+                            decoration: const InputDecoration(),
                           ),
                         ),
                         const SizedBox(height: 20),

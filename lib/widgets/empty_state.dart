@@ -16,6 +16,7 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.actionIcon,
+    this.onRetry,
   });
 
   final IconData icon;
@@ -28,6 +29,10 @@ class EmptyState extends StatelessWidget {
   /// anything else ("Add client").
   final IconData? actionIcon;
 
+  /// For what couldn't be read: reads it again, with a button that shows
+  /// it's trying. In place of [actionLabel] and [onAction].
+  final Future<void> Function()? onRetry;
+
   @override
   Widget build(BuildContext context) {
     final again = actionLabel?.toLowerCase().startsWith('try again') ?? false;
@@ -37,7 +42,9 @@ class EmptyState extends StatelessWidget {
         title: title,
         text: message,
         actions: [
-          if (actionLabel case final label?)
+          if (onRetry case final retry?)
+            TryAgainButton(retry, icon: AppIcons.refresh)
+          else if (actionLabel case final label?)
             AppButton(
               label,
               // Trying again isn't what the page is for; adding the first

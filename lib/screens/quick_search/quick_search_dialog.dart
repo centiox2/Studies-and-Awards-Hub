@@ -576,7 +576,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             icon: Icons.calendar_month_outlined,
             title: shortRangeLabel(w.week.startDate, w.week.endDate),
             subtitle:
-                '${w.totals.total} clients · open in '
+                '${w.totals.total} ${w.totals.total == 1 ? 'client' : 'clients'} · open in '
                 '${openWeekIn == AppTab.week ? 'the tracker' : 'Past weeks'}',
             run: (_, ref) => ref
                 .read(appActionsProvider)

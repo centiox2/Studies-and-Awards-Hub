@@ -6,7 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/students_service.dart' show describeStudentsError;
 import '../../widgets/panels.dart';
-import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Settings › Airtable (admins): the sync's health in one place: when
 /// Applications and Student tracker were last read, any problem, and how
@@ -175,18 +175,15 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
             else if (!s.enabled)
               Text('The Airtable sync is switched off.', style: muted)
             else ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  key: const ValueKey('airtable-usage'),
-                  value: (s.callsThisMonth / s.limit).clamp(0, 1).toDouble(),
-                  minHeight: 8,
-                  color: s.paused
-                      ? theme.colorScheme.error
-                      : s.slowedDown
-                      ? Colors.orange
-                      : null,
-                ),
+              FilledBar(
+                key: const ValueKey('airtable-usage'),
+                share: (s.callsThisMonth / s.limit),
+                color: s.paused
+                    ? theme.colorScheme.error
+                    : s.slowedDown
+                    ? context.clarity.amber.solid
+                    : context.clarity.accent,
+                height: 8,
               ),
               const SizedBox(height: 6),
               Text(
@@ -219,7 +216,8 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                   failing: st.failing,
                   ok: st.lastOkAt,
                   full: st.lastFullAt,
-                  extra: '${st.count} students',
+                  extra:
+                      '${st.count} ${st.count == 1 ? 'student' : 'students'}',
                   own: st.ownTable,
                   error: st.lastError == null
                       ? null

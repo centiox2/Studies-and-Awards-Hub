@@ -638,10 +638,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('generate-ai-report')));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Could not request the report.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Couldn’t request the report.'), findsOneWidget);
     expect(find.text('Daily company overview for 2026-11-18.'), findsOneWidget);
     expect(
       tester

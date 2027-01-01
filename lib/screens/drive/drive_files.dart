@@ -19,6 +19,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/file_preview.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// An icon for a file by its name (or a folder).
 IconData driveIcon(DriveItem f) {
@@ -148,7 +149,6 @@ class DriveRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
-                        fontSize: 12,
                       ),
                     ),
                 ],
@@ -710,7 +710,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
             child: Text(
               'Drop files here to upload them to ${_hereName ?? folder.name}.',
               key: const ValueKey('drive-drop-hint'),
-              style: muted?.copyWith(fontSize: 12),
+              style: muted,
             ),
           ),
         if (_dragging && folder != null)
@@ -864,7 +864,6 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                               SendState.failed => x.problem ?? 'Not uploaded',
                             },
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
                               color: x.state == SendState.failed
                                   ? c.negativeFg
                                   : c.textMuted,
@@ -884,7 +883,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
 
   Widget _crumb(ThemeData theme, Clarity c, String text, VoidCallback onTap) =>
       InkWell(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(Dt.rTag),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
@@ -1144,22 +1143,20 @@ class _DriveSearchState extends ConsumerState<_DriveSearch> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('drive-search-field'),
               controller: _text,
               autofocus: true,
               onChanged: _changed,
               onSubmitted: (_) => _search(),
-              decoration: InputDecoration(
-                hintText: 'A client, passport, offer letter…',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searching
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: LogoLoading(size: 14),
-                      )
-                    : null,
-              ),
+              hint: 'A client, passport, offer letter…',
+              searching: _searching
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: LogoLoading(size: 14),
+                    )
+                  : null,
+              dense: false,
             ),
             const SizedBox(height: 12),
             if (folder != null)

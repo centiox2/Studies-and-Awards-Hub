@@ -236,6 +236,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Enter in the search opens the first one found', (tester) async {
+    await pump(tester);
+    await tester.enterText(key('inbox-search'), 'grace');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(key('chat-name')).data, 'Grace Otieno');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('messages that can’t be searched are said to be, not “nothing”', (
     tester,
   ) async {
@@ -1050,6 +1061,30 @@ void main() {
     await tap(tester, 'later-now-$id');
     expect(inbox.last('inbox_later_change')['p_what'], 'now');
     expect(find.text('Nothing waits here'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('words typed while the last ones go for later stay', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-2');
+    await tester.enterText(key('comment-field'), 'Good morning!');
+    await tester.pumpAndSettle();
+    await tap(tester, 'chat-attach');
+    await tap(tester, 'chat-attach-later');
+    inbox.slow = Completer<void>();
+    await tester.tap(key('time-ahead-0'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(key('comment-field'), 'Good morning! And this');
+    await tester.pump();
+    inbox.slow!.complete();
+    await tester.pumpAndSettle();
+    expect(inbox.last('inbox_later_add')['p_body'], 'Good morning!');
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      'And this',
+    );
     expect(tester.takeException(), isNull);
   });
 

@@ -59,7 +59,7 @@ class _Frame extends StatelessWidget {
                 color: look.disc,
                 borderRadius: BorderRadius.only(
                   topRight: Radius.circular(radius),
-                  bottomLeft: const Radius.circular(4),
+                  bottomLeft: const Radius.circular(Dt.rTag),
                 ),
               ),
               child: Row(
@@ -76,7 +76,6 @@ class _Frame extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textScaler: TextScaler.noScaling,
                       style: AppText.smallest.copyWith(
-                        fontSize: 10,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
                         color: look.letters,

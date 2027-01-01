@@ -106,7 +106,9 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         value: bestMonth == null
             ? '–'
             : DateFormat('MMM y').format(bestMonth.start),
-        caption: bestMonth == null ? '' : '${bestMonth.total} clients',
+        caption: bestMonth == null
+            ? ''
+            : '${bestMonth.total} ${bestMonth.total == 1 ? 'client' : 'clients'}',
       ),
     ];
 
@@ -509,7 +511,7 @@ class _BucketBars extends StatelessWidget {
                                     decoration: BoxDecoration(
                                       color: Dt.newGreen(theme.brightness),
                                       borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(4),
+                                        top: Radius.circular(Dt.rTag),
                                       ),
                                     ),
                                   ),

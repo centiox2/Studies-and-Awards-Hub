@@ -79,8 +79,8 @@ class _TourDialogState extends State<_TourDialog> {
   void _go(int page) {
     _controller.animateToPage(
       page,
-      duration: Motion.of(context, const Duration(milliseconds: 260)),
-      curve: Curves.easeOutCubic,
+      duration: Motion.of(context, Motion.slow),
+      curve: Motion.curve,
     );
   }
 
@@ -135,16 +135,13 @@ class _TourDialogState extends State<_TourDialog> {
                 children: [
                   for (var i = 0; i < widget.pages.length; i++)
                     AnimatedContainer(
-                      duration: Motion.of(
-                        context,
-                        const Duration(milliseconds: 200),
-                      ),
+                      duration: Motion.of(context, Motion.medium),
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       width: i == _page ? 18 : 7,
                       height: 7,
                       decoration: BoxDecoration(
                         color: i == _page ? c.accent : c.border,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(Dt.rTag),
                       ),
                     ),
                 ],

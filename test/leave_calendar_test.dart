@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:client_tracker/database/database.dart';
@@ -41,6 +42,9 @@ class _Cloud {
   bool admin;
   bool approver;
   final holidays = <String, String>{};
+
+  /// A slow connection: a holiday is saved once this is done.
+  Completer<void>? slow;
   final calls = <(String, Map<String, Object?>)>[];
 
   Map<String, Object?> request(
@@ -205,6 +209,7 @@ class _Cloud {
           for (final h in holidays.entries) {'day': h.key, 'name': h.value},
         ];
       case 'holiday_save':
+        await slow?.future;
         holidays[params!['p_day'] as String] = params['p_name'] as String;
         return null;
       case 'holiday_remove':
@@ -678,6 +683,42 @@ void main() {
       expect(cloud.last('holiday_remove'), {'p_day': _iso(_monday)});
       expect(row, findsNothing);
       expect(HolidayBook.has(_monday), isFalse);
+    });
+
+    testWidgets('a holiday saved after its window was closed still shows', (
+      tester,
+    ) async {
+      addTearDown(() => HolidayBook.all = const {});
+      final cloud = _Cloud(admin: true)
+        ..holidays[_iso(_monday)] = 'Madaraka Day'
+        ..slow = Completer<void>();
+      final container = await pumpIn(tester, opener(), cloud: cloud);
+      container.listen(holidaysProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('leave-holidays')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('holidays-${_monday.year}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Madaraka Day').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('holiday-save')));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      final before = container.read(leaveVersionProvider);
+      Navigator.of(
+        tester.element(find.byKey(const ValueKey('holidays-window'))),
+      ).pop();
+      // (It keeps turning while it waits, so nothing settles.)
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.byKey(const ValueKey('holidays-window')), findsNothing);
+      cloud.slow!.complete();
+      await tester.pumpAndSettle();
+      // What shows leave counts its days again.
+      expect(container.read(leaveVersionProvider), before + 1);
     });
 
     testWidgets('admins set the allowances', (tester) async {

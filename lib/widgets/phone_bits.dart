@@ -135,7 +135,7 @@ class PhoneChoice<T> extends StatelessWidget {
             open?.$2 ?? '',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
+            style: theme.textTheme.titleMedium,
           ),
         ),
         if (open?.$4 case final n? when n > 0) ...[

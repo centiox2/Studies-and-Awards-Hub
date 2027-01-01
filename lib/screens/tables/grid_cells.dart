@@ -31,9 +31,9 @@ class GridTag extends StatelessWidget {
   final GridChoice choice;
   final bool wrap;
 
-  static const textStyle = TextStyle(
+  static final textStyle = TextStyle(
     fontFamily: Dt.font,
-    fontSize: 13,
+    fontSize: AppText.cell.fontSize,
     fontWeight: FontWeight.w400,
     height: 1.35,
   );
@@ -68,26 +68,29 @@ class GridLinkChip extends StatelessWidget {
   final VoidCallback? onOpen;
   final VoidCallback? onRemove;
 
-  static TextStyle textStyle(BuildContext context) =>
-      Theme.of(context).textTheme.bodySmall!
-          .copyWith(color: context.clarity.text, fontSize: 13, height: 1.35);
+  static TextStyle textStyle(BuildContext context) => Theme.of(context)
+      .textTheme
+      .bodySmall!
+      .copyWith(
+        color: context.clarity.text,
+        fontSize: AppText.cell.fontSize,
+        height: 1.35,
+      );
 
   /// The room at its left and right, together.
   static const sides = 14.0;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final c = context.clarity;
-    final dark = theme.brightness == Brightness.dark;
     final text = Text(
       name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: textStyle(context),
     );
-    final colour = dark ? const Color(0xFF2A3342) : const Color(0xFFE8EEF9);
-    const shape = BorderRadius.all(Radius.circular(6));
+    final colour = c.blue.bg;
+    const shape = BorderRadius.all(Radius.circular(Dt.rInner));
     if (onOpen == null && onRemove == null) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: sides / 2, vertical: 2),
@@ -203,7 +206,7 @@ double gridFitWidth(
   const most = 480.0;
   final base = DefaultTextStyle.of(context).style
       .merge(Theme.of(context).textTheme.bodySmall)
-      .copyWith(fontSize: 13);
+      .copyWith(fontSize: AppText.cell.fontSize);
   double measure(String text, [FontWeight? weight]) {
     final painter = TextPainter(
       text: TextSpan(
@@ -399,9 +402,7 @@ class GridCell extends StatelessWidget {
       return Icon(
         Icons.check,
         size: 19,
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF5BD15F)
-            : const Color(0xFF048A0E),
+        color: context.clarity.green.solid,
         semanticLabel: 'Ticked',
       );
     }
@@ -436,7 +437,7 @@ class GridCell extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: c.text,
-                fontSize: 13,
+                fontSize: AppText.cell.fontSize,
               ),
             ),
           ),
@@ -446,7 +447,7 @@ class GridCell extends StatelessWidget {
     final number = field.type.isNumber;
     final base = theme.textTheme.bodySmall!.copyWith(
       color: field.type == GridType.links ? c.textMuted : c.text,
-      fontSize: 13,
+      fontSize: AppText.cell.fontSize,
       fontWeight: name ? FontWeight.w500 : null,
       height: 1.35,
     );

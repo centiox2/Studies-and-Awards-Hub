@@ -14,6 +14,8 @@ import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// The parts of the app the activity log can be narrowed to, as (id,
 /// label, tables).
@@ -217,26 +219,15 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final filtered = !_filter.isEmpty;
 
-    final searchField = TextField(
+    final searchField = SearchField(
       key: const ValueKey('activity-search'),
       controller: _search,
       onChanged: _searchChanged,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        isDense: true,
-        prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: 'Search names, amounts, notes…',
-        suffixIcon: _search.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () {
-                  _search.clear();
-                  _reload();
-                },
-              ),
-      ),
+      hint: 'Search names, amounts, notes…',
+      onClear: () {
+        _debounce?.cancel();
+        _reload();
+      },
     );
     Widget select<T>({
       required Key key,
@@ -246,13 +237,16 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
       required ValueChanged<T?> onChanged,
     }) => SizedBox(
       width: narrow ? double.infinity : 190,
-      child: AppSelect<T>(
-        key: key,
-        value: value,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label, isDense: true),
-        items: items,
-        onChanged: onChanged,
+      child: AppField(
+        label,
+        child: AppSelect<T>(
+          key: key,
+          value: value,
+          isExpanded: true,
+          decoration: InputDecoration(isDense: true),
+          items: items,
+          onChanged: onChanged,
+        ),
       ),
     );
     final filters = Wrap(

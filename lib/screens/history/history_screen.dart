@@ -6,6 +6,7 @@ import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/search_field.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/undo_snack.dart';
@@ -312,29 +313,38 @@ class _SearchField extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 420),
       child: SizedBox(
         height: 40,
-        child: TextField(
-          controller: controller,
-          style: theme.textTheme.bodyMedium,
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: const Icon(Icons.search, size: 17),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 40,
-              minHeight: 40,
+        child: OnEscape(
+          () {
+            if (controller.text.isEmpty) return false;
+            onClear();
+            return true;
+          },
+          child: TextField(
+            controller: controller,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            style: theme.textTheme.bodyMedium,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search, size: 17),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 40,
+                minHeight: 40,
+              ),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: onClear,
+                    ),
+              hintText: MediaQuery.sizeOf(context).width < 900
+                  ? 'Month or date, e.g. September'
+                  : 'Search by month or date, e.g. September or 28/09/2026',
             ),
-            suffixIcon: query.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: onClear,
-                  ),
-            hintText: MediaQuery.sizeOf(context).width < 900
-                ? 'Month or date, e.g. September'
-                : 'Search by month or date, e.g. September or 28/09/2026',
+            onChanged: onChanged,
           ),
-          onChanged: onChanged,
         ),
       ),
     );
@@ -375,7 +385,6 @@ class _MonthPanel extends StatelessWidget {
     final scheme = theme.colorScheme;
     final clients = weeks.fold<int>(0, (a, w) => a + w.totals.total);
     final head = (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: 12,
       color: Dt.textMuted(theme),
     );
 
@@ -406,7 +415,7 @@ class _MonthPanel extends StatelessWidget {
                 ),
                 Text(
                   '${weeks.length} ${weeks.length == 1 ? 'week' : 'weeks'} · '
-                  '$clients clients',
+                  '$clients ${clients == 1 ? 'client' : 'clients'}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -575,12 +584,6 @@ class _WeekRow extends ConsumerWidget {
         if (isCurrent) const _ThisWeekBadge(),
       ],
     );
-    final range = Text(
-      '${displayDate(summary.week.startDate)} – '
-      '${displayDate(summary.week.endDate)}',
-      style: Dt.tab(theme.textTheme.labelSmall!)
-          .copyWith(color: Dt.textMuted(theme)),
-    );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -672,12 +675,7 @@ class _WeekRow extends ConsumerWidget {
         decoration: BoxDecoration(border: border),
         child: Row(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [title, const SizedBox(height: 2), range],
-              ),
-            ),
+            Expanded(child: title),
             SizedBox(
               width: _numW,
               child: count(
@@ -728,7 +726,7 @@ class _ThisWeekBadge extends StatelessWidget {
       child: TrText(
         'This week',
         style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 9.5,
+          fontSize: AppText.smallest.fontSize,
           fontWeight: FontWeight.w600,
           color: Dt.textMuted(theme),
         ),
@@ -778,7 +776,7 @@ class _DayBars extends StatelessWidget {
                             ? Container(height: 2, color: c.track)
                             : ClipRRect(
                                 borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(2),
+                                  top: Radius.circular(Dt.rMark),
                                 ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -800,7 +798,7 @@ class _DayBars extends StatelessWidget {
                     Text(
                       DateFormat('E').format(d.date).substring(0, 1),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
+                        fontSize: AppText.smallest.fontSize,
                         color: c.textMuted,
                         height: 1,
                       ),

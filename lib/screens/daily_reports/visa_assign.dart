@@ -850,7 +850,7 @@ class _ClientFieldState extends ConsumerState<_ClientField> {
             key: const ValueKey('visa-client-options'),
             color: c.surfaceRaised,
             elevation: 6,
-            shadowColor: Colors.black.withValues(alpha: .25),
+            shadowColor: theme.colorScheme.shadow.withValues(alpha: .25),
             shape: RoundedRectangleBorder(
               side: BorderSide(color: c.border),
               borderRadius: BorderRadius.circular(Dt.rMd),

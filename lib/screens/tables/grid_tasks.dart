@@ -116,9 +116,7 @@ class _GridRecordTasksState extends ConsumerState<GridRecordTasks> {
                       tasks.isEmpty ? 'No tasks yet' : 'Tasks',
                       style: tasks.isEmpty
                           ? muted
-                          : theme.textTheme.titleSmall?.copyWith(
-                              fontSize: 13.5,
-                            ),
+                          : theme.textTheme.titleSmall?.copyWith(),
                     ),
                   ),
                 ],

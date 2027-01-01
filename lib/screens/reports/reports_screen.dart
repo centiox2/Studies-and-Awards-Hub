@@ -796,7 +796,7 @@ class _Toolbar extends ConsumerWidget {
                     vsLastYear ? 'vs last year' : 'vs previous $unit',
                     style: theme.textTheme.labelSmall?.copyWith(color: muted),
                   ),
-                  Icon(Icons.arrow_drop_down, size: 16, color: muted),
+                  Icon(AppIcons.opensList, size: 16, color: muted),
                 ],
               ),
             ),
@@ -904,10 +904,7 @@ class _Toolbar extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    names[period]!,
-                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
-                  ),
+                  Text(names[period]!, style: theme.textTheme.titleMedium),
                   const SizedBox(width: 2),
                   Icon(Icons.expand_more, size: 20, color: Dt.textMuted(theme)),
                 ],
@@ -1112,8 +1109,7 @@ class _MainFigure extends StatelessWidget {
             '${report.total}',
             key: const ValueKey('reports-total'),
             maxLines: 1,
-            style: Dt.tab(theme.textTheme.displaySmall!)
-                .copyWith(fontSize: 40, height: 1.1),
+            style: Dt.tab(theme.textTheme.displayMedium!).copyWith(height: 1.1),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -1415,7 +1411,7 @@ class _Row extends StatelessWidget {
 
 TextStyle _headStyle(ThemeData theme) =>
     (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: 10.5,
+      fontSize: AppText.smallest.fontSize,
       color: Dt.textMuted(theme),
     );
 
@@ -1583,7 +1579,7 @@ class _ShareBar extends StatelessWidget {
           width: 90,
           height: 6,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(Dt.rMark),
             child: Stack(
               children: [
                 Container(color: context.clarity.track),
@@ -1992,7 +1988,7 @@ class _TargetBar extends StatelessWidget {
             child: SizedBox(
               height: 5,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(Dt.rMark),
                 child: Stack(
                   children: [
                     Container(color: scheme.onSurface.withValues(alpha: 0.08)),
@@ -2011,7 +2007,7 @@ class _TargetBar extends StatelessWidget {
           Text(
             reached ? 'Target met' : '${(fraction * 100).round()}%',
             style: theme.textTheme.labelSmall?.copyWith(
-              fontSize: 10.5,
+              fontSize: AppText.smallest.fontSize,
               color: scheme.onSurfaceVariant,
             ),
           ),

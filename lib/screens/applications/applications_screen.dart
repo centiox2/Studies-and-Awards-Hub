@@ -49,6 +49,8 @@ import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -200,10 +202,12 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   /// with them, or the app would go back to matching by name.
   Future<void> _moveLinks(Map<String, String> renamed) async {
     if (renamed.isEmpty) return;
-    final notifier = ref.read(studentLinksProvider.notifier);
+    // (Also when this page is left meanwhile.)
+    final container = ProviderScope.containerOf(context, listen: false);
+    final notifier = container.read(studentLinksProvider.notifier);
     try {
       await notifier.ensure();
-      final links = ref.read(studentLinksProvider);
+      final links = container.read(studentLinksProvider);
       if (links == null) return;
       for (final MapEntry(key: old, value: next) in renamed.entries) {
         if (!links.containsKey(old) || links.containsKey(next)) continue;
@@ -1025,7 +1029,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                           child: LayoutBuilder(
                             // A Clarity meter in the status tag's tone.
                             builder: (context, box) => ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
+                              borderRadius: BorderRadius.circular(Dt.rMark),
                               child: Container(
                                 height: 6,
                                 color: context.clarity.track,
@@ -1039,7 +1043,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                                       AirtableTags.statusColor(s),
                                       theme.brightness,
                                     ).$2,
-                                    borderRadius: BorderRadius.circular(3),
+                                    borderRadius: BorderRadius.circular(
+                                      Dt.rMark,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1439,7 +1445,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     setState(() {});
   }
 
-  Widget _searchField({bool dense = true}) => TextField(
+  Widget _searchField({bool dense = true}) => SearchField(
     key: const ValueKey('applications-search'),
     controller: _search,
     onChanged: (_) {
@@ -1447,18 +1453,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       if (openTypedLink(context, ref, _search)) return;
       setState(() {});
     },
-    decoration: InputDecoration(
-      prefixIcon: const Icon(Icons.search, size: 18),
-      hintText: 'Student, school, note…',
-      isDense: dense,
-      suffixIcon: _search.text.isEmpty
-          ? null
-          : IconButton(
-              tooltip: 'Clear',
-              icon: const Icon(Icons.close, size: 16),
-              onPressed: () => setState(_search.clear),
-            ),
-    ),
+    hint: 'Student, school, note…',
+    dense: dense,
   );
 
   /// The filters saved by name, saving those on now, and Clear.
@@ -1557,29 +1553,32 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ValueChanged<String?> onChanged,
     ) => SizedBox(
       width: 200,
-      child: AppSelect<String?>(
-        value: value,
-        isExpanded: true,
-        isDense: true,
-        style: theme.textTheme.bodyMedium,
-        decoration: InputDecoration(labelText: label, isDense: true),
-        items: [
-          const DropdownMenuItem(value: null, child: TrText('All')),
-          // The chosen one stays listed even when nothing has it any more.
-          for (final v in {...values, ?value})
-            DropdownMenuItem(
-              value: v,
-              child: Text(v, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: onChanged,
+      child: AppField(
+        label,
+        child: AppSelect<String?>(
+          value: value,
+          isExpanded: true,
+          isDense: true,
+          style: theme.textTheme.bodyMedium,
+          decoration: InputDecoration(isDense: true),
+          items: [
+            const DropdownMenuItem(value: null, child: TrText('All')),
+            // The chosen one stays listed even when nothing has it any more.
+            for (final v in {...values, ?value})
+              DropdownMenuItem(
+                value: v,
+                child: Text(v, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
       ),
     );
 
     final controls = Wrap(
       spacing: 10,
       runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
         SizedBox(width: 260, child: _searchField()),
         filter(
@@ -1611,22 +1610,24 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         if (!table)
           SizedBox(
             width: 230,
-            child: AppSelect<_AppSort>(
-              key: const ValueKey('applications-sort'),
-              value: _sort,
-              isExpanded: true,
-              isDense: true,
-              style: theme.textTheme.bodyMedium,
-              decoration: const InputDecoration(
-                labelText: 'Sort by',
+            child: AppField(
+              'Sort by',
+              child: AppSelect<_AppSort>(
+                key: const ValueKey('applications-sort'),
+                value: _sort,
+                isExpanded: true,
                 isDense: true,
-                prefixIcon: Icon(Icons.sort, size: 18),
+                style: theme.textTheme.bodyMedium,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.sort, size: 18),
+                ),
+                items: [
+                  for (final s in _AppSort.values)
+                    DropdownMenuItem(value: s, child: Text(s.label)),
+                ],
+                onChanged: (v) => setState(() => _sort = v ?? _AppSort.stage),
               ),
-              items: [
-                for (final s in _AppSort.values)
-                  DropdownMenuItem(value: s, child: Text(s.label)),
-              ],
-              onChanged: (v) => setState(() => _sort = v ?? _AppSort.stage),
             ),
           ),
         FilterChip(
@@ -2617,7 +2618,7 @@ class OfferReminderBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.noticeBg,
         border: Border.all(color: c.noticeBorder),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Dt.rMd),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2636,7 +2637,7 @@ class OfferReminderBox extends StatelessWidget {
                   'Waiting $days days for an offer letter',
                   style: TextStyle(
                     fontFamily: Dt.font,
-                    fontSize: 14,
+                    fontSize: AppText.strong.fontSize,
                     fontWeight: FontWeight.w600,
                     color: c.noticeFg,
                   ),
@@ -2649,7 +2650,7 @@ class OfferReminderBox extends StatelessWidget {
                   '${app.assignee.isEmpty ? '' : ' (${app.assignee})'}.',
                   style: TextStyle(
                     fontFamily: Dt.font,
-                    fontSize: 13,
+                    fontSize: AppText.cell.fontSize,
                     height: 1.45,
                     color: c.noticeFg,
                   ),
@@ -2702,15 +2703,15 @@ class _SaveFilterDialogState extends State<_SaveFilterDialog> {
     title: const Text('Save these filters'),
     content: SizedBox(
       width: 360,
-      child: TextField(
-        key: const ValueKey('saved-filter-name'),
-        controller: _name,
-        autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'My overdue offers',
+      child: AppField(
+        'Name',
+        child: TextField(
+          key: const ValueKey('saved-filter-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'My overdue offers'),
+          onSubmitted: (v) => Navigator.of(context).pop(v),
         ),
-        onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
     ),
     actions: [

@@ -14,6 +14,8 @@ import '../../widgets/parts/logo_loading.dart';
 import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 final _checkedTime = DateFormat('HH:mm');
 final _checkedDay = DateFormat('EEE d MMM, HH:mm');
@@ -179,9 +181,8 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
                       key: const ValueKey('visa-panel-client'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        fontSize: 15,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -374,16 +375,18 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('visa-panel-link'),
-              controller: _link,
-              autofocus: true,
-              enabled: !_busy,
-              onSubmitted: (_) => _use(),
-              decoration: const InputDecoration(
-                labelText: 'Folder link',
-                hintText: 'https://drive.google.com/drive/folders/…',
-                prefixIcon: Icon(Icons.link, size: 18),
+            AppField(
+              'Folder link',
+              child: TextField(
+                key: const ValueKey('visa-panel-link'),
+                controller: _link,
+                autofocus: true,
+                enabled: !_busy,
+                onSubmitted: (_) => _use(),
+                decoration: const InputDecoration(
+                  hintText: 'https://drive.google.com/drive/folders/…',
+                  prefixIcon: Icon(Icons.link, size: 18),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -408,7 +411,7 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
         FilledButton(
           key: const ValueKey('visa-panel-link-use'),
           onPressed: _busy ? null : _use,
-          child: _busy ? const LogoLoading() : const TrText('Use this folder'),
+          child: WorkingWords(_busy, const TrText('Use this folder')),
         ),
       ],
     );

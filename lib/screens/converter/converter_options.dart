@@ -19,6 +19,7 @@ import 'option_fields.dart';
 import 'page_thumbs.dart';
 import 'take_drag.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 const _noReading =
     'Photos and scans can only be read in the Windows and Android app.';
@@ -540,18 +541,18 @@ class _PresetNameState extends State<_PresetName> {
     title: const Text('Save these choices'),
     content: SizedBox(
       width: 340,
-      child: TextField(
-        key: const ValueKey('converter-preset-name'),
-        controller: _text,
-        autofocus: true,
-        maxLength: 40,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'Visa portal photo',
+      child: AppField(
+        'Name',
+        child: TextField(
+          key: const ValueKey('converter-preset-name'),
+          controller: _text,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Visa portal photo'),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _save(),
         ),
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _save(),
       ),
     ),
     actions: [

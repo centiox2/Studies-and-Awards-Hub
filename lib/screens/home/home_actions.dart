@@ -12,6 +12,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/search_field.dart';
 import '../bar_actions.dart' show BarAction;
 import '../daily_reports/report_editor.dart' show TaskActions;
 import '../daily_reports/wrap_up.dart' show showWrapUp;
@@ -180,13 +181,19 @@ class _TablePickerState extends State<_TablePicker> {
   /// From this many tables there's a box to find one.
   static const _findFrom = 8;
 
-  String _find = '';
+  final _find = TextEditingController();
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.clarity;
-    final groups = gridTableGroups(widget.tables, _find);
+    final groups = gridTableGroups(widget.tables, _find.text);
     return AppDialog(
       key: const ValueKey('home-table-picker'),
       title: const TrText('Add a record to'),
@@ -200,15 +207,18 @@ class _TablePickerState extends State<_TablePicker> {
             if (widget.tables.length >= _findFrom)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                child: TextField(
+                child: SearchField(
                   key: const ValueKey('home-table-find'),
+                  controller: _find,
                   autofocus: AppLayout.sidebar(context),
-                  onChanged: (v) => setState(() => _find = v),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'Find a table',
-                    prefixIcon: Icon(Icons.search, size: 18),
-                  ),
+                  onChanged: (_) => setState(() {}),
+                  // Enter takes the first one found.
+                  onSubmitted: (_) {
+                    if (groups.values.firstOrNull?.first case final t?) {
+                      Navigator.pop(context, t.id);
+                    }
+                  },
+                  hint: 'Find a table',
                 ),
               ),
             Expanded(

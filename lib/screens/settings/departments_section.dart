@@ -86,11 +86,12 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
   /// Runs [change], then reloads and tells Users.
   Future<bool> _run(Future<void> Function() change, String done) async {
     setState(() => _busy = true);
+    final changed = ref.read(orgChangedProvider.notifier);
     try {
       await change();
+      changed.bump();
       if (!mounted) return true;
       _snack(done);
-      ref.read(orgChangedProvider.notifier).bump();
       await _load();
       return true;
     } catch (e) {
@@ -240,11 +241,12 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
     );
     if (yes != true || !mounted) return;
     setState(() => _busy = true);
+    final changed = ref.read(orgChangedProvider.notifier);
     try {
       await ref.read(dailyReportsProvider).deleteDepartment(d.id);
+      changed.bump();
       if (!mounted) return;
       _snack('${d.name} deleted');
-      ref.read(orgChangedProvider.notifier).bump();
       await _load();
     } on Object catch (e) {
       if (!mounted) return;
@@ -576,7 +578,6 @@ class _PersonChip extends StatelessWidget {
           Text(
             head ? '${user.fullName} · Head' : user.fullName,
             style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 12.5,
               fontWeight: head ? FontWeight.w600 : null,
             ),
           ),
@@ -660,7 +661,7 @@ class _Unplaced extends StatelessWidget {
                         children: [
                           _PersonChip(u),
                           Icon(
-                            Icons.arrow_drop_down,
+                            AppIcons.opensList,
                             size: 16,
                             color: c.textMuted,
                           ),
@@ -752,15 +753,11 @@ class _MembersDialogState extends State<_MembersDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('members-search'),
               controller: _search,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Find a person',
-              ),
+              hint: 'Find a person',
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -973,28 +970,35 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            key: const ValueKey('department-name'),
-            controller: _name,
-            autofocus: widget.department == null,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name'),
+          AppField(
+            'Name',
+            child: TextField(
+              key: const ValueKey('department-name'),
+              controller: _name,
+              textInputAction: TextInputAction.next,
+              autofocus: widget.department == null,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(),
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('department-outputs'),
-            controller: _outputs,
-            enabled: !_busy,
-            minLines: 4,
-            maxLines: 10,
-            textCapitalization: TextCapitalization.sentences,
-            spellCheckConfiguration: AppSpellCheck.configuration,
-            contextMenuBuilder: spellCheckMenu,
-            decoration: const InputDecoration(
-              labelText: 'Outputs counted (one per line)',
-              hintText: 'Applications submitted\nOffers received\nCOEs issued',
-              alignLabelWithHint: true,
+          AppField(
+            'Outputs counted (one per line)',
+            child: TextField(
+              key: const ValueKey('department-outputs'),
+              controller: _outputs,
+              enabled: !_busy,
+              minLines: 4,
+              maxLines: 10,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              decoration: const InputDecoration(
+                hintText:
+                    'Applications submitted\nOffers received\nCOEs issued',
+                alignLabelWithHint: true,
+              ),
             ),
           ),
           SwitchListTile(
@@ -1022,7 +1026,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
       FilledButton(
         key: const ValueKey('department-save'),
         onPressed: _busy ? null : _save,
-        child: const TrText('Save'),
+        child: WorkingWords(_busy, const TrText('Save')),
       ),
     ],
   );

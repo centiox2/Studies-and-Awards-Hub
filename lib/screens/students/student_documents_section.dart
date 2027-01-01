@@ -8,8 +8,9 @@ import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 final _day = DateFormat('d MMM y');
 
@@ -212,7 +213,6 @@ class _DocumentRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
-                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -334,6 +334,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
   }
 
   Future<void> _run(Future<List<StudentDocument>> Function() job) async {
+    final expiring = ref.read(expiringDocumentsProvider.notifier);
     setState(() {
       _busy = true;
       _error = null;
@@ -341,7 +342,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
     try {
       final docs = await job();
       // "Expiring soon" on the page follows.
-      ref.read(expiringDocumentsProvider.notifier).refresh().ignore();
+      expiring.refresh().ignore();
       if (mounted) Navigator.pop(context, docs);
     } catch (e) {
       if (mounted) {
@@ -403,17 +404,19 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
                 child: _kind == DocKind.other
                     ? Padding(
                         padding: const EdgeInsets.only(top: 14),
-                        child: TextField(
-                          key: const ValueKey('student-document-label'),
-                          controller: _label,
-                          enabled: !_busy,
-                          maxLength: 60,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                            labelText: 'Document',
-                            hintText: 'Police clearance, medical report…',
-                            isDense: true,
-                            counterText: '',
+                        child: AppField(
+                          'Document',
+                          child: TextField(
+                            key: const ValueKey('student-document-label'),
+                            controller: _label,
+                            enabled: !_busy,
+                            maxLength: 60,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              hintText: 'Police clearance, medical report…',
+                              isDense: true,
+                              counterText: '',
+                            ),
                           ),
                         ),
                       )
@@ -440,18 +443,21 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
                 ),
               ),
               const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('student-document-note'),
-                controller: _note,
-                enabled: !_busy,
-                maxLength: 300,
-                minLines: 1,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'Renewal booked, number ends 4821…',
-                  isDense: true,
+              AppField(
+                'Note',
+                optional: true,
+                child: TextField(
+                  key: const ValueKey('student-document-note'),
+                  controller: _note,
+                  enabled: !_busy,
+                  maxLength: 300,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Renewal booked, number ends 4821…',
+                    isDense: true,
+                  ),
                 ),
               ),
               if (_error != null) ...[
@@ -483,7 +489,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
         FilledButton(
           key: const ValueKey('student-document-save'),
           onPressed: _busy ? null : _save,
-          child: _busy ? const LogoLoading() : Text(editing ? 'Save' : 'Add'),
+          child: WorkingWords(_busy, Text(editing ? 'Save' : 'Add')),
         ),
       ],
     );

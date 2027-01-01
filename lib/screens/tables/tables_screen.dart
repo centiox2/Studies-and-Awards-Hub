@@ -60,6 +60,7 @@ import 'grid_talk.dart';
 import 'grid_undo.dart';
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Tables: what used to be in Airtable, one sheet per table, laid out as
 /// people know it from there: the tables as tabs along the top, then the
@@ -301,22 +302,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       ),
       const SizedBox(height: 10),
       if (tables.length > gridFindTables) ...[
-        TextField(
+        SearchField(
           key: const ValueKey('tables-find'),
           controller: _find,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Find a table',
-            prefixIcon: const Icon(Icons.search, size: 18),
-            suffixIcon: _find.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear',
-                    onPressed: () => setState(_find.clear),
-                    icon: const Icon(Icons.close, size: 16),
-                  ),
-          ),
+          hint: 'Find a table',
         ),
         const SizedBox(height: 6),
       ],
@@ -1603,8 +1593,8 @@ class _TableViewState extends ConsumerState<_TableView> {
                         icon: Icons.cloud_off_outlined,
                         title: 'Couldn’t open this table',
                         message: describeGridError(async.error!),
-                        actionLabel: 'Try again',
-                        onAction: () => ref.invalidate(gridDataProvider(_id)),
+                        onRetry: () =>
+                            ref.refresh(gridDataProvider(_id).future),
                       ),
                     ),
                   )
@@ -2480,8 +2470,8 @@ class _TableViewState extends ConsumerState<_TableView> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Dt.rSm),
           ),
-          textStyle: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+          textStyle: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(fontWeight: FontWeight.w500),
         ),
         icon: Icon(icon, size: 16),
         // A field may have a long name.
@@ -2908,9 +2898,11 @@ class _TableViewState extends ConsumerState<_TableView> {
     _show(_config.copyWith(color: () => picked == 0 ? null : picked));
   }
 
-  static const _gridBlue = Color(0xFF166EE1),
-      _calendarRed = Color(0xFFD54402),
-      _boardGreen = Color(0xFF048A0E);
+  static const _gridBlue =
+          Color(0xFF166EE1), // style: Airtable's
+      _calendarRed =
+          Color(0xFFD54402), // style: Airtable's
+      _boardGreen = Color(0xFF048A0E); // style: Airtable's
 
   Widget _viewIcon({bool calendar = false, bool board = false}) => calendar
       ? const Icon(Icons.calendar_month_outlined, size: 17, color: _calendarRed)
@@ -2962,7 +2954,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 13,
+                            fontSize: AppText.cell.fontSize,
                             color: c.text,
                             fontWeight: id == open ? FontWeight.w600 : null,
                           ),
@@ -3012,16 +3004,14 @@ class _TableViewState extends ConsumerState<_TableView> {
             ),
           ),
           const SizedBox(height: 4),
-          TextField(
+          SearchField(
             key: const ValueKey('grid-side-find'),
             controller: _findView,
             onChanged: (_) => setState(() {}),
-            style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Find a view',
-              prefixIcon: Icon(Icons.search, size: 17),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: AppText.cell.fontSize,
             ),
+            hint: 'Find a view',
           ),
           const SizedBox(height: 8),
           if (has(plain))
@@ -3302,7 +3292,7 @@ class _Card extends StatelessWidget {
                       width: 4,
                       decoration: BoxDecoration(
                         color: color,
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(Dt.rMark),
                       ),
                     ),
                     const SizedBox(width: 10),

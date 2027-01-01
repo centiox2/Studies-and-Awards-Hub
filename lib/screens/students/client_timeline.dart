@@ -667,7 +667,6 @@ class _Line extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
-                        fontSize: 12,
                       ),
                     ),
                   ],

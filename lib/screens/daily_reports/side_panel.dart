@@ -106,8 +106,7 @@ class _Item extends StatelessWidget {
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 13,
+                    style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -152,7 +151,6 @@ Widget _group(BuildContext context, String text, {Color? color}) {
     child: Text(
       text,
       style: theme.textTheme.labelSmall?.copyWith(
-        fontSize: 12,
         fontWeight: FontWeight.w600,
         color: color ?? Clarity.of(theme).textMuted,
       ),

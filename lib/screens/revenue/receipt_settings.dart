@@ -7,6 +7,7 @@ import '../../widgets/panels.dart';
 import '../daily_reports/report_style.dart' show SoftSegments;
 import 'receipt_preview.dart' show showSampleReceipt;
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Settings › Business › Receipts: the name, address and contacts printed
 /// at the top of every receipt, the tax PIN, the closing line, the logo
@@ -109,19 +110,21 @@ class _ReceiptDetailsSectionState extends ConsumerState<ReceiptDetailsSection> {
       int lines = 1,
       String? hint,
       TextInputType? type,
-    }) => TextField(
-      key: ValueKey('receipt-$key'),
-      controller: controller,
-      maxLength: max,
-      minLines: lines,
-      maxLines: lines,
-      keyboardType: type,
-      onChanged: changed,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        isDense: true,
-        counterText: '',
+    }) => AppField(
+      label,
+      child: TextField(
+        key: ValueKey('receipt-$key'),
+        controller: controller,
+        maxLength: max,
+        minLines: lines,
+        maxLines: lines,
+        keyboardType: type,
+        onChanged: changed,
+        decoration: InputDecoration(
+          hintText: hint,
+          isDense: true,
+          counterText: '',
+        ),
       ),
     );
 

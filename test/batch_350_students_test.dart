@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:client_tracker/database/database.dart';
@@ -117,9 +118,13 @@ class _Calls {
   Object? error;
   Map<String, Object?> read = _read();
 
+  /// A slow connection: a change is answered once this is done.
+  Completer<void>? slow;
+
   Future<Object?> call(String name, [Map<String, Object?>? params]) async {
     list.add((name, params ?? const {}));
     if (name == 'students_read') return read;
+    if (name == 'students_update') await slow?.future;
     if (error != null && name != 'student_links') throw error!;
     if (name == 'students_update') {
       return {'id': params?['p_id'], 'notes': 'note now'};
@@ -235,6 +240,45 @@ void main() {
             .text,
         isEmpty,
       );
+    });
+
+    testWidgets('closed before a note is saved: the list still shows it', (
+      tester,
+    ) async {
+      final calls = _Calls()..slow = Completer<void>();
+      final container = await pump(tester, calls);
+      final field = find.byKey(const ValueKey('student-note-field'));
+      Future<void> noteThenClose() async {
+        await open(tester, 'recAAA111');
+        await tester.enterText(field, 'Called the parents');
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('student-note-add')));
+        await tester.pump();
+        Navigator.of(tester.element(field)).pop();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(field, findsNothing);
+      }
+
+      await noteThenClose();
+      calls.read = _read(
+        students: [_one('recAAA111', 'Doreen Kiptoo', status: 'Awaiting COE')],
+      );
+      calls.slow!.complete();
+      await tester.pumpAndSettle();
+      expect(
+        container.read(studentsCacheProvider)!.students.single.status,
+        'Awaiting COE',
+      );
+
+      // And when it isn't saved, that's said.
+      calls
+        ..slow = Completer<void>()
+        ..error = CloudException('note_too_long');
+      await noteThenClose();
+      calls.slow!.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Doreen Kiptoo: not saved.'), findsOneWidget);
     });
 
     testWidgets('the status, from the options Airtable has', (tester) async {

@@ -8,8 +8,9 @@ import '../../design/app_theme.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/choices.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
 /// what's left after. Returns the request sent, or null.
@@ -198,7 +199,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: after != null && after < 0 ? c.warningBg : c.chrome,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Dt.rSm),
           border: Border.all(color: c.borderSubtle),
         ),
         child: Column(
@@ -327,18 +328,21 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
                       ),
               ),
               const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('leave-request-note'),
-                controller: _note,
-                enabled: !_busy,
-                maxLength: 500,
-                minLines: 1,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'Family wedding, doctor’s note to follow…',
-                  isDense: true,
+              AppField(
+                'Note',
+                optional: true,
+                child: TextField(
+                  key: const ValueKey('leave-request-note'),
+                  controller: _note,
+                  enabled: !_busy,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Family wedding, doctor’s note to follow…',
+                    isDense: true,
+                  ),
                 ),
               ),
               if (_error != null) ...[
@@ -363,7 +367,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
         FilledButton(
           key: const ValueKey('leave-request-send'),
           onPressed: _busy ? null : _send,
-          child: _busy ? const LogoLoading() : const TrText('Send request'),
+          child: WorkingWords(_busy, const TrText('Send request')),
         ),
       ],
     );

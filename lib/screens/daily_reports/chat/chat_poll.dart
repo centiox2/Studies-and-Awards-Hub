@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart' show ChatPerson;
@@ -115,7 +114,7 @@ class _ChatPollCardState extends State<ChatPollCard> {
   }
 
   Future<void> _press(int i) async {
-    if (context.sizes.isTouch) unawaited(HapticFeedback.selectionClick());
+    tickFelt(context);
     final now = {...(_chosen ?? _had)};
     final next = now.contains(i)
         ? (now..remove(i))
@@ -377,11 +376,8 @@ class _Answer extends StatelessWidget {
                   TweenAnimationBuilder<double>(
                     // (It starts where it is: only a change moves.)
                     tween: Tween(end: share),
-                    duration: Motion.of(
-                      context,
-                      const Duration(milliseconds: 420),
-                    ),
-                    curve: Curves.easeOutCubic,
+                    duration: Motion.of(context, Motion.slow),
+                    curve: Motion.curve,
                     builder: (_, share, _) => FilledBar(
                       share: share,
                       color: mark.withValues(

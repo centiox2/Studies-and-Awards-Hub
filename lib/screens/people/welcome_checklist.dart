@@ -195,9 +195,10 @@ class _WelcomeChecklistState extends ConsumerState<WelcomeChecklist> {
     final prefs = ref.read(uiPrefProvider);
     final notifier = ref.read(onboardingProvider.notifier);
     if (PhoneAlerts.enabled) {
+      final alerts = ref.read(phoneAlertsProvider.notifier);
       prefs.remove(desktopAlertsPref);
       await PhoneAlerts.askPermission();
-      ref.read(phoneAlertsProvider.notifier).apply();
+      alerts.apply();
       if (await PhoneAlerts.showsReminders()) {
         await notifier.mark(OnboardingStep.notifications);
       } else if (mounted) {
@@ -439,7 +440,7 @@ class _StepRow extends StatelessWidget {
           child: Row(
             children: [
               AnimatedContainer(
-                duration: Motion.of(context, const Duration(milliseconds: 200)),
+                duration: Motion.of(context, Motion.medium),
                 width: 32,
                 height: 32,
                 alignment: Alignment.center,

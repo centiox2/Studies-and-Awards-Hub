@@ -4,6 +4,7 @@ import 'app_dialog.dart';
 import '../design/app_theme.dart';
 import 'motion.dart';
 import '../l10n/words.dart';
+import 'parts/search_field.dart';
 
 /// A long list of updates in a dialog, so a card on the page stays short:
 /// a search box, optional filters ("Notes", "Steps") and the rows, built
@@ -94,15 +95,11 @@ class _UpdatesDialogState<T> extends State<_UpdatesDialog<T>> {
             if (widget.searchText != null)
               SizedBox(
                 width: 260,
-                child: TextField(
+                child: SearchField(
                   key: const ValueKey('updates-search'),
                   controller: _search,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search, size: 18),
-                    hintText: 'Search',
-                  ),
+                  hint: 'Search',
                 ),
               ),
             if (widget.filters.isNotEmpty) ...[

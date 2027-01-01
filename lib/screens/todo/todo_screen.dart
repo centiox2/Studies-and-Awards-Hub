@@ -622,26 +622,22 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       ),
     );
 
-    Widget heading(String text, {Key? key, List<Widget> trailing = const []}) =>
-        Padding(
-          padding: phone
-              ? EdgeInsets.fromLTRB(pad, 18, 4, 4)
-              : const EdgeInsets.only(top: 18, left: 2, bottom: 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  key: key,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: c.textSecondary,
-                  ),
-                ),
-              ),
-              ...trailing,
-            ],
-          ),
-        );
+    Widget heading(
+      String text,
+      int count, {
+      Key? key,
+      List<Widget> trailing = const [],
+    }) => Padding(
+      padding: phone
+          ? EdgeInsets.fromLTRB(pad, 18, 4, 4)
+          : const EdgeInsets.only(top: 18, left: 2, bottom: 6),
+      child: Row(
+        children: [
+          Expanded(child: _Counted(text, count, key: key)),
+          ...trailing,
+        ],
+      ),
+    );
 
     // Today: drag the handle to put things in order.
     final todayList = ReorderableListView.builder(
@@ -1086,14 +1082,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Dt.rPill),
-                  child: LinearProgressIndicator(
-                    value: doneToday.length / planned,
-                    minHeight: 6,
-                    backgroundColor: c.track,
-                    color: Dt.statusGreen(theme.brightness),
-                  ),
+                child: FilledBar(
+                  share: doneToday.length / planned,
+                  color: Dt.statusGreen(theme.brightness),
                 ),
               ),
             ],
@@ -1230,7 +1221,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         ),
       if (earlier.isNotEmpty) ...[
         heading(
-          '${earlier.every((t) => t.planned == yesterday) ? 'Yesterday’s unfinished' : 'Unfinished from earlier'} (${earlier.length})',
+          earlier.every((t) => t.planned == yesterday)
+              ? 'Yesterday’s unfinished'
+              : 'Unfinished from earlier',
+          earlier.length,
           key: const ValueKey('todo-earlier'),
           trailing: [
             TextButton(
@@ -1250,29 +1244,25 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
         card([for (final t in earlier) row(t, showDay: true)]),
       ],
       if (overdue.isNotEmpty) ...[
-        heading(
-          'Overdue (${overdue.length})',
-          key: const ValueKey('todo-overdue'),
-        ),
+        heading('Overdue', overdue.length, key: const ValueKey('todo-overdue')),
         card([for (final t in overdue) row(t)]),
       ],
       if (todayItems.isNotEmpty) ...[
-        heading(
-          'Today (${todayItems.length})',
-          key: const ValueKey('todo-today'),
-        ),
+        heading('Today', todayItems.length, key: const ValueKey('todo-today')),
         group(todayList),
       ],
       if (teamName != null && team.isNotEmpty) ...[
         heading(
-          'Team list · $teamName (${team.where((t) => !t.done).length})',
+          'Team list · $teamName',
+          team.where((t) => !t.done).length,
           key: const ValueKey('todo-team'),
         ),
         card([for (final t in team) row(t)]),
       ],
       if (later.isNotEmpty) ...[
         heading(
-          'Later (${later.length})',
+          'Later',
+          later.length,
           key: const ValueKey('todo-later'),
           trailing: [
             TextButton.icon(
@@ -1290,7 +1280,8 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
       ],
       if (done.isNotEmpty) ...[
         heading(
-          'Done (${done.length})',
+          'Done',
+          done.length,
           key: const ValueKey('todo-done'),
           trailing: [
             TextButton(
@@ -1545,13 +1536,11 @@ class _History extends StatelessWidget {
         for (final e in byDay.entries) ...[
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 6, left: 2),
-            child: Text(
-              '${todoDayLabel(e.key)} (${e.value.length})',
+            child: _Counted(
+              todoDayLabel(e.key),
+              e.value.length,
               key: ValueKey(
                 'todo-history-${e.key.toIso8601String().substring(0, 10)}',
-              ),
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: c.textSecondary,
               ),
             ),
           ),
@@ -1590,6 +1579,31 @@ class _History extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// A group's name and how many are in it ("Overdue 1").
+class _Counted extends StatelessWidget {
+  const _Counted(this.name, this.count, {super.key});
+  final String name;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clarity;
+    return Text.rich(
+      TextSpan(
+        text: '$name ',
+        children: [
+          TextSpan(
+            text: '$count',
+            style: TextStyle(color: c.textMuted, fontWeight: FontWeight.w400),
+          ),
+        ],
+      ),
+      style: Dt.tab(Theme.of(context).textTheme.titleSmall!)
+          .copyWith(color: c.textSecondary),
     );
   }
 }

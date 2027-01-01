@@ -10,6 +10,9 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../people/person_avatar.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Who has a table, and what each may do with it (admins, and whoever made
 /// the table: someone given one to manage can't pass it on). Only admins
@@ -404,7 +407,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
         FilledButton(
           key: const ValueKey('grid-access-save'),
           onPressed: access == null || _busy || !_changed ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );
@@ -481,15 +484,11 @@ class _WhoDialogState extends State<_WhoDialog> {
         height: (MediaQuery.sizeOf(context).height * .58).clamp(220.0, 520.0),
         child: Column(
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('grid-who-find'),
               controller: _find,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'Find a person, department or role',
-                prefixIcon: Icon(Icons.search, size: 18),
-              ),
+              hint: 'Find a person, department or role',
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -554,20 +553,20 @@ class _WhoDialogState extends State<_WhoDialog> {
             ),
             if (widget.level != null) ...[
               const SizedBox(height: 12),
-              AppSelect<int>(
-                key: const ValueKey('grid-who-level'),
-                value: _level,
-                isExpanded: true,
-                isDense: true,
-                decoration: const InputDecoration(
+              AppField(
+                'What they may do',
+                child: AppSelect<int>(
+                  key: const ValueKey('grid-who-level'),
+                  value: _level,
+                  isExpanded: true,
                   isDense: true,
-                  labelText: 'What they may do',
+                  decoration: const InputDecoration(isDense: true),
+                  items: [
+                    for (final MapEntry(:key, :value) in _levels.entries)
+                      DropdownMenuItem(value: key, child: Text(value)),
+                  ],
+                  onChanged: (v) => setState(() => _level = v!),
                 ),
-                items: [
-                  for (final MapEntry(:key, :value) in _levels.entries)
-                    DropdownMenuItem(value: key, child: Text(value)),
-                ],
-                onChanged: (v) => setState(() => _level = v!),
               ),
             ],
           ],

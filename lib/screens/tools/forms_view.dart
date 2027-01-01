@@ -43,7 +43,7 @@ class _FormsViewState extends ConsumerState<FormsView> {
 
   /// Files read already while this is open: sending one after looking at it
   /// doesn't read it again. Only the last one, so it stays light.
-  (int, String, Uint8List)? _read;
+  (OfficeForm, Uint8List)? _read;
 
   @override
   void dispose() {
@@ -63,7 +63,12 @@ class _FormsViewState extends ConsumerState<FormsView> {
     final name = f.fileName!;
     try {
       var bytes = switch (_read) {
-        (final id, final n, final b) when id == f.id && n == name => b,
+        // (Another file may have taken its place, of the same name.)
+        (final was, final b)
+            when was.id == f.id &&
+                was.fileName == name &&
+                was.changed == f.changed =>
+          b,
         _ => null,
       };
       if (bytes == null) {
@@ -72,7 +77,7 @@ class _FormsViewState extends ConsumerState<FormsView> {
           title: 'Getting the form',
           work: (_) => ref.read(officeFormsServiceProvider).file(f.id),
         );
-        _read = (f.id, name, bytes);
+        _read = (f, bytes);
       }
       if (mounted) await what(name, bytes);
     } on ConverterProblem catch (e) {

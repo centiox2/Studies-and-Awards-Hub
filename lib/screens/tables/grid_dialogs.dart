@@ -13,6 +13,8 @@ import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
 import 'grid_editing.dart' show showGridNear;
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// What a tool's panel does with a change: shown at once, as in Airtable.
 /// None (phones): a page of its own, with Apply.
@@ -333,7 +335,7 @@ class _FilterDialogState extends State<_FilterDialog> {
           style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
           icon: const Icon(Icons.calendar_today_outlined, size: 15),
           label: Text(
-            day == null ? 'Choose a day…' : DateFormat('MMMM d, y').format(day),
+            day == null ? 'Choose a day…' : DateFormat('d MMM y').format(day),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -557,21 +559,26 @@ class _ChoicesDialogState extends State<_ChoicesDialog> {
         child: Column(
           children: [
             if (all.length > 8) ...[
-              TextField(
+              SearchField(
                 key: const ValueKey('grid-choices-search'),
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: 'Find',
-                  prefixIcon: Icon(Icons.search, size: 18),
-                ),
+                hint: 'Find',
               ),
               const SizedBox(height: 8),
             ],
             Expanded(
               child: ListView(
                 children: [
+                  if (shown.isEmpty && all.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        'Nothing by that name',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.clarity.textMuted),
+                      ),
+                    ),
                   for (final o in shown)
                     InkWell(
                       key: ValueKey('grid-choice-${o.id}'),
@@ -650,34 +657,34 @@ class _SortDialogState extends State<_SortDialog> {
     Widget row(int i) {
       final s = i < _sorts.length ? _sorts[i] : null;
       final f = widget.data.fieldById[s?.field];
-      final column = AppSelect<int?>(
-        key: ValueKey('grid-sort-field-$i'),
-        value: s?.field,
-        isExpanded: true,
-        isDense: true,
-        menuMaxHeight: 420,
-        decoration: InputDecoration(
+      final column = AppField(
+        i == 0 ? 'Sort by' : 'Then by',
+        child: AppSelect<int?>(
+          key: ValueKey('grid-sort-field-$i'),
+          value: s?.field,
+          isExpanded: true,
           isDense: true,
-          labelText: i == 0 ? 'Sort by' : 'Then by',
+          menuMaxHeight: 420,
+          decoration: InputDecoration(isDense: true),
+          items: [
+            DropdownMenuItem<int?>(
+              value: null,
+              child: Text(i == 0 ? 'The table’s own order' : 'Nothing'),
+            ),
+            for (final f in fields)
+              if (f.id == s?.field || !_sorts.any((x) => x.field == f.id))
+                _fieldItem(context, f),
+          ],
+          onChanged: (id) => _set(() {
+            if (id == null) {
+              if (s != null) _sorts.removeAt(i);
+            } else if (s == null) {
+              _sorts.add(GridSort(id));
+            } else {
+              _sorts[i] = GridSort(id, descending: s.descending);
+            }
+          }),
         ),
-        items: [
-          DropdownMenuItem<int?>(
-            value: null,
-            child: Text(i == 0 ? 'The table’s own order' : 'Nothing'),
-          ),
-          for (final f in fields)
-            if (f.id == s?.field || !_sorts.any((x) => x.field == f.id))
-              _fieldItem(context, f),
-        ],
-        onChanged: (id) => _set(() {
-          if (id == null) {
-            if (s != null) _sorts.removeAt(i);
-          } else if (s == null) {
-            _sorts.add(GridSort(id));
-          } else {
-            _sorts[i] = GridSort(id, descending: s.descending);
-          }
-        }),
       );
       final ways = f == null ? null : gridSortWays(f);
       final way = ways == null
@@ -730,8 +737,6 @@ class _SortDialogState extends State<_SortDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Room for the label on the box's edge.
-          const SizedBox(height: 6),
           for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
           if (_sorts.isNotEmpty)
             Align(
@@ -791,47 +796,45 @@ class _GroupDialogState extends State<_GroupDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Room for the label on the box's edge.
-          const SizedBox(height: 6),
-          AppSelect<int?>(
-            key: const ValueKey('grid-group-field'),
-            value: _group,
-            isExpanded: true,
-            isDense: true,
-            menuMaxHeight: 420,
-            decoration: const InputDecoration(
+          AppField(
+            'Group by',
+            child: AppSelect<int?>(
+              key: const ValueKey('grid-group-field'),
+              value: _group,
+              isExpanded: true,
               isDense: true,
-              labelText: 'Group by',
+              menuMaxHeight: 420,
+              decoration: const InputDecoration(isDense: true),
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('No groups'),
+                ),
+                for (final f in widget.data.fields)
+                  if (gridCanGroup(f)) _fieldItem(context, f),
+              ],
+              onChanged: (id) => _set(() {
+                if (id != _group) _descending = false;
+                _group = id;
+              }),
             ),
-            items: [
-              const DropdownMenuItem<int?>(
-                value: null,
-                child: Text('No groups'),
-              ),
-              for (final f in widget.data.fields)
-                if (gridCanGroup(f)) _fieldItem(context, f),
-            ],
-            onChanged: (id) => _set(() {
-              if (id != _group) _descending = false;
-              _group = id;
-            }),
           ),
           if (ways != null) ...[
             const SizedBox(height: 14),
-            AppSelect<bool>(
-              key: const ValueKey('grid-group-way'),
-              value: _descending,
-              isExpanded: true,
-              isDense: true,
-              decoration: const InputDecoration(
+            AppField(
+              'Order',
+              child: AppSelect<bool>(
+                key: const ValueKey('grid-group-way'),
+                value: _descending,
+                isExpanded: true,
                 isDense: true,
-                labelText: 'Order',
+                decoration: const InputDecoration(isDense: true),
+                items: [
+                  DropdownMenuItem(value: false, child: Text(ways.$1)),
+                  DropdownMenuItem(value: true, child: Text(ways.$2)),
+                ],
+                onChanged: (v) => _set(() => _descending = v ?? false),
               ),
-              items: [
-                DropdownMenuItem(value: false, child: Text(ways.$1)),
-                DropdownMenuItem(value: true, child: Text(ways.$2)),
-              ],
-              onChanged: (v) => _set(() => _descending = v ?? false),
             ),
           ],
           const SizedBox(height: 8),
@@ -936,7 +939,7 @@ class _HidePanelState extends State<_HidePanel> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
+                      fontSize: AppText.cell.fontSize,
                       color: on ? c.text : c.textMuted,
                     ),
                   ),
@@ -970,15 +973,11 @@ class _HidePanelState extends State<_HidePanel> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          SearchField(
             key: const ValueKey('grid-hide-find'),
             controller: _find,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Find a field',
-              prefixIcon: Icon(Icons.search, size: 18),
-            ),
+            hint: 'Find a field',
           ),
           const SizedBox(height: 8),
           Flexible(
@@ -1087,18 +1086,20 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            key: const ValueKey('grid-view-name'),
-            controller: _name,
-            autofocus: true,
-            maxLength: 80,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Awaiting offer letters',
-              counterText: '',
+          AppField(
+            'Name',
+            child: TextField(
+              key: const ValueKey('grid-view-name'),
+              controller: _name,
+              autofocus: true,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                hintText: 'Awaiting offer letters',
+                counterText: '',
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
             ),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _save(),
           ),
           if (widget.mayShare) ...[
             const SizedBox(height: 8),

@@ -421,8 +421,11 @@ class _ChartGrid extends StatelessWidget {
       for (var t = 0.0; t <= scale.top + scale.step / 1000; t += scale.step) t,
     ];
     double y(double t) => height - baseFromBottom - plotH * t / scale.top;
-    final style = Dt.tab(theme.textTheme.labelSmall!)
-        .copyWith(color: c.textMuted, fontSize: 10, height: 1);
+    final style = Dt.tab(theme.textTheme.labelSmall!).copyWith(
+      color: c.textMuted,
+      fontSize: AppText.smallest.fontSize,
+      height: 1,
+    );
     // As wide as the widest label ("KSh 150k" needs more than "15").
     final scaler = MediaQuery.textScalerOf(context);
     var widest = 0.0;

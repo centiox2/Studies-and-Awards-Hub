@@ -24,6 +24,9 @@ import 'news_today.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -159,20 +162,19 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           ),
         );
 
-    final searchField = TextField(
+    final searchField = SearchField(
       key: const ValueKey('news-search'),
       controller: _search,
       onChanged: _onSearch,
-      textInputAction: TextInputAction.search,
       onSubmitted: (t) {
         _debounce?.cancel();
         _setQuery(query.copyWith(text: t.trim()));
       },
-      decoration: const InputDecoration(
-        isDense: true,
-        prefixIcon: Icon(Icons.search, size: 18),
-        hintText: 'Search news',
-      ),
+      onClear: () {
+        _debounce?.cancel();
+        _setQuery(ref.read(newsQueryProvider).copyWith(text: ''));
+      },
+      hint: 'Search news',
     );
     final countryMenu = PopupMenuButton<String>(
       key: const ValueKey('news-country'),
@@ -334,8 +336,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
         icon: Icons.cloud_off_outlined,
         title: 'News isn’t available right now',
         message: newsErrorMessage(error),
-        actionLabel: 'Try again',
-        onAction: () => ref.invalidate(newsFeedProvider),
+        onRetry: () => ref.refresh(newsFeedProvider.future),
       ),
       data: (state) {
         if (state.items.isEmpty) {
@@ -504,7 +505,7 @@ class _FeaturedTag extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: Dt.font,
-                fontSize: 12,
+                fontSize: AppText.micro.fontSize,
                 fontWeight: FontWeight.w600,
                 color: c.onAccent,
                 height: 1.3,
@@ -1044,15 +1045,18 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                 onChanged: (v) => setState(() => _hidden = v),
               ),
               const SizedBox(height: 8),
-              AppSelect<NewsCountry>(
-                key: const ValueKey('news-edit-country'),
-                value: _country,
-                decoration: const InputDecoration(labelText: 'Country'),
-                items: [
-                  for (final c in NewsCountry.values)
-                    DropdownMenuItem(value: c, child: Text(c.label)),
-                ],
-                onChanged: (v) => setState(() => _country = v),
+              AppField(
+                'Country',
+                child: AppSelect<NewsCountry>(
+                  key: const ValueKey('news-edit-country'),
+                  value: _country,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final c in NewsCountry.values)
+                      DropdownMenuItem(value: c, child: Text(c.label)),
+                  ],
+                  onChanged: (v) => setState(() => _country = v),
+                ),
               ),
               const SizedBox(height: 12),
               Text('Topics', style: theme.textTheme.labelLarge),
@@ -1074,19 +1078,22 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                 ],
               ),
               const SizedBox(height: 12),
-              AppSelect<ChangeStatus?>(
-                key: const ValueKey('news-edit-status'),
-                value: _status,
-                decoration: const InputDecoration(labelText: 'Change status'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Not a policy change'),
-                  ),
-                  for (final s in ChangeStatus.values)
-                    DropdownMenuItem(value: s, child: Text(s.label)),
-                ],
-                onChanged: (v) => setState(() => _status = v),
+              AppField(
+                'Change status',
+                child: AppSelect<ChangeStatus?>(
+                  key: const ValueKey('news-edit-status'),
+                  value: _status,
+                  decoration: const InputDecoration(),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Not a policy change'),
+                    ),
+                    for (final s in ChangeStatus.values)
+                      DropdownMenuItem(value: s, child: Text(s.label)),
+                  ],
+                  onChanged: (v) => setState(() => _status = v),
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -1140,7 +1147,7 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
         FilledButton(
           key: const ValueKey('news-edit-save'),
           onPressed: _saving ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_saving, const TrText('Save')),
         ),
       ],
     );

@@ -546,7 +546,9 @@ class _CompareViewState extends ConsumerState<_CompareView> {
         _Panel(
           title: 'Clients by person',
           icon: Icons.groups_outlined,
-          trailing: staff.isEmpty ? null : '${staff.length} people',
+          trailing: staff.isEmpty
+              ? null
+              : '${staff.length} ${staff.length == 1 ? 'person' : 'people'}',
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
             child: staff.isEmpty
@@ -656,7 +658,7 @@ class _SpanCard extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(Dt.rMark),
                 ),
               ),
               const SizedBox(width: 12),
@@ -812,14 +814,10 @@ class _CompareLine extends StatelessWidget {
     final value =
         (row.strong ? theme.textTheme.titleSmall : theme.textTheme.bodyMedium)
             ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget bar(num v, Color color) => ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: LinearProgressIndicator(
-        value: top == 0 ? 0 : (v.abs() / top).clamp(0, 1).toDouble(),
-        minHeight: 3,
-        color: color,
-        backgroundColor: c.track,
-      ),
+    Widget bar(num v, Color color) => FilledBar(
+      share: top == 0 ? 0 : (v.abs() / top),
+      color: color,
+      height: 3,
     );
     Widget cell(num v, Color color, String? tip) => ChartTip(
       message: tip == null ? '' : '${row.show(v)}: $tip',

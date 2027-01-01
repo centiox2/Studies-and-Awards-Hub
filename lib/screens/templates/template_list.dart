@@ -50,14 +50,12 @@ class _MessageTemplateListState extends ConsumerState<MessageTemplateList> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
+        SearchField(
           key: const ValueKey('template-search'),
           controller: _query,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-            hintText: tr('Find a template'),
-          ),
+          hint: 'Find a template',
+          dense: false,
         ),
         const SizedBox(height: Dt.s8),
         if (all == null)

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../widgets/motion.dart';
 
 /// One of a few, side by side on a grey track with the chosen one raised.
 /// They share the width evenly when they fit, by their words when only that
@@ -36,7 +37,7 @@ class ChoiceBar<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final style = theme.textTheme.labelLarge!.copyWith(fontSize: 13.5);
+    final style = theme.textTheme.labelMedium!;
     // Lighter than the track in the dark too.
     final raised = theme.brightness == Brightness.dark
         ? Color.alphaBlend(c.text.withValues(alpha: .16), c.surface)
@@ -69,15 +70,15 @@ class ChoiceBar<T> extends StatelessWidget {
         inMutuallyExclusiveGroup: true,
         button: true,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
+          duration: Motion.fast,
+          curve: Motion.curve,
           decoration: BoxDecoration(
             color: on ? raised : raised.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(Dt.rSm),
             boxShadow: on
                 ? [
                     BoxShadow(
-                      color: Colors.black.withValues(
+                      color: theme.colorScheme.shadow.withValues(
                         alpha: theme.brightness == Brightness.dark ? .35 : .14,
                       ),
                       blurRadius: 3,

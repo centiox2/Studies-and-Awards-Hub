@@ -126,27 +126,8 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
       titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
       actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.firstTime
-                ? 'Choose your bottom bar'
-                : 'Customize bottom bar',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            widget.firstTime
-                ? 'We picked these for your role. Keep up to $_max pages in '
-                      'the bar; everything else stays under More.'
-                : 'Keep up to $_max pages in the bar; everything else stays '
-                      'under More.',
-            style: muted,
-          ),
-        ],
+      title: Text(
+        widget.firstTime ? 'Choose your bottom bar' : 'Customize bottom bar',
       ),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
@@ -157,6 +138,15 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(
+              widget.firstTime
+                  ? 'We picked these for your role. Keep up to $_max pages in '
+                        'the bar; everything else stays under More.'
+                  : 'Keep up to $_max pages in the bar; everything else stays '
+                        'under More.',
+              style: muted,
+            ),
+            const SizedBox(height: 16),
             // What the bar will look like.
             _BarPreview(tabs: _pinned),
             const SizedBox(height: 20),

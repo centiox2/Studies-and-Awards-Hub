@@ -31,6 +31,7 @@ export 'clarity.dart';
 ///  6. **Only what floats has a shadow**: menus, windows, messages.
 abstract final class Dt {
   // ---- Corners ------------------------------------------------------------
+  static const double rMark = 3; // a chart's bars, a legend's squares
   static const double rTag = 4; // tags, tick boxes
   static const double rInner = 6; // small buttons, inside a switch
   static const double rSm = 8; // buttons, fields, menu rows

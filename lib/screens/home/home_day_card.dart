@@ -9,6 +9,7 @@ import '../../services/todo_service.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/kept_pages.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../dashboard/people_cards.dart' show myDayTodoDue;
@@ -85,6 +86,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
   }
 
   void _tick(TodoItem t) {
+    tickFelt(context);
     final list = _list;
     list.setDone([t.key], true);
     reportSnack(

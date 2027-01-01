@@ -5,6 +5,7 @@ import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/app_dialog.dart';
 
 import 'test_helpers.dart';
 
@@ -108,11 +109,16 @@ void main() {
     await tester.tap(find.text('New week').first);
     await tester.pumpAndSettle();
 
-    final fmt = DateFormat('EEEE – dd/MM/yyyy');
+    final fmt = DateFormat('EEEE d MMM');
     final monday = WeekRepository.mondayOf(DateTime.now());
     for (var i = 0; i < 5; i++) {
       expect(
-        find.textContaining(fmt.format(monday.add(Duration(days: i)))),
+        find.descendant(
+          of: find.byType(AppDialog),
+          matching: find.textContaining(
+            fmt.format(monday.add(Duration(days: i))),
+          ),
+        ),
         findsOneWidget,
       );
     }

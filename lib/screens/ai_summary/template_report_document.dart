@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/motion.dart';
 
 /// A responsive report with a persistent index when the viewport has room.
 class ReportReader extends StatefulWidget {
@@ -117,8 +118,8 @@ class _ReportReaderState extends State<ReportReader> {
     } else {
       await _scroll.animateTo(
         target,
-        duration: const Duration(milliseconds: 270),
-        curve: Curves.easeOutCubic,
+        duration: Motion.slow,
+        curve: Motion.curve,
       );
     }
   }
@@ -351,11 +352,7 @@ class _BriefCard extends StatelessWidget {
         children: [
           Text(
             'In brief',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.noticeFg,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
+            style: theme.textTheme.titleSmall?.copyWith(color: colors.noticeFg),
           ),
           const SizedBox(height: 8),
           Text(brief, style: theme.textTheme.bodyLarge),
@@ -423,7 +420,7 @@ class _DesktopIndex extends StatelessWidget {
                     vertical: 9,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(Dt.rSm),
                   ),
                   foregroundColor: title == active
                       ? colors.accent
@@ -933,7 +930,7 @@ class _Pipeline extends StatelessWidget {
 
     // One bar for the whole tracker, split by group.
     final bar = ClipRRect(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(Dt.rTag),
       child: SizedBox(
         height: 10,
         child: Row(

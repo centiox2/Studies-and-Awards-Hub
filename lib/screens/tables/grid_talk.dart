@@ -24,6 +24,7 @@ import '../daily_reports/report_style.dart' show Initial;
 import 'grid_editing.dart' show gridTouch;
 import 'grid_import_dialog.dart' show gridWhen;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// What people do together in a table, as it's shown: a record's comments,
 /// following it, its link, and the marks on records and tabs. How it is read
@@ -176,7 +177,7 @@ class _CommentCount extends StatelessWidget {
               n > 99 ? '99+' : '$n',
               maxLines: 1,
               style: Dt.tab(theme.textTheme.bodySmall!)
-                  .copyWith(fontSize: 11.5, height: 1.2, color: c.accent),
+                  .copyWith(height: 1.2, color: c.accent),
             ),
           ],
         ),
@@ -613,10 +614,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
             padding: const EdgeInsets.only(top: 6, left: 4),
             child: Text(
               'Comments stay in the app; they aren’t sent to Airtable.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: c.textMuted,
-                fontSize: 12,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
             ),
           ),
         const SizedBox(height: 14),
@@ -714,10 +712,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
     List<MentionPerson> people,
     Set<String> known,
   ) {
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 12,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     Widget act(String key, String label, VoidCallback? onTap) => TextButton(
       key: ValueKey('$key-${m.id}'),
       style: TextButton.styleFrom(
@@ -764,7 +759,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                     onPressed: _busy || _edit!.text.trim().isEmpty
                         ? null
                         : () => _saveEdit(m),
-                    child: const TrText('Save'),
+                    child: WorkingWords(_busy, const TrText('Save')),
                   ),
                 ),
               ],
@@ -796,7 +791,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 11),
                   decoration: BoxDecoration(
                     color: m.mine ? c.text : c.chrome,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Dt.rMd),
                   ),
                   child: GridCommentText(
                     m.body,
@@ -804,7 +799,6 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                     inverse: m.mine,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       height: 1.45,
-                      fontSize: 14.5,
                       color: m.mine ? c.surface : c.text,
                     ),
                   ),

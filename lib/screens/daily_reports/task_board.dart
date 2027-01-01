@@ -511,8 +511,7 @@ class _Column extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final title = theme.textTheme.titleSmall?.copyWith(
-      fontSize: 15,
+    final title = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
     return DragTarget<ActivityReport>(
@@ -524,7 +523,7 @@ class _Column extends StatelessWidget {
         final hovering = candidates.isNotEmpty;
         return AnimatedContainer(
           key: ValueKey('board-${column.name}'),
-          duration: const Duration(milliseconds: 120),
+          duration: Motion.fast,
           // No box round the cards: they stand on the page. It shows only
           // while a card is held over it.
           padding: _list
@@ -837,7 +836,16 @@ class _Column extends StatelessWidget {
               children: [
                 Icon(Icons.snooze, size: 14, color: c.textMuted),
                 const SizedBox(width: 6),
-                Text('Snoozed · ${snoozed.length}', style: microLabel(theme)),
+                // Before the line beside it, which takes what's left.
+                Flexible(
+                  flex: 100,
+                  child: Text(
+                    'Snoozed · ${snoozed.length}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: microLabel(theme),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: Divider(height: 1, color: c.borderSubtle)),
                 Icon(
@@ -927,6 +935,10 @@ class _Column extends StatelessWidget {
               : right != null
               ? DismissDirection.startToEnd
               : DismissDirection.endToStart,
+          // Felt once it's far enough to let go.
+          onUpdate: (d) {
+            if (d.reached && !d.previousReached) tickFelt(context);
+          },
           confirmDismiss: (dir) async {
             (dir == DismissDirection.startToEnd ? right : left)?.call();
             return false;
@@ -1312,8 +1324,7 @@ class _Card extends StatelessWidget {
       t.description,
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyLarge?.copyWith(
-        fontSize: 15,
+      style: theme.textTheme.bodyMedium?.copyWith(
         height: 1.35,
         fontWeight: FontWeight.w500,
         color: finished ? c.textSecondary : null,
@@ -1773,7 +1784,6 @@ class _Label extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12.5,
                 color: fg,
                 fontWeight: FontWeight.w500,
               ),
@@ -1917,7 +1927,7 @@ class _CardMenuState extends State<_CardMenu> {
                   trailingIcon: Text(
                     snoozeDayText(day, today!),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.caption.fontSize,
                       color: Clarity.of(Theme.of(context)).textMuted,
                     ),
                   ),
@@ -2051,7 +2061,7 @@ class _UrgencyWord extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
+                fontSize: AppText.smallest.fontSize,
                 fontWeight: FontWeight.w600,
                 color: fg,
               ),
@@ -2076,12 +2086,12 @@ class _DropLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Clarity.of(Theme.of(context));
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
+      duration: Motion.press,
       height: on ? 3 : 0,
       margin: EdgeInsets.only(bottom: on ? 6 : 0),
       decoration: BoxDecoration(
         color: c.accent,
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(Dt.rMark),
       ),
     );
   }

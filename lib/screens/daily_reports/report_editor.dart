@@ -37,6 +37,8 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -1111,10 +1113,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(
       text,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w600,
-      ),
+      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
     ),
   );
 
@@ -1175,9 +1174,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       child: Text(
                         isToday && !_assign ? 'Today' : _shortDay.format(d),
                         maxLines: 1,
-                        style: theme.textTheme.titleSmall?.copyWith(
+                        style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: past ? FontWeight.w500 : FontWeight.w600,
-                          fontSize: 15,
                           color: fg,
                         ),
                       ),
@@ -1188,7 +1186,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12.5,
                         color: selected
                             ? look.gold
                             : n > 2 && !past
@@ -1504,7 +1501,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final look = ChatColors.of(context);
     final small = IconButton.styleFrom(foregroundColor: look.mineMuted);
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(Dt.rLg)),
       child: CustomPaint(
         painter: NavyPanel(
           look.mine,
@@ -1840,40 +1837,40 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   : amberButton(theme, big: true))
               .copyWith(
                 textStyle: WidgetStatePropertyAll(
-                  theme.textTheme.titleSmall?.copyWith(
+                  theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 15,
                   ),
                 ),
               ),
       onPressed: _busy ? null : _save,
-      child: _busy
-          ? const LogoLoading()
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _assign || _submitting
-                      ? Icons.send_rounded
-                      : _isNew
-                      ? Icons.add_task_rounded
-                      : Icons.check_rounded,
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    primary,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (!phone) ...[
-                  const SizedBox(width: 10),
-                  KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
-                ],
-              ],
+      child: WorkingWords(
+        _busy,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _assign || _submitting
+                  ? Icons.send_rounded
+                  : _isNew
+                  ? Icons.add_task_rounded
+                  : Icons.check_rounded,
+              size: 18,
             ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                primary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (!phone) ...[
+              const SizedBox(width: 10),
+              KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
+            ],
+          ],
+        ),
+      ),
     );
     // Phones: what may go with it slides by, over the keyboard, and the
     // button is under the thumb that types.
@@ -1909,7 +1906,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         : const <Widget>[];
 
     return AppDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+      ),
       making: _isNew,
       tools: [
         if (_isNew)
@@ -2150,24 +2149,26 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ],
             if (blocked) ...[
               const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('report-blocker'),
-                controller: _blocker,
-                enabled: !_busy,
-                minLines: 1,
-                maxLines: 3,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                decoration: InputDecoration(
-                  labelText: waiting
-                      ? 'Waiting on who or what? (required)'
-                      : 'Why is it blocked? (required)',
-                  hintText: waiting
-                      ? 'A person, a reply, a document… No due-time alert meanwhile.'
-                      : 'The problem, and the help you need',
-                  counterText: '',
+              AppField(
+                waiting
+                    ? 'Waiting on who or what? (required)'
+                    : 'Why is it blocked? (required)',
+                child: TextField(
+                  key: const ValueKey('report-blocker'),
+                  controller: _blocker,
+                  enabled: !_busy,
+                  minLines: 1,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  decoration: InputDecoration(
+                    hintText: waiting
+                        ? 'A person, a reply, a document… No due-time alert meanwhile.'
+                        : 'The problem, and the help you need',
+                    counterText: '',
+                  ),
                 ),
               ),
             ],
@@ -2963,17 +2964,17 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               const SizedBox(height: 12),
             ],
             if (_titleEditable)
-              TextField(
-                key: const ValueKey('submit-title'),
-                controller: _title,
-                enabled: !_busy,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                decoration: const InputDecoration(
-                  labelText: 'Task',
-                  counterText: '',
+              AppField(
+                'Task',
+                child: TextField(
+                  key: const ValueKey('submit-title'),
+                  controller: _title,
+                  enabled: !_busy,
+                  maxLength: 300,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  decoration: const InputDecoration(counterText: ''),
                 ),
               )
             else
@@ -2983,21 +2984,23 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               ),
             const SizedBox(height: 12),
             if (_own) ...[
-              TextField(
-                key: const ValueKey('submit-details'),
-                controller: _details,
-                autofocus: !_returned,
-                enabled: !_busy,
-                minLines: 2,
-                maxLines: 8,
-                maxLength: 4000,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                decoration: const InputDecoration(
-                  labelText: 'What you did',
-                  hintText: 'The work done, results, anything left over',
-                  counterText: '',
+              AppField(
+                'What you did',
+                child: TextField(
+                  key: const ValueKey('submit-details'),
+                  controller: _details,
+                  autofocus: !_returned,
+                  enabled: !_busy,
+                  minLines: 2,
+                  maxLines: 8,
+                  maxLength: 4000,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  decoration: const InputDecoration(
+                    hintText: 'The work done, results, anything left over',
+                    counterText: '',
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -3031,27 +3034,29 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                 ),
               const SizedBox(height: 8),
             ],
-            TextField(
-              key: const ValueKey('submit-note'),
-              controller: _note,
-              autofocus: !_own,
-              enabled: !_busy,
-              minLines: _own ? 1 : 2,
-              maxLines: _own ? 4 : 8,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              decoration: InputDecoration(
-                labelText: _returned
-                    ? 'What you changed (optional)'
-                    : _own
-                    ? 'Note to $reviewer (optional)'
-                    : 'What you did (optional)',
-                hintText: _own
-                    ? null
-                    : 'The work done, results, anything left over',
-                counterText: '',
+            AppField(
+              _returned
+                  ? 'What you changed (optional)'
+                  : _own
+                  ? 'Note to $reviewer (optional)'
+                  : 'What you did (optional)',
+              child: TextField(
+                key: const ValueKey('submit-note'),
+                controller: _note,
+                autofocus: !_own,
+                enabled: !_busy,
+                minLines: _own ? 1 : 2,
+                maxLines: _own ? 4 : 8,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
+                decoration: InputDecoration(
+                  hintText: _own
+                      ? null
+                      : 'The work done, results, anything left over',
+                  counterText: '',
+                ),
               ),
             ),
             const SizedBox(height: 6),

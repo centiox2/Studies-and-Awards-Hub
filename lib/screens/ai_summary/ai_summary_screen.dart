@@ -384,34 +384,36 @@ class _ReportHeader extends StatelessWidget {
             if (dates.isNotEmpty) ...[
               SizedBox(
                 width: scaler.scale(162).clamp(0.0, box.maxWidth),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Report date',
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSelect<String>(
-                      bare: true,
-                      key: const ValueKey('report-date-picker'),
-                      value: date,
-                      isExpanded: true,
+                child: Tooltip(
+                  message: 'Report date',
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
                       isDense: true,
-                      menuMaxHeight: 420,
-                      items: [
-                        for (final date in dates)
-                          DropdownMenuItem(
-                            value: date,
-                            child: Text(
-                              _reportDate(date),
-                              overflow: TextOverflow.ellipsis,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSelect<String>(
+                        bare: true,
+                        key: const ValueKey('report-date-picker'),
+                        value: date,
+                        isExpanded: true,
+                        isDense: true,
+                        menuMaxHeight: 420,
+                        items: [
+                          for (final date in dates)
+                            DropdownMenuItem(
+                              value: date,
+                              child: Text(
+                                _reportDate(date),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: onDate,
+                        ],
+                        onChanged: onDate,
+                      ),
                     ),
                   ),
                 ),
@@ -482,7 +484,7 @@ class _AiGenerateReportButtonState
                   ? 'Report requested. Refresh the page to check its progress.'
                   : needsKey
                   ? 'Add your Gemini API key in Settings → Connections → AI daily summary.'
-                  : 'Could not request the report. Try again shortly.',
+                  : 'Couldn’t request the report. Try again shortly.',
             ),
           ),
         );

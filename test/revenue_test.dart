@@ -157,6 +157,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final (width, scale) in [(1400.0, 1.0), (1400.0, 1.3), (900.0, 1.0)]) {
+    testWidgets('Add stands level with the boxes, not their labels '
+        '(${width.toInt()} wide, text ×$scale)', (tester) async {
+      await pumpApp(tester, admin: true);
+      tester.view.physicalSize = Size(width, 1000);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+          .read(navTabProvider.notifier)
+          .set(AppTab.revenue);
+      await tester.pumpAndSettle();
+      final note = find.byKey(const ValueKey('revenue-note'));
+      final add = find.ancestor(
+        of: find.text('Add'),
+        matching: find.bySubtype<FilledButton>(),
+      );
+      expect(
+        tester.getTopLeft(add).dy,
+        moreOrLessEquals(tester.getTopLeft(note).dy, epsilon: 2),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('admin types transactions and the day total adds up', (
     tester,
   ) async {

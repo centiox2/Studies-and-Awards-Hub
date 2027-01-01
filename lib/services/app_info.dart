@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.53.0';
+  static const version = '3.54.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,17 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.54.0', 'January 2027', [
+      'Every page follows one design: the same sizes of letters, corners, bars and shadows, and each field’s name stands above it where it stays readable.',
+      'Phones: students per contact person fit the screen, dates aren’t cut off, cards side by side are equally tall, and Revenue’s download sits beside the month.',
+      'Every search works the same: a cross or Esc clears it, Enter picks the only one left, and one that fails can be tried again.',
+      'Buttons say they’re working while they save, and on a phone you feel a small tick when you tick something off or swipe far enough.',
+      'What you save is finished also when you leave the page or close the window before it’s done, and a mistake is still told.',
+      'Inbox: what you type while a message for later is being saved stays in the box.',
+      'To-do: “Friday later” keeps Friday, and a to-do’s time goes with it when you send it to Tasks.',
+      'Tools: costs that are all in shillings need no exchange rate, and a form that was replaced is the one you send.',
+      'More of the app is in Swahili.',
+    ]),
     Release('3.53.0', 'January 2027', [
       'Signing in: the drawings behind the logo float and the stars twinkle. On a phone the page is filled from top to bottom, with the form on a sheet of its own.',
       'Inbox: votes in a poll move as they’re given, and small faces show who chose what. A poll can end by itself, keep votes secret and let others add answers, and it says who hasn’t voted yet.',

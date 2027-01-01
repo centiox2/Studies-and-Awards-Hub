@@ -67,7 +67,7 @@ class KeyCap extends StatelessWidget {
         keys,
         style: TextStyle(
           fontFamily: Dt.font,
-          fontSize: 11,
+          fontSize: AppText.smallest.fontSize,
           fontWeight: FontWeight.w600,
           color: c.textMuted,
           height: 1.3,

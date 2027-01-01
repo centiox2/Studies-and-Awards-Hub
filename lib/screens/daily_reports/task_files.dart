@@ -515,7 +515,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
       onDragDone: _dropped,
       child: AnimatedContainer(
         key: const ValueKey('files-drop'),
-        duration: const Duration(milliseconds: 120),
+        duration: Motion.fast,
         padding: EdgeInsets.all(_dragging ? 6 : 0),
         decoration: BoxDecoration(
           color: _dragging ? c.accentSoft : null,
@@ -545,8 +545,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
       visualDensity: VisualDensity.compact,
       minimumSize: const Size(0, 34),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      textStyle: theme.textTheme.labelLarge?.copyWith(
-        fontSize: 13.5,
+      textStyle: theme.textTheme.labelMedium?.copyWith(
         fontWeight: FontWeight.w600,
       ),
     );
@@ -564,8 +563,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
               child: Text.rich(
                 TextSpan(
                   text: 'Files',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 15,
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                   children: [
@@ -723,7 +721,6 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
                     ].join(' · '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
-                      fontSize: 12,
                     ),
                   ),
                 ],

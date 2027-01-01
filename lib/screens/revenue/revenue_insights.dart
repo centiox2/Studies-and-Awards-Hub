@@ -401,7 +401,8 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
         value: clients.total == 0 || data.totalCents <= 0
             ? '–'
             : avgMoney(data.totalCents ~/ clients.total),
-        caption: '${clients.total} clients seen',
+        caption:
+            '${clients.total} ${clients.total == 1 ? 'client seen' : 'clients seen'}',
       ),
       _Stat(
         label: 'Refunds',
@@ -1067,7 +1068,7 @@ class MoneyBars extends StatelessWidget {
                             maxLines: 1,
                             style: Dt.tab(theme.textTheme.labelSmall!).copyWith(
                               fontWeight: FontWeight.w600,
-                              fontSize: 10.5,
+                              fontSize: AppText.smallest.fontSize,
                             ),
                           ),
                         )
@@ -1089,7 +1090,7 @@ class MoneyBars extends StatelessWidget {
                         borderRadius: b.cents == 0
                             ? null
                             : const BorderRadius.vertical(
-                                top: Radius.circular(4),
+                                top: Radius.circular(Dt.rTag),
                               ),
                       ),
                     ),
@@ -1281,7 +1282,7 @@ class _HBars extends StatelessWidget {
                                   ? scheme.onSurface.withValues(alpha: 0.12)
                                   : Dt.money(theme.brightness),
                               borderRadius: const BorderRadius.horizontal(
-                                right: Radius.circular(4),
+                                right: Radius.circular(Dt.rTag),
                               ),
                             ),
                           ),
@@ -1306,7 +1307,7 @@ class _HBars extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 10,
+                              fontSize: AppText.smallest.fontSize,
                               color: Dt.textMuted(theme),
                             ),
                           ),

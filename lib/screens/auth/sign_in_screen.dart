@@ -13,6 +13,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
 import 'front_door.dart';
 import '../../widgets/parts/password_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Opens the admin sign-in over the Reports view. Returns when the admin
 /// signs in (the workspace then shows) or goes back.
@@ -220,14 +221,17 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                           'in again with it.',
                         ),
                         const SizedBox(height: 12),
-                        TextField(
-                          key: const ValueKey('recovery-code-field'),
-                          controller: code,
-                          autofocus: true,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(
-                            labelText: 'Recovery code',
-                            hintText: 'ABCD-EFGH-JKLM-NPQR',
+                        AppField(
+                          'Recovery code',
+                          child: TextField(
+                            key: const ValueKey('recovery-code-field'),
+                            controller: code,
+                            textInputAction: TextInputAction.next,
+                            autofocus: true,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: const InputDecoration(
+                              hintText: 'ABCD-EFGH-JKLM-NPQR',
+                            ),
                           ),
                         ),
                         const SizedBox(height: 10),

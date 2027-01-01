@@ -5,7 +5,8 @@ Everything a page shows comes from two places:
 - `lib/design`: colours (`context.clarity`), letters (`AppText`, through the
   theme's `textTheme`), sizes for a mouse or a finger (`context.sizes`),
   corners and gaps (`Dt`).
-- `lib/widgets` and `lib/widgets/parts`: buttons, fields, lists, tags,
+- `lib/widgets` and `lib/widgets/parts`: buttons, fields, searches
+  (`SearchField`), lists, tags,
   people, windows (`showAppDialog`, `AppDialog`), loading (`AppLoading`,
   `LogoLoading`, `Skeleton`, `whileWorking`), messages.
 
@@ -21,7 +22,7 @@ makes its own:
 | colour | `context.clarity`: text, border, accent, `tone(…)`, `person(…)` |
 | letters | a style of the theme, or `AppText` |
 | weight | 400, 500 or 600 |
-| corner | `Dt.rTag` 4, `rInner` 6, `rSm` 8, `rMd` 12, `rLg` 16, `rPill` |
+| corner | `Dt.rMark` 3 (bars of a chart), `rTag` 4, `rInner` 6, `rSm` 8, `rMd` 12, `rLg` 16, `rPill` |
 | loading | `AppLoading`, `LogoLoading`, `Skeleton`, `whileWorking` |
 | window | `showAppDialog` with an `AppDialog` |
 

@@ -331,28 +331,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Wrap(
                 spacing: Dt.s8,
                 runSpacing: Dt.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 360),
-                    child: AppSelect<int>(
-                      value: effectiveWeekId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Week to export',
-                        isDense: true,
-                      ),
-                      items: [
-                        for (final w in weeks)
-                          DropdownMenuItem(
-                            value: w.week.id,
-                            child: Text(
-                              _weekLabel(w.week),
-                              overflow: TextOverflow.ellipsis,
+                    child: AppField(
+                      'Week to export',
+                      child: AppSelect<int>(
+                        value: effectiveWeekId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(isDense: true),
+                        items: [
+                          for (final w in weeks)
+                            DropdownMenuItem(
+                              value: w.week.id,
+                              child: Text(
+                                _weekLabel(w.week),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _exportWeekId = v),
+                        ],
+                        onChanged: (v) => setState(() => _exportWeekId = v),
+                      ),
                     ),
                   ),
                   OutlinedButton.icon(
@@ -548,23 +548,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     final query = TextSearch(_query.text);
 
-    final search = TextField(
+    final search = SearchField(
       key: const ValueKey('settings-search'),
       controller: _query,
       onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        isDense: true,
-        prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: tr('Search settings'),
-        suffixIcon: _query.text.isEmpty
-            ? null
-            : IconButton(
-                key: const ValueKey('settings-search-clear'),
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => setState(_query.clear),
-              ),
-      ),
+      hint: 'Search settings',
+      clearKey: const ValueKey('settings-search-clear'),
     );
 
     Widget results() {
@@ -1117,23 +1106,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!saved || !mounted) return;
     }
 
-    await ref.read(backupServiceProvider).restoreJson(json);
-    ref.read(backupPasswordVersionProvider.notifier).bump();
-    ref.read(dataVersionProvider.notifier).bump();
+    // From here on all of it is done, also when Settings is left meanwhile:
+    // the pages must not go on showing what was there before.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    await providers.read(backupServiceProvider).restoreJson(json);
+    providers.read(backupPasswordVersionProvider.notifier).bump();
+    providers.read(dataVersionProvider.notifier).bump();
     // The restored database has different week ids — clear the selection
     // so the dashboard/tracker fall back to the newest week instead of
     // pointing at an id that may no longer exist.
-    ref.read(currentWeekIdProvider.notifier).set(null);
+    providers.read(currentWeekIdProvider.notifier).set(null);
 
     // A full backup also carries what lives only online: put back whatever
     // is missing there (nothing online is overwritten or deleted).
     var message = 'Data restored.';
     final online = onlinePartOf(json);
     if (online != null &&
-        ref.read(accountsEnabledProvider) &&
-        ref.read(isAdminProvider)) {
+        providers.read(accountsEnabledProvider) &&
+        providers.read(isAdminProvider)) {
       try {
-        final counts = await ref
+        final counts = await providers
             .read(cloudSyncProvider.notifier)
             .restoreOnline(online);
         final back = counts.values.whereType<num>().fold<num>(
@@ -1145,7 +1137,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   'already complete.'
             : 'Data restored, and $back missing online records (daily '
                   'reports, comments, departments) put back.';
-        ref.read(reportsChangedProvider.notifier).bump();
+        providers.read(reportsChangedProvider.notifier).bump();
       } catch (e) {
         message =
             'Data restored on this device. The daily reports in the backup '
@@ -1240,7 +1232,7 @@ class _OnlineSyncSection extends ConsumerWidget {
                               ? 'This device’s data is replaced with the '
                                     'online data.'
                               : 'The online data is used instead of the '
-                                    '${s.pending} change(s) on this device '
+                                    '${s.pending} ${s.pending == 1 ? 'change' : 'changes'} on this device '
                                     'that haven’t been sent. They are kept '
                                     'as a copy you can save from Backup & '
                                     'restore.',
@@ -1881,7 +1873,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );

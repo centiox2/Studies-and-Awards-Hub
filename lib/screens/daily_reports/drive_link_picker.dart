@@ -14,6 +14,7 @@ import '../../widgets/parts/messages.dart';
 import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Picks files that are already in the office Google Drive, to link to a
 /// task (or another [holder]): nothing is uploaded, and whoever can see it
@@ -195,7 +196,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
               style: muted,
             ),
             const SizedBox(height: 12),
-            TextField(
+            SearchField(
               key: const ValueKey('drive-link-search'),
               controller: _query,
               onChanged: _typed,
@@ -203,21 +204,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
                 _typing?.cancel();
                 if (t.trim().length >= 2) _search(t.trim());
               },
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 18),
-                hintText: 'Search Drive, or paste a link',
-                suffixIcon: _query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        onPressed: () {
-                          _query.clear();
-                          _typed('');
-                        },
-                        icon: const Icon(Icons.close, size: 18),
-                      ),
-              ),
+              hint: 'Search Drive, or paste a link',
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -478,7 +465,6 @@ class _PickRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: c.textMuted,
-                            fontSize: 12,
                           ),
                         ),
                     ],
@@ -489,7 +475,7 @@ class _PickRow extends StatelessWidget {
                   Icon(Icons.chevron_right, size: 18, color: c.textMuted)
                 else
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 140),
+                    duration: Motion.fast,
                     child: Icon(
                       ticked
                           ? Icons.check_circle

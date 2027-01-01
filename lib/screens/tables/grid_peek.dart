@@ -281,7 +281,7 @@ class _PeekBox extends StatelessWidget {
       key: const ValueKey('grid-peek'),
       color: c.surfaceRaised,
       elevation: 6,
-      shadowColor: Colors.black.withValues(alpha: .35),
+      shadowColor: theme.colorScheme.shadow.withValues(alpha: .35),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Dt.rMd),
         side: BorderSide(color: c.border),
@@ -330,7 +330,7 @@ class _PeekBox extends StatelessWidget {
                       : text,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.text,
-                    fontSize: 13,
+                    fontSize: AppText.cell.fontSize,
                     height: 1.4,
                   ),
                 ),

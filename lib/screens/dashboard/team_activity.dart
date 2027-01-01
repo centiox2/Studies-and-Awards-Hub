@@ -185,7 +185,7 @@ class _DayPicker extends StatelessWidget {
                 color: c.textSecondary,
               ),
             ),
-            Icon(Icons.arrow_drop_down, size: 18, color: c.textMuted),
+            Icon(AppIcons.opensList, size: 18, color: c.textMuted),
           ],
         ),
       ),

@@ -880,11 +880,11 @@ Shared widgets used across pages.
 | [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so ([what] in place of a long text). True: it opened. | openOrCopy() |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
-| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton +1 more |
+| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, tickFelt(), RevealWhen, SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute +3 more |
 | [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
-| [panels.dart](../lib/widgets/panels.dart) | A card's look: the usual surface, or the calm amber tint used for AI output and insights. | PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
+| [panels.dart](../lib/widgets/panels.dart) | Cards side by side, [perRow] to a row, all in a row as tall as the tallest. | EvenRows, PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
 | [password_strength.dart](../lib/widgets/password_strength.dart) | Three bars and a word under a new password: how hard it is to guess. Nothing until something is typed. | PasswordStrengthLine |
 | [pdf_pages.dart](../lib/widgets/pdf_pages.dart) | A PDF, page under page. Only the pages on the screen (and just beside it) are drawn, one at a time, and let go once scrolled away: a long file takes no more memory than a short one. All of them used to be drawn at once: | PdfDraw, PdfPages |
 | [phone_bits.dart](../lib/widgets/phone_bits.dart) | Phones: a page's main action, floating over the bottom right corner. | PhoneFab, WithPhoneFab, PhoneMenuItem, PhoneMoreMenu, PhoneChoice, PhoneFilterButton, showPhoneFilters(), PhoneFilterRow, PhoneFilterSwitch, PhoneListLine, PhoneRecordRow |
@@ -903,21 +903,22 @@ Shared widgets used across pages.
 | [unmeasured.dart](../lib/widgets/unmeasured.dart) | Lets a shrink-wrapped list sit inside a dialog that measures its content before laying it out: asked for a size it hasn't got, it says nothing (zero) rather than failing, and its parent's real constraints decide. | Unmeasured, RenderUnmeasured |
 | [update_prompt.dart](../lib/widgets/update_prompt.dart) | Restart to update: asking first if something is typed, the window while it closes, and the row in Settings › Help › About. | restartToUpdate(), showUpdating(), updateSize(), downloadUpdate(), updateStatusText(), UpdateRow |
 | [updates_dialog.dart](../lib/widgets/updates_dialog.dart) | A long list of updates in a dialog, so a card on the page stays short: a search box, optional filters ("Notes", "Steps") and the rows, built as they scroll into view (hundreds stay quick). |  |
-| [week_label.dart](../lib/widgets/week_label.dart) | Formats a date as DD/MM/YYYY (the app's canonical display format). | displayDate(), shortRangeLabel() |
+| [week_label.dart](../lib/widgets/week_label.dart) | A short range, Clarity style: "9 – 13 Nov 2026", "28 Sep – 2 Oct 2026", "29 Dec – 2 Jan 2027". | shortRangeLabel() |
 
 ### `lib/widgets/parts/`
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [buttons.dart](../lib/widgets/parts/buttons.dart) | A button of the design system. How strong it looks says how much it matters ([ButtonKind]); a page or window has one [ButtonKind.main]. | AppButton, AppIconButton, FloatingAction, KeyMark |
+| [buttons.dart](../lib/widgets/parts/buttons.dart) | A button of the design system. How strong it looks says how much it matters ([ButtonKind]); a page or window has one [ButtonKind.main]. | AppButton, WorkingWords, AppIconButton, FloatingAction, KeyMark |
 | [choices.dart](../lib/widgets/parts/choices.dart) | Two to four short ways to look at the same thing (Day, Week, Month), on a grey track with the chosen one raised. More than four: a select. | AppSegments, AppChip, TickShape, TickMark, TickLine |
-| [fields.dart](../lib/widgets/parts/fields.dart) | A field with its label above it, where it stays readable after typing. [child] is one control, without a label of its own. | AppField, AppPickField, AppTextField |
+| [fields.dart](../lib/widgets/parts/fields.dart) | A button in the same row as [AppField]s: it stands level with the boxes, not with the labels above them, at any text size. | AppField, BesideFields, AppPickField, AppTextField |
 | [lists.dart](../lib/widgets/parts/lists.dart) | One thing in a list. In order: a tick, a person or icon, the title with a line under it, then urgency, status or date, then "more". Pressing it opens the thing; what's in it acts without opening. | AppListRow, AppRows, GroupHeading, ChosenBar |
 | [logo_loading.dart](../lib/widgets/parts/logo_loading.dart) | Something is being fetched or worked on: the company's logo, with its gold line running through the letters, over and over. The same movement as the opening screens. In place of a round spinner everywhere. | LogoLoading, LogoMark, LogoLoadingPainter |
-| [messages.dart](../lib/widgets/parts/messages.dart) | Something true for the whole page or window until it changes (offline, a file that couldn't be read), above what it's about. A calm tint; only its icon has the full colour. At most one on a page. | AppNote, EmptyMessage, AppLoading, LoadFailed |
+| [messages.dart](../lib/widgets/parts/messages.dart) | Something true for the whole page or window until it changes (offline, a file that couldn't be read), above what it's about. A calm tint; only its icon has the full colour. At most one on a page. | AppNote, EmptyMessage, AppLoading, LoadFailed, TryAgainButton |
 | [parts.dart](../lib/widgets/parts/parts.dart) | Every part of the design system, for a page to import at once. Settings › Help › Design system shows them. |  |
 | [password_field.dart](../lib/widgets/parts/password_field.dart) | A password field with a show/hide button. | PasswordField |
 | [people.dart](../lib/widgets/parts/people.dart) | Several people, overlapping, with how many more there are. | personLetters(), PersonFace, PeopleStack |
+| [search_field.dart](../lib/widgets/parts/search_field.dart) | A box to find something in what's on the page. The same everywhere: a cross (or Escape) empties it, and the phone's keyboard has a search key. Escape in an empty one does what it does elsewhere (closes the window). | SearchField, OnEscape |
 | [tags.dart](../lib/widgets/parts/tags.dart) | One or two words on a tint. In lists and tables keep it for what stops until a person acts (blocked, returned, not entered); the usual states there are a [StatusWord]. | AppTag, StatusWord, DateWord, CountBadge, UrgencyBars, ProgressLine, FilledBar |
 | [windows.dart](../lib/widgets/parts/windows.dart) | A window over the page: its title and a cross, what it holds (the only part that scrolls), and its buttons at the bottom right: [extra] on the left, a quiet Cancel, then the main one. | AppWindow, askToDelete(), WorkingWindow |
 
@@ -2052,6 +2053,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [round_348_fixes_test.dart](../test/round_348_fixes_test.dart) | What the two bug hunts for 3.48 found. |
 | [round_348_money_test.dart](../test/round_348_money_test.dart) | Revenue in 3.48: the student a payment is for, and Insights compared like for like. |
 | [round_348_work_test.dart](../test/round_348_work_test.dart) | 3.48: the day to call a client again, tasks copied and started after another, and someone's work handed over. |
+| [search_field_test.dart](../test/search_field_test.dart) | The search box every page shares (a cross and Escape empty it), and "Try again" showing that it's trying. |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |
 | [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; PowerShell is started by its full path; the server’s own refusals keep their words |

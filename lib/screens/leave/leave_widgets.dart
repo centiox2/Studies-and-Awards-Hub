@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../design/app_theme.dart';
 import '../../models/leave.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/parts/parts.dart';
 
 /// A status's pill tone.
 PillTone leaveStatusTone(LeaveStatus s) => switch (s) {
@@ -164,15 +165,7 @@ class _BalanceTile extends StatelessWidget {
           ),
           if (!compact) ...[const SizedBox(height: 10), amount],
           SizedBox(height: compact ? 6 : 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Dt.rPill),
-            child: LinearProgressIndicator(
-              value: share,
-              minHeight: 5,
-              backgroundColor: c.track,
-              color: over ? c.negativeFg : fg,
-            ),
-          ),
+          FilledBar(share: share, color: over ? c.negativeFg : fg, height: 5),
           const SizedBox(height: 8),
           Text(
             [

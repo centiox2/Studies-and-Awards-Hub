@@ -365,7 +365,7 @@ class _PreviewState extends State<_Preview> {
             _beginning(bytes),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontFamily: 'monospace',
-              fontSize: 13,
+              fontSize: AppText.cell.fontSize,
               height: 1.5,
             ),
           ),

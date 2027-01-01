@@ -758,7 +758,7 @@ class SplitMeter extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(Dt.rMark),
             child: SizedBox(
               height: 6,
               child: Stack(
@@ -1223,7 +1223,7 @@ class _TabRowState extends State<_TabRow> {
           box,
           alignment: .5,
           duration: Motion.of(context, duration),
-          curve: Curves.easeOut,
+          curve: Motion.curve,
         );
       });
 

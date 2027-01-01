@@ -20,6 +20,7 @@ import '../../widgets/app_select.dart';
 import '../../widgets/parts/windows.dart';
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Image files that can be dropped or picked.
 const photoExtensions = {
@@ -729,9 +730,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
     Widget thumb(_Source s) => InkWell(
       onTap: () => _showPhoto(context, s),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(Dt.rInner),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Dt.rInner),
         child: SizedBox(
           width: 44,
           height: 56,
@@ -1113,7 +1114,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       firstDate: revenueEarliestDate,
       lastDate: now,
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(
         () => _at = DateTime(
           picked.year,
@@ -1131,7 +1132,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_at),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(
         () => _at = DateTime(
           _at.year,
@@ -1194,22 +1195,24 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
-          key: const ValueKey('detail-amount'),
-          controller: _amount,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: Dt.tab(theme.textTheme.titleMedium!)
-              .copyWith(fontWeight: FontWeight.w600),
-          decoration: InputDecoration(
-            labelText: 'Amount',
-            prefixText: '${widget.currency} ',
-            isDense: true,
+        AppField(
+          'Amount',
+          child: TextField(
+            key: const ValueKey('detail-amount'),
+            controller: _amount,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: Dt.tab(theme.textTheme.titleMedium!)
+                .copyWith(fontWeight: FontWeight.w600),
+            decoration: InputDecoration(
+              prefixText: '${widget.currency} ',
+              isDense: true,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _save(),
           ),
-          onChanged: (_) {
-            if (_error != null) setState(() => _error = null);
-          },
-          onSubmitted: (_) => _save(),
         ),
         gap(),
         pair(
@@ -1243,47 +1246,50 @@ class _DetailsDialogState extends State<_DetailsDialog> {
           ),
         ),
         gap(),
-        TextField(
-          key: const ValueKey('detail-payer'),
-          controller: _payer,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'From (who paid)',
-            isDense: true,
+        AppField(
+          'From (who paid)',
+          child: TextField(
+            key: const ValueKey('detail-payer'),
+            controller: _payer,
+            textInputAction: TextInputAction.next,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(isDense: true),
           ),
         ),
         gap(),
         pair(
-          TextField(
-            key: const ValueKey('detail-code'),
-            controller: _code,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              labelText: 'Transaction code',
-              isDense: true,
+          AppField(
+            'Transaction code',
+            child: TextField(
+              key: const ValueKey('detail-code'),
+              controller: _code,
+              textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(isDense: true),
             ),
           ),
-          AppSelect<String>(
-            value: _method,
-            isExpanded: true,
-            style: theme.textTheme.bodyLarge,
-            decoration: const InputDecoration(
-              labelText: 'Paid by',
-              isDense: true,
+          AppField(
+            'Paid by',
+            child: AppSelect<String>(
+              value: _method,
+              isExpanded: true,
+              style: theme.textTheme.bodyLarge,
+              decoration: const InputDecoration(isDense: true),
+              items: [
+                for (final m in _methods)
+                  DropdownMenuItem(value: m, child: Text(m)),
+              ],
+              onChanged: (m) => setState(() => _method = m ?? _method),
             ),
-            items: [
-              for (final m in _methods)
-                DropdownMenuItem(value: m, child: Text(m)),
-            ],
-            onChanged: (m) => setState(() => _method = m ?? _method),
           ),
         ),
         gap(),
-        TextField(
-          controller: _account,
-          decoration: const InputDecoration(
-            labelText: 'Account (optional)',
-            isDense: true,
+        AppField(
+          'Account',
+          optional: true,
+          child: TextField(
+            controller: _account,
+            decoration: const InputDecoration(isDense: true),
           ),
         ),
         gap(),

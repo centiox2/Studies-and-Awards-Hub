@@ -47,6 +47,7 @@ import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// From this width the task opens as a window over the page; narrower, it
 /// fills the screen with a back arrow.
@@ -103,7 +104,7 @@ Future<bool> showReportDetails(
         barrierColor: context.clarity.scrim,
         transitionDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 180),
+            : Motion.medium,
         pageBuilder: (_, _, _) => Center(
           child: _TaskDetail(
             key: const ValueKey('task-detail'),
@@ -116,9 +117,10 @@ Future<bool> showReportDetails(
         transitionBuilder: (_, animation, _, child) => LightFadeTransition(
           opacity: animation,
           child: ScaleTransition(
-            scale: Tween(begin: .97, end: 1.0).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            ),
+            scale: Tween(
+              begin: .97,
+              end: 1.0,
+            ).animate(CurvedAnimation(parent: animation, curve: Motion.curve)),
             child: child,
           ),
         ),
@@ -184,9 +186,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   late final _title = TextEditingController(text: _task.description);
 
   TextStyle? _titleStyle(ThemeData theme) =>
-      theme.textTheme.headlineSmall?.copyWith(
+      theme.textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.w600,
-        fontSize: 20,
         height: 1.25,
         letterSpacing: -0.2,
       );
@@ -765,7 +766,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
       helpText: 'Due by',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       await _set(
         (t) => t.copyWith(dueMinute: picked.hour * 60 + picked.minute),
       );
@@ -1300,20 +1301,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     maxHeight: wide ? _windowMost.height : double.infinity,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x40000000),
-                        blurRadius: 40,
-                        offset: Offset(0, 16),
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(Dt.rLg),
+                    boxShadow: context.clarity.shadowWindow,
                   ),
                   child: Material(
                     color: c.surface,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(Dt.rLg),
                       side: BorderSide(color: c.border),
                     ),
                     child: ScaffoldMessenger(
@@ -1405,7 +1400,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 14.5,
                       fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                       color: on ? c.text : c.textMuted,
                     ),
@@ -1469,10 +1463,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   Widget _header(ThemeData theme, Clarity c) {
     final t = _task;
     final r = _rights;
-    final small = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 13,
-    );
+    final small = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final saving = switch (_saving) {
       _Saving.saving => ('Saving…', c.textMuted, Icons.sync),
       _Saving.failed => ('Not saved', c.negativeFg, Icons.error_outline),
@@ -1526,7 +1517,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     'TASK-${t.id}',
                     key: const ValueKey('task-id'),
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -1543,7 +1533,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     ),
                     decoration: BoxDecoration(
                       color: roleColors.bg,
-                      borderRadius: BorderRadius.circular(99),
+                      borderRadius: BorderRadius.circular(Dt.rPill),
                     ),
                     child: Text(
                       _rolePill(short: narrow),
@@ -1694,7 +1684,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 
   TextStyle _detailsStyle(ThemeData theme) =>
-      theme.textTheme.bodyMedium!.copyWith(height: 1.45, fontSize: 14.5);
+      theme.textTheme.bodyMedium!.copyWith(height: 1.45);
 
   /// The title and details, over the conversation. Long ones can be made
   /// short, to leave it more room.
@@ -1771,10 +1761,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             Flexible(
               child: Text(
                 'Only $_assigner can edit',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: c.textMuted,
-                  fontSize: 13,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
               ),
             ),
           ],
@@ -1791,10 +1778,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final t = _task;
     final r = _rights;
     final editing = r.editContent && _editingAbout;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 13,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     OutlineInputBorder line(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(Dt.rMd),
@@ -1835,7 +1819,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               spellCheckConfiguration: AppSpellCheck.configuration,
               contextMenuBuilder: spellCheckMenu,
               onSubmitted: (_) => _doneEditing(),
-              style: _titleStyle(theme)?.copyWith(fontSize: 18),
+              style: _titleStyle(theme),
               decoration: InputDecoration(
                 counterText: '',
                 hintText: 'Task title',
@@ -1964,8 +1948,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     visualDensity: VisualDensity.compact,
     minimumSize: const Size(0, 34),
     padding: const EdgeInsets.symmetric(horizontal: 8),
-    textStyle: theme.textTheme.labelLarge?.copyWith(
-      fontSize: 13.5,
+    textStyle: theme.textTheme.labelMedium?.copyWith(
       fontWeight: FontWeight.w600,
     ),
   );
@@ -2201,8 +2184,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     );
   }
 
-  TextStyle? _sectionStyle(ThemeData theme) => theme.textTheme.titleSmall
-      ?.copyWith(fontWeight: FontWeight.w600, fontSize: 15);
+  TextStyle? _sectionStyle(ThemeData theme) =>
+      theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
 
   /// A part of the details: its name and what it's for beside it (over it
   /// when there's no room).
@@ -2217,7 +2200,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }) {
     final small = theme.textTheme.bodySmall?.copyWith(
       color: c.textMuted,
-      fontSize: 12.5,
       height: 1.4,
     );
     final red = Text(
@@ -2278,10 +2260,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }) {
     final name = Text(
       label,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: c.textSecondary,
-        fontSize: 13.5,
-      ),
+      style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
     );
     // What can't be changed is short: beside its label on a phone too, as
     // under People.
@@ -2393,7 +2372,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
             style: theme.textTheme.bodySmall?.copyWith(
               color: fg.withValues(alpha: 0.85),
               height: 1.4,
-              fontSize: 13,
             ),
           ),
         ),
@@ -2485,7 +2463,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 ),
                 decoration: BoxDecoration(
                   color: colors.bg,
-                  borderRadius: BorderRadius.circular(99),
+                  borderRadius: BorderRadius.circular(Dt.rPill),
                 ),
                 child: Text(
                   value,
@@ -2571,7 +2549,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 key: const ValueKey('detail-blocker-save'),
                 style: inkButton(theme),
                 onPressed: _busy ? null : _saveBlocked,
-                child: const TrText('Save'),
+                child: WorkingWords(_busy, const TrText('Save')),
               ),
             ],
           ),
@@ -2589,7 +2567,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final setBy = _setBy;
     final value = theme.textTheme.bodyMedium?.copyWith(
       fontWeight: FontWeight.w600,
-      fontSize: 14.5,
     );
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     return Column(
@@ -2753,7 +2730,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     Text(
                       isToday ? 'Today' : _weekday.format(d),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 11,
+                        fontSize: AppText.smallest.fontSize,
                         height: 1.2,
                         fontWeight: isToday ? FontWeight.w600 : null,
                         color: selected
@@ -2765,9 +2742,8 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     ),
                     Text(
                       '${d.day}',
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        fontSize: 15,
                         height: 1.25,
                         color: ink,
                       ),
@@ -2873,10 +2849,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     (IconData, VoidCallback)? action,
   }) {
     final open = editor != null && _row == id;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 12.5,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     return Column(
       key: key,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2902,7 +2875,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: c.textSecondary,
-                        fontSize: 13.5,
                       ),
                     ),
                   ),
@@ -2923,16 +2895,14 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                               text: '  $after',
                               style: TextStyle(
                                 color: c.textMuted,
-                                fontSize: 13,
+                                fontSize: AppText.cell.fontSize,
                               ),
                             ),
                         ],
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 14.5,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -2940,7 +2910,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     Icon(icon, size: 19, color: c.textSecondary)
                   else if (editor != null)
                     AnimatedRotation(
-                      duration: const Duration(milliseconds: 140),
+                      duration: Motion.fast,
                       turns: open ? .5 : 0,
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,
@@ -3488,7 +3458,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         style: approveButton(theme).copyWith(minimumSize: full, padding: slim),
         onPressed: _busy ? null : _approve,
         icon: const Icon(Icons.check_rounded, size: 18),
-        label: words('Approve'),
+        label: WorkingWords(_busy, words('Approve')),
       );
       extra.add(
         OutlinedButton.icon(
@@ -3532,10 +3502,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         style: ink,
         onPressed: _busy ? null : _finish,
         icon: const Icon(Icons.send_rounded, size: 17),
-        label: words(
-          long
-              ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
-              : 'Send for review',
+        label: WorkingWords(
+          _busy,
+          words(
+            long
+                ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
+                : 'Send for review',
+          ),
         ),
       );
     } else if (r.reopen) {
@@ -3688,10 +3661,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               key: const ValueKey('review-confirm'),
               style: ink,
               onPressed: _busy ? null : _return,
-              child: Text(
-                _task.review == ReviewState.approved
-                    ? 'Reopen with note'
-                    : 'Return',
+              child: WorkingWords(
+                _busy,
+                Text(
+                  _task.review == ReviewState.approved
+                      ? 'Reopen with note'
+                      : 'Return',
+                ),
               ),
             ),
           ),
@@ -3763,7 +3739,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
                   lastDate: _until.isAfter(last) ? _until : last,
                   helpText: 'Until',
                 );
-                if (d != null) setState(() => _until = d);
+                if (d != null && mounted) setState(() => _until = d);
               },
               icon: const Icon(Icons.event, size: 18),
               label: Text('Until ${_longDay.format(_until)}'),
@@ -3860,16 +3836,16 @@ class _GiveDialogState extends State<_GiveDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
+            SearchField(
               key: const ValueKey('give-search'),
               controller: _search,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'Search people',
-                prefixIcon: Icon(Icons.search, size: 18),
-              ),
+              hint: 'Search people',
+              // Enter chooses the only one left.
+              onSubmitted: (_) {
+                if (shown.length == 1) setState(() => _to = shown.single);
+              },
             ),
             const SizedBox(height: 8),
             ConstrainedBox(

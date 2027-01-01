@@ -1,5 +1,8 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../design/app_theme.dart';
 import 'app_dialog.dart';
@@ -26,6 +29,44 @@ abstract final class Motion {
   /// [d], or zero when the user has asked for less motion.
   static Duration of(BuildContext context, Duration d) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false ? Duration.zero : d;
+}
+
+/// A small tap felt when something was ticked, voted or swiped far enough,
+/// on what's used with a finger.
+void tickFelt(BuildContext context) {
+  if (context.sizes.isTouch) unawaited(HapticFeedback.selectionClick());
+}
+
+/// Brings [child] into sight when it becomes the chosen one ([on]), as when
+/// the arrow keys go down a list. It doesn't move what's in sight already.
+class RevealWhen extends StatefulWidget {
+  const RevealWhen(this.on, {super.key, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<RevealWhen> createState() => _RevealWhenState();
+}
+
+class _RevealWhenState extends State<RevealWhen> {
+  @override
+  void didUpdateWidget(RevealWhen old) {
+    super.didUpdateWidget(old);
+    if (!widget.on || old.on) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.on) return;
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Grows or shrinks with what's in it. With less motion asked for it's only

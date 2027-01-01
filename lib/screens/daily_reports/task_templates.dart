@@ -11,9 +11,11 @@ import '../../widgets/motion.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'week_view.dart' show clockText;
-import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Task templates: pick one to fill in the task form ("Use a template"),
 /// keep a filled form as one ("Save as template"), and rename, change,
@@ -260,7 +262,9 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
     }
 
     return AppDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+      ),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 20, 14, 0),
       contentPadding: EdgeInsets.fromLTRB(
         phone ? 16 : 24,
@@ -300,16 +304,12 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (list != null && list.templates.length > 4)
-              TextField(
+              SearchField(
                 key: const ValueKey('templates-search'),
                 controller: _search,
                 autofocus: !phone,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search, size: 18),
-                  hintText: 'Search templates',
-                ),
+                hint: 'Search templates',
               ),
             if (_error != null && list != null)
               Padding(
@@ -650,7 +650,9 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
         );
 
     return AppDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+      ),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 20, 14, 0),
       contentPadding: EdgeInsets.fromLTRB(
         phone ? 20 : 28,
@@ -683,22 +685,24 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('template-name'),
-              controller: _name,
-              autofocus: widget.existing == null,
-              enabled: !_busy,
-              maxLength: TaskTemplate.maxName,
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(TaskTemplate.maxName),
-              ],
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Template name',
-                hintText: 'e.g. Weekly follow-up',
-                counterText: '',
+            AppField(
+              'Template name',
+              child: TextField(
+                key: const ValueKey('template-name'),
+                controller: _name,
+                autofocus: widget.existing == null,
+                enabled: !_busy,
+                maxLength: TaskTemplate.maxName,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(TaskTemplate.maxName),
+                ],
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Weekly follow-up',
+                  counterText: '',
+                ),
+                onSubmitted: (_) => _save(),
               ),
-              onSubmitted: (_) => _save(),
             ),
             if (scopes.length > 1) ...[
               label('Shared with'),
@@ -717,23 +721,23 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
               if (_scope == TemplateScope.department && _admin)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: AppSelect<int>(
-                    key: const ValueKey('template-department'),
-                    value: departments.any((d) => d.id == _department)
-                        ? _department
-                        : null,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Department',
+                  child: AppField(
+                    'Department',
+                    child: AppSelect<int>(
+                      key: const ValueKey('template-department'),
+                      value: departments.any((d) => d.id == _department)
+                          ? _department
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(isDense: true),
+                      items: [
+                        for (final d in departments)
+                          DropdownMenuItem(value: d.id, child: Text(d.name)),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _department = v),
                     ),
-                    items: [
-                      for (final d in departments)
-                        DropdownMenuItem(value: d.id, child: Text(d.name)),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _department = v),
                   ),
                 ),
               Padding(
@@ -750,43 +754,46 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
               ),
             ],
             label('Task'),
-            TextField(
-              key: const ValueKey('template-title'),
-              controller: _title,
-              enabled: !_busy,
-              maxLength: 300,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Title',
-                counterText: '',
+            AppField(
+              'Title',
+              child: TextField(
+                key: const ValueKey('template-title'),
+                controller: _title,
+                textInputAction: TextInputAction.next,
+                enabled: !_busy,
+                maxLength: 300,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(counterText: ''),
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              key: const ValueKey('template-details'),
-              controller: _details,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 5,
-              maxLength: 4000,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Details',
-                counterText: '',
-                alignLabelWithHint: true,
+            AppField(
+              'Details',
+              child: TextField(
+                key: const ValueKey('template-details'),
+                controller: _details,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 5,
+                maxLength: 4000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  counterText: '',
+                  alignLabelWithHint: true,
+                ),
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              key: const ValueKey('template-steps'),
-              controller: _steps,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 8,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Checklist (one step per line)',
-                alignLabelWithHint: true,
+            AppField(
+              'Checklist (one step per line)',
+              child: TextField(
+                key: const ValueKey('template-steps'),
+                controller: _steps,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 8,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(alignLabelWithHint: true),
               ),
             ),
             label('Urgency'),
@@ -894,9 +901,10 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
           key: const ValueKey('template-save-confirm'),
           style: inkButton(theme),
           onPressed: _busy ? null : _save,
-          child: _busy
-              ? const LogoLoading()
-              : Text(widget.existing == null ? 'Save template' : 'Save'),
+          child: WorkingWords(
+            _busy,
+            Text(widget.existing == null ? 'Save template' : 'Save'),
+          ),
         ),
       ],
     );

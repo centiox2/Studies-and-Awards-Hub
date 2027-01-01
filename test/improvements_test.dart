@@ -133,14 +133,14 @@ void main() {
   ) async {
     await pumpApp(tester);
     await openView(tester, AppTab.staff);
-    final name = find.widgetWithText(TextField, 'Name');
+    final name = fieldCalled('Name');
     await tester.tap(name);
     await tester.enterText(name, 'Faith');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
+    expect(fieldCalled('Name'), findsOneWidget);
   });
 
   // ------------------------------------------------------------- tracker ---

@@ -29,6 +29,7 @@ import '../../services/app_links.dart';
 import '../open_link.dart' show openAppLink;
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -158,7 +159,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       firstDate: revenueEarliestDate,
       lastDate: _today(),
     );
-    if (picked != null) ref.read(revenueDateProvider.notifier).set(picked);
+    if (picked != null && mounted) {
+      ref.read(revenueDateProvider.notifier).set(picked);
+    }
   }
 
   /// The "N" shortcut: back to today's entry form, cursor in the amount.
@@ -347,7 +350,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                     context: context,
                     initialTime: _time ?? TimeOfDay.now(),
                   );
-                  if (t != null) setState(() => _time = t);
+                  if (t != null && mounted) setState(() => _time = t);
                 },
                 onClearTime: () => setState(() => _time = null),
                 purposes: ref.watch(revenuePurposesProvider),
@@ -940,34 +943,41 @@ class _AddPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amountField = TextField(
-      key: const ValueKey('revenue-amount'),
-      controller: amount,
-      focusNode: amountFocus,
-      autofocus: !phone,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => onSubmit(),
-      onChanged: (_) => onChanged(),
-      decoration: InputDecoration(
-        labelText: 'Amount',
-        prefixText: '$currency ',
-        errorText: error,
-        isDense: true,
+    final amountField = AppField(
+      'Amount',
+      child: TextField(
+        key: const ValueKey('revenue-amount'),
+        controller: amount,
+        focusNode: amountFocus,
+        autofocus: !phone,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        ],
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => onSubmit(),
+        onChanged: (_) => onChanged(),
+        decoration: InputDecoration(
+          prefixText: '$currency ',
+          errorText: error,
+          isDense: true,
+        ),
       ),
     );
-    final noteField = TextField(
-      key: const ValueKey('revenue-note'),
-      controller: note,
-      maxLength: RevenueRepository.maxNoteLength,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => onSubmit(),
-      decoration: const InputDecoration(
-        labelText: 'Note (optional)',
-        hintText: 'e.g. M-Pesa, client name',
-        counterText: '',
-        isDense: true,
+    final noteField = AppField(
+      'Note',
+      optional: true,
+      child: TextField(
+        key: const ValueKey('revenue-note'),
+        controller: note,
+        maxLength: RevenueRepository.maxNoteLength,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => onSubmit(),
+        decoration: const InputDecoration(
+          hintText: 'e.g. M-Pesa, client name',
+          counterText: '',
+          isDense: true,
+        ),
       ),
     );
     final purposeBox = PurposeField(
@@ -1009,11 +1019,11 @@ class _AddPanel extends StatelessWidget {
     );
     final button = FilledButton.icon(
       // Its edge in line with the boxes beside it.
-      style: wide
-          ? FilledButton.styleFrom(
+      style: phone
+          ? null
+          : FilledButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            )
-          : null,
+            ),
       onPressed: onSubmit,
       icon: const Icon(Icons.add, size: 16),
       label: const TrText('Add'),
@@ -1075,7 +1085,7 @@ class _AddPanel extends StatelessWidget {
                 ],
                 Expanded(flex: studentBox == null ? 6 : 4, child: noteField),
                 const SizedBox(width: 10),
-                button,
+                BesideFields(child: button),
               ],
             ),
             const SizedBox(height: 10),
@@ -1153,10 +1163,7 @@ class _AddPanel extends StatelessWidget {
                         child: noteField,
                       ),
                       const SizedBox(width: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: button,
-                      ),
+                      BesideFields(child: button),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -1193,24 +1200,27 @@ class PurposeField extends StatelessWidget {
       ...purposes,
       if (value.isNotEmpty && !purposes.contains(value)) value,
     ];
-    return AppSelect<String>(
-      value: value,
-      // The same size as the text fields beside it.
-      style: Theme.of(context).textTheme.bodyLarge,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'For', isDense: true),
-      items: [
-        for (final o in options)
-          DropdownMenuItem(
-            value: o,
-            child: Text(
-              o.isEmpty ? 'Not set' : o,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    return AppField(
+      'For',
+      child: AppSelect<String>(
+        value: value,
+        // The same size as the text fields beside it.
+        style: Theme.of(context).textTheme.bodyLarge,
+        isExpanded: true,
+        decoration: const InputDecoration(isDense: true),
+        items: [
+          for (final o in options)
+            DropdownMenuItem(
+              value: o,
+              child: Text(
+                o.isEmpty ? 'Not set' : o,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-      ],
-      onChanged: (v) => onChanged(v ?? ''),
+        ],
+        onChanged: (v) => onChanged(v ?? ''),
+      ),
     );
   }
 }
@@ -1281,27 +1291,29 @@ class PickerBox extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(Dt.rMd),
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        enabled: onTap != null,
-        suffixIcon: onClear == null
-            ? Icon(icon, size: 16)
-            : IconButton(
-                tooltip: clearName,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: onClear,
-              ),
-      ),
-      child: Text(
-        value,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: quiet || onTap == null
-            ? TextStyle(color: context.clarity.textMuted)
-            : null,
+    child: AppField(
+      label,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          isDense: true,
+          enabled: onTap != null,
+          suffixIcon: onClear == null
+              ? Icon(icon, size: 16)
+              : IconButton(
+                  tooltip: clearName,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close, size: 16),
+                  onPressed: onClear,
+                ),
+        ),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: quiet || onTap == null
+              ? TextStyle(color: context.clarity.textMuted)
+              : null,
+        ),
       ),
     ),
   );
@@ -1560,7 +1572,6 @@ class _WeekBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final shown = [
       for (final d in days)
         if (d.date.weekday <= 5 || d.entries > 0) d,
@@ -1586,15 +1597,10 @@ class _WeekBars extends StatelessWidget {
         style: Dt.tab(theme.textTheme.bodySmall!)
             .copyWith(fontWeight: active ? FontWeight.w600 : null),
       );
-      final bar = ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: LinearProgressIndicator(
-          value: max <= 0 ? 0 : (day.totalCents / max).clamp(0.0, 1.0),
-          minHeight: 10,
-          backgroundColor: scheme.outline.withValues(alpha: 0.35),
-          color: Dt.money(theme.brightness)
-              .withValues(alpha: active ? 1 : 0.55),
-        ),
+      final bar = FilledBar(
+        share: max <= 0 ? 0 : (day.totalCents / max),
+        color: Dt.money(theme.brightness).withValues(alpha: active ? 1 : 0.55),
+        height: 10,
       );
       return stack
           ? Column(
@@ -1743,20 +1749,22 @@ Future<void> showEditRevenueDialog(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  controller: amount,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  onSubmitted: (_) => save(),
-                  decoration: InputDecoration(
-                    labelText: 'Amount',
-                    prefixText: '$currency ',
-                    errorText: error,
+                AppField(
+                  'Amount',
+                  child: TextField(
+                    controller: amount,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    onSubmitted: (_) => save(),
+                    decoration: InputDecoration(
+                      prefixText: '$currency ',
+                      errorText: error,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1774,7 +1782,7 @@ Future<void> showEditRevenueDialog(
                             firstDate: revenueEarliestDate,
                             lastDate: DateTime.now(),
                           );
-                          if (d != null) {
+                          if (d != null && context.mounted) {
                             setState(
                               () => at = DateTime(
                                 d.year,
@@ -1799,7 +1807,7 @@ Future<void> showEditRevenueDialog(
                             context: context,
                             initialTime: TimeOfDay.fromDateTime(at),
                           );
-                          if (t != null) {
+                          if (t != null && context.mounted) {
                             setState(
                               () => at = DateTime(
                                 at.year,
@@ -1844,13 +1852,14 @@ Future<void> showEditRevenueDialog(
                   ),
                 ],
                 const SizedBox(height: 12),
-                TextField(
-                  controller: note,
-                  maxLength: RevenueRepository.maxNoteLength,
-                  onSubmitted: (_) => save(),
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
-                    counterText: '',
+                AppField(
+                  'Note',
+                  optional: true,
+                  child: TextField(
+                    controller: note,
+                    maxLength: RevenueRepository.maxNoteLength,
+                    onSubmitted: (_) => save(),
+                    decoration: const InputDecoration(counterText: ''),
                   ),
                 ),
                 Align(
@@ -2054,23 +2063,12 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('revenue-search-field'),
               controller: _query,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search, size: 18),
-                hintText: 'Name, M-Pesa code, amount, purpose…',
-                isDense: true,
-                suffixIcon: _query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        icon: const Icon(Icons.close, size: 16),
-                        onPressed: () => setState(_query.clear),
-                      ),
-              ),
+              hint: 'Name, M-Pesa code, amount, purpose…',
             ),
             const SizedBox(height: 10),
             if (_query.text.trim().isNotEmpty)

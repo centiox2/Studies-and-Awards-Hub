@@ -143,7 +143,7 @@ class _StudentsReport extends ConsumerWidget {
     // ---- By contact person -----------------------------------------------
     final work = studentWorkload(current, today);
     final quietToo = data.seesAll;
-    const w = 74.0;
+    const w = 88.0;
     final byPerson = _Panel(
       title: 'Students per contact person',
       icon: Icons.groups_outlined,
@@ -155,7 +155,7 @@ class _StudentsReport extends ConsumerWidget {
               builder: (context, box) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
-                  width: box.maxWidth < 540 ? 540 : box.maxWidth,
+                  width: box.maxWidth < 620 ? 620 : box.maxWidth,
                   child: Column(
                     key: const ValueKey('students-by-person'),
                     children: [
@@ -272,7 +272,7 @@ class _StageLegend extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   color: _stageColor(context, st),
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(Dt.rMark),
                 ),
               ),
               const SizedBox(width: 4),
@@ -310,9 +310,9 @@ class _StageBars extends StatelessWidget {
           final dense = each < 26;
           // Labels as wide as they need: every bar's when there's room,
           // otherwise every second or third.
-          final step = each >= 44 ? 1 : (each >= 22 ? 2 : 3);
+          final step = each >= 44 ? 1 : (each >= 28 ? 2 : 3);
           String label(DateTime d) =>
-              DateFormat(weekly ? 'd MMM' : (each >= 44 ? 'E d' : 'd/M'))
+              DateFormat(weekly ? 'd MMM' : (each >= 44 ? 'E d' : 'd MMM'))
                   .format(d);
           return SizedBox(
             height: 170,
@@ -326,7 +326,7 @@ class _StageBars extends StatelessWidget {
                       message: [
                         '${DateFormat('EEE d MMM y').format(p.day)}'
                             '${weekly ? ' (latest that week)' : ''}: '
-                            '${p.total} students',
+                            '${p.total} ${p.total == 1 ? 'student' : 'students'}',
                         for (final st in StudentStage.values)
                           '${st.label}: ${p.counts[st]}',
                       ].join('\n'),

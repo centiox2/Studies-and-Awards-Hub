@@ -416,7 +416,7 @@ class _MarkView extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           style: TextStyle(
             color: ink,
-            fontSize: 40,
+            fontSize: 40, // style: drawn on the page, then scaled
             height: markStep,
             fontFamily: 'Arial',
           ),

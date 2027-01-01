@@ -91,10 +91,10 @@ class _DetailPaneRoute<T> extends PopupRoute<T> {
   String? get barrierLabel => null;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
+  Duration get transitionDuration => Motion.medium;
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
+  Duration get reverseTransitionDuration => Motion.fast;
 
   /// No barrier: the list beside it stays in use.
   @override
@@ -181,7 +181,7 @@ class _DetailPaneRoute<T> extends PopupRoute<T> {
       position: Tween(
         begin: const Offset(.08, 0),
         end: Offset.zero,
-      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+      ).animate(CurvedAnimation(parent: animation, curve: Motion.curve)),
       child: LightFadeTransition(opacity: animation, child: child),
     );
   }

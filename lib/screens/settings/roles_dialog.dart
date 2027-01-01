@@ -8,11 +8,12 @@ import '../../state/cloud_sync.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/logo_loading.dart';
 import 'action_rights_field.dart';
 import 'users_section.dart'
     show describeAccountError, overviewCardChoices, pagesForRole;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// What a role gives, in a few words: "Team · Operations manager · every
 /// page · Department card".
@@ -380,48 +381,56 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
-                key: const ValueKey('role-name'),
-                controller: _name,
-                autofocus: widget.role == null,
-                enabled: !_busy,
-                maxLength: AccountRole.maxName,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  hintText: 'e.g. Admissions officer',
-                  counterText: '',
+              AppField(
+                'Name',
+                child: TextField(
+                  key: const ValueKey('role-name'),
+                  controller: _name,
+                  autofocus: widget.role == null,
+                  enabled: !_busy,
+                  maxLength: AccountRole.maxName,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Admissions officer',
+                    counterText: '',
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
-              AppSelect<UserRole>(
-                key: const ValueKey('role-base'),
-                value: _base,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Access level'),
-                items: [
-                  for (final r in UserRole.values)
-                    DropdownMenuItem(value: r, child: Text(r.label)),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (r) => setState(() => _base = r ?? _base),
+              AppField(
+                'Access level',
+                child: AppSelect<UserRole>(
+                  key: const ValueKey('role-base'),
+                  value: _base,
+                  isExpanded: true,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final r in UserRole.values)
+                      DropdownMenuItem(value: r, child: Text(r.label)),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (r) => setState(() => _base = r ?? _base),
+                ),
               ),
               const SizedBox(height: 4),
               Text('${_base.summary}.', style: muted),
               const SizedBox(height: 10),
-              AppSelect<ReportAccess>(
-                key: const ValueKey('role-access'),
-                value: _access,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Report access'),
-                items: [
-                  for (final a in ReportAccess.values)
-                    DropdownMenuItem(value: a, child: Text(a.label)),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(() => _access = v ?? _access),
+              AppField(
+                'Report access',
+                child: AppSelect<ReportAccess>(
+                  key: const ValueKey('role-access'),
+                  value: _access,
+                  isExpanded: true,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final a in ReportAccess.values)
+                      DropdownMenuItem(value: a, child: Text(a.label)),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() => _access = v ?? _access),
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -512,9 +521,10 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
         FilledButton(
           key: const ValueKey('role-save'),
           onPressed: _busy ? null : _save,
-          child: _busy
-              ? const LogoLoading()
-              : Text(widget.role == null ? 'Create role' : 'Save'),
+          child: WorkingWords(
+            _busy,
+            Text(widget.role == null ? 'Create role' : 'Save'),
+          ),
         ),
       ],
     );

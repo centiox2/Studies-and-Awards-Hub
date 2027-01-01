@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// A password field with a show/hide button.
 class PasswordField extends StatefulWidget {
@@ -79,39 +80,41 @@ class _PasswordFieldState extends State<PasswordField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: widget.controller,
-    focusNode: widget.focusNode,
-    autofocus: widget.autofocus,
-    enabled: widget.enabled,
-    obscureText: !_show,
-    autocorrect: false,
-    enableSuggestions: false,
-    // (A key isn't offered to the phone's passwords.)
-    autofillHints: widget.what != 'password'
-        ? null
-        : [
-            widget.newPassword
-                ? AutofillHints.newPassword
-                : AutofillHints.password,
-          ],
-    onSubmitted: widget.onSubmitted,
-    decoration: InputDecoration(
-      labelText: tr(widget.label),
-      errorText: widget.errorText,
-      errorMaxLines: 4,
-      helperText: _capsLock && widget.errorText == null
-          ? tr('Caps Lock is on')
-          : widget.helperText,
-      helperMaxLines: 4,
-      suffixIconConstraints: PasswordField.endSize(context),
-      suffixIcon: IconButton(
-        tooltip: tr('${_show ? 'Hide' : 'Show'} ${widget.what}'),
-        icon: Icon(
-          _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-          size: 18,
+  Widget build(BuildContext context) => AppField(
+    tr(widget.label),
+    child: TextField(
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      obscureText: !_show,
+      autocorrect: false,
+      enableSuggestions: false,
+      // (A key isn't offered to the phone's passwords.)
+      autofillHints: widget.what != 'password'
+          ? null
+          : [
+              widget.newPassword
+                  ? AutofillHints.newPassword
+                  : AutofillHints.password,
+            ],
+      onSubmitted: widget.onSubmitted,
+      decoration: InputDecoration(
+        errorText: widget.errorText,
+        errorMaxLines: 4,
+        helperText: _capsLock && widget.errorText == null
+            ? tr('Caps Lock is on')
+            : widget.helperText,
+        helperMaxLines: 4,
+        suffixIconConstraints: PasswordField.endSize(context),
+        suffixIcon: IconButton(
+          tooltip: tr('${_show ? 'Hide' : 'Show'} ${widget.what}'),
+          icon: Icon(
+            _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            size: 18,
+          ),
+          onPressed: () => setState(() => _show = !_show),
         ),
-        onPressed: () => setState(() => _show = !_show),
       ),
     ),
   );

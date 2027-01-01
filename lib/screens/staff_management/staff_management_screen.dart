@@ -15,6 +15,7 @@ import '../../widgets/undo_snack.dart';
 import '../reports/reports_screen.dart' show showStaffProfile;
 import '../../widgets/dispose_with.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// The team: order, rename, deactivate or delete staff, and add new ones.
 /// Same panel style as the dashboard and Reports.
@@ -193,12 +194,15 @@ Future<String?> _promptName(
       notifier: controller,
       child: AppDialog(
         title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Full name'),
-          onSubmitted: (v) => Navigator.pop(context, v),
+        content: AppField(
+          'Full name',
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(),
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
         ),
         actions: [
           DismissButton('Cancel', onPressed: () => Navigator.pop(context)),
@@ -244,7 +248,7 @@ class _StaffTable extends ConsumerWidget {
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 600;
     final head = (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: 10.5,
+      fontSize: AppText.smallest.fontSize,
       color: Dt.textMuted(theme),
     );
 
@@ -676,14 +680,16 @@ class _AddStaffPanelState extends State<_AddStaffPanel> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
         child: LayoutBuilder(
           builder: (context, box) {
-            final field = TextField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                hintText: 'e.g. Faith Wanjiru',
+            final field = AppField(
+              'Name',
+              child: TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Faith Wanjiru',
+                ),
+                onSubmitted: (_) => _submit(),
               ),
-              onSubmitted: (_) => _submit(),
             );
             final button = FilledButton.icon(
               onPressed: _submit,

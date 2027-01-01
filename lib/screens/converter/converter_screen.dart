@@ -24,6 +24,7 @@ import 'more_options.dart';
 import 'page_grid.dart';
 import 'page_thumbs.dart';
 import '../../l10n/words.dart';
+import '../../widgets/motion.dart';
 
 const _pictureEndings = [
   'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', //
@@ -204,11 +205,7 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     // One column: what was made is at the top.
     if (_scroll.hasClients && !_wide) {
       unawaited(
-        _scroll.animateTo(
-          0,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        ),
+        _scroll.animateTo(0, duration: Motion.slow, curve: Motion.curve),
       );
     }
   }
@@ -1486,7 +1483,7 @@ class _RunBar extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: BorderRadius.circular(Dt.rMark),
                         child: LinearProgressIndicator(
                           minHeight: 6,
                           value: s.progress == 0 ? null : s.progress,

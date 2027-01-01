@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
+import '../../design/airtable_tags.dart' show gridFoundTint;
 import '../../design/app_theme.dart';
 import '../../services/grid_search.dart';
 import '../../services/grid_tables.dart' show gridServiceProvider;
@@ -86,8 +87,7 @@ class GridTinted extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = TextStyle(
-      backgroundColor: const Color(0xFFFFC93C)
-          .withValues(alpha: dark ? .32 : .45),
+      backgroundColor: gridFoundTint.withValues(alpha: dark ? .32 : .45),
     );
     final spans = <InlineSpan>[?before];
     var at = 0;

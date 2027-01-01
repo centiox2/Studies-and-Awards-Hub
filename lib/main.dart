@@ -276,7 +276,7 @@ class _StartupErrorAppState extends State<_StartupErrorApp> {
                 ),
                 const SizedBox(height: Dt.s16),
                 Text(
-                  'Could not open the database',
+                  'Couldn’t open the database',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: Dt.s8),

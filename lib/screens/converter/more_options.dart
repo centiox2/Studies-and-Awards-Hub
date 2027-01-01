@@ -557,7 +557,7 @@ class _StampLook extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           border: Border.all(color: ink),
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(Dt.rMark),
                         ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
@@ -569,7 +569,10 @@ class _StampLook extends StatelessWidget {
                                 Text(
                                   under,
                                   textScaler: TextScaler.noScaling,
-                                  style: TextStyle(color: ink, fontSize: 4.5),
+                                  style: TextStyle(
+                                    color: ink,
+                                    fontSize: 4.5,
+                                  ), // style: on a tiny page
                                 ),
                             ],
                           ),
@@ -582,7 +585,10 @@ class _StampLook extends StatelessWidget {
                 child: Text(
                   o.numberWay.text(o.numberFrom, o.numberFrom + pages - 1),
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(color: Colors.black, fontSize: 6),
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 6,
+                  ), // style: on a tiny page
                 ),
               ),
           ],
