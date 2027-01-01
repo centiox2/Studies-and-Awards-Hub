@@ -63,7 +63,7 @@ class _LinksViewState extends ConsumerState<LinksView> {
     final sure = await askToDelete(
       context,
       title: 'Delete “${l.name}”?',
-      what: 'It goes for everyone in the office. This can’t be undone.',
+      what: 'Nobody in the office will find it here any more. This can’t be undone.',
       action: 'Delete link',
       actionKey: const ValueKey('link-delete-sure'),
     );

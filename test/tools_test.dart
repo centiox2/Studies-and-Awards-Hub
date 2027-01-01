@@ -23,6 +23,7 @@ import 'package:client_tracker/services/profile_service.dart'
     show staffDirectoryProvider;
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cost_work.dart';
+import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/widgets/amount_field.dart';
 import 'package:client_tracker/widgets/motion.dart';
 import 'package:flutter/material.dart';
