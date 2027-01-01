@@ -69,11 +69,9 @@ class _RevealWhenState extends State<RevealWhen> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Grows or shrinks with what's in it. With less motion asked for it takes a
-/// thousandth of a second: an [AnimatedSize] that takes no time fails while
-/// it's laid out, and leaving it out would start the child over when the
-/// setting is changed.
-class SmoothSize extends StatelessWidget {
+/// Grows or shrinks with what's in it. With less motion asked for it's only
+/// the child: an [AnimatedSize] that takes no time fails while it's laid out.
+class SmoothSize extends StatefulWidget {
   const SmoothSize({
     super.key,
     required this.child,
@@ -88,14 +86,25 @@ class SmoothSize extends StatelessWidget {
   final AlignmentGeometry alignment;
 
   @override
-  Widget build(BuildContext context) => AnimatedSize(
-    duration: Motion.of(context, duration) == Duration.zero
-        ? const Duration(milliseconds: 1)
-        : duration,
-    curve: curve,
-    alignment: alignment,
-    child: child,
-  );
+  State<SmoothSize> createState() => _SmoothSizeState();
+}
+
+class _SmoothSizeState extends State<SmoothSize> {
+  /// The child is carried over when the setting changes, not started over.
+  final _child = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final child = KeyedSubtree(key: _child, child: widget.child);
+    return Motion.of(context, widget.duration) == Duration.zero
+        ? child
+        : AnimatedSize(
+            duration: widget.duration,
+            curve: widget.curve,
+            alignment: widget.alignment,
+            child: child,
+          );
+  }
 }
 
 /// Shows [child] in place of the one before (told apart by their keys): the
