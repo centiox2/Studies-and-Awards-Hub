@@ -8,6 +8,8 @@ import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/desktop_alerts.dart';
 import 'package:client_tracker/services/desktop_toast_io.dart';
+import 'package:client_tracker/services/inbox_service.dart'
+    show openTaskTalkProvider;
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/app_visibility.dart';
 import 'package:flutter/services.dart';
@@ -200,6 +202,34 @@ void main() {
     expect(shown, isEmpty);
     expect(played, isEmpty);
     expect(c.read(appAlertProvider), isNull);
+  });
+
+  test('a message on a task pops up', () async {
+    final c = app(front: false);
+    await look(c);
+    notes = [note(4, 'comment')];
+    await look(c);
+    expect(shown, ['Tasks: Jem commented on a task|sahub://notification/4']);
+  });
+
+  test('the conversation being read: its messages are not said, other '
+      'news of the task is', () async {
+    final c = app(front: true);
+    c.read(openTaskTalkProvider.notifier).set(9);
+    await look(c);
+    notes = [
+      {...note(5, 'mention'), 'report_id': 9},
+      {...note(4, 'comment'), 'report_id': 9},
+    ];
+    await look(c);
+    expect(c.read(appAlertProvider), isNull);
+    notes = [
+      {...note(7, 'returned'), 'report_id': 9},
+      {...note(6, 'comment'), 'report_id': 8},
+      ...notes,
+    ];
+    await look(c);
+    expect(c.read(appAlertProvider)?.items.map((n) => n.id), [7, 6]);
   });
 
   test('a kind switched off for pop-ups is not said in the app', () async {

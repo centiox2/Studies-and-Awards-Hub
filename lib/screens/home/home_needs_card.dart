@@ -13,6 +13,7 @@ import '../../widgets/parts/parts.dart';
 import '../daily_reports/open_notification.dart' show openNotification;
 import '../daily_reports/report_editor.dart' show finishTask, reportSnack;
 import '../daily_reports/report_style.dart';
+import '../daily_reports/report_ui.dart' show TaskNews;
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../leave/leave_screen.dart' show LeaveTab, showLeaveDialog;
 import 'home_data.dart';
@@ -277,6 +278,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
                 titleLines: 2,
                 detail: n.detail,
                 warn: n.late,
+                news: n.task == null ? null : TaskNews(n.task!.id, left: 8),
                 trailing: _action(n, mayReview: mayReview),
                 onTap: () => _open(n),
               ),

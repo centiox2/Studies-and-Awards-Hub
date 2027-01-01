@@ -46,7 +46,7 @@ void main() {
       ]);
       expect(alertsToShow(items, null), isEmpty);
       final shown = alertsToShow(items, 1);
-      expect(shown.map((a) => a.id), [5, 2]);
+      expect(shown.map((a) => a.id), [5, 4, 2]);
       expect(shown.first.title, 'Tasks: Grace assigned you a task');
       expect(shown.first.body, 'Visa file');
       expect(alertsToShow(items, 5), isEmpty);
@@ -137,9 +137,12 @@ void main() {
       expect(last['grace'], 7);
 
       await check(rows: [note(9, 'mention'), note(8, 'comment')]);
-      expect(shown, ['9 Tasks: Grace mentioned you in a comment']);
+      expect(shown, [
+        '9 Tasks: Grace mentioned you in a comment',
+        '8 Tasks: Grace commented on a task',
+      ]);
       await check(rows: [note(9, 'mention'), note(8, 'comment')]);
-      expect(shown, hasLength(1));
+      expect(shown, hasLength(2));
     });
 
     test('an answer that is not a list (signed out online) is left', () async {

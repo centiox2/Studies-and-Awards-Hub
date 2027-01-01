@@ -9,7 +9,9 @@
 /// Kept only in the online database (never copied to every device).
 library;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'dart:math' show max;
+
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 
 import 'inbox.dart';
@@ -1662,6 +1664,7 @@ class ReportBadge {
     this.needsReport = false,
     this.messages = 0,
     this.inbox = 0,
+    this.tasks = const {},
   });
 
   /// Notifications not read yet, without those about messages.
@@ -1671,6 +1674,10 @@ class ReportBadge {
   /// has a number of its own.
   final int messages;
   final int inbox;
+
+  /// How many of [unread] are about each task (by its number): shown on the
+  /// task until it's opened.
+  final Map<int, int> tasks;
 
   /// The newest unread one's number, 0 for none: goes up with each new one,
   /// also when others are read meanwhile. Null: an older online database.
@@ -1698,6 +1705,19 @@ class ReportBadge {
     needsReport: needsReport,
     messages: messages,
     inbox: inbox > 0 ? inbox - 1 : 0,
+    tasks: tasks,
+  );
+
+  /// The same, with task [id] opened: nothing about it is new.
+  ReportBadge withTaskOpened(int id) => ReportBadge(
+    unread: max(0, unread - (tasks[id] ?? 0)),
+    latest: latest,
+    toReview: toReview,
+    submittedToday: submittedToday,
+    needsReport: needsReport,
+    messages: messages,
+    inbox: inbox,
+    tasks: {...tasks}..remove(id),
   );
 
   /// The same, with [count] unread.
@@ -1709,6 +1729,7 @@ class ReportBadge {
     needsReport: needsReport,
     messages: messages,
     inbox: inbox,
+    tasks: count == 0 ? const {} : tasks,
   );
 
   /// Submitted work waiting for this person to review.
@@ -1731,6 +1752,12 @@ class ReportBadge {
     toReview: (json['to_review'] as num?)?.toInt() ?? 0,
     submittedToday: json['submitted_today'] as bool? ?? false,
     needsReport: json['needs_report'] as bool? ?? false,
+    tasks: {
+      for (final MapEntry(:key, :value)
+          in (json['tasks'] as Map? ?? const {}).entries)
+        if ((int.tryParse('$key'), value) case (final id?, final num n))
+          id: n.toInt(),
+    },
   );
 
   Map<String, Object?> toJson() => {
@@ -1742,6 +1769,8 @@ class ReportBadge {
     'to_review': toReview,
     'submitted_today': submittedToday,
     'needs_report': needsReport,
+    if (tasks.isNotEmpty)
+      'tasks': {for (final e in tasks.entries) '${e.key}': e.value},
   };
 
   /// The same counts are the same badge: checked every minute, it only
@@ -1755,7 +1784,8 @@ class ReportBadge {
       other.latest == latest &&
       other.toReview == toReview &&
       other.submittedToday == submittedToday &&
-      other.needsReport == needsReport;
+      other.needsReport == needsReport &&
+      mapEquals(other.tasks, tasks);
 
   @override
   int get hashCode => Object.hash(
@@ -1766,6 +1796,9 @@ class ReportBadge {
     toReview,
     submittedToday,
     needsReport,
+    Object.hashAllUnordered([
+      for (final e in tasks.entries) Object.hash(e.key, e.value),
+    ]),
   );
 }
 

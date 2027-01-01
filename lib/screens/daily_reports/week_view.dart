@@ -907,6 +907,7 @@ class WeekCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        TaskNews(t.id, left: 6),
                         if (urgent && !narrow) ...[
                           const SizedBox(width: 6),
                           UrgencyIcon(t.urgency, size: 15),
@@ -1312,6 +1313,7 @@ class _PhoneRow extends StatelessWidget {
           : said.isEmpty && state != WeekState.approved && t.dueMinute != null
           ? 'by ${dueTimeText(t.dueMinute!)}'
           : said,
+      news: TaskNews(t.id, right: Dt.s8),
       trailing: [
         if (t.urgency == TaskUrgency.urgent || t.urgency == TaskUrgency.high)
           Padding(

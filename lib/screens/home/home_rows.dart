@@ -13,6 +13,7 @@ class HomeRow extends StatelessWidget {
     this.detail,
     this.warn = false,
     this.iconColors,
+    this.news,
     this.trailing,
     this.titleLines = 1,
     required this.onTap,
@@ -30,6 +31,9 @@ class HomeRow extends StatelessWidget {
 
   /// The line under the title is a warning ("Overdue").
   final bool warn;
+
+  /// How much is new about it, before [trailing].
+  final Widget? news;
   final Widget? trailing;
   final int titleLines;
   final VoidCallback? onTap;
@@ -89,6 +93,7 @@ class HomeRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                ?news,
                 if (trailing != null) ...[const SizedBox(width: 4), trailing!],
               ],
             ),

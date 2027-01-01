@@ -15,6 +15,8 @@ import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/edit_queue.dart';
+import '../../services/inbox_service.dart' show OpenChat, openTaskTalkProvider;
+import '../../state/app_visibility.dart';
 import '../../services/grid_tables.dart' show gridTablesProvider;
 import '../../services/task_records.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
@@ -303,6 +305,42 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     });
     _load();
     _keepReturnDraft();
+    _open = ref.read(openTaskTalkProvider.notifier);
+    // Opened: nothing about it is new any more. (After this frame: others
+    // are told.)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _readNews(opened: true);
+    });
+    // Something came while it's open: read with its conversation.
+    ref.listenManual(
+      reportBadgeProvider.select((b) => b?.tasks[widget.task.id] ?? 0),
+      (_, n) {
+        if (n > 0) _readNews();
+      },
+    );
+    ref.listenManual(appInFrontProvider, (_, front) {
+      if (front) _readNews();
+    });
+  }
+
+  late final OpenChat _open;
+
+  /// The newest notification when they were last marked read here: not asked
+  /// again for the same ones, should that fail.
+  int? _newsAt;
+
+  /// Marks what's new about this task read: as it's opened, and after that
+  /// while its conversation is on screen with the app in front.
+  void _readNews({bool opened = false}) {
+    final id = _task.id;
+    if (id == null || !_task.isSaved) return;
+    final badge = ref.read(reportBadgeProvider);
+    if (!opened) {
+      if (!_talkShown || !ref.read(appInFrontProvider)) return;
+      if ((badge?.tasks[id] ?? 0) == 0 || badge!.latest == _newsAt) return;
+    }
+    _newsAt = badge?.latest;
+    unawaited(ref.read(reportBadgeProvider.notifier).taskOpened(id));
   }
 
   /// The edits waiting on this device, as they are now: an answer that comes
@@ -387,6 +425,10 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   void dispose() {
     _typing?.cancel();
     _feedSoon?.cancel();
+    if (_task.id case final id?) {
+      final open = _open;
+      scheduleMicrotask(() => open.closed(id));
+    }
     _chat.removeListener(_lookAgain);
     _chat.dispose();
     _returnDraft?.dispose();
@@ -1206,7 +1248,11 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (shown != _talkShown) {
       _talkShown = shown;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _chat.shown = _talkShown;
+        if (!mounted) return;
+        _chat.shown = _talkShown;
+        final id = _task.id;
+        if (id != null) _talkShown ? _open.set(id) : _open.closed(id);
+        _readNews();
       });
     }
     final talkWidth = (width * .38).clamp(340.0, 480.0);

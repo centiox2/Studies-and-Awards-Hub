@@ -733,6 +733,9 @@ class OpenChat extends Notifier<int?> {
   }
 }
 
+/// The task whose conversation is on screen (null: none), in the same way.
+final openTaskTalkProvider = NotifierProvider<OpenChat, int?>(OpenChat.new);
+
 /// A chat, or a message in it, asked for from elsewhere (a notification, a
 /// link): the Inbox opens it.
 class ChatRequest {

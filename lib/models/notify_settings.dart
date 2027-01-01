@@ -44,11 +44,11 @@ class NotifySettings {
   /// those added to the server since.
   List<(String, String, String, bool)> get kinds {
     final known = {for (final k in notificationKinds) k.$1};
-    final here = {for (final k in serverKinds) k.$1};
+    final here = {for (final k in serverKinds) k.$1: k.$4};
     return [
       for (final (kind, label, hint) in notificationKinds)
-        if (here.isEmpty || here.contains(kind))
-          (kind, label, hint, popUpKinds.contains(kind)),
+        if (here.isEmpty || here.containsKey(kind))
+          (kind, label, hint, here[kind] ?? popUpKinds.contains(kind)),
       for (final k in serverKinds)
         if (!known.contains(k.$1)) k,
     ];
@@ -59,7 +59,15 @@ class NotifySettings {
   bool underBell(String kind) => !off.contains(kind);
 
   /// Pops up on a device (when it is a kind that can).
-  bool popsUp(String kind) => popUpKinds.contains(kind) && wants(kind);
+  bool popsUp(String kind) => _canPopUp(kind) && wants(kind);
+
+  /// As the server has it; an older one: as this version knows it.
+  bool _canPopUp(String kind) {
+    for (final k in serverKinds) {
+      if (k.$1 == kind) return k.$4;
+    }
+    return popUpKinds.contains(kind);
+  }
 
   /// Not switched off for pop-ups (nor altogether).
   bool wants(String kind) => underBell(kind) && !pushOff.contains(kind);

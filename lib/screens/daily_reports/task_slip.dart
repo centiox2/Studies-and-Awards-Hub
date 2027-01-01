@@ -16,6 +16,7 @@ class TaskSlip extends StatelessWidget {
     this.state = '',
     this.stateKey,
     this.when = '',
+    this.news,
     this.trailing = const [],
     this.chosen = false,
     this.onTap,
@@ -32,6 +33,9 @@ class TaskSlip extends StatelessWidget {
 
   /// "Due Fri 1 Jan", "Sent 15:48".
   final String when;
+
+  /// How much is new about it (a [TaskNews]), before [trailing].
+  final Widget? news;
 
   /// At the band's far end: its urgency, its menu.
   final List<Widget> trailing;
@@ -102,6 +106,7 @@ class TaskSlip extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: Dt.s8),
+                  ?news,
                   ...trailing,
                   // The menu brings room of its own; other things need some.
                   if (trailing.isEmpty) const SizedBox(width: Dt.s8),

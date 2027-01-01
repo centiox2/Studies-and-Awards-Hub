@@ -905,6 +905,55 @@ const andBack = last(await read("t2", pair)).files[0];
 assert.notEqual(andBack.id, sentOn.id);
 assert.equal(nameOf(await call("inbox_file_get", "t2", andBack.id, true)), nameOf(inBucket), "and back again");
 
+// ---- Messages on a task reach people (20270212090000_task_message_alerts.sql)
+await run("20270212090000_task_message_alerts");
+await run("20270212090000_task_message_alerts");
+const told = async () => (await db.query(`select user_id::int u, kind k from public.report_notifications
+  where report_id = 10 and read_at is null order by user_id, kind`)).rows.map((r) => `${r.u} ${r.k}`);
+const sayTask = (who, body) => call("task_chat_send", who, 10, body, null, null, null);
+await db.exec("delete from public.report_notifications");
+assert.equal(await scalar("select pops_up from private.notification_kinds where kind = 'comment'"), true);
+ring = await ringAt();
+// Ellis does it, Tori reviews it: she hears of it before she has reviewed anything.
+await sayTask("t1", "The letter came");
+assert.deepEqual(await told(), ["2 comment"]);
+assert.notEqual(await ringAt(), ring, "computers hear of it at once");
+await sayTask("t1", "And the receipt");
+const ten = async (who) => (await call("report_badge", who)).tasks;
+assert.deepEqual(await ten("t2"), { 10: 2 }, "the number on the task");
+assert.deepEqual(await ten("t1"), {}, "not for one's own");
+// On the task and namedTask with an @: told that they were namedTask, once.
+const namedTask = last(await sayTask("t1", "@tori can you check it?"));
+assert.deepEqual(await told(), ["2 comment", "2 comment", "2 mention"]);
+// Its words changed: nobody is told again; someone namedTask only now is.
+await call("task_chat_edit", "t1", namedTask.id, "@tori can you check it today?");
+assert.equal((await told()).length, 3);
+await call("task_chat_edit", "t1", namedTask.id, "@tori or @ada, can you check it today?");
+assert.deepEqual(await told(), ["2 comment", "2 comment", "2 mention", "3 mention"]);
+// Mentions switched off: still a message on their task.
+await db.exec("delete from public.report_notifications; update private.app_users set notify_off = '{mention}' where id = 2");
+await sayTask("t1", "@tori hello");
+assert.deepEqual(await told(), ["2 comment"]);
+await db.exec("update private.app_users set notify_off = '{}' where id = 2");
+// Read in the conversation: read under the bell, up to there.
+const seenTask = last(await sayTask("t1", "One more"));
+await sayTask("t1", "And another");
+await db.exec("insert into public.report_notifications (user_id, kind, report_id) values (2, 'assigned', 10)");
+await call("task_chat", "t2", 10, null, seenTask.id, null);
+assert.deepEqual(await told(), ["2 assigned", "2 comment"]);
+// Opened: nothing of it is new. Nobody else's, no other task's.
+await db.exec("insert into public.report_notifications (user_id, kind, report_id) values (3, 'assigned', 10), (5, 'assigned', 11)");
+assert.equal(await call("report_task_opened", "t2", 10), 2);
+assert.equal(await call("report_task_opened", "t2", 11), 0);
+assert.deepEqual(await told(), ["3 assigned"]);
+assert.deepEqual(await ten("t2"), {});
+assert.deepEqual(await ten("t5"), { 11: 1 });
+// Put off until later: it still comes.
+await db.exec("insert into public.report_notifications (user_id, kind, report_id, remind_at) values (2, 'comment', 10, now() + interval '1 hour')");
+assert.equal(await call("report_task_opened", "t2", 10), 0);
+assert.equal(await num("select count(*) from public.report_notifications where user_id = 2 and remind_at is not null and read_at is null"), 1);
+await fails(call("report_task_opened", "t9", 10), "not_signed_in");
+
 // ---- Someone leaves the office
 await db.exec("update private.app_users set active = false where id = 2");
 assert.equal((await read("t1", pair)).chat.closed, true);

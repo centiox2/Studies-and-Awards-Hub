@@ -119,8 +119,24 @@ void main() {
       expect(s.popsUp('assigned'), isTrue);
       expect(s.popsUp('returned'), isFalse); // pop-up off
       expect(s.popsUp('mention'), isFalse); // not even under the bell
-      expect(s.popsUp('comment'), isFalse); // only ever under the bell
+      expect(s.popsUp('submitted'), isFalse); // only ever under the bell
+      expect(s.popsUp('comment'), isTrue);
       expect(s.underBell('returned'), isTrue);
+    });
+
+    test('which kinds can pop up is as the server has it', () {
+      final s = NotifySettings.fromJson({
+        'kinds': [
+          {'kind': 'comment', 'label': 'x', 'pops_up': false},
+          {'kind': 'submitted', 'label': 'y', 'pops_up': true},
+        ],
+      });
+      expect(s.popsUp('comment'), isFalse);
+      expect(s.popsUp('submitted'), isTrue);
+      expect(
+        [for (final k in s.kinds) (k.$1, k.$4)],
+        [('submitted', true), ('comment', false)],
+      );
     });
 
     test('read from and saved to the server as it words them', () async {
@@ -224,8 +240,10 @@ void main() {
       expect(sw('notify-assigned').value, isTrue);
       expect(sw('notify-push-assigned').value, isTrue);
       expect(sw('notify-push-overdue').value, isFalse);
-      // Comments only ever wait under the bell: no pop-up switch.
-      expect(find.byKey(const ValueKey('notify-push-comment')), findsNothing);
+      // Messages on tasks pop up too; off under the bell, not that either.
+      expect(sw('notify-push-comment').value, isFalse);
+      // Sent for review only ever waits under the bell: no pop-up switch.
+      expect(find.byKey(const ValueKey('notify-push-submitted')), findsNothing);
       // The summary has its own part, not a row in the table.
       expect(find.byKey(const ValueKey('notify-digest-row')), findsNothing);
 

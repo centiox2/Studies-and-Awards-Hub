@@ -70,6 +70,22 @@ Deno.test("worded as in the app", () => {
     title: "Grace returned your task",
     body: "“Visa file”: Add the receipt",
   });
+  assertEquals(wording(note("comment", { body: "The letter came" })), {
+    title: "Grace commented on a task",
+    body: "“Visa file”: The letter came",
+  });
+  assertEquals(
+    wording(note("blocked", { body: "No reply", task: null })),
+    { title: "Grace is blocked on a task", body: "No reply" },
+  );
+  assertEquals(wording(note("approved")), {
+    title: "Grace approved your task",
+    body: "Visa file",
+  });
+  assertEquals(wording(note("reassigned")), {
+    title: "Grace gave your task to someone else",
+    body: "Visa file",
+  });
   assertEquals(
     wording(note("mention", { actor_name: null })).title,
     "Someone mentioned you in a comment",

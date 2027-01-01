@@ -2,9 +2,11 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../services/daily_reports_service.dart' show reportBadgeProvider;
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart' show EvenRows;
@@ -343,6 +345,7 @@ class ReportRow extends StatelessWidget {
     required this.title,
     this.leading,
     this.urgency,
+    this.news,
     this.meta = const [],
     this.metaColor,
     this.notes = const [],
@@ -359,6 +362,9 @@ class ReportRow extends StatelessWidget {
   /// A task's urgency, shown as bars before the title (none for rows
   /// that aren't tasks, such as a department).
   final TaskUrgency? urgency;
+
+  /// How much is new about it (a [TaskNews]), at the title's far end.
+  final Widget? news;
 
   /// Joined with " · " under the title.
   final List<String> meta;
@@ -430,6 +436,7 @@ class ReportRow extends StatelessWidget {
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 12)],
               Expanded(child: text),
+              ?news,
               if (wide)
                 for (final a in actions) ...[const SizedBox(width: 8), a],
             ],
@@ -685,3 +692,47 @@ Future<DateTime?> pickSnoozeDay(BuildContext context, DateTime today) =>
       firstDate: DateTime(today.year, today.month, today.day + 1),
       lastDate: DateTime(today.year + 1, today.month, today.day),
     );
+
+/// How many notifications about task [id] haven't been opened yet, on the
+/// task itself wherever it's listed; nothing when there are none. It goes
+/// when the task is opened.
+class TaskNews extends ConsumerWidget {
+  const TaskNews(
+    this.id, {
+    super.key,
+    this.left = 0,
+    this.right = 0,
+    this.top = 0,
+  });
+
+  final int? id;
+
+  /// The room around it, only while it shows.
+  final double left;
+  final double right;
+  final double top;
+
+  /// How many there are for task [id] (kept up to date).
+  static int of(WidgetRef ref, int? id) =>
+      ref.watch(reportBadgeProvider.select((b) => b?.tasks[id] ?? 0));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = of(ref, id);
+    if (count == 0) return const SizedBox.shrink();
+    final says = count == 1 ? '1 new notification' : '$count new notifications';
+    return Padding(
+      padding: EdgeInsets.only(left: left, right: right, top: top),
+      child: Tooltip(
+        message: says,
+        excludeFromSemantics: true,
+        child: Semantics(
+          key: ValueKey('task-news-$id'),
+          label: says,
+          excludeSemantics: true,
+          child: CountBadge(count, forYou: true),
+        ),
+      ),
+    );
+  }
+}

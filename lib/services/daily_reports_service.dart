@@ -652,6 +652,12 @@ class DailyReportsService {
     await _call('report_notifications_read', {'p_ids': ids});
   }
 
+  /// Task [id] was opened: nothing about it is new any more. How many
+  /// notifications that was.
+  Future<int> taskOpened(int id) async =>
+      (await _call('report_task_opened', {'p_report': id}) as num?)?.toInt() ??
+      0;
+
   /// Puts notification [id] off until [at], when it comes back as new
   /// (null: back now, unread).
   Future<void> remindLater(int id, DateTime? at) async {
@@ -990,6 +996,35 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
       _reads++;
       _reading--;
       if (ref.mounted) unawaited(refresh());
+    }
+  }
+
+  /// Task [id] was opened, or what's new in its conversation was read: its
+  /// number goes at once, and from the bell and the phone's list too.
+  Future<void> taskOpened(int id) async {
+    final service = ref.read(dailyReportsProvider);
+    final now = state;
+    final had = (now?.tasks[id] ?? 0) > 0;
+    if (had) {
+      _reads++;
+      _reading++;
+      state = now!.withTaskOpened(id);
+    }
+    var read = 0;
+    try {
+      read = await service.taskOpened(id);
+    } catch (_) {
+      // Offline: the number comes back with the next check.
+    } finally {
+      if (had) _reading--;
+      if (had || read > 0) {
+        _reads++;
+        if (ref.mounted) unawaited(refresh());
+      }
+    }
+    if (read > 0 && ref.mounted) {
+      final list = ref.read(reportNotificationsProvider);
+      unawaited(PhoneAlerts.clearRead(list.load));
     }
   }
 

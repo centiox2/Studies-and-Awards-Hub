@@ -68,7 +68,9 @@ enum NotificationKind {
     Icons.chat_bubble_outline,
     Tone.blue,
     NotificationTopic.tasks,
-    label: 'Comments on your tasks',
+    label: 'Messages on your tasks',
+    hint: 'From anyone on the task',
+    popsUp: true,
   ),
   mention(
     'mention',

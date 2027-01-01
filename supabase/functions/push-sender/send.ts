@@ -64,6 +64,26 @@ export function wording(n: Waiting): { title: string; body: string } {
         title: `${who} returned your task`,
         body: body ? (task ? `“${task}”: ${body}` : body) : task,
       };
+    case "comment":
+      return {
+        title: `${who} commented on a task`,
+        body: body ? (task ? `“${task}”: ${body}` : body) : task,
+      };
+    case "approved":
+      return {
+        title: `${who} approved your task`,
+        body: body ? (task ? `“${task}”: ${body}` : body) : task,
+      };
+    case "blocked":
+      return {
+        title: `${who} is blocked on a task`,
+        body: body ? (task ? `“${task}”: ${body}` : body) : task,
+      };
+    case "reassigned":
+      return {
+        title: `${who} gave your task to someone else`,
+        body: task || body,
+      };
     case "mention": {
       const text = body.replace(/^(Details|Checklist): /, "");
       return {

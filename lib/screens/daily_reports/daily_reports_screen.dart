@@ -888,6 +888,7 @@ Widget _taskRow(
     tapKey: t.id == null ? null : ValueKey('report-${t.id}'),
     leading: StatusTag.of(t, theme),
     title: t.description,
+    news: TaskNews(t.id, left: 8),
     urgency: t.urgency,
     meta: [
       if (showPerson && t.userId != meta.myId)

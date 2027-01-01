@@ -12,7 +12,7 @@ import 'toaster.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
 import 'daily_reports_service.dart';
-import 'inbox_service.dart' show openChatProvider;
+import 'inbox_service.dart' show openChatProvider, openTaskTalkProvider;
 import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
 import 'phone_alerts.dart';
@@ -245,11 +245,16 @@ class DesktopAlerts extends Notifier<int> {
     final front = ref.read(appInFrontProvider);
     // The chat being read: its messages are on screen already.
     final open = front ? ref.read(openChatProvider) : null;
+    final talk = front ? ref.read(openTaskTalkProvider) : null;
+    bool onScreen(ReportNotification n) =>
+        open != null && n.link.startsWith('sahub://chat/$open/') ||
+        talk != null &&
+            n.reportId == talk &&
+            (n.kind == NotificationKind.comment ||
+                n.kind == NotificationKind.mention);
     final said = [
       for (final n in unseen)
-        if ((settings?.wants(n.code) ?? true) &&
-            (open == null || !n.link.startsWith('sahub://chat/$open/')))
-          n,
+        if ((settings?.wants(n.code) ?? true) && !onScreen(n)) n,
     ];
     if (said.isEmpty) return;
     final show = front ? null : await _toaster();

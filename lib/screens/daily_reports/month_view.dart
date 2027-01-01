@@ -715,6 +715,7 @@ class _TaskRow extends StatelessWidget {
                 ],
               ),
             ),
+            TaskNews(t.id, left: 8, top: 2),
             if (t.urgency == TaskUrgency.urgent ||
                 t.urgency == TaskUrgency.high)
               Padding(

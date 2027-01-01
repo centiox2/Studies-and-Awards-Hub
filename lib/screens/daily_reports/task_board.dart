@@ -1284,6 +1284,8 @@ class _Card extends StatelessWidget {
     // Beside the title (or who it's for on the team board): pinned, its
     // repeat, its urgency and the ⋯ menu.
     final trailing = <Widget>[
+      // (A phone's slip has a place of its own for it.)
+      if (!row) TaskNews(t.id, right: 6),
       if (pinned)
         Padding(
           padding: const EdgeInsets.only(right: 6),
@@ -1334,15 +1336,20 @@ class _Card extends StatelessWidget {
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6, right: 6),
-                child: Container(
-                  key: ValueKey('board-fresh-${t.id}'),
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    shape: BoxShape.circle,
+              // (Its number says so already.)
+              Consumer(
+                builder: (context, ref, dot) =>
+                    TaskNews.of(ref, t.id) > 0 ? const SizedBox.shrink() : dot!,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6, right: 6),
+                  child: Container(
+                    key: ValueKey('board-fresh-${t.id}'),
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
@@ -1612,6 +1619,7 @@ class _Card extends StatelessWidget {
       state: state,
       stateKey: key == null ? null : ValueKey('board-$key-${t.id}'),
       when: when,
+      news: TaskNews(t.id, right: 6),
       trailing: trailing,
       chosen: chosen ?? false,
       tapKey: ValueKey('board-card-${t.id}'),
