@@ -1,4 +1,4 @@
--- App insights (4.0, docs/app-insights.md): which pages and parts of the
+-- App insights (3.55, docs/app-insights.md): which pages and parts of the
 -- app are used, how people move through it, the steps of a visit, and
 -- errors that are complete, grouped and can be marked as fixed.
 -- Safe to run again.

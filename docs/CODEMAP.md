@@ -1958,7 +1958,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql): More that a poll can do, all of it chosen by whoever asks: * it ends by itself at a time; * who chose what is kept from everyone in the chat (the counts are not); * others may add an answer.
 - [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql): 3.53: Tools › Links. The pages online everyone needs again and again (a visa portal, where biometrics are booked), kept once for the whole office. Everyone may add one;
 - [20270212090000_task_message_alerts.sql](../supabase/migrations/20270212090000_task_message_alerts.sql): Messages on a task reach people, as a chat of the Inbox does: * They pop up on phones and computers (they only waited under the bell). Each person can switch that off (Settings › Notifications).
-- [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql): App insights (4.0, docs/app-insights.md): which pages and parts of the app are used, how people move through it, the steps of a visit, and errors that are complete, grouped and can be marked as fixed. Safe to run again.
+- [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql): App insights (3.55, docs/app-insights.md): which pages and parts of the app are used, how people move through it, the steps of a visit, and errors that are complete, grouped and can be marked as fixed. Safe to run again.
 
 ## Edge functions (`supabase/functions/`)
 
