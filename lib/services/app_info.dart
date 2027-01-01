@@ -47,6 +47,7 @@ abstract final class AppInfo {
       'Search (Ctrl K) finds colleagues, groups and settings too, marks the letters you typed, and says so when nothing matches.',
       'Settings: choose the theme from small pictures of it. Going from one view of a page to another slides the mark along, and every such switch looks the same.',
       'Clients: open a payment from the student’s page with its receipt, work out their costs, and find their records in Tables. A payment or an application leads back to its client.',
+      'Costs kept for a client come back whole: the rate you agreed, how long the course is and the bank’s figures.',
       'Tasks: giving out work says who is on leave. Someone else’s change shows while the task is open, and work you made offline isn’t lost or doubled when it goes up.',
       'Inbox: show only unread chats, open a colleague’s profile from a chat, and see who is away.',
       'News and Home read themselves again while they’re left open. A finished article can go to a colleague, a to-do or a task.',
