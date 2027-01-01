@@ -39,6 +39,8 @@ void main() {
     ]);
     await Future<void>.delayed(const Duration(seconds: 1));
     final size = tester.view.physicalSize;
+    // As sharp as the laptops the office has.
+    if (size.width > 2400) tester.view.devicePixelRatio = 2;
     final lines = <String>[
       'Window: ${size.width.round()}×${size.height.round()} dots '
               '(${tester.view.devicePixelRatio}×). ${resized.stdout}'
