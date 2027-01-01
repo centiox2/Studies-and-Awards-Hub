@@ -150,7 +150,7 @@ class _LinkEditorState extends ConsumerState<_LinkEditor> {
           const SizedBox(height: Dt.s16),
           TopicField(
             controller: _topic,
-            topics: all?.topics ?? const [],
+            topics: (all ?? const OfficeLinks([])).choices,
             example: 'Germany',
             error: _wrongTopic,
           ),

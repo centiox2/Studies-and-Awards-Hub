@@ -890,6 +890,7 @@ void main() {
     }
     const www = OfficeLink(id: 1, name: 'A', link: 'https://www.example.com/a');
     expect(www.site, 'example.com');
+    expect(www.country, isNull);
   });
 
   group('Links', () {
@@ -941,6 +942,8 @@ void main() {
       expect(find.textContaining('Write the whole link'), findsOne);
       await type(tester, 'link-address', 'example.com/new');
       await type(tester, 'link-name', 'New page');
+      // Countries nothing is kept for yet can be chosen too.
+      expect(key('topic-put-Canada'), findsOne);
       await tap(tester, 'topic-put-Germany');
       office.refuse = 'link_there';
       await tap(tester, 'link-save-it');

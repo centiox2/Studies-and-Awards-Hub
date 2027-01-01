@@ -8,6 +8,7 @@ import '../../services/office_links.dart';
 import '../../widgets/launch_or_copy.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
+import '../news/country_flag.dart';
 import '../templates/message_client.dart' show whatsAppUri;
 import 'link_editor.dart';
 import 'tool_library.dart';
@@ -157,7 +158,12 @@ class _LinksViewState extends ConsumerState<LinksView> {
                     color: look.bg,
                     borderRadius: BorderRadius.circular(Dt.rSm),
                   ),
-                  child: Icon(AppIcons.copyLink, size: 20, color: look.fg),
+                  child: Center(
+                    child: switch (l.country) {
+                      final country? => CountryFlag(country, height: 16),
+                      null => Icon(AppIcons.copyLink, size: 20, color: look.fg),
+                    },
+                  ),
                 ),
                 const SizedBox(width: Dt.s12),
                 Expanded(

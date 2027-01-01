@@ -4,6 +4,7 @@ import '../state/app_state.dart' show currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'message_templates.dart' show topicMost, topicsOf;
+import 'news_service.dart' show NewsCountry;
 import 'search_text.dart';
 import 'students_service.dart';
 
@@ -43,6 +44,11 @@ class OfficeLink {
     return host.startsWith('www.') ? host.substring(4) : host;
   }
 
+  /// The country it's for, when its group is one.
+  NewsCountry? get country => NewsCountry.values
+      .where((c) => c.label.toLowerCase() == topic.toLowerCase())
+      .firstOrNull;
+
   static OfficeLink? fromJson(Object? j) =>
       j is Map && j['id'] is num && j['link'] is String
       ? OfficeLink(
@@ -69,6 +75,14 @@ class OfficeLinks {
   ]);
 
   List<String> get topics => topicsOf(all.map((l) => l.topic));
+
+  /// The groups to choose from: those there are, and the countries the
+  /// office works with.
+  List<String> get choices => topicsOf([
+    ...topics,
+    for (final c in NewsCountry.values)
+      if (c != NewsCountry.international) c.label,
+  ]);
 
   /// Those with every one of [words].
   List<OfficeLink> find(String words) {
