@@ -1114,7 +1114,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       firstDate: revenueEarliestDate,
       lastDate: now,
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(
         () => _at = DateTime(
           picked.year,
@@ -1132,7 +1132,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_at),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(
         () => _at = DateTime(
           _at.year,

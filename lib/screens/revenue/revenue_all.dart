@@ -75,7 +75,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
       lastDate: DateTime.now(),
       helpText: 'Pick any day in the month',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _month = DateTime(picked.year, picked.month));
     }
   }

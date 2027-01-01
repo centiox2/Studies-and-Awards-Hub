@@ -766,7 +766,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
       helpText: 'Due by',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       await _set(
         (t) => t.copyWith(dueMinute: picked.hour * 60 + picked.minute),
       );
@@ -3739,7 +3739,7 @@ class _AskTimeDialogState extends State<_AskTimeDialog> {
                   lastDate: _until.isAfter(last) ? _until : last,
                   helpText: 'Until',
                 );
-                if (d != null) setState(() => _until = d);
+                if (d != null && mounted) setState(() => _until = d);
               },
               icon: const Icon(Icons.event, size: 18),
               label: Text('Until ${_longDay.format(_until)}'),

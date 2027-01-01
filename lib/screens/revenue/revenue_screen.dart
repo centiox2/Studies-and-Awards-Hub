@@ -159,7 +159,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       firstDate: revenueEarliestDate,
       lastDate: _today(),
     );
-    if (picked != null) ref.read(revenueDateProvider.notifier).set(picked);
+    if (picked != null && mounted)
+      ref.read(revenueDateProvider.notifier).set(picked);
   }
 
   /// The "N" shortcut: back to today's entry form, cursor in the amount.
@@ -348,7 +349,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                     context: context,
                     initialTime: _time ?? TimeOfDay.now(),
                   );
-                  if (t != null) setState(() => _time = t);
+                  if (t != null && mounted) setState(() => _time = t);
                 },
                 onClearTime: () => setState(() => _time = null),
                 purposes: ref.watch(revenuePurposesProvider),
@@ -1783,7 +1784,7 @@ Future<void> showEditRevenueDialog(
                             firstDate: revenueEarliestDate,
                             lastDate: DateTime.now(),
                           );
-                          if (d != null) {
+                          if (d != null && context.mounted) {
                             setState(
                               () => at = DateTime(
                                 d.year,
@@ -1808,7 +1809,7 @@ Future<void> showEditRevenueDialog(
                             context: context,
                             initialTime: TimeOfDay.fromDateTime(at),
                           );
-                          if (t != null) {
+                          if (t != null && context.mounted) {
                             setState(
                               () => at = DateTime(
                                 at.year,
