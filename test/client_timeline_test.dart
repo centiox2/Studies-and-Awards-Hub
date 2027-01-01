@@ -1086,7 +1086,10 @@ void main() {
           );
       container.read(dataVersionProvider.notifier).bump();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('students-expiring')));
+      final soon = find.byKey(const ValueKey('students-expiring'));
+      await tester.ensureVisible(soon);
+      await tester.pumpAndSettle();
+      await tester.tap(soon);
       await tester.pumpAndSettle();
       await shot('expiring');
       await open(tester, 'recAAA');
