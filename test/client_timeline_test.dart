@@ -1097,7 +1097,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('student-document-1')));
       await tester.pumpAndSettle();
       await shot('document-editor');
-      await tester.tap(find.text('Cancel'));
+      // (On a phone it's a page, with an arrow back.)
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      // (In larger letters the top isn't built this far down.)
+      Scrollable.of(tester.element(docs)).position.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('student-view')));
       await tester.pumpAndSettle();

@@ -15,6 +15,7 @@ import 'screens/ai_summary/ai_summary_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
 import 'screens/daily_reports/open_notification.dart';
+import 'screens/daily_reports/report_editor.dart' show reportSnack;
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
 import 'services/inbox_service.dart'
@@ -1134,6 +1135,27 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // A new notification: say so, wherever the person is.
     ref.listen(appAlertProvider, (_, alert) {
       if (alert != null) _announce(alert);
+    });
+    // Work saved offline was refused when sent: say why, once, wherever the
+    // person is.
+    ref.listen(reportOutboxProvider, (_, _) {
+      final outbox = ref.read(reportOutboxProvider.notifier);
+      final why = outbox.refused;
+      if (why == null) return;
+      outbox.refused = null;
+      final there = ref.read(navTabProvider) == AppTab.dailyReports;
+      reportSnack(
+        ScaffoldMessenger.of(context),
+        'Something saved offline couldn’t be sent: $why',
+        action: there || !allowed.contains(AppTab.dailyReports)
+            ? null
+            : SnackBarAction(
+                key: const ValueKey('refused-open'),
+                label: 'Open Tasks',
+                onPressed: () =>
+                    ref.read(navTabProvider.notifier).set(AppTab.dailyReports),
+              ),
+      );
     });
     // Never render a page this profile may not see, whatever the nav state.
     final tab = _visibleTab(requested, allowed);

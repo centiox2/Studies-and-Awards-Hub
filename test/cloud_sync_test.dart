@@ -6462,6 +6462,13 @@ void main() {
     expect(left, hasLength(1), reason: 'the refused one is kept');
     expect(left.single.error, isNotNull);
     expect(outbox.refusals.values.single, isNotEmpty);
+    // Said on any page, not only on Tasks.
+    expect(container.read(navTabProvider), isNot(AppTab.dailyReports));
+    expect(
+      find.textContaining('Something saved offline couldn’t be sent'),
+      findsOneWidget,
+    );
+    expect(outbox.refused, isNull);
     final made = cloud.reports.values.where(
       (r) => r['description'] == 'Ring the bank',
     );

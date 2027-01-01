@@ -578,7 +578,8 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       edit([key], (t) => t.copyWith(sentId: reportId));
 
   /// Items sent while offline, now that their tasks are online: they go on
-  /// with their task, like those sent at once.
+  /// with their task, like those sent at once. One whose task was discarded
+  /// is an ordinary item again.
   void _sentAs(Map<String, int> sent) {
     if (!_loaded || sent.isEmpty) return;
     for (final MapEntry(key: op, value: id) in sent.entries) {
@@ -587,7 +588,12 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
         for (final t in state)
           if (t.sentId == waiting) t.key,
       ];
-      if (keys.isNotEmpty) edit(keys, (t) => t.copyWith(sentId: id));
+      if (keys.isNotEmpty) {
+        edit(
+          keys,
+          (t) => t.copyWith(sentId: id == ReportSentAs.never ? null : id),
+        );
+      }
     }
   }
 

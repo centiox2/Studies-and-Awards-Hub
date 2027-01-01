@@ -304,6 +304,35 @@ void main() {
     },
   );
 
+  test('one whose task was discarded is an ordinary to-do again', () async {
+    start(_Online());
+    container.listen(todoListProvider, (_, _) {});
+    await pumpEventQueue();
+    final list = container.read(todoListProvider.notifier);
+    final item = list.add(const TodoItem(id: 0, title: 'Call the school'));
+    online.up = false;
+    Future<SaveOutcome> send() async {
+      final o = await outbox().save(
+        const ActivityReport(description: 'Call the school'),
+      );
+      list.markSent(item.key, waitingSentId(o.task.clientOp!));
+      return o;
+    }
+
+    final o = await send();
+    expect(outbox().cancel(o.task.id!), isTrue);
+    await pumpEventQueue();
+    expect(list.byKey(item.key)!.sent, isFalse);
+    expect(sentLabel(list.byKey(item.key)!), isNull);
+    // It can be sent again, and then follows that task.
+    await send();
+    online.up = true;
+    await outbox().flush();
+    await pumpEventQueue();
+    final id = online.tasks.values.last['id']! as int;
+    expect(list.byKey(item.key)!.sentId, id);
+  });
+
   group('a change on an older copy', () {
     test('whoever gave it changes the day: the doer’s status stays', () async {
       start(_Online(_given));

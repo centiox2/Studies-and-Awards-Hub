@@ -1711,6 +1711,8 @@ Future<void> showEditRevenueDialog(
   }
   await showAppDialog<void>(
     context: context,
+    // A press beside it mustn't throw away what was typed.
+    barrierDismissible: false,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
         void save() {
@@ -2078,8 +2080,7 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
                     : '${results.length} '
                           '${results.length == 1 ? 'payment' : 'payments'} · '
                           '${formatMoney(total, currency)}'
-                          '${first == null || first == last ? '' : ' · ${day(first)} – ${day(last!)}'}'
-                          '${results.length == 200 ? ' (first 200 shown)' : ''}',
+                          '${first == null || first == last ? '' : ' · ${day(first)} – ${day(last!)}'}',
                 style: theme.textTheme.labelMedium,
               ),
             const SizedBox(height: 6),

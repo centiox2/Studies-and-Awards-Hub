@@ -1102,7 +1102,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
-| `leave_cancel` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_cancel` | [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_decide` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_list` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_request` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [notification_kind.dart](../lib/models/notification_kind.dart), [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1115,7 +1115,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `my_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
 | `news_ai_settings` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
-| `news_article_update` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
+| `news_article_update` | [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_highlights` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_store` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  |  |
 | `news_today` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
@@ -1885,6 +1885,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql): Files kept outside the database, in a private bucket: photos, voice messages, files on tasks and forms. The database is small (500 MB); pictures would fill it. Sending a file works as before:
 - [20270209090000_grid_move_added_once.sql](../supabase/migrations/20270209090000_grid_move_added_once.sql): A record made here is added to Airtable once, also when the run that added it is stopped half way. A run is one transaction.
 - [20270209100000_cost_sheet_extras.sql](../supabase/migrations/20270209100000_cost_sheet_extras.sql): Costs kept for a client come back as they were left: the exchange rate agreed with them, how long the course is, the bank figures typed in, and whether their copy shows those. A course for everyone keeps only its length:
+- [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql): Two small gaps. * An article's effective date can be taken off again: '-infinity' says so. (Nothing still leaves it as it is, as older apps send.) * A leave request taken back before anyone answered it:
 
 ## Edge functions (`supabase/functions/`)
 

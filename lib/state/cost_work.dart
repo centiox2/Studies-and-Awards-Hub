@@ -47,15 +47,6 @@ class CostWork {
   /// The client's copy shows what the bank needs as well.
   final bool bankToo;
 
-  bool get changed =>
-      !listEquals(sheet.lines, from.lines) ||
-      sheet.client != from.client ||
-      sheet.money != from.money ||
-      sheet.name != from.name ||
-      sheet.place != from.place ||
-      rate != null ||
-      typed.isNotEmpty;
-
   CostWork copyWith({
     CostSheet? sheet,
     List<int>? ids,

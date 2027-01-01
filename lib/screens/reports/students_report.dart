@@ -98,8 +98,8 @@ class _StudentsReport extends ConsumerWidget {
         data: (days) {
           if (days.isEmpty) {
             return const _Note(
-              'Nothing recorded yet. Counts are kept each time Student '
-              'tracker is read from Airtable.',
+              'Nothing recorded yet. Counts are kept each time the '
+              'students are read.',
             );
           }
           final points = stageHistoryPoints(days);
@@ -125,10 +125,10 @@ class _StudentsReport extends ConsumerWidget {
                     if (days.length > 1)
                       'Since ${DateFormat('d MMM y').format(first.day)}: '
                           '${StudentStage.values.map(change).join(' · ')}.',
-                    'Recorded on each read from Airtable since '
+                    'Recorded each time the students are read, since '
                         '${DateFormat('d MMM y').format(first.day)}'
                         '${points.length < days.length ? ', shown by week' : ''}. '
-                        'Airtable keeps only today’s status, so nothing '
+                        'Only today’s status is kept with them, so nothing '
                         'earlier is shown.',
                   ].join(' '),
                   style: theme.textTheme.bodySmall?.copyWith(color: muted),

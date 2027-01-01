@@ -468,4 +468,30 @@ await db.query("insert into private.holidays values ($1::date, 'Today') on confl
 assert.equal(await scalar("select private.digest_run()"), 0);
 }
 
+{
+// ------------------------------------------ a request taken back is told ---
+await db.exec("delete from private.leave_requests; delete from public.report_notifications; update private.app_users set notify_off = '{}'");
+await db.exec(
+  readFileSync("supabase/migrations/20270210090000_news_date_leave_told.sql", "utf8").split("create or replace function public.leave_cancel")[1]
+    .replace(/^/, "create or replace function public.leave_cancel")
+    .replace(/revoke all on function public.news[^;]*;/, "").replace(/grant execute on function public.news[^;]*;/, ""),
+);
+const from = await monday(8);
+const one = await ask("t1", "annual", from, from);
+await scalar("select public.leave_cancel('t1', $1)", [one.id]);
+let told = (await notes()).filter((n) => n.body.startsWith("Cancelled: "));
+assert.deepEqual(told.map((n) => [n.user_id, n.kind, n.actor_id]), [[3, "leave_request", 1]]);
+// Once approved: the one who approved it, once.
+const two = await ask("t1", "annual", from, from);
+await decide("t3", two.id, true);
+await scalar("select public.leave_cancel('t1', $1)", [two.id]);
+told = (await notes()).filter((n) => n.body.startsWith("Cancelled: "));
+assert.deepEqual(told.map((n) => n.user_id), [3, 3]);
+// Declined: nothing to take back, nobody told.
+const three = await ask("t1", "annual", from, from);
+await decide("t3", three.id, false);
+await fails("select public.leave_cancel('t1', $1)", [three.id], "cannot_cancel");
+assert.equal((await notes()).filter((n) => n.body.startsWith("Cancelled: ")).length, 2);
+}
+
 console.log("leave calendar SQL test passed");

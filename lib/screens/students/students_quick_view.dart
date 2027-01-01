@@ -391,7 +391,7 @@ class StudentsQuickView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (byContact.isEmpty) empty('Nobody in progress.'),
-                  for (final e in byContact.take(10))
+                  for (final e in byContact)
                     InkWell(
                       key: ValueKey('students-quick-contact-${e.key}'),
                       borderRadius: BorderRadius.circular(Dt.rSm),

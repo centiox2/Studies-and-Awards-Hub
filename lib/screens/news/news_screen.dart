@@ -994,6 +994,8 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
             ],
             status: _status?.id ?? 'none',
             effectiveDate: _effective,
+            clearEffectiveDate:
+                _effective == null && widget.article.effectiveDate != null,
           );
       container.invalidate(newsFeedProvider);
       container.invalidate(newsHighlightsProvider);
@@ -1096,6 +1098,12 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                           : 'Effective ${_date(_effective!)}',
                     ),
                   ),
+                  if (_effective != null)
+                    TextButton(
+                      key: const ValueKey('news-edit-date-clear'),
+                      onPressed: () => setState(() => _effective = null),
+                      child: const TrText('Clear'),
+                    ),
                   TextButton(
                     key: const ValueKey('news-edit-date'),
                     onPressed: () async {

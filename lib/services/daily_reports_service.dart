@@ -1450,12 +1450,17 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
   /// Takes back something waiting to be sent (Undo). True if it was there.
   bool cancel(int id) {
     final before = state.length;
+    final gone = state.where((q) => q.report.id == id).firstOrNull?.report;
     state = [
       for (final q in state)
         if (q.report.id != id) q,
     ];
     if (state.length == before) return false;
     unawaited(_store());
+    // A new one: there will be no task, so its to-do isn't waiting any more.
+    if (gone?.clientOp case final op? when !gone!.isSaved) {
+      ref.read(reportSentAsProvider.notifier).add(op, ReportSentAs.never);
+    }
     return true;
   }
 
@@ -1513,10 +1518,10 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
         }
         sent = true;
         final op = q.report.clientOp, id = saved.id;
-        if (op != null && id != null && !q.report.isSaved) {
+        final had = state.any((x) => x.report.id == q.report.id);
+        if (had && op != null && id != null && !q.report.isSaved) {
           ref.read(reportSentAsProvider.notifier).add(op, id);
         }
-        final had = state.any((x) => x.report.id == q.report.id);
         state = [
           for (final x in state)
             if (!identical(x, q))
@@ -1588,12 +1593,15 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
 }
 
 /// New tasks that waited on this device and are online now: the id each got,
-/// by the name it was made with ([ActivityReport.clientOp]).
+/// by the name it was made with ([ActivityReport.clientOp]), or
+/// [ReportSentAs.never] for one that was discarded.
 final reportSentAsProvider = NotifierProvider<ReportSentAs, Map<String, int>>(
   ReportSentAs.new,
 );
 
 class ReportSentAs extends Notifier<Map<String, int>> {
+  static const never = 0;
+
   @override
   Map<String, int> build() => const {};
 

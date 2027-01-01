@@ -1111,6 +1111,27 @@ void main() {
     expect(edit['p_status'], 'none');
   });
 
+  testWidgets('an effective date can be taken off an article', (tester) async {
+    backend.articles = [FakeNewsBackend.article(3, effective: '2027-07-01')];
+    await pump(tester, admin: true);
+    await tester.tap(find.byKey(const ValueKey('news-article-3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('news-edit')));
+    await tester.pumpAndSettle();
+    final clear = find.byKey(const ValueKey('news-edit-date-clear'));
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(find.text('No effective date'), findsOneWidget);
+    expect(clear, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('news-edit-save')));
+    await tester.pumpAndSettle();
+    final edit = backend.calls
+        .lastWhere((c) => c.$1 == 'news_article_update')
+        .$2;
+    expect(edit['p_effective_date'], '-infinity');
+  });
+
   testWidgets('sources: health, checking, and switching on only when checked', (
     tester,
   ) async {

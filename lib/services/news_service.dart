@@ -486,6 +486,7 @@ class NewsService {
     List<NewsCategory>? categories,
     String? status,
     DateTime? effectiveDate,
+    bool clearEffectiveDate = false,
   }) => _call('news_article_update', {
     'p_id': id,
     'p_featured': featured,
@@ -495,7 +496,10 @@ class NewsService {
         ? null
         : [for (final c in categories) c.id],
     'p_status': status,
-    'p_effective_date': effectiveDate?.toIso8601String().substring(0, 10),
+    // (Nothing leaves it as it is, so taking it off has a word of its own.)
+    'p_effective_date': clearEffectiveDate
+        ? '-infinity'
+        : effectiveDate?.toIso8601String().substring(0, 10),
   });
 
   Future<void> collectNow({int? source}) =>
