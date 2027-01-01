@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
 import '../../services/converter/converter_problem.dart' show sizeInWords;
+import '../../services/form_previews.dart';
 import '../../services/office_forms.dart';
 import '../../services/message_templates.dart' show topicMost;
 import '../../services/risky_files.dart';
@@ -140,6 +141,7 @@ class _FormEditorState extends ConsumerState<_FormEditor> {
       return;
     }
     setState(() => _busy = true);
+    final previews = ref.read(formPreviewsProvider);
     try {
       await ref
           .read(officeFormsProvider.notifier)
@@ -153,6 +155,10 @@ class _FormEditorState extends ConsumerState<_FormEditor> {
               file: _online ? null : _file,
             ),
           );
+      // (Once the new file is there, or the old one would be drawn again.)
+      if (widget.now?.id case final id? when _file != null) {
+        previews.forget(id);
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {

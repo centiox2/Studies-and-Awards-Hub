@@ -11,6 +11,7 @@ import '../converter/converter_screen.dart';
 import '../revenue/currencies_view.dart';
 import 'costs_view.dart';
 import 'forms_view.dart';
+import 'links_view.dart';
 import 'templates_view.dart';
 import 'tools_view.dart';
 
@@ -59,6 +60,7 @@ class ToolsScreen extends ConsumerWidget {
                 ToolsView.costs => const CostsView(),
                 ToolsView.templates => const TemplatesView(),
                 ToolsView.forms => const FormsView(),
+                ToolsView.links => const LinksView(),
                 ToolsView.currencies => const _Currencies(),
               },
             ),

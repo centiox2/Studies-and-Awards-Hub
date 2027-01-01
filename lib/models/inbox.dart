@@ -82,14 +82,32 @@ class ChatPoll {
     required this.options,
     this.many = false,
     this.closed = false,
+    this.ends,
+    this.hidden = false,
+    this.open = false,
   });
 
   final List<PollOption> options;
 
+  /// When it ends by itself (null: when someone ends it).
+  final DateTime? ends;
+
+  /// Nobody is told who chose what, only how many.
+  final bool hidden;
+
+  /// Anyone in the chat may add an answer.
+  final bool open;
+
+  /// The most answers it takes.
+  static const most = 10;
+
+  /// Nobody votes any more at [now].
+  bool over(DateTime now) => closed || (ends != null && !ends!.isAfter(now));
+
   /// More than one answer may be chosen.
   final bool many;
 
-  /// Nobody votes any more.
+  /// It was ended.
   final bool closed;
 
   /// How many people have chosen something.
@@ -104,6 +122,9 @@ class ChatPoll {
   factory ChatPoll.fromJson(Map<String, Object?> j) => ChatPoll(
     many: j['many'] == true,
     closed: j['closed'] == true,
+    ends: DateTime.tryParse('${j['ends'] ?? ''}')?.toLocal(),
+    hidden: j['hidden'] == true,
+    open: j['open'] == true,
     options: [
       for (final o in ((j['options'] as List?) ?? const []).map(_map))
         PollOption(

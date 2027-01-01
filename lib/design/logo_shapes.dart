@@ -8,9 +8,6 @@ import 'dart:ui';
 const logoWidth = 290.0;
 const logoHeight = 189.0;
 
-/// Where the gold line stops, from the left.
-const logoLineEnd = 215.0;
-
 /// The shapes with their curves smooth: through the middle of each side,
 /// but straight to a real corner.
 Path _outline(List<List<double>> shapes) {
@@ -81,3 +78,66 @@ final logoLine = _outline(const [
     48.2, 211.8, 46.1, 213.8, 44.9, 214.2, 16.7, 213.4, 14.3],
   // dart format on
 ]);
+
+/// The middle of the gold line, from just before its left end to just after
+/// its right: what it's drawn along.
+final _lineMiddle = () {
+  const at = [
+    Offset(9.6, 114),
+    Offset(14.6, 124.4),
+    Offset(21.8, 140.6),
+    Offset(33.3, 155.8),
+    Offset(46, 165.5),
+    Offset(58.9, 170.7),
+    Offset(70, 172.1),
+    Offset(81.7, 171.2),
+    Offset(93.9, 167.6),
+    Offset(106, 160.9),
+    Offset(117.8, 150),
+    Offset(129.8, 132.3),
+    Offset(141.9, 108.3),
+    Offset(153.9, 83.4),
+    Offset(165.8, 62.1),
+    Offset(178, 46.5),
+    Offset(189.4, 37.8),
+    Offset(200.6, 32.7),
+    Offset(209.8, 30.3),
+    Offset(218, 29),
+  ];
+  final path = Path()..moveTo(at.first.dx, at.first.dy);
+  for (var i = 1; i < at.length - 1; i++) {
+    final to = (at[i] + at[i + 1]) / 2;
+    path.quadraticBezierTo(at[i].dx, at[i].dy, to.dx, to.dy);
+  }
+  path.lineTo(at.last.dx, at.last.dy);
+  return path.computeMetrics().first;
+}();
+
+/// Draws the gold line from [from] to [to] of its length (0: its left end,
+/// 1: its right). It follows the line's bends, and ends square across it as
+/// the line itself does.
+void paintLogoLine(
+  Canvas canvas,
+  Color color, {
+  double from = 0,
+  double to = 1,
+}) {
+  if (to <= from) return;
+  final paint = Paint()..color = color;
+  if (from <= 0 && to >= 1) {
+    canvas.drawPath(logoLine, paint);
+    return;
+  }
+  final long = _lineMiddle.length;
+  canvas
+    ..save()
+    ..clipPath(logoLine)
+    ..drawPath(
+      _lineMiddle.extractPath(from * long, to * long),
+      paint
+        ..style = PaintingStyle.stroke
+        // (Wider than the line is anywhere.)
+        ..strokeWidth = 46,
+    )
+    ..restore();
+}

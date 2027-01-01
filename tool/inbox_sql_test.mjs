@@ -177,6 +177,8 @@ await run("20270203090000_inbox_more");
 await run("20270203090000_inbox_more");
 await run("20270205090000_ticks_online");
 await run("20270205090000_ticks_online");
+await run("20270211090000_poll_more");
+await run("20270211090000_poll_more");
 
 const scalar = async (q, args = []) => Object.values((await db.query(q, args)).rows[0] ?? { x: null })[0];
 const num = async (q, args) => Number(await scalar(q, args));
@@ -694,6 +696,42 @@ c = await read("t2", pair);
 assert.deepEqual([last(c).body, last(c).poll], ["Lunch on Friday?\n• Pilau\n• Chapati", null]);
 c = await call("inbox_delete", "t1", poll);
 assert.equal(c.messages.find((m) => m.id === poll).poll, null);
+
+// ---- More that a poll can do (20270211090000_poll_more.sql)
+const ask = (who, text, o = {}) => call("inbox_poll_ask", who, squad, text, o.options ?? ["Yes", "No"], o.many ?? false, o.key ?? null, o.ends ?? null, o.hidden ?? false, o.open ?? false);
+const secret = last(await ask("t1", "Move the office?", { hidden: true, many: true })).id;
+const of = (x, id) => x.messages.find((m) => m.id === id).poll;
+await call("inbox_vote", "t2", secret, [0]);
+c = await call("inbox_vote", "t5", secret, [0, 1]);
+assert.equal(of(c, secret).hidden, true);
+assert.equal(of(c, secret).options[0].user_ids.length, 2, "how many is seen");
+assert.deepEqual(of(c, secret).options[1].user_ids, [5], "and one's own");
+c = await read("t1", squad);
+const anon = of(c, secret).options;
+assert.ok(anon.flatMap((o) => o.user_ids).every((id) => id < 0), "not who, by the one who asked either");
+assert.deepEqual([...new Set(anon.flatMap((o) => o.names))], ["Someone"]);
+assert.equal(new Set(anon.flatMap((o) => o.user_ids)).size, 2, "people can still be counted");
+const ends = last(await ask("t1", "By tonight?", { ends: new Date(Date.now() + 3600e3).toISOString() })).id;
+assert.equal(of(await call("inbox_vote", "t2", ends, [0]), ends).closed, false);
+await fails(ask("t1", "Late?", { ends: new Date(Date.now() - 1000).toISOString() }), "bad_poll_end");
+await fails(ask("t1", "Late?", { ends: new Date(Date.now() + 400 * 864e5).toISOString() }), "bad_poll_end");
+await db.exec(`update private.inbox_messages set poll = private.inbox_seal(jsonb_set(private.inbox_open(poll, private.inbox_key())::jsonb,
+  '{ends}', to_jsonb(now() - interval '1 second'))::text, private.inbox_key()) where id = ${ends}`);
+assert.equal(of(await read("t2", squad), ends).closed, true, "it ended by itself");
+await fails(call("inbox_vote", "t2", ends, [1]), "poll_closed");
+const addable = last(await ask("t1", "What to eat?", { open: true })).id;
+await call("inbox_vote", "t2", addable, [1]);
+c = await call("inbox_poll_add", "t2", addable, " Maybe ");
+assert.deepEqual(of(c, addable).options.map((o) => [o.text, o.user_ids.length]), [["Yes", 0], ["No", 1], ["Maybe", 0]], "last, and votes stay");
+assert.deepEqual(of(await call("inbox_vote", "t5", addable, [2]), addable).options[2].user_ids, [5]);
+await fails(call("inbox_poll_add", "t2", addable, "maybe"), "poll_answer_there");
+await fails(call("inbox_poll_add", "t2", addable, " "), "bad_poll");
+await fails(call("inbox_poll_add", "t3", addable, "Me too"), "unknown_comment");
+await fails(call("inbox_poll_add", "t2", secret, "Later"), "not_allowed");
+for (let i = 4; i <= 10; i++) await call("inbox_poll_add", "t5", addable, `No. ${i}`);
+await fails(call("inbox_poll_add", "t5", addable, "No. 11"), "bad_poll");
+await call("inbox_poll_close", "t1", addable);
+await fails(call("inbox_poll_add", "t2", addable, "One more"), "poll_closed");
 
 // ---- Sent later
 const soon = (min) => new Date(Date.now() + min * 60000).toISOString();

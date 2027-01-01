@@ -176,9 +176,17 @@ class ToolLibrary extends StatelessWidget {
 /// One thing of a library: it lifts a little under the pointer, and opens
 /// with a press.
 class ToolCard extends StatefulWidget {
-  const ToolCard({super.key, required this.child, required this.onTap});
+  const ToolCard({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.top,
+  });
 
   final Widget child;
+
+  /// Over it, from edge to edge: a picture of it.
+  final Widget? top;
   final VoidCallback onTap;
 
   @override
@@ -206,9 +214,16 @@ class _ToolCardState extends State<ToolCard> {
         child: InkWell(
           onTap: widget.onTap,
           onHover: (over) => setState(() => _over = over),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-            child: widget.child,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ?widget.top,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                child: widget.child,
+              ),
+            ],
           ),
         ),
       ),

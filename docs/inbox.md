@@ -37,7 +37,10 @@ person is in the chat (`private.inbox_me`).
   A job each minute sends what's due as that person, if they are still in the chat;
   one that can't go stays with the reason. Others see nothing of it until it's sent.
 - **Polls** are messages; their votes are kept apart, and everyone in the chat sees who
-  chose what.
+  chose what. Whoever asks may have it end by itself, let others add answers, or keep
+  votes secret (`20270211090000_poll_more.sql`): then the online database tells nobody
+  who chose what, whoever asked included, only how many did. These choices are kept
+  with the poll's text, encrypted.
 - **A group's picture and description**, by its managers. The app makes the picture
   256 pixels across.
 - **Announcements**: one chat with everyone in it (`office`). Admins write, nobody

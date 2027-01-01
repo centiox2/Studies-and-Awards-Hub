@@ -4,18 +4,26 @@ import 'dart:convert';
 
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
+import 'package:client_tracker/screens/quick_search/quick_search_dialog.dart';
 import 'package:client_tracker/screens/tools/cost_slip.dart';
 import 'package:client_tracker/screens/tools/form_editor.dart';
+import 'package:client_tracker/screens/tools/form_picture.dart';
 import 'package:client_tracker/screens/tools/tools_screen.dart';
 import 'package:client_tracker/screens/tools/tools_view.dart';
 import 'package:client_tracker/services/client_files.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/cost_sheets.dart';
+import 'package:client_tracker/services/converter/jpeg.dart';
 import 'package:client_tracker/services/exchange_rates.dart' show Money;
+import 'package:client_tracker/services/form_previews.dart';
 import 'package:client_tracker/services/message_templates.dart';
 import 'package:client_tracker/services/office_forms.dart';
+import 'package:client_tracker/services/office_links.dart';
+import 'package:client_tracker/services/profile_service.dart'
+    show staffDirectoryProvider;
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cost_work.dart';
+import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/widgets/amount_field.dart';
 import 'package:client_tracker/widgets/motion.dart';
 import 'package:flutter/material.dart';
@@ -193,6 +201,36 @@ class _Office {
     },
   ];
 
+  List<Map<String, Object?>> links = [
+    {
+      'id': 1,
+      'name': 'German visa portal',
+      'topic': 'Germany',
+      'note': 'Have the passport and the admission letter at hand.',
+      'link': 'https://visa.example.com/apply?lang=en',
+      'by': 'Ellis Ndegwa',
+      'may_edit': false,
+    },
+    {
+      'id': 2,
+      'name': 'Book biometrics',
+      'topic': 'Australia',
+      'note': '',
+      'link': 'https://www.example.org/biometrics',
+      'by': 'Amina Wanjiku',
+      'may_edit': true,
+    },
+    {
+      'id': 3,
+      'name': 'Check a visa',
+      'topic': 'Australia',
+      'note': 'With the grant number and the date of birth.',
+      'link': 'https://check.example.net',
+      'by': null,
+      'may_edit': true,
+    },
+  ];
+
   Future<Object?> call(String name, [Map<String, Object?>? params]) async {
     final p = params ?? const <String, Object?>{};
     calls.add((name, p));
@@ -259,6 +297,16 @@ class _Office {
           'file_name': p['p_file_name'],
           'size': 3,
         });
+      case 'office_link_save':
+        links = put(links, {
+          'name': p['p_name'],
+          'topic': p['p_topic'],
+          'note': p['p_note'],
+          'link': p['p_link'],
+          'by': 'Amina Wanjiku',
+        });
+      case 'office_link_delete':
+        links = without(links);
       case 'office_form_delete':
         forms = without(forms);
       case 'office_form_get':
@@ -275,6 +323,7 @@ class _Office {
         'figures': figures,
         'saved': saved,
       },
+      _ when name.startsWith('office_link') => {'links': links},
       _ when name.startsWith('office_form') => {
         'may_edit': heads,
         'forms': forms,
@@ -283,6 +332,25 @@ class _Office {
     };
   }
 }
+
+/// The top of a made-up page: a heading and lines of words.
+final _page = () {
+  const w = 640, h = 420;
+  final rgba = Uint8List(w * h * 4)..fillRange(0, w * h * 4, 255);
+  void bar(int left, int top, int wide, int high, int shade) {
+    for (var y = top; y < top + high; y++) {
+      for (var x = left; x < left + wide; x++) {
+        rgba.fillRange((y * w + x) * 4, (y * w + x) * 4 + 3, shade);
+      }
+    }
+  }
+
+  bar(60, 48, 260, 22, 40);
+  for (var i = 0; i < 9; i++) {
+    bar(60, 110 + i * 34, i % 3 == 2 ? 330 : 520, 8, 170);
+  }
+  return encodeJpeg(Pixels(w, h, rgba));
+}();
 
 void main() {
   setUpAll(loadShotFonts);
@@ -314,6 +382,7 @@ void main() {
     double ratio = 1,
     double text = 1,
     Brightness brightness = Brightness.light,
+    bool onlyTools = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
@@ -325,11 +394,25 @@ void main() {
         currentUserProvider.overrideWith(_Me.new),
         adminSessionProvider.overrideWith(SignedInSession.new),
         accountsEnabledProvider.overrideWithValue(true),
+        if (onlyTools) ...[
+          availableAppTabsProvider.overrideWithValue(const [AppTab.converter]),
+          staffDirectoryProvider.overrideWith((ref) async => const []),
+        ],
         costSheetsServiceProvider.overrideWithValue(
           CostSheetsService(office.call),
         ),
         officeFormsServiceProvider.overrideWithValue(
           OfficeFormsService(office.call),
+        ),
+        officeLinksServiceProvider.overrideWithValue(
+          OfficeLinksService(office.call),
+        ),
+        formPreviewsProvider.overrideWithValue(
+          FormPreviews(
+            UiPrefs(db),
+            (id) => OfficeFormsService(office.call).file(id),
+            (_, _) async => _page,
+          ),
         ),
         messageTemplatesServiceProvider.overrideWithValue(
           MessageTemplatesService(office.call),
@@ -460,6 +543,49 @@ void main() {
       expect(splitTemplates('One.\n\nStill one.'), hasLength(1));
       expect(splitTemplates('  \n'), isEmpty);
     });
+  });
+
+  test('a form is read once for its picture, also when it has none', () async {
+    const good = OfficeForm(id: 1, name: 'A', fileName: 'a.pdf', size: 9);
+    const locked = OfficeForm(id: 2, name: 'B', fileName: 'b.pdf', size: 9);
+    const broken = OfficeForm(id: 3, name: 'C', fileName: 'c.pdf', size: 9);
+    final read = <int>[];
+    // Each of these is the app opened anew.
+    FormPreviews opened() => FormPreviews(
+      UiPrefs(db),
+      (id) async {
+        read.add(id);
+        return Uint8List(9);
+      },
+      (name, _) async => switch (name) {
+        'a.pdf' => _page,
+        'b.pdf' => null,
+        _ => throw const FormatException(),
+      },
+    );
+    Future<Uint8List?> get(FormPreviews p, OfficeForm f) =>
+        p.get(f, wanted: () => true);
+
+    var p = opened();
+    expect(await get(p, good), _page);
+    expect(await get(p, locked), isNull);
+    expect(await get(p, broken), isNull);
+    expect(await get(p, broken), isNull);
+    expect(read, [1, 2, 3]);
+    p = opened();
+    expect(await get(p, good), _page);
+    expect(await get(p, locked), isNull);
+    // What went wrong may go right another day.
+    expect(await get(p, broken), isNull);
+    expect(read, [1, 2, 3, 3]);
+    // Another file took its place, of the same name and size.
+    var told = 0;
+    p.forgotten.addListener(() => told++);
+    p.forget(1);
+    expect(told, 1);
+    expect(p.knows(good), isFalse);
+    expect(await get(p, good), _page);
+    expect(read, [1, 2, 3, 3, 1]);
   });
 
   test('a form’s link', () {
@@ -684,11 +810,25 @@ void main() {
       expect(out.sent.single.$1, 'client-details.pdf');
       expect(out.opened, 1);
       // Not read again to send it once more.
+      int reads() =>
+          office.calls.where((c) => c.$1 == 'office_form_get').length;
+      final before = reads();
       await tap(tester, 'form-send-1');
-      expect(
-        office.calls.where((c) => c.$1 == 'office_form_get'),
-        hasLength(1),
-      );
+      expect(reads(), before);
+    });
+
+    testWidgets('are shown by their first page, or in a list', (tester) async {
+      await pump(tester, ToolsView.forms);
+      expect(find.byType(FormPicture), findsNWidgets(2));
+      int reads() =>
+          office.calls.where((c) => c.$1 == 'office_form_get').length;
+      // Read once for its picture; the page online isn't read at all.
+      expect(reads(), 1);
+      await tap(tester, 'forms-look-list');
+      expect(find.byType(FormPicture), findsNothing);
+      await tap(tester, 'forms-look-preview');
+      expect(find.byType(Image), findsOne);
+      expect(reads(), 1, reason: 'the picture is kept');
     });
 
     testWidgets('are added as a file or a link', (tester) async {
@@ -708,7 +848,9 @@ void main() {
         'Leave form',
       );
       await tap(tester, 'form-save-it');
-      expect(office.calls.last.$2['p_file_name'], 'Leave_form.pdf');
+      // (Then it's read for its picture.)
+      final saved = office.calls.lastWhere((c) => c.$1 == 'office_form_save');
+      expect(saved.$2['p_file_name'], 'Leave_form.pdf');
       expect(key('form-card-90'), findsOne);
 
       await tap(tester, 'forms-new');
@@ -726,6 +868,130 @@ void main() {
       await tap(tester, 'form-more-1');
       expect(key('form-save'), findsOne);
       expect(key('form-remove'), findsNothing);
+    });
+  });
+
+  test('what is a link', () {
+    expect(officeLink(' example.com/visa '), 'https://example.com/visa');
+    expect(officeLink('http://example.com'), 'http://example.com');
+    expect(
+      officeLink('https://example.com/?to=a@b'),
+      'https://example.com/?to=a@b',
+    );
+    for (final bad in [
+      '',
+      'visa',
+      'two words.com',
+      'javascript:alert(1)',
+      'ftp://example.com',
+      'https://bank.example@elsewhere.example',
+    ]) {
+      expect(officeLink(bad), isNull, reason: bad);
+    }
+    const www = OfficeLink(id: 1, name: 'A', link: 'https://www.example.com/a');
+    expect(www.site, 'example.com');
+    expect(www.country, isNull);
+  });
+
+  group('Links', () {
+    testWidgets('are opened, copied, found and put in groups', (tester) async {
+      String? copied;
+      final opened = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const browser = MethodChannel('plugins.flutter.io/url_launcher');
+      messenger.setMockMethodCallHandler(browser, (c) async {
+        if (c.method == 'launch') opened.add('${(c.arguments as Map)['url']}');
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(browser, null));
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        if (c.method == 'Clipboard.setData') {
+          copied = (c.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await pump(tester, ToolsView.links);
+      expect(find.text('visa.example.com'), findsOne);
+      expect(find.text('Added by Ellis Ndegwa'), findsOne);
+      await tap(tester, 'link-card-1');
+      expect(opened, ['https://visa.example.com/apply?lang=en']);
+      expect(copied, isNull);
+      await tap(tester, 'link-copy-2');
+      expect(copied, 'https://www.example.org/biometrics');
+
+      await tap(tester, 'topic-Australia');
+      expect(key('link-card-1'), findsNothing);
+      expect(key('link-card-3'), findsOne);
+      await tap(tester, 'topic-all');
+      await type(tester, 'tool-search', 'admission');
+      expect(key('link-card-1'), findsOne);
+      expect(key('link-card-2'), findsNothing);
+      await type(tester, 'tool-search', 'nothing like it');
+      expect(find.text('Nothing found'), findsOne);
+    });
+
+    testWidgets('are added, changed and deleted', (tester) async {
+      await pump(tester, ToolsView.links);
+      await tap(tester, 'links-new');
+      await tap(tester, 'link-save-it');
+      expect(find.text('Give it a name.'), findsOne);
+      expect(find.textContaining('Write the whole link'), findsOne);
+      await type(tester, 'link-address', 'example.com/new');
+      await type(tester, 'link-name', 'New page');
+      // Countries nothing is kept for yet can be chosen too.
+      expect(key('topic-put-Canada'), findsOne);
+      await tap(tester, 'topic-put-Germany');
+      office.refuse = 'link_there';
+      await tap(tester, 'link-save-it');
+      expect(find.text('That link is here already.'), findsOne);
+      office.refuse = null;
+      await tap(tester, 'link-save-it');
+      expect(key('link-editor'), findsNothing);
+      expect(office.calls.last.$2, {
+        'p_id': null,
+        'p_name': 'New page',
+        'p_topic': 'Germany',
+        'p_note': '',
+        'p_link': 'https://example.com/new',
+      });
+      expect(key('link-card-90'), findsOne);
+
+      // Someone else's is only used.
+      await tap(tester, 'link-more-1');
+      expect(key('link-send'), findsOne);
+      expect(key('link-change'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await tap(tester, 'link-more-90');
+      await tap(tester, 'link-remove');
+      await tap(tester, 'link-delete-sure');
+      expect(key('link-card-90'), findsNothing);
+    });
+
+    testWidgets('are found by the quick search', (tester) async {
+      await pump(tester, ToolsView.converter, onlyTools: true);
+      showQuickSearch(tester.element(find.byType(ToolsScreen))).ignore();
+      await tester.pumpAndSettle();
+      await tester.enterText(key('quick-search-field'), 'germ');
+      await tester.pumpAndSettle();
+      Finder found(String words) => find.descendant(
+        of: key('quick-search'),
+        matching: find.text(words, findRichText: true),
+      );
+      expect(found('German visa portal'), findsOne);
+      expect(found('visa.example.com · Germany'), findsOne);
+      expect(found('Book biometrics'), findsNothing);
+    });
+
+    testWidgets('say why they can’t be read', (tester) async {
+      office.refuse = 'needs_update';
+      await pump(tester, ToolsView.links);
+      expect(find.textContaining('online database update'), findsOne);
+      expect(key('links-new'), findsNothing);
     });
   });
 
@@ -782,9 +1048,24 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await open(ToolsView.forms);
+      // (Pictures are read outside the test's own time.)
+      for (final e in find.byType(Image).evaluate().toList()) {
+        await tester.runAsync(
+          () => precacheImage((e.widget as Image).image, e),
+        );
+      }
+      await tester.pumpAndSettle();
       await shot('forms');
+      await tap(tester, 'forms-look-list');
+      await shot('forms-list');
       await tap(tester, 'forms-new');
       await shot('add-form');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await open(ToolsView.links);
+      await shot('links');
+      await tap(tester, 'links-new');
+      await shot('add-link');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await open(ToolsView.currencies);

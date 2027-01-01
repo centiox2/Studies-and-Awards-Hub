@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.52.1';
+  static const version = '3.53.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.53.0', 'January 2027', [
+      'Signing in: the drawings behind the logo float and the stars twinkle. On a phone the page is filled from top to bottom, with the form on a sheet of its own.',
+      'Inbox: votes in a poll move as they’re given, and small faces show who chose what. A poll can end by itself, keep votes secret and let others add answers, and it says who hasn’t voted yet.',
+      'Tools: forms show a picture of their first page. Choose List for the short cards.',
+      'Tools: Links keeps the pages everyone looks for, like visa portals and where biometrics are booked. Anyone can add one, and Ctrl+K finds them.',
+      'Tasks: each level of urgency has its icon wherever it’s chosen and on the board. Urgent has one of its own, so it isn’t told by colour alone.',
+      'The gold line in the logo follows its curves as it’s drawn, while something loads and while an update downloads.',
+    ]),
     Release('3.52.1', 'January 2027', [
       'Much less of the computer’s memory is used for a moment when a page, a tool or a window opens, most of all on sharp screens. Big parts slide in without fading.',
       'Windows: after the computer goes off suddenly, the app opens again and your settings and drafts are kept. Opening it twice at once no longer shows an error.',

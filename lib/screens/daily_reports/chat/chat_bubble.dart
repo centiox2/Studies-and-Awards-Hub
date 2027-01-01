@@ -73,6 +73,7 @@ class ChatBubble extends StatefulWidget {
     this.onReact,
     this.onVote,
     this.onVotes,
+    this.onAnswer,
   });
 
   final bool mine;
@@ -123,6 +124,9 @@ class ChatBubble extends StatefulWidget {
   /// A poll: chooses answers, and shows who chose what.
   final Future<bool> Function(Set<int> choices)? onVote;
   final VoidCallback? onVotes;
+
+  /// Adds an answer to a poll that takes them.
+  final VoidCallback? onAnswer;
 
   @override
   State<ChatBubble> createState() => _ChatBubbleState();
@@ -313,6 +317,7 @@ class _ChatBubbleState extends State<ChatBubble>
           soft: soft,
           onVote: w.onVote,
           onVotes: w.onVotes,
+          onAnswer: w.onAnswer,
         ),
       if (photos.length == 1)
         _ChatPhoto(

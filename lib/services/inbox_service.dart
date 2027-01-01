@@ -332,13 +332,26 @@ class InboxService {
     List<String> options, {
     required bool many,
     required String key,
-  }) => _ask(chat, 'inbox_poll', {
+    DateTime? ends,
+    bool hidden = false,
+    bool open = false,
+  }) => _ask(chat, 'inbox_poll_ask', {
     'p_chat': chat,
     'p_question': question.trim(),
     'p_options': options,
     'p_many': many,
     'p_key': key,
+    'p_ends': ends?.toUtc().toIso8601String(),
+    'p_hidden': hidden,
+    'p_open': open,
   });
+
+  /// One more answer to a poll that takes them.
+  Future<TaskChat> addAnswer(int chat, int message, String text) => _ask(
+    chat,
+    'inbox_poll_add',
+    {'p_message': message, 'p_text': text.trim()},
+  );
 
   /// What this person chooses now, all of it (by place).
   Future<TaskChat> vote(int chat, int message, Set<int> choices) => _ask(
@@ -778,6 +791,8 @@ String describeInboxError(Object e) => switch (e is CloudException
     'A poll needs a question and 2 to 10 different answers (100 letters '
         'each at most).',
   'poll_closed' => 'This poll has ended.',
+  'bad_poll_end' => 'Pick an end that’s still to come, a year ahead at most.',
+  'poll_answer_there' => 'That answer is there already.',
   'group_about' => 'That’s too long: 300 letters at most.',
   'status_too_long' => 'That’s too long: 60 letters at most.',
   'bad_file' => 'That file couldn’t be read. Try another one.',

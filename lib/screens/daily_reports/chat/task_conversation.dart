@@ -859,7 +859,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             Icons.download_rounded,
             m.files.length == 1 ? 'Save a copy' : 'Save copies',
           ),
-        if (m.poll case final poll? when !poll.closed && (mine || widget.admin))
+        if (m.poll case final poll?
+            when !poll.over(DateTime.now()) && (mine || widget.admin))
           item('end', Icons.how_to_vote_outlined, 'End the poll'),
         for (final a in widget.actions) item(a.id, a.icon, a.label),
         if (mine && !m.forwarded && m.poll == null)
@@ -1390,9 +1391,24 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
           : () => showPollVotes(
               context,
               question: m.body,
-              poll: m.poll!,
+              // (Votes that come while it's open show.)
+              changes: _chat,
+              poll: () =>
+                  _chat.messages.where((x) => x.id == m.id).firstOrNull?.poll ??
+                  m.poll!,
               me: _meta.myId,
+              people: _others,
             ),
+      onAnswer: can && inbox != null && m.poll != null
+          ? () => showAddAnswer(
+              context,
+              question: m.body,
+              describe: _chat.source.describe,
+              send: (text) async => _chat.show(
+                await inbox.service.addAnswer(inbox.id, m.id, text),
+              ),
+            )
+          : null,
       below: !read
           ? null
           : _notGone(

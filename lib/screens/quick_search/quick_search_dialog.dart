@@ -13,6 +13,7 @@ import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/inbox_service.dart';
+import '../../services/office_links.dart';
 import '../../services/todo_service.dart';
 import '../open_link.dart';
 import '../todo/todo_editor.dart' show showTodoEditor;
@@ -45,6 +46,7 @@ import '../../widgets/parts/parts.dart';
 import '../leave/leave_screen.dart' show LeaveTab, showLeaveDialog;
 import '../people/profile_sheet.dart' show showPersonProfile;
 import '../settings/settings_index.dart';
+import '../tools/links_view.dart' show openOfficeLink;
 import '../tools/tools_view.dart';
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
@@ -305,6 +307,21 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             ),
           );
         }
+      }
+    }
+
+    if (!search.isEmpty && accounts && may(AppTab.converter)) {
+      final links = ref.watch(officeLinksProvider).value;
+      for (final l in (links?.find(rawQuery) ?? const <OfficeLink>[]).take(5)) {
+        results.add(
+          _Result(
+            group: 'Links',
+            icon: AppIcons.opensElsewhere,
+            title: l.name,
+            subtitle: [l.site, if (l.topic.isNotEmpty) l.topic].join(' · '),
+            run: (context, _) => openOfficeLink(context, l),
+          ),
+        );
       }
     }
 
@@ -794,6 +811,13 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
               'Office forms',
               Icons.description_outlined,
               'office forms agreement application documents print tools',
+            ),
+            (
+              ToolsView.links,
+              'Useful links',
+              Icons.link,
+              'useful links websites portal visa biometrics booking pages '
+                  'tools',
             ),
           ],
           (

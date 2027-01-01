@@ -212,10 +212,13 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
       AppDiagnosticLog.noteHandled('Last username not read', e, s);
     }
     if (!mounted) return;
+    // (Not with a finger: the keyboard would cover half the page before
+    // it's been seen.)
+    final touch = context.sizes.isTouch;
     if (last != null && _username.text.isEmpty) {
       _username.text = last;
-      _passwordFocus.requestFocus();
-    } else if (!_passwordFocus.hasFocus) {
+      if (!touch) _passwordFocus.requestFocus();
+    } else if (!touch && !_passwordFocus.hasFocus) {
       _usernameFocus.requestFocus();
     }
   }

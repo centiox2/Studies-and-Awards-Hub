@@ -180,7 +180,8 @@ class CountBadge extends StatelessWidget {
 }
 
 /// How urgent, as three bars that can be compared down a list: one filled
-/// for low, two for normal, three in amber for high, in red for urgent.
+/// for low, two for normal, three in amber for high. Urgent is a red square
+/// with a !, so it isn't told from high by its colour alone.
 class UrgencyBars extends StatelessWidget {
   const UrgencyBars(this.level, {super.key, this.size = 12, this.name});
 
@@ -191,6 +192,12 @@ class UrgencyBars extends StatelessWidget {
   /// "Urgent": the tooltip, and read out. None where the word is beside it.
   final String? name;
 
+  Widget _urgent(Clarity c) => SizedBox(
+    width: size * 13 / 12,
+    height: size,
+    child: CustomPaint(painter: _UrgentMark(c.red.solid, c.surface)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = context.clarity;
@@ -200,25 +207,27 @@ class UrgencyBars extends StatelessWidget {
       _ => c.neutral.solid,
     };
     final lit = level.clamp(1, 3);
-    final bars = SizedBox(
-      width: size * 13 / 12,
-      height: size,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (i, h) in const [5 / 12, 8 / 12, 1.0].indexed)
-            Container(
-              width: size / 4,
-              height: size * h,
-              decoration: BoxDecoration(
-                color: i < lit ? color : c.borderStrong,
-                borderRadius: BorderRadius.circular(1),
-              ),
+    final bars = level >= 4
+        ? _urgent(c)
+        : SizedBox(
+            width: size * 13 / 12,
+            height: size,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final (i, h) in const [5 / 12, 8 / 12, 1.0].indexed)
+                  Container(
+                    width: size / 4,
+                    height: size * h,
+                    decoration: BoxDecoration(
+                      color: i < lit ? color : c.borderStrong,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
-    );
+          );
     final said = name;
     if (said == null) return ExcludeSemantics(child: bars);
     return Tooltip(
@@ -227,6 +236,37 @@ class UrgencyBars extends StatelessWidget {
       child: Semantics(label: said, child: bars),
     );
   }
+}
+
+class _UrgentMark extends CustomPainter {
+  const _UrgentMark(this.color, this.sign);
+
+  final Color color;
+  final Color sign;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.height;
+    final paint = Paint()..color = color;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s / 4)),
+      paint,
+    );
+    final x = size.width / 2;
+    canvas
+      ..drawLine(
+        Offset(x, s * .26),
+        Offset(x, s * .54),
+        paint
+          ..color = sign
+          ..strokeWidth = s * .15
+          ..strokeCap = StrokeCap.round,
+      )
+      ..drawCircle(Offset(x, s * .76), s * .09, paint);
+  }
+
+  @override
+  bool shouldRepaint(_UrgentMark old) => old.color != color || old.sign != sign;
 }
 
 /// A bar that fills, always with its numbers over it.

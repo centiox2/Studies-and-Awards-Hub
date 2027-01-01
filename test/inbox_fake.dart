@@ -123,6 +123,21 @@ class FakeInbox {
     ...more,
   };
 
+  /// The others vote in the last poll: who, and for which answer.
+  void voteAs(Map<int, int> votes) {
+    final poll =
+        [
+              for (final c in chats.values)
+                for (final m in _messages(c)) ?m['poll'],
+            ].last
+            as Map;
+    for (final MapEntry(key: who, value: n) in votes.entries) {
+      final o = (poll['options']! as List)[n] as Map;
+      (o['user_ids'] as List).add(who);
+      (o['names'] as List).add(staff[who]!);
+    }
+  }
+
   List<Map<String, Object?>> _messages(Map<String, Object?> c) =>
       c['messages']! as List<Map<String, Object?>>;
   List<int> _ids(Map<String, Object?> c) => c['people']! as List<int>;
@@ -432,7 +447,7 @@ class FakeInbox {
               }
             : null;
         return _reply(c);
-      case 'inbox_poll':
+      case 'inbox_poll_ask':
         final c = _chat(p['p_chat']);
         _messages(c).add({
           ...message(_next++, me, '${p['p_question']}', 0),
@@ -440,11 +455,23 @@ class FakeInbox {
           'poll': {
             'many': p['p_many'],
             'closed': false,
+            'ends': p['p_ends'],
+            'hidden': p['p_hidden'],
+            'open': p['p_open'],
             'options': [
               for (final o in p['p_options']! as List)
                 {'text': o, 'user_ids': <int>[], 'names': <String>[]},
             ],
           },
+        });
+        return _reply(c);
+      case 'inbox_poll_add':
+        final c = _of(p['p_message']);
+        final m = _messages(c).firstWhere((m) => m['id'] == p['p_message']);
+        ((m['poll']! as Map)['options']! as List).add({
+          'text': p['p_text'],
+          'user_ids': <int>[],
+          'names': <String>[],
         });
         return _reply(c);
       case 'inbox_vote':

@@ -105,7 +105,7 @@ class UpdatesPanel extends ConsumerStatefulWidget {
 }
 
 class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _draw = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1300),
@@ -114,6 +114,11 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
     parent: _draw,
     curve: Curves.easeInOutCubic,
   );
+
+  /// How much has been downloaded. It glides from one figure to the next:
+  /// they come in jumps.
+  late final _fill = AnimationController(vsync: this);
+  double? _fillTo;
 
   @override
   void didChangeDependencies() {
@@ -130,6 +135,7 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
   void dispose() {
     _line.dispose();
     _draw.dispose();
+    _fill.dispose();
     super.dispose();
   }
 
@@ -142,6 +148,16 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
         (s) => s.phase == UpdatePhase.downloading ? s.progress : null,
       ),
     );
+    if (loading == null) {
+      _fill.value = 0;
+    } else if (loading != _fillTo) {
+      _fill.animateTo(
+        loading.clamp(0.0, 1.0),
+        duration: Motion.of(context, const Duration(milliseconds: 600)),
+        curve: Curves.easeOut,
+      );
+    }
+    _fillTo = loading;
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 560;
@@ -178,7 +194,7 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
           child: RepaintBoundary(
             child: CustomPaint(
               painter: _PanelPainter(
-                loading == null ? _line : AlwaysStoppedAnimation(loading),
+                loading == null ? _line : _fill,
                 color: look.mine,
                 letters: look.mineText.withValues(alpha: .07),
                 gold: look.gold,
@@ -270,10 +286,7 @@ class _PanelPainter extends CustomPainter {
         paint..color = wide ? letters : letters.withValues(alpha: .16),
       )
       ..drawPath(logoLine, paint..color = gold.withValues(alpha: .14));
-    if (drawn.value <= 0) return;
-    canvas
-      ..clipRect(Rect.fromLTRB(0, 0, logoLineEnd * drawn.value, logoHeight))
-      ..drawPath(logoLine, paint..color = gold);
+    paintLogoLine(canvas, gold, to: drawn.value);
   }
 
   @override
