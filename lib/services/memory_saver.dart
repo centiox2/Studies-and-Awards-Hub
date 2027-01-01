@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show ProcessInfo;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/painting.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_visibility.dart';
+import 'app_diagnostic_log.dart';
 import 'desktop_shell.dart';
 
 /// Gives memory back while nobody is looking. Hidden for [after] (in the
@@ -69,6 +71,45 @@ class Dormancy extends Notifier<bool> {
         if (ref.mounted && state) unawaited(DesktopShell.trimMemory());
       });
     });
+  }
+}
+
+/// Notes in the device log (Settings › Problems) when the app's memory has
+/// climbed, written to the disk at once: after a computer has frozen and
+/// been switched off, it shows whether the app was growing, and on which
+/// page.
+class MemoryNotes {
+  MemoryNotes({int Function()? measure, this.write})
+    : _measure = measure ?? (() => ProcessInfo.currentRss);
+
+  final int Function() _measure;
+  final Future<void> Function()? write;
+
+  static const _mb = 1 << 20;
+
+  /// Below this nothing is noted; above it, each further [step].
+  static const from = 700 * _mb;
+  static const step = 150 * _mb;
+
+  int _noted = from - step;
+  Timer? _timer;
+
+  void start() =>
+      _timer ??= Timer.periodic(const Duration(seconds: 5), (_) => look());
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void look() {
+    final now = _measure();
+    // Well down again: the next climb is noted too.
+    if (now < _noted - step) _noted = now < from ? from - step : now;
+    if (now < _noted + step) return;
+    _noted = now;
+    AppDiagnosticLog.record(DiagnosticEvent.memoryHigh, '${now ~/ _mb}mb');
+    unawaited(write?.call());
   }
 }
 

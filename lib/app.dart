@@ -16,6 +16,7 @@ import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
 import 'screens/daily_reports/open_notification.dart';
 import 'screens/daily_reports/report_editor.dart' show reportSnack;
+import 'services/settings_keeper.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
 import 'services/inbox_service.dart'
@@ -323,6 +324,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           if (mounted) maybeShowWelcome(context, ref);
         });
       });
+      // The settings were damaged when the computer went off: say so once.
+      final settings = SettingsKeeper.found;
+      SettingsKeeper.found = SettingsFound.fine;
+      if (settings != SettingsFound.fine) {
+        reportSnack(
+          ScaffoldMessenger.of(context),
+          settings == SettingsFound.restored
+              ? 'The computer went off while settings were being saved. They’re back from the copy.'
+              : 'The computer went off while settings were being saved, so they start afresh. Drafts that weren’t sent are gone.',
+        );
+      }
       // Share → S&A Hub (phones): photos, papers or text.
       listenForShares(_onShared);
       // sahub:// links (another app, a chat, the home-screen widget).

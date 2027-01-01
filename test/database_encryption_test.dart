@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
@@ -71,6 +72,26 @@ void main() {
     );
     expect(hasEncryptedDatabase(dir.path), isTrue);
   });
+
+  // After a power cut the first copy of the app to open the database has it
+  // to itself for a moment; a second one starting beside it failed at once.
+  for (final encrypted in [true, false]) {
+    test('opening waits while another copy has the '
+        '${encrypted ? 'encrypted ' : ''}database to itself', () async {
+      final k = encrypted ? key : null;
+      openPlatformDatabase(dir.path, key: k).close();
+      final port = ReceivePort();
+      final path = dbPath;
+      final done = _holdAlone(path, k, port.sendPort);
+      await port.first;
+      final waited = Stopwatch()..start();
+      final db = openPlatformDatabase(dir.path, key: k, rollingBackup: false);
+      expect(waited.elapsedMilliseconds, greaterThan(300));
+      expect(db.raw.select('SELECT count(*) FROM staff'), hasLength(1));
+      db.close();
+      await done;
+    });
+  }
 
   test('rolling copies of an encrypted database are encrypted too', () {
     var db = openPlatformDatabase(dir.path, key: key);
@@ -236,3 +257,16 @@ void main() {
     },
   );
 }
+
+/// Another copy of the app, with the database to itself for a second.
+Future<void> _holdAlone(String path, String? key, SendPort held) =>
+    Isolate.run(() {
+      final db = sqlite3.open(path);
+      if (key != null) applyDatabaseKey(db, key);
+      db.execute('PRAGMA locking_mode = EXCLUSIVE;');
+      db.execute('CREATE TABLE held (x);');
+      held.send(true);
+      sleep(const Duration(seconds: 1));
+      db.execute('DROP TABLE held;');
+      db.close();
+    });

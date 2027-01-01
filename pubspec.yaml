@@ -20,6 +20,8 @@ dependencies:
   path: ^1.9.1
   intl: ^0.20.2
   shared_preferences: ^2.5.3
+  # (Its settings file is looked after on Windows: settings_keeper.dart.)
+  shared_preferences_platform_interface: ^2.4.1
 
   # Password hashing for the local admin / boss logins
   crypto: ^3.0.6

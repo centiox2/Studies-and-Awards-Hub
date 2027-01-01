@@ -4,6 +4,7 @@ import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/screens/settings/diagnostics_section.dart';
 import 'package:client_tracker/screens/settings/settings_screen.dart';
 import 'package:client_tracker/services/app_diagnostic_log.dart';
+import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +97,37 @@ void main() {
       AppDiagnosticLog.describeError(StateError('private words'), null).message,
       'StateError',
     );
+  });
+
+  test('a database error says which, and nothing that was being saved', () {
+    final error = AppDiagnosticLog.describeError(
+      SqliteException(
+        extendedResultCode: 261,
+        message: 'database is locked',
+        explanation: 'Amina Otieno',
+      ),
+      null,
+    );
+    expect(error.message, 'SqliteException 261');
+  });
+
+  test('memory is noted as it climbs, and again after it came down', () {
+    var mb = 500, written = 0;
+    final notes = MemoryNotes(
+      measure: () => mb << 20,
+      write: () async => written++,
+    );
+    List<String> noted() => [
+      for (final e in AppDiagnosticLog.recent.reversed)
+        if (e.event == DiagnosticEvent.memoryHigh) e.detail,
+    ];
+    final had = noted().length;
+    for (final now in [500, 690, 720, 800, 880, 870, 1140, 600, 600, 900]) {
+      mb = now;
+      notes.look();
+    }
+    expect(noted().skip(had), ['720mb', '880mb', '1140mb', '900mb']);
+    expect(written, 4);
   });
 
   test('an error inside Flutter names what it was notifying and where', () {

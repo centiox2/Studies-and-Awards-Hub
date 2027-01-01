@@ -43,6 +43,7 @@ abstract final class AppInfo {
   /// Newest first.
   static const releases = <Release>[
     Release('3.52.1', 'January 2027', [
+      'Windows: after the computer goes off suddenly, the app opens again and your settings and drafts are kept. Opening it twice at once no longer shows an error.',
       'Leave: when someone takes back a request nobody has answered yet, those who were asked are told.',
       'Work saved offline that couldn’t be sent says so on every page, not only on Tasks. A to-do whose task was discarded is an ordinary to-do again.',
       'Revenue: a search counts every payment it finds, however many, and a press beside the Edit transaction window no longer closes it.',

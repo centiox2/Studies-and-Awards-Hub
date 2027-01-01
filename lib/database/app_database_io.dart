@@ -74,7 +74,7 @@ AppDatabase openPlatformDatabase(
 
   if (rollingBackup) makeRollingBackup(dbPath, key: key);
 
-  final raw = key == null ? sqlite3.open(dbPath) : openKeyed(dbPath, key);
+  final raw = key == null ? _open(dbPath) : openKeyed(dbPath, key);
   try {
     raw.execute('PRAGMA journal_mode = WAL;');
     raw.execute('PRAGMA foreign_keys = ON;');
@@ -147,10 +147,17 @@ void applyDatabaseKey(Database db, String key) {
   db.execute("PRAGMA key = \"x'$key'\";");
 }
 
+/// Opens the file at [path], ready to wait its turn. After a power cut the
+/// first to open the database puts its journal in order, with the file to
+/// itself: another connection then (a second copy of the app starting beside
+/// the first, say) has to wait for that from its very first read.
+Database _open(String path) =>
+    sqlite3.open(path)..execute('PRAGMA busy_timeout = 10000;');
+
 /// Opens the encrypted database at [path] with [key], or throws
 /// [DatabaseLockedException] when the key doesn't open it.
 Database openKeyed(String path, String key) {
-  final db = sqlite3.open(path);
+  final db = _open(path);
   try {
     applyDatabaseKey(db, key);
     db.select('SELECT count(*) FROM sqlite_master;');
@@ -277,7 +284,7 @@ void makeRollingBackup(String dbPath, {String? key}) {
     if (!File(dbPath).existsSync()) return;
     _scrubOldBackups(dbPath, key);
     _deleteQuietly(tmp);
-    final src = key == null ? sqlite3.open(dbPath) : openKeyed(dbPath, key);
+    final src = key == null ? _open(dbPath) : openKeyed(dbPath, key);
     try {
       src.execute('PRAGMA busy_timeout = 5000;');
       // An encrypted database's copy is encrypted with the same key.

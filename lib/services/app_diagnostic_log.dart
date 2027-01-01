@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
 import 'app_info.dart';
 import 'cloud/cloud_api.dart' show CloudException;
@@ -22,6 +23,10 @@ enum DiagnosticEvent {
   startup('App started'),
   lifecycle('App lifecycle'),
   memoryPressure('Memory pressure', error: true),
+
+  /// The app takes much more of the computer's memory than before
+  /// ("812mb").
+  memoryHigh('High memory use', warning: true),
   pageOpened('Page opened'),
   settingsOpened('Settings section opened'),
   sessionChanged('Session changed'),
@@ -377,6 +382,9 @@ abstract final class AppDiagnosticLog {
                 true
         ? 'Layout overflow'
         : _identifier(error.runtimeType.toString());
+    // The database's own number for what went wrong (5: in use, 11:
+    // damaged, 13: disk full); its words could hold what was being saved.
+    if (error is SqliteException) message += ' ${error.extendedResultCode}';
     // A type mismatch names only types, never anything typed in: kept, so
     // the next one can be traced.
     if (error is TypeError) {
