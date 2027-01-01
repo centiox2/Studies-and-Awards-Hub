@@ -347,6 +347,9 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     if (now != null && _still) _adopt(now);
   }
 
+  /// The fields are being filled from a newer copy: nobody is typing.
+  bool _adopting = false;
+
   /// Shows [now] in place of an older copy. What's being typed stays.
   void _adopt(ActivityReport now) {
     final old = _task;
@@ -363,6 +366,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
     final details = _details.text == old.details;
     final counts = mapEquals(_outputs, old.outputs);
     final refs = _reference == TaskRefs.parse(old.reference).text;
+    _adopting = true;
     setState(() {
       _task = now;
       if (title && _title.text != now.description) {
@@ -373,6 +377,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       if (refs) _refs = TaskRefs.parse(now.reference);
       if (_blocking == null) _blocker.text = now.blocker;
     });
+    _adopting = false;
     _talkSource.task = now;
     _chat.sourceChanged();
   }
@@ -497,7 +502,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _reference != TaskRefs.parse(_task.reference).text;
 
   void _typed() {
-    if (!mounted) return;
+    if (!mounted || _adopting) return;
     setState(() {});
     if (!_rights.editContent || !_typedChanges) return;
     _typing?.cancel();
