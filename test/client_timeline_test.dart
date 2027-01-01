@@ -709,9 +709,11 @@ void main() {
         ),
         findsOneWidget,
       );
+      // The newest is the task, from yesterday: on the 1st, last month's.
+      final newest = _today.subtract(const Duration(days: 1));
       expect(
         find.byKey(
-          ValueKey('timeline-month-${DateFormat('MMMM y').format(_today)}'),
+          ValueKey('timeline-month-${DateFormat('MMMM y').format(newest)}'),
         ),
         findsOneWidget,
       );
