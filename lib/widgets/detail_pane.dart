@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import 'motion.dart';
-import 'motion.dart';
 
 /// Set by main() on Android and iPhone/iPad builds (tests turn it on
 /// themselves): this device has a touch screen.

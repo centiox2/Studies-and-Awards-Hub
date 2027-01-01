@@ -132,9 +132,10 @@ class LightFade extends SingleChildRenderObjectWidget {
   );
 
   @override
-  void updateRenderObject(BuildContext context, RenderLightFade box) => box
-    ..ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1
-    ..opacity = opacity;
+  void updateRenderObject(BuildContext context, RenderLightFade renderObject) =>
+      renderObject
+        ..ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1
+        ..opacity = opacity;
 }
 
 /// [LightFade] following an animation, in place of a [FadeTransition].
@@ -153,9 +154,7 @@ class LightFadeTransition extends AnimatedWidget {
 }
 
 class RenderLightFade extends RenderProxyBox {
-  RenderLightFade({required double opacity, required double ratio})
-    : _opacity = opacity,
-      _ratio = ratio;
+  RenderLightFade({required this._opacity, required this._ratio});
 
   double _ratio;
   set ratio(double v) {
