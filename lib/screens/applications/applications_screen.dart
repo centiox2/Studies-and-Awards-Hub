@@ -2320,7 +2320,9 @@ Future<void> showApplicationDetails(
               label,
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             );
-            if (box.maxWidth < 400) {
+            // Larger letters need a wider place for the names too.
+            final scaler = MediaQuery.textScalerOf(context);
+            if (box.maxWidth < scaler.scale(400)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [caption, const SizedBox(height: 4), value],
@@ -2329,7 +2331,7 @@ Future<void> showApplicationDetails(
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 150, child: caption),
+                SizedBox(width: scaler.scale(150), child: caption),
                 Expanded(child: value),
               ],
             );
