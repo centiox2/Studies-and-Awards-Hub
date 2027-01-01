@@ -2,7 +2,6 @@
 // drawings that float behind it.
 import 'dart:ui' as ui;
 
-import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/design/logo_shapes.dart';
 import 'package:client_tracker/screens/auth/drifting_drawings.dart';
@@ -15,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
+import 'test_helpers.dart';
 
 void main() {
   setUpAll(loadShotFonts);
@@ -30,7 +30,7 @@ void main() {
     Brightness brightness = Brightness.light,
     bool still = false,
   }) async {
-    final db = AppDatabase.memory();
+    final db = openWorkspaceTestDatabase();
     addTearDown(db.close);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
