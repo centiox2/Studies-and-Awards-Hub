@@ -76,7 +76,7 @@ AppDatabase openPlatformDatabase(
 
   final raw = key == null ? _open(dbPath) : openKeyed(dbPath, key);
   try {
-    raw.execute('PRAGMA journal_mode = WAL;');
+    _whenFree(() => raw.execute('PRAGMA journal_mode = WAL;'));
     raw.execute('PRAGMA foreign_keys = ON;');
     raw.execute('PRAGMA busy_timeout = 5000;');
     // A larger page cache (16 MB, from 2 MB): the file is encrypted, so
@@ -152,7 +152,23 @@ void applyDatabaseKey(Database db, String key) {
 /// itself: another connection then (a second copy of the app starting beside
 /// the first, say) has to wait for that from its very first read.
 Database _open(String path) =>
-    sqlite3.open(path)..execute('PRAGMA busy_timeout = 10000;');
+    sqlite3.open(path)..execute('PRAGMA busy_timeout = 250;');
+
+/// Runs [first], the first thing done with a newly opened database, again
+/// for up to ten seconds while another connection has the file to itself.
+T _whenFree<T>(T Function() first) {
+  final waited = Stopwatch()..start();
+  while (true) {
+    try {
+      return first();
+    } on SqliteException catch (e) {
+      // 5: in use ("busy"), 6: locked.
+      final busy = e.resultCode == 5 || e.resultCode == 6;
+      if (!busy || waited.elapsed > const Duration(seconds: 10)) rethrow;
+      sleep(const Duration(milliseconds: 50));
+    }
+  }
+}
 
 /// Opens the encrypted database at [path] with [key], or throws
 /// [DatabaseLockedException] when the key doesn't open it.
@@ -160,7 +176,7 @@ Database openKeyed(String path, String key) {
   final db = _open(path);
   try {
     applyDatabaseKey(db, key);
-    db.select('SELECT count(*) FROM sqlite_master;');
+    _whenFree(() => db.select('SELECT count(*) FROM sqlite_master;'));
     return db;
   } on SqliteException catch (e) {
     db.close();

@@ -43,6 +43,7 @@ abstract final class AppInfo {
   /// Newest first.
   static const releases = <Release>[
     Release('3.52.1', 'January 2027', [
+      'Much less of the computer’s memory is used for a moment when a page, a tool or a window opens, most of all on sharp screens. Big parts slide in without fading.',
       'Windows: after the computer goes off suddenly, the app opens again and your settings and drafts are kept. Opening it twice at once no longer shows an error.',
       'Leave: when someone takes back a request nobody has answered yet, those who were asked are told.',
       'Work saved offline that couldn’t be sent says so on every page, not only on Tasks. A to-do whose task was discarded is an ordinary to-do again.',

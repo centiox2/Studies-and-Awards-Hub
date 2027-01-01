@@ -874,7 +874,7 @@ Shared widgets used across pages.
 | [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so ([what] in place of a long text). True: it opened. | openOrCopy() |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
-| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, FadeThroughSwitcher, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton, AnimatedHighlight |
+| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton +1 more |
 | [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
@@ -2001,7 +2001,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [menu_test.dart](../test/menu_test.dart) | The menu: which pages it has for whom, the tabs that hold what used to be |
 | [message_templates_test.dart](../test/message_templates_test.dart) | Message templates: filled in for a client. |
 | [mobile_navigation_test.dart](../test/mobile_navigation_test.dart) | Tests: each role is offered its own four pages; first sign-in on a phone: choose the bottom bar, once; desktop never asks about the bottom bar |
-| [motion_test.dart](../test/motion_test.dart) | Changing page fades the old one out. It must keep the old page as it is while it fades: |
+| [motion_test.dart](../test/motion_test.dart) | Changing view: each is built once, the old one is gone at once, and only small things are ever see-through. |
 | [news_reader_test.dart](../test/news_reader_test.dart) | Shaped like a GOV.UK news page (the layout USCIS and WordPress pages share in spirit): navigation, a header, the article, related links and a footer. |
 | [news_test.dart](../test/news_test.dart) | A small PNG (a two-colour gradient), so pictures can be shown without the network. |
 | [news_today_test.dart](../test/news_today_test.dart) | The online functions the Today tab and News AI settings use. |
@@ -2038,6 +2038,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |
 | [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; PowerShell is started by its full path; the server’s own refusals keep their words |
+| [see_through_test.dart](../test/see_through_test.dart) | What is see-through (or has a shader over it) is drawn into a picture of its own first, as big as it is. On a 3000×2000 screen a few of them at once took half a gigabyte for a moment. So: |
 | [settings_keeper_test.dart](../test/settings_keeper_test.dart) | The settings file after a power cut (Windows leaves it full of zeros). |
 | [share_in_test.dart](../test/share_in_test.dart) | Tests: what Android hands over is read, also with nothing usable in it; only places it can go, and that are theirs, are offered; text becomes a title and details |
 | [shell_review_fixes_test.dart](../test/shell_review_fixes_test.dart) | Tests: to-do page; keys typed in a text box are text, not page shortcuts; closing the pane keeps what was typed in it |

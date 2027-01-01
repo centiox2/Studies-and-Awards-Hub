@@ -74,7 +74,7 @@ class CostsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(costWorkProvider.select((w) => w != null));
-    return FadeThroughSwitcher(
+    return RiseSwitcher(
       child: open
           ? const _Working(key: ValueKey('cost-working'))
           : const _Courses(key: ValueKey('cost-courses')),

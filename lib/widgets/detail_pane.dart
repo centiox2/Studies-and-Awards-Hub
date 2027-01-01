@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/app_theme.dart';
 import 'motion.dart';
+import 'motion.dart';
 
 /// Set by main() on Android and iPhone/iPad builds (tests turn it on
 /// themselves): this device has a touch screen.
@@ -182,7 +183,7 @@ class _DetailPaneRoute<T> extends PopupRoute<T> {
         begin: const Offset(.08, 0),
         end: Offset.zero,
       ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-      child: FadeTransition(opacity: animation, child: child),
+      child: LightFadeTransition(opacity: animation, child: child),
     );
   }
 }
