@@ -7,8 +7,8 @@ import '../services/account_services.dart';
 import '../services/app_diagnostic_log.dart';
 import '../services/error_reporter.dart';
 import '../services/usage/usage.dart';
+import 'app_state.dart';
 import 'cloud_sync.dart';
-import 'providers.dart';
 
 /// Counts the app's use while someone is signed in and an admin has it
 /// switched on ([Usage], docs/app-insights.md), and sends the error reports
@@ -38,7 +38,8 @@ class UsageWatch extends Notifier<bool?> {
     ) {
       if (!live) return;
       unawaited(ErrorReporter.sendWaiting());
-      if (state == null) unawaited(_ask());
+      // (Also when it's off: an app that stays open for days hears of it.)
+      if (!Usage.on) unawaited(_ask());
     }, fireImmediately: true);
     return null;
   }

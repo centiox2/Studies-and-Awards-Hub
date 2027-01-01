@@ -45,8 +45,8 @@ Act asks of the office.
 
 ## How long it is kept
 
-Steps of visits: 30 days. Daily totals: kept (no person in them after they
-are counted). `private.usage_tidy()` runs with the nightly housekeeping.
+Steps of visits: 30 days. Daily totals: two years. People are only a
+scrambled number, to count them, and that is removed after 30 days too. `private.usage_tidy()` runs with the nightly housekeeping.
 
 ## How it works
 
