@@ -97,6 +97,8 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
       return 'Each day, written up';
     case AppTab.news:
       return 'Study and visa news';
+    case AppTab.appInsights:
+      return 'How the app is used';
     case AppTab.settings:
       return 'You and this app';
     // Home itself, and pages this doesn't know yet.

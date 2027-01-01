@@ -26,6 +26,7 @@ import '../../services/spell_check.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/fields.dart';
+import '../../services/usage/usage.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
 String todoDayLabel(DateTime d) {
@@ -46,9 +47,12 @@ Future<bool> showTodoEditor(
   TodoItem item, {
   bool isNew = false,
 }) async =>
-    await showDetails<bool>(
-      context: context,
-      builder: (_) => TodoEditor(item: item, isNew: isNew),
+    await Usage.form(
+      'todo',
+      () => showDetails<bool>(
+        context: context,
+        builder: (_) => TodoEditor(item: item, isNew: isNew),
+      ),
     ) ??
     false;
 

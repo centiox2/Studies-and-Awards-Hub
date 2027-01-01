@@ -57,7 +57,10 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           (tab != AppTab.students || accounts) &&
           // Whoever has been given a table.
           (tab != AppTab.tables || tables) &&
-          (tab != AppTab.aiSummary || aiAccess))
+          (tab != AppTab.aiSummary || aiAccess) &&
+          // The admins', read online.
+          (tab != AppTab.appInsights ||
+              accounts && user != null && (role?.isAdmin ?? false)))
         tab,
   ];
   return [
@@ -71,6 +74,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           tab == AppTab.converter ||
           // Everyone can be written to, so everyone can answer.
           tab == AppTab.inbox ||
+          tab == AppTab.appInsights ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
           // Staff allowed to see all transactions, whatever their pages.

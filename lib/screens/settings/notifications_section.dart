@@ -155,7 +155,9 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                 ),
               ),
               for (final (kind, label, hint, popsUp) in s.kinds)
-                if (kind != 'digest')
+                if (kind != 'digest' &&
+                    // The admins' own.
+                    (!kind.startsWith('app_') || ref.watch(isAdminProvider)))
                   _KindRow(
                     key: ValueKey('notify-row-$kind'),
                     kind: kind,

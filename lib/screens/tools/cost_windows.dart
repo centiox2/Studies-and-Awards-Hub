@@ -8,6 +8,7 @@ import '../../services/exchange_rates.dart' show Money;
 import '../../widgets/amount_field.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/parts.dart';
+import '../../services/usage/usage.dart';
 
 /// Writes a new cost, or changes [now]. [money]: what the course is paid in.
 Future<CostLine?> showCostLine(
@@ -169,10 +170,13 @@ Future<CostSheet?> showCostSave(
   BuildContext context,
   CostSheet sheet, {
   required bool mayShare,
-}) => showAppWindow<CostSheet>(
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => _CostSave(sheet: sheet, mayShare: mayShare),
+}) => Usage.form(
+  'cost',
+  () => showAppWindow<CostSheet>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _CostSave(sheet: sheet, mayShare: mayShare),
+  ),
 );
 
 class _CostSave extends ConsumerStatefulWidget {

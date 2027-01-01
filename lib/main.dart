@@ -35,6 +35,7 @@ import 'services/settings_keeper.dart';
 import 'services/home_widget.dart';
 import 'services/phone_alerts.dart';
 import 'services/error_reporter.dart';
+import 'services/run_watch.dart';
 import 'services/session_secrets.dart';
 import 'services/update_check.dart';
 import 'state/providers.dart';
@@ -62,6 +63,7 @@ Future<void> main() async {
   // Taps, dialogs and stutter, so a problem comes with what led to it.
   DiagnosticTrail.install();
   ErrorReporter.osVersion = osVersion();
+  await _watchRun();
   WidgetsBinding.instance.addObserver(_DiagnosticLifecycle());
   AppDiagnosticLog.record(
     DiagnosticEvent.startup,
@@ -128,6 +130,19 @@ Future<void> _keepSettings() async {
   } catch (e, stack) {
     // The app opens all the same.
     AppDiagnosticLog.noteHandled('settings_keeper', e, stack);
+  }
+}
+
+/// Windows and Android: see [RunWatch].
+Future<void> _watchRun() async {
+  if (kIsWeb) return;
+  try {
+    final folder = await getApplicationSupportDirectory();
+    await folder.create(recursive: true);
+    RunWatch(File(p.join(folder.path, 'open_run')))
+        .start(AppDiagnosticLog.trail());
+  } catch (_) {
+    // The app opens all the same.
   }
 }
 
@@ -213,9 +228,19 @@ class _DiagnosticLifecycle extends WidgetsBindingObserver {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      RunWatch.active?.closed();
       AppDiagnosticLog.flushRoutine();
       AppDiagnosticLog.flush();
+    } else {
+      RunWatch.active?.open();
     }
+  }
+
+  /// The window is being closed.
+  @override
+  Future<AppExitResponse> didRequestAppExit() {
+    RunWatch.active?.closed();
+    return super.didRequestAppExit();
   }
 
   @override

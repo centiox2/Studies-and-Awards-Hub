@@ -60,6 +60,12 @@ enum MenuPage {
   reports('Reports', Icons.show_chart, MenuGroup.numbers, AppTab.reports),
   news('News', Icons.newspaper_outlined, MenuGroup.office, AppTab.news),
   tools('Tools', Icons.handyman_outlined, MenuGroup.office, AppTab.converter),
+  appInsights(
+    'App insights',
+    Icons.insights_outlined,
+    MenuGroup.office,
+    AppTab.appInsights,
+  ),
   settings(
     'Settings',
     Icons.settings_outlined,
@@ -96,6 +102,7 @@ MenuPage menuPageOf(AppTab view, Iterable<AppTab> allowed) => switch (view) {
   AppTab.home || AppTab.reports || AppTab.aiSummary => MenuPage.reports,
   AppTab.news => MenuPage.news,
   AppTab.converter => MenuPage.tools,
+  AppTab.appInsights => MenuPage.appInsights,
   AppTab.settings || AppTab.staff => MenuPage.settings,
 };
 

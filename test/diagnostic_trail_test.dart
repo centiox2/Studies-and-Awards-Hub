@@ -131,7 +131,10 @@ void main() {
   test('a fault someone is shown is reported with what led to it; a '
       'refusal from the server only goes in the log', () async {
     final sent = <Map<String, Object?>>[];
-    ErrorReporter.send = (r) async => sent.add(r);
+    ErrorReporter.send = (r) async {
+      sent.add(r);
+      return true;
+    };
     addTearDown(() => ErrorReporter.send = null);
     AppDiagnosticLog.record(DiagnosticEvent.pageOpened, 'dailyReports');
     AppDiagnosticLog.recordTrail(DiagnosticEvent.tapped, 'confirm-changes');

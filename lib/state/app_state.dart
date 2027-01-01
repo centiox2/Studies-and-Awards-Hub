@@ -320,6 +320,11 @@ enum AppTab {
   /// began as the converter, and its name is stored online in accounts and
   /// roles, so it stays "converter".
   converter('Tools', Icons.handyman_outlined),
+
+  /// How the app itself is used and what goes wrong in it
+  /// (docs/app-insights.md). Admins only, so it isn't among the pages an
+  /// account or a role is given.
+  appInsights('App insights', Icons.insights_outlined, 'Insights'),
   settings('Settings', Icons.settings_outlined);
 
   const AppTab(this.label, this.icon, [String? shortLabel])

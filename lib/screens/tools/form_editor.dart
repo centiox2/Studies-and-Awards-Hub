@@ -11,6 +11,7 @@ import '../../services/office_forms.dart';
 import '../../services/message_templates.dart' show topicMost;
 import '../../services/risky_files.dart';
 import '../../widgets/parts/parts.dart';
+import '../../services/usage/usage.dart';
 import 'tool_library.dart' show TopicField;
 
 /// Chooses a file for a form; null when they changed their mind. Tests give
@@ -33,10 +34,13 @@ Future<void> showFormEditor(
   BuildContext context, {
   OfficeForm? now,
   String? topic,
-}) => showAppWindow<void>(
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => _FormEditor(now: now, topic: topic),
+}) => Usage.form(
+  'office-form',
+  () => showAppWindow<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _FormEditor(now: now, topic: topic),
+  ),
 );
 
 class _FormEditor extends ConsumerStatefulWidget {
@@ -159,6 +163,7 @@ class _FormEditorState extends ConsumerState<_FormEditor> {
       if (widget.now?.id case final id? when _file != null) {
         previews.forget(id);
       }
+      Usage.saved('office-form');
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {

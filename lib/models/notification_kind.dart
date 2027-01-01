@@ -214,6 +214,28 @@ enum NotificationKind {
     popsUp: true,
   ),
 
+  /// Admins: a problem in the app that is new, or back after it was fixed.
+  appError(
+    'app_error',
+    Icons.error_outline,
+    Tone.red,
+    NotificationTopic.other,
+    label: 'Something goes wrong in the app',
+    hint: 'A problem that is new, or back after it was fixed (admins)',
+    popsUp: true,
+  ),
+
+  /// Admins: someone wrote what could be better.
+  appNote(
+    'app_note',
+    Icons.lightbulb_outline,
+    Tone.blue,
+    NotificationTopic.other,
+    label: 'Someone writes what could be better',
+    hint: 'From “What could be better?” (admins)',
+    popsUp: false,
+  ),
+
   /// One added to the server after this version: shown with the server's
   /// own title, words and link.
   other(
