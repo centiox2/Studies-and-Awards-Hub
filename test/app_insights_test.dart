@@ -1,6 +1,7 @@
 // App insights: who has it, switching it on, every part with made-up
 // figures, marking a problem as fixed, playing a visit back, and the
 // team's notes. Its pictures on every screen size.
+import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/models/app_user.dart';

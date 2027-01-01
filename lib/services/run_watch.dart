@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'app_diagnostic_log.dart';
 import 'app_info.dart';
 import 'error_reporter.dart';
 

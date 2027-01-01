@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
-import '../../services/insights_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
