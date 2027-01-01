@@ -751,15 +751,11 @@ class _MembersDialogState extends State<_MembersDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('members-search'),
               controller: _search,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Find a person',
-              ),
+              hint: 'Find a person',
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -975,6 +971,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
           TextField(
             key: const ValueKey('department-name'),
             controller: _name,
+            textInputAction: TextInputAction.next,
             autofocus: widget.department == null,
             enabled: !_busy,
             textCapitalization: TextCapitalization.words,
@@ -1021,7 +1018,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
       FilledButton(
         key: const ValueKey('department-save'),
         onPressed: _busy ? null : _save,
-        child: const TrText('Save'),
+        child: WorkingWords(_busy, const TrText('Save')),
       ),
     ],
   );

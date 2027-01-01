@@ -208,7 +208,7 @@ class AppLoading extends StatelessWidget {
 
 /// Something that couldn't be read, said where it would have been, with a
 /// button that reads it again.
-class LoadFailed extends StatefulWidget {
+class LoadFailed extends StatelessWidget {
   const LoadFailed(
     this.text, {
     super.key,
@@ -223,10 +223,49 @@ class LoadFailed extends StatefulWidget {
   final bool centered;
 
   @override
-  State<LoadFailed> createState() => _LoadFailedState();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        TrText(
+          text,
+          textAlign: centered ? TextAlign.center : null,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: context.clarity.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        TryAgainButton(onRetry),
+      ],
+    );
+  }
 }
 
-class _LoadFailedState extends State<LoadFailed> {
+/// "Try again" for what couldn't be read: it shows that it's trying, and
+/// can't be pressed twice.
+class TryAgainButton extends StatefulWidget {
+  const TryAgainButton(
+    this.onRetry, {
+    super.key,
+    this.kind = ButtonKind.second,
+    this.size = ButtonSize.regular,
+    this.icon,
+  });
+
+  final Future<void> Function() onRetry;
+  final ButtonKind kind;
+  final ButtonSize size;
+  final IconData? icon;
+
+  @override
+  State<TryAgainButton> createState() => _TryAgainButtonState();
+}
+
+class _TryAgainButtonState extends State<TryAgainButton> {
   bool _trying = false;
 
   Future<void> _again() async {
@@ -234,30 +273,18 @@ class _LoadFailedState extends State<LoadFailed> {
     try {
       await widget.onRetry();
     } catch (_) {
-      // Still can't be read: the words stay.
+      // Still can't be read: the words beside it stay.
     }
     if (mounted) setState(() => _trying = false);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: widget.centered
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        Text(
-          widget.text,
-          textAlign: widget.centered ? TextAlign.center : null,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: context.clarity.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        AppButton('Try again', working: _trying, onPressed: _again),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => AppButton(
+    'Try again',
+    kind: widget.kind,
+    size: widget.size,
+    icon: widget.icon,
+    working: _trying,
+    onPressed: _again,
+  );
 }

@@ -154,7 +154,7 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
       _fill.animateTo(
         loading.clamp(0.0, 1.0),
         duration: Motion.of(context, const Duration(milliseconds: 600)),
-        curve: Curves.easeOut,
+        curve: Motion.curve,
       );
     }
     _fillTo = loading;

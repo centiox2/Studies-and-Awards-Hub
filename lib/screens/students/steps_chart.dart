@@ -7,6 +7,7 @@ import '../../services/students_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
+import '../../widgets/motion.dart';
 
 /// Months or quarters along the chart.
 enum StepsPeriod { month, quarter }
@@ -249,8 +250,8 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
                                 ),
                                 const SizedBox(height: 3),
                                 AnimatedContainer(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOutCubic,
+                                  duration: Motion.medium,
+                                  curve: Motion.curve,
                                   height: 100 * total(i) / top + 2,
                                   margin: EdgeInsets.symmetric(
                                     horizontal: _period == StepsPeriod.month

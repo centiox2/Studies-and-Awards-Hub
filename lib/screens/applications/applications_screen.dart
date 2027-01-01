@@ -49,6 +49,7 @@ import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
 import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -1441,7 +1442,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     setState(() {});
   }
 
-  Widget _searchField({bool dense = true}) => TextField(
+  Widget _searchField({bool dense = true}) => SearchField(
     key: const ValueKey('applications-search'),
     controller: _search,
     onChanged: (_) {
@@ -1449,18 +1450,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       if (openTypedLink(context, ref, _search)) return;
       setState(() {});
     },
-    decoration: InputDecoration(
-      prefixIcon: const Icon(Icons.search, size: 18),
-      hintText: 'Student, school, note…',
-      isDense: dense,
-      suffixIcon: _search.text.isEmpty
-          ? null
-          : IconButton(
-              tooltip: 'Clear',
-              icon: const Icon(Icons.close, size: 16),
-              onPressed: () => setState(_search.clear),
-            ),
-    ),
+    hint: 'Student, school, note…',
+    dense: dense,
   );
 
   /// The filters saved by name, saving those on now, and Clear.

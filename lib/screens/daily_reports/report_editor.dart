@@ -37,6 +37,7 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -1841,33 +1842,34 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 ),
               ),
       onPressed: _busy ? null : _save,
-      child: _busy
-          ? const LogoLoading()
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _assign || _submitting
-                      ? Icons.send_rounded
-                      : _isNew
-                      ? Icons.add_task_rounded
-                      : Icons.check_rounded,
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    primary,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (!phone) ...[
-                  const SizedBox(width: 10),
-                  KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
-                ],
-              ],
+      child: WorkingWords(
+        _busy,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _assign || _submitting
+                  ? Icons.send_rounded
+                  : _isNew
+                  ? Icons.add_task_rounded
+                  : Icons.check_rounded,
+              size: 18,
             ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                primary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (!phone) ...[
+              const SizedBox(width: 10),
+              KeyHint(apple ? '⌘↵' : 'Ctrl ↵'),
+            ],
+          ],
+        ),
+      ),
     );
     // Phones: what may go with it slides by, over the keyboard, and the
     // button is under the thumb that types.

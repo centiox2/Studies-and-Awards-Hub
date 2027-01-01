@@ -191,6 +191,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     _message = null;
   });
 
+  /// The first of what's found, for Enter in the search.
+  InboxRow? _first;
+
+  void _openFirst() {
+    final first = _first;
+    if (first is InboxTask) {
+      unawaited(_showTask(first));
+    } else if (first != null) {
+      _show(first.id);
+    }
+  }
+
   /// The same conversation as in the task, with the task it's about.
   Future<void> _showTask(InboxTask t) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -528,10 +540,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   title: 'The Inbox can’t be read now',
                   text: describeInboxError(error),
                   actions: [
-                    AppButton(
-                      'Try again',
-                      onPressed: () => ref.invalidate(inboxListProvider),
-                    ),
+                    TryAgainButton(() => ref.refresh(inboxListProvider.future)),
                   ],
                 ),
               ),
@@ -543,25 +552,16 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _searchField(BuildContext context) => TextField(
+  Widget _searchField(BuildContext context) => SearchField(
     key: const ValueKey('inbox-search'),
     controller: _query,
     onChanged: _typed,
-    textInputAction: TextInputAction.search,
-    decoration: InputDecoration(
-      hintText: 'Search chats and messages',
-      prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-      suffixIcon: _query.text.isEmpty
-          ? null
-          : IconButton(
-              tooltip: 'Clear',
-              icon: Icon(AppIcons.close, size: context.sizes.icon),
-              onPressed: () {
-                _query.clear();
-                _typed('');
-              },
-            ),
-    ),
+    hint: 'Search chats and messages',
+    // Enter opens the first chat found.
+    onSubmitted: (_) {
+      if (_words.isNotEmpty && !context.sizes.isTouch) _openFirst();
+    },
+    dense: false,
   );
 
   Widget _rows(BuildContext context, InboxList all, bool edge) {
@@ -606,6 +606,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ...<InboxRow>[...chats.where((c) => !c.pinned), ...tasks]
         ..sort((a, b) => b.at.compareTo(a.at)),
     ];
+    _first = searching ? rows.firstOrNull : null;
     final archived =
         searching || _archive || _unread || _filter == InboxFilter.tasks
         ? 0

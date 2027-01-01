@@ -5,7 +5,8 @@ Everything a page shows comes from two places:
 - `lib/design`: colours (`context.clarity`), letters (`AppText`, through the
   theme's `textTheme`), sizes for a mouse or a finger (`context.sizes`),
   corners and gaps (`Dt`).
-- `lib/widgets` and `lib/widgets/parts`: buttons, fields, lists, tags,
+- `lib/widgets` and `lib/widgets/parts`: buttons, fields, searches
+  (`SearchField`), lists, tags,
   people, windows (`showAppDialog`, `AppDialog`), loading (`AppLoading`,
   `LogoLoading`, `Skeleton`, `whileWorking`), messages.
 

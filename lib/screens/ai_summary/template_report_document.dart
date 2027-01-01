@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/motion.dart';
 
 /// A responsive report with a persistent index when the viewport has room.
 class ReportReader extends StatefulWidget {
@@ -117,8 +118,8 @@ class _ReportReaderState extends State<ReportReader> {
     } else {
       await _scroll.animateTo(
         target,
-        duration: const Duration(milliseconds: 270),
-        curve: Curves.easeOutCubic,
+        duration: Motion.slow,
+        curve: Motion.curve,
       );
     }
   }

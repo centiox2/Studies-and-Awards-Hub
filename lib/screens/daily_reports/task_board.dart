@@ -523,7 +523,7 @@ class _Column extends StatelessWidget {
         final hovering = candidates.isNotEmpty;
         return AnimatedContainer(
           key: ValueKey('board-${column.name}'),
-          duration: const Duration(milliseconds: 120),
+          duration: Motion.fast,
           // No box round the cards: they stand on the page. It shows only
           // while a card is held over it.
           padding: _list
@@ -926,6 +926,10 @@ class _Column extends StatelessWidget {
               : right != null
               ? DismissDirection.startToEnd
               : DismissDirection.endToStart,
+          // Felt once it's far enough to let go.
+          onUpdate: (d) {
+            if (d.reached && !d.previousReached) tickFelt(context);
+          },
           confirmDismiss: (dir) async {
             (dir == DismissDirection.startToEnd ? right : left)?.call();
             return false;
@@ -2073,7 +2077,7 @@ class _DropLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Clarity.of(Theme.of(context));
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
+      duration: Motion.press,
       height: on ? 3 : 0,
       margin: EdgeInsets.only(bottom: on ? 6 : 0),
       decoration: BoxDecoration(

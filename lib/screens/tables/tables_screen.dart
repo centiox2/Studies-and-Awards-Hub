@@ -60,6 +60,7 @@ import 'grid_talk.dart';
 import 'grid_undo.dart';
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Tables: what used to be in Airtable, one sheet per table, laid out as
 /// people know it from there: the tables as tabs along the top, then the
@@ -301,22 +302,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       ),
       const SizedBox(height: 10),
       if (tables.length > gridFindTables) ...[
-        TextField(
+        SearchField(
           key: const ValueKey('tables-find'),
           controller: _find,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Find a table',
-            prefixIcon: const Icon(Icons.search, size: 18),
-            suffixIcon: _find.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear',
-                    onPressed: () => setState(_find.clear),
-                    icon: const Icon(Icons.close, size: 16),
-                  ),
-          ),
+          hint: 'Find a table',
         ),
         const SizedBox(height: 6),
       ],
@@ -1603,8 +1593,8 @@ class _TableViewState extends ConsumerState<_TableView> {
                         icon: Icons.cloud_off_outlined,
                         title: 'Couldn’t open this table',
                         message: describeGridError(async.error!),
-                        actionLabel: 'Try again',
-                        onAction: () => ref.invalidate(gridDataProvider(_id)),
+                        onRetry: () =>
+                            ref.refresh(gridDataProvider(_id).future),
                       ),
                     ),
                   )
@@ -3014,18 +3004,12 @@ class _TableViewState extends ConsumerState<_TableView> {
             ),
           ),
           const SizedBox(height: 4),
-          TextField(
+          SearchField(
             key: const ValueKey('grid-side-find'),
             controller: _findView,
             onChanged: (_) => setState(() {}),
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: AppText.cell.fontSize,
-            ),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Find a view',
-              prefixIcon: Icon(Icons.search, size: 17),
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(fontSize: AppText.cell.fontSize),
+            hint: 'Find a view',
           ),
           const SizedBox(height: 8),
           if (has(plain))

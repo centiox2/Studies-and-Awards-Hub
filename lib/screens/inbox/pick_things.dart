@@ -335,26 +335,14 @@ class _PickDialogState<T> extends State<_PickDialog<T>> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: ValueKey('${widget.keys}-search'),
               controller: _query,
               autofocus: !context.sizes.isTouch,
               onChanged: _typed,
-              decoration: InputDecoration(
-                prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-                hintText: _tab?.hint ?? widget.hint,
-                suffixIcon: _query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        key: ValueKey('${widget.keys}-clear'),
-                        tooltip: 'Clear',
-                        icon: Icon(AppIcons.close, size: context.sizes.icon),
-                        onPressed: () {
-                          _query.clear();
-                          _typed('');
-                        },
-                      ),
-              ),
+              hint: _tab?.hint ?? widget.hint,
+              clearKey: ValueKey('${widget.keys}-clear'),
+              dense: false,
             ),
             if (widget.tabs.length > 1)
               Padding(

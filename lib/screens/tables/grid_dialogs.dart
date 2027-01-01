@@ -13,6 +13,7 @@ import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart';
 import 'grid_editing.dart' show showGridNear;
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// What a tool's panel does with a change: shown at once, as in Airtable.
 /// None (phones): a page of its own, with Apply.
@@ -557,21 +558,26 @@ class _ChoicesDialogState extends State<_ChoicesDialog> {
         child: Column(
           children: [
             if (all.length > 8) ...[
-              TextField(
+              SearchField(
                 key: const ValueKey('grid-choices-search'),
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: 'Find',
-                  prefixIcon: Icon(Icons.search, size: 18),
-                ),
+                hint: 'Find',
               ),
               const SizedBox(height: 8),
             ],
             Expanded(
               child: ListView(
                 children: [
+                  if (shown.isEmpty && all.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        'Nothing by that name',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.clarity.textMuted),
+                      ),
+                    ),
                   for (final o in shown)
                     InkWell(
                       key: ValueKey('grid-choice-${o.id}'),
@@ -970,15 +976,11 @@ class _HidePanelState extends State<_HidePanel> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          SearchField(
             key: const ValueKey('grid-hide-find'),
             controller: _find,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Find a field',
-              prefixIcon: Icon(Icons.search, size: 18),
-            ),
+            hint: 'Find a field',
           ),
           const SizedBox(height: 8),
           Flexible(

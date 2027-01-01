@@ -8,6 +8,7 @@ import '../../design/app_theme.dart';
 import '../../widgets/kept_pages.dart';
 import '../../services/news_service.dart';
 import '../../state/app_visibility.dart';
+import '../../widgets/motion.dart';
 import 'country_flag.dart';
 import 'news_pictures.dart';
 import 'news_screen.dart';
@@ -59,11 +60,7 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
     if ((target - _index).abs() > 1) {
       _pages.jumpToPage(target);
     } else {
-      _pages.animateToPage(
-        target,
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutCubic,
-      );
+      _pages.animateToPage(target, duration: Motion.slow, curve: Motion.curve);
     }
   }
 
@@ -183,7 +180,7 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
                           child: Padding(
                             padding: const EdgeInsets.all(4),
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
+                              duration: Motion.medium,
                               width: i == _index ? 18 : 7,
                               height: 7,
                               decoration: BoxDecoration(

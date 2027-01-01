@@ -310,9 +310,9 @@ class _StageBars extends StatelessWidget {
           final dense = each < 26;
           // Labels as wide as they need: every bar's when there's room,
           // otherwise every second or third.
-          final step = each >= 44 ? 1 : (each >= 22 ? 2 : 3);
+          final step = each >= 44 ? 1 : (each >= 28 ? 2 : 3);
           String label(DateTime d) =>
-              DateFormat(weekly ? 'd MMM' : (each >= 44 ? 'E d' : 'd/M'))
+              DateFormat(weekly ? 'd MMM' : (each >= 44 ? 'E d' : 'd MMM'))
                   .format(d);
           return SizedBox(
             height: 170,
@@ -326,7 +326,7 @@ class _StageBars extends StatelessWidget {
                       message: [
                         '${DateFormat('EEE d MMM y').format(p.day)}'
                             '${weekly ? ' (latest that week)' : ''}: '
-                            '${p.total} students',
+                            '${p.total} ${p.total == 1 ? 'student' : 'students'}',
                         for (final st in StudentStage.values)
                           '${st.label}: ${p.counts[st]}',
                       ].join('\n'),

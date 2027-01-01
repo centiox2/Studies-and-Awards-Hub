@@ -222,7 +222,7 @@ class PhoneBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     key: const ValueKey('phone-page-back'),
-    tooltip: cross ? 'Close' : 'Back',
+    tooltip: tr(cross ? 'Close' : 'Back'),
     onPressed: () => Navigator.of(context).maybePop(),
     icon: Icon(cross ? Icons.close : Icons.arrow_back),
   );
@@ -322,7 +322,7 @@ class AppDialog extends StatelessWidget {
                 IconButton(
                   // In place of the button: its key too.
                   key: dismiss.label == 'Close' ? dismiss.key : null,
-                  tooltip: 'Close',
+                  tooltip: tr('Close'),
                   onPressed: dismiss.onPressed,
                   icon: const Icon(Icons.close),
                 ),

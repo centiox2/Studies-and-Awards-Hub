@@ -15,6 +15,8 @@ import 'grid_table_menu.dart';
 import 'grid_here.dart' show GridBusyFaces;
 import 'grid_talk.dart' show GridNewsDot;
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
+import '../../widgets/motion.dart';
 
 /// More tables than this get a box to find one by name.
 const gridFindTables = 8;
@@ -79,7 +81,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
   void didUpdateWidget(GridTabs old) {
     super.didUpdateWidget(old);
     if (old.open.id != widget.open.id) {
-      _reveal(const Duration(milliseconds: 200));
+      _reveal(Motion.medium);
     }
   }
 
@@ -98,7 +100,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
           tab,
           alignment: .5,
           duration: duration,
-          curve: Curves.easeOut,
+          curve: Motion.curve,
         );
       });
 
@@ -124,8 +126,8 @@ class _GridTabsState extends ConsumerState<GridTabs> {
         at.minScrollExtent,
         at.maxScrollExtent,
       ),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
+      duration: Motion.medium,
+      curve: Motion.curve,
     );
   }
 
@@ -720,7 +722,7 @@ class _AllTablesState extends ConsumerState<_AllTables> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (tables.length > gridFindTables) ...[
-            TextField(
+            SearchField(
               key: const ValueKey('tables-find'),
               controller: _find,
               autofocus: !gridTouch,
@@ -729,11 +731,7 @@ class _AllTablesState extends ConsumerState<_AllTables> {
               onSubmitted: (_) {
                 if (groups.values.firstOrNull?.first case final t?) _open(t);
               },
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'Find a table',
-                prefixIcon: Icon(Icons.search, size: 18),
-              ),
+              hint: 'Find a table',
             ),
             const SizedBox(height: 6),
           ],

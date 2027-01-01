@@ -16,6 +16,7 @@ import 'receipt_preview.dart' show receiptsAvailable, showPaymentReceipt;
 import 'revenue_screen.dart' show payerOf;
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Every transaction ↔ task link this person may see, by transaction id.
 /// Read again whenever a task changes (linking one counts).
@@ -313,19 +314,15 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
+            SearchField(
               key: const ValueKey('link-task-search'),
               controller: _query,
               autofocus: true,
               onChanged: _search,
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Search tasks: words, a name or #123',
-              ),
+              hint: 'Search tasks: words, a name or #123',
             ),
             const SizedBox(height: 8),
-            if (_error != null)
+            if (_error != null && tasks != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(
@@ -337,9 +334,17 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
               ),
             Flexible(
               child: tasks == null
-                  ? const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: AppLoading(),
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: switch (_error) {
+                        final error? => LoadFailed(
+                          error,
+                          key: const ValueKey('link-task-failed'),
+                          centered: true,
+                          onRetry: _load,
+                        ),
+                        null => const AppLoading(),
+                      },
                     )
                   : tasks.isEmpty
                   ? Padding(
@@ -590,16 +595,16 @@ class _PickPaymentDialogState extends ConsumerState<_PickPaymentDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('pick-payment-search'),
               controller: _query,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Name, M-Pesa code, amount…',
-              ),
+              hint: 'Name, M-Pesa code, amount…',
+              // Enter links the only one left.
+              onSubmitted: (_) {
+                if (shown.length == 1) Navigator.pop(context, shown.single);
+              },
             ),
             const SizedBox(height: 8),
             if (shown.isEmpty)

@@ -1517,7 +1517,7 @@ class _PhoneHeader extends ConsumerWidget {
     final title = tr(
       part ?? menuEntryOf(ref.watch(menuEntriesProvider), tab).label,
     );
-    final motion = Motion.of(context, const Duration(milliseconds: 200));
+    final motion = Motion.of(context, Motion.medium);
     final signedIn =
         ref.watch(accountsEnabledProvider) &&
         ref.watch(currentUserProvider) != null;
@@ -1556,7 +1556,7 @@ class _PhoneHeader extends ConsumerWidget {
                     header: true,
                     child: AnimatedDefaultTextStyle(
                       duration: motion,
-                      curve: Curves.easeOutCubic,
+                      curve: Motion.curve,
                       style:
                           (collapsed || part != null
                                   ? AppText.section
@@ -1596,7 +1596,7 @@ class _PhoneHeader extends ConsumerWidget {
             ClipRect(
               child: SmoothSize(
                 duration: motion,
-                curve: Curves.easeOutCubic,
+                curve: Motion.curve,
                 alignment: Alignment.topLeft,
                 child: collapsed
                     ? const SizedBox(width: double.infinity)

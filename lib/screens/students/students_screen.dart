@@ -8,7 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
-import '../../widgets/parts/buttons.dart' show AppIconButton;
+import '../../widgets/parts/buttons.dart' show AppIconButton, WorkingWords;
 import '../../widgets/parts/choices.dart' show AppChip, AppSegments;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
@@ -63,6 +63,7 @@ import '../templates/message_client.dart';
 import '../tables/grid_find.dart' show showGridFind;
 import '../tools/costs_view.dart' show workOutCostsFor;
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -512,27 +513,17 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 padding: EdgeInsets.all(24),
                 child: Skeleton(cards: 2, lines: 8),
               )
-            : Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_search_outlined,
-                      size: 32,
-                      color: context.clarity.textMuted,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('students-retry'),
-                      onPressed: _loading ? null : _load,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const TrText('Try again'),
-                    ),
-                  ],
-                ),
+            : EmptyMessage(
+                icon: AppIcons.notSent,
+                title: 'The students can’t be read now',
+                text: _error,
+                actions: [
+                  TryAgainButton(
+                    _load,
+                    key: const ValueKey('students-retry'),
+                    icon: AppIcons.refresh,
+                  ),
+                ],
               ),
       );
     }
@@ -1158,7 +1149,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final starredCount = scope
         .where((s) => s.finished == _finished && starredIds.contains(s.id))
         .length;
-    final search = TextField(
+    final search = SearchField(
       key: const ValueKey('students-search'),
       controller: _search,
       onChanged: (_) {
@@ -1166,18 +1157,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         if (openTypedLink(context, ref, _search)) return;
         setState(() {});
       },
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: 'Name, status, department, note…',
-        isDense: !slim,
-        suffixIcon: _search.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => setState(_search.clear),
-              ),
-      ),
+      hint: 'Name, status, department, note…',
+      dense: !slim,
     );
     final loadingFinished = _finished && _loading && !data.withFinished;
     final none = Text(
@@ -3943,7 +3924,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
         FilledButton(
           key: const ValueKey('students-manage-save'),
           onPressed: _busy || access == null ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );

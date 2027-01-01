@@ -10,6 +10,7 @@ import '../../services/converter/converter_state.dart';
 import '../../services/converter/pictures.dart';
 import 'page_thumbs.dart';
 import '../../l10n/words.dart';
+import '../../widgets/motion.dart';
 
 /// The pages of a file, large, with something to do on each: signing,
 /// filling in, blacking out. What's done is kept as it's done, so closing
@@ -106,11 +107,7 @@ class _PageEditorState extends ConsumerState<PageEditor> {
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _down.jumpTo(at);
     } else {
-      _down.animateTo(
-        at,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
+      _down.animateTo(at, duration: Motion.medium, curve: Motion.curve);
     }
   }
 

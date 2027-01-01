@@ -4268,6 +4268,20 @@ void main() {
     expect(taskTitle('Visa lodgement for Zoë'), findsOneWidget);
     await search('nothing like this');
     expect(find.textContaining('Nothing matches'), findsOneWidget);
+    // Without internet it says so, and can be tried again.
+    cloud.offline = true;
+    await search('otieno');
+    expect(find.byKey(const ValueKey('search-failed')), findsOneWidget);
+    expect(find.textContaining('Nothing matches'), findsNothing);
+    cloud.offline = false;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('search-failed')),
+        matching: find.text('Try again'),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('2 tasks matching “otieno”'), findsOneWidget);
     container.dispose();
   });
 

@@ -21,6 +21,7 @@ import '../daily_reports/report_style.dart' show SoftSegments;
 import 'grid_cells.dart' show gridTypeIcon;
 import 'grid_manage.dart' show gridTypeName;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// Makes a new table and returns its id, with something to say about it.
 /// Null when none was made. [from]: what it starts from, which can still be
@@ -1183,7 +1184,7 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
       FilledButton(
         key: const ValueKey('grid-table-save'),
         onPressed: _busy ? null : _save,
-        child: Text(widget.back ? 'Put back' : 'Save'),
+        child: WorkingWords(_busy, Text(widget.back ? 'Put back' : 'Save')),
       ),
     ],
   );

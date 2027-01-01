@@ -546,7 +546,9 @@ class _CompareViewState extends ConsumerState<_CompareView> {
         _Panel(
           title: 'Clients by person',
           icon: Icons.groups_outlined,
-          trailing: staff.isEmpty ? null : '${staff.length} people',
+          trailing: staff.isEmpty
+              ? null
+              : '${staff.length} ${staff.length == 1 ? 'person' : 'people'}',
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
             child: staff.isEmpty

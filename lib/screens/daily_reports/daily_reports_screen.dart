@@ -228,8 +228,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             icon: Icons.cloud_off_outlined,
             title: 'Tasks aren’t available right now',
             message: describeReportError(error),
-            actionLabel: 'Try again',
-            onAction: () => ref.read(reportStartProvider.notifier).refresh(),
+            onRetry: () => ref.read(reportStartProvider.notifier).refresh(),
           ),
         );
       }
@@ -261,24 +260,30 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             tab == SectionTab.mine &&
             ref.watch(myWeekLayoutProvider) == MyWeekLayout.board;
         final showSearch = _searchOpen || _query.isNotEmpty;
-        final searchField = TextField(
-          key: const ValueKey('task-search'),
-          controller: _search,
-          focusNode: _searchFocus,
-          onChanged: _onSearch,
-          textInputAction: TextInputAction.search,
-          onTapOutside: (_) {
-            if (_search.text.isEmpty && _searchOpen) _closeSearch();
+        final searchField = OnEscape(
+          () {
+            _closeSearch();
+            return true;
           },
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: const Icon(Icons.search, size: 18),
-            hintText: 'Search tasks: words, a name or #123',
-            suffixIcon: IconButton(
-              key: const ValueKey('search-close'),
-              tooltip: 'Close search',
-              onPressed: _closeSearch,
-              icon: const Icon(Icons.close, size: 16),
+          child: TextField(
+            key: const ValueKey('task-search'),
+            controller: _search,
+            focusNode: _searchFocus,
+            onChanged: _onSearch,
+            textInputAction: TextInputAction.search,
+            onTapOutside: (_) {
+              if (_search.text.isEmpty && _searchOpen) _closeSearch();
+            },
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search, size: 18),
+              hintText: 'Search tasks: words, a name or #123',
+              suffixIcon: IconButton(
+                key: const ValueKey('search-close'),
+                tooltip: 'Close search',
+                onPressed: _closeSearch,
+                icon: const Icon(Icons.close, size: 16),
+              ),
             ),
           ),
         );
@@ -913,6 +918,9 @@ class _SearchResults extends ConsumerStatefulWidget {
 
 class _SearchResultsState extends ConsumerState<_SearchResults> {
   List<ActivityReport>? _results;
+
+  /// What [_results] were found for.
+  String _for = '';
   Object? _error;
   int _seq = 0;
 
@@ -930,12 +938,18 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
 
   Future<void> _load() async {
     final seq = ++_seq;
-    setState(() => _error = null);
+    final query = widget.query;
     try {
       final r = await ref
           .read(dailyReportsProvider)
-          .list(ReportFilter(search: widget.query, limit: 200));
-      if (mounted && seq == _seq) setState(() => _results = r);
+          .list(ReportFilter(search: query, limit: 200));
+      if (mounted && seq == _seq) {
+        setState(() {
+          _results = r;
+          _for = query;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted && seq == _seq) setState(() => _error = e);
     }
@@ -944,10 +958,15 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
   @override
   Widget build(BuildContext context) {
     ref.listen(reportsChangedProvider, (_, _) => _load());
-    final muted = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: Dt.textMuted(Theme.of(context)));
     final results = _results;
-    if (_error != null) return Text(describeReportError(_error!), style: muted);
+    // Read again behind what's found already: that stays if it can't be.
+    if (_error case final error? when results == null || _for != widget.query) {
+      return LoadFailed(
+        describeReportError(error),
+        key: const ValueKey('search-failed'),
+        onRetry: _load,
+      );
+    }
     if (results == null) return const Skeleton(lines: 4);
     return Column(
       key: const ValueKey('search-results'),
@@ -955,7 +974,7 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
       children: [
         ReportHeading(
           '${results.length} task${results.length == 1 ? '' : 's'} '
-          'matching “${widget.query}”',
+          'matching “$_for”',
         ),
         const SizedBox(height: 8),
         ReportList(
@@ -1532,7 +1551,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       children: [
         if (chosen != null || !byWeek || widget.phone || note != null)
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 160),
+            duration: Motion.fast,
             child: chosen == null
                 ? bar
                 : BulkBar(
@@ -2473,8 +2492,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       if (!mounted || top == null) return;
       Scrollable.ensureVisible(
         top,
-        duration: Motion.of(context, const Duration(milliseconds: 300)),
-        curve: Curves.easeOutCubic,
+        duration: Motion.of(context, Motion.slow),
+        curve: Motion.curve,
       );
     });
   }
@@ -3084,7 +3103,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         const SizedBox(height: 12),
         if (columns != null)
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 160),
+            duration: Motion.fast,
             child: _chosen == null
                 ? const SizedBox.shrink()
                 : BulkBar(

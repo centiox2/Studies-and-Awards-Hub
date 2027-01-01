@@ -24,6 +24,7 @@ import '../daily_reports/report_style.dart' show Initial;
 import 'grid_editing.dart' show gridTouch;
 import 'grid_import_dialog.dart' show gridWhen;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// What people do together in a table, as it's shown: a record's comments,
 /// following it, its link, and the marks on records and tabs. How it is read
@@ -758,7 +759,7 @@ class _GridTalkPanelState extends ConsumerState<GridTalkPanel> {
                     onPressed: _busy || _edit!.text.trim().isEmpty
                         ? null
                         : () => _saveEdit(m),
-                    child: const TrText('Save'),
+                    child: WorkingWords(_busy, const TrText('Save')),
                   ),
                 ),
               ],

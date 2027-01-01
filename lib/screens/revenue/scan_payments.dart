@@ -1246,6 +1246,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
         TextField(
           key: const ValueKey('detail-payer'),
           controller: _payer,
+          textInputAction: TextInputAction.next,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(
             labelText: 'From (who paid)',
@@ -1257,6 +1258,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
           TextField(
             key: const ValueKey('detail-code'),
             controller: _code,
+            textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.characters,
             decoration: const InputDecoration(
               labelText: 'Transaction code',

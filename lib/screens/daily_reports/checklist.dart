@@ -383,8 +383,10 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
     );
   }
 
-  void _toggle(CheckItem i) =>
-      _set([for (final x in _items) x.id == i.id ? x.ticked(!x.done) : x]);
+  void _toggle(CheckItem i) {
+    tickFelt(context);
+    _set([for (final x in _items) x.id == i.id ? x.ticked(!x.done) : x]);
+  }
 
   /// Whoever gave a visa task changes the words a document is looked for
   /// by in Drive.
@@ -577,8 +579,8 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             borderRadius: BorderRadius.circular(Dt.rMark),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: done / total),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: Motion.medium,
+              curve: Motion.curve,
               builder: (context, v, _) => FilledBar(
                 key: const ValueKey('checklist-progress'),
                 share: v,
@@ -881,7 +883,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               SizedBox(height: 32, child: handle(hover)),
             if (canLink || (widget.inPanel && enabled))
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 100),
+                duration: Motion.press,
                 opacity: hover ? 1 : 0,
                 alwaysIncludeSemantics: true,
                 child: PopupMenuButton<void>(
@@ -934,7 +936,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               ),
             if (enabled && !widget.inPanel)
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 100),
+                duration: Motion.press,
                 opacity: hover ? 1 : 0,
                 alwaysIncludeSemantics: true,
                 child: IconButton(

@@ -605,15 +605,11 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
               ),
               const SizedBox(height: 10),
               if (users.length > 6) ...[
-                TextField(
+                SearchField(
                   key: const ValueKey('users-search'),
                   controller: _search,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search, size: 18),
-                    hintText: 'Search name, username, role or department',
-                  ),
+                  hint: 'Search name, username, role or department',
                 ),
                 const SizedBox(height: 8),
               ],
@@ -1333,6 +1329,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 TextField(
                   key: const ValueKey('user-name'),
                   controller: _name,
+                  textInputAction: TextInputAction.next,
                   autofocus: _isNew,
                   enabled: !_busy,
                   textCapitalization: TextCapitalization.words,
@@ -1485,6 +1482,8 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                   TextField(
                     key: const ValueKey('user-password'),
                     controller: _password,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _busy ? null : _save(),
                     enabled: !_busy,
                     autocorrect: false,
                     decoration: InputDecoration(
@@ -1519,9 +1518,10 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           FilledButton(
             key: const ValueKey('user-save'),
             onPressed: _busy ? null : _save,
-            child: _busy
-                ? const LogoLoading()
-                : Text(_isNew ? 'Create account' : 'Save'),
+            child: WorkingWords(
+              _busy,
+              Text(_isNew ? 'Create account' : 'Save'),
+            ),
           ),
         ],
       ),

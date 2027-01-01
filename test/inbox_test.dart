@@ -236,6 +236,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Enter in the search opens the first one found', (tester) async {
+    await pump(tester);
+    await tester.enterText(key('inbox-search'), 'grace');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(key('chat-name')).data, 'Grace Otieno');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('messages that can’t be searched are said to be, not “nothing”', (
     tester,
   ) async {

@@ -5,6 +5,34 @@ import 'package:client_tracker/widgets/motion.dart';
 /// Changing view: each is built once, the old one is gone at once, and only
 /// small things are ever see-through.
 void main() {
+  testWidgets('the row the arrow keys reach comes into sight', (tester) async {
+    Widget rows(int at) => MaterialApp(
+      home: SingleChildScrollView(
+        child: Column(
+          children: [
+            for (var i = 0; i < 40; i++)
+              RevealWhen(
+                i == at,
+                key: ValueKey(i),
+                child: SizedBox(height: 50, child: Text('row $i')),
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(rows(0));
+    await tester.pumpWidget(rows(3));
+    await tester.pumpAndSettle();
+    // In sight already: nothing moves.
+    expect(tester.getTopLeft(find.text('row 0')).dy, 0);
+    await tester.pumpWidget(rows(20));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.byKey(const ValueKey(20))).dy, 600);
+    await tester.pumpWidget(rows(1));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const ValueKey(1))).dy, 0);
+  });
+
   testWidgets('the page that is leaving is not built again', (tester) async {
     final starts = <String, int>{};
     Widget page(String name) =>

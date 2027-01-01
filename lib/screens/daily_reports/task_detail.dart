@@ -47,6 +47,7 @@ import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// From this width the task opens as a window over the page; narrower, it
 /// fills the screen with a back arrow.
@@ -103,7 +104,7 @@ Future<bool> showReportDetails(
         barrierColor: context.clarity.scrim,
         transitionDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 180),
+            : Motion.medium,
         pageBuilder: (_, _, _) => Center(
           child: _TaskDetail(
             key: const ValueKey('task-detail'),
@@ -116,9 +117,10 @@ Future<bool> showReportDetails(
         transitionBuilder: (_, animation, _, child) => LightFadeTransition(
           opacity: animation,
           child: ScaleTransition(
-            scale: Tween(begin: .97, end: 1.0).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            ),
+            scale: Tween(
+              begin: .97,
+              end: 1.0,
+            ).animate(CurvedAnimation(parent: animation, curve: Motion.curve)),
             child: child,
           ),
         ),
@@ -2547,7 +2549,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 key: const ValueKey('detail-blocker-save'),
                 style: inkButton(theme),
                 onPressed: _busy ? null : _saveBlocked,
-                child: const TrText('Save'),
+                child: WorkingWords(_busy, const TrText('Save')),
               ),
             ],
           ),
@@ -2908,7 +2910,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     Icon(icon, size: 19, color: c.textSecondary)
                   else if (editor != null)
                     AnimatedRotation(
-                      duration: const Duration(milliseconds: 140),
+                      duration: Motion.fast,
                       turns: open ? .5 : 0,
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,
@@ -3456,7 +3458,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         style: approveButton(theme).copyWith(minimumSize: full, padding: slim),
         onPressed: _busy ? null : _approve,
         icon: const Icon(Icons.check_rounded, size: 18),
-        label: words('Approve'),
+        label: WorkingWords(_busy, words('Approve')),
       );
       extra.add(
         OutlinedButton.icon(
@@ -3500,10 +3502,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         style: ink,
         onPressed: _busy ? null : _finish,
         icon: const Icon(Icons.send_rounded, size: 17),
-        label: words(
-          long
-              ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
-              : 'Send for review',
+        label: WorkingWords(
+          _busy,
+          words(
+            long
+                ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
+                : 'Send for review',
+          ),
         ),
       );
     } else if (r.reopen) {
@@ -3656,10 +3661,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               key: const ValueKey('review-confirm'),
               style: ink,
               onPressed: _busy ? null : _return,
-              child: Text(
-                _task.review == ReviewState.approved
-                    ? 'Reopen with note'
-                    : 'Return',
+              child: WorkingWords(
+                _busy,
+                Text(
+                  _task.review == ReviewState.approved
+                      ? 'Reopen with note'
+                      : 'Return',
+                ),
               ),
             ),
           ),
@@ -3828,16 +3836,16 @@ class _GiveDialogState extends State<_GiveDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
+            SearchField(
               key: const ValueKey('give-search'),
               controller: _search,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'Search people',
-                prefixIcon: Icon(Icons.search, size: 18),
-              ),
+              hint: 'Search people',
+              // Enter chooses the only one left.
+              onSubmitted: (_) {
+                if (shown.length == 1) setState(() => _to = shown.single);
+              },
             ),
             const SizedBox(height: 8),
             ConstrainedBox(

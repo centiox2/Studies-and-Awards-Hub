@@ -486,7 +486,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                             SizedBox(
                               width: 72,
                               child: Text(
-                                '$days days',
+                                days == 1 ? '1 day' : '$days days',
                                 style: Dt.tab(theme.textTheme.bodyMedium!)
                                     .copyWith(
                                       fontWeight: FontWeight.w600,

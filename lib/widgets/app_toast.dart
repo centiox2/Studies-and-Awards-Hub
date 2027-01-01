@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
 import '../design/tone.dart';
+import 'motion.dart';
 import 'app_layout.dart';
 import 'notification_card.dart';
+import '../l10n/words.dart';
 
 /// Every notice in the app (what pages show with `showSnackBar`) as a card
 /// in the app's style that slides in at the top left, with a ✕ to close
@@ -99,7 +101,7 @@ class _ToastState extends State<SnackBar> {
     animation.addStatusListener(_status);
     _curve = CurvedAnimation(
       parent: animation,
-      curve: Curves.easeOutCubic,
+      curve: Motion.curve,
       reverseCurve: Curves.easeInCubic,
     );
     _entry = OverlayEntry(builder: (_) => _card());
@@ -160,7 +162,7 @@ class _ToastState extends State<SnackBar> {
               action.onPressed();
               _close(SnackBarClosedReason.action);
             },
-            child: Text(action.label),
+            child: TrText(action.label),
           );
     // Phones: under the page's bar, so its way back is never covered.
     final bar = AppLayout.sidebar(context) ? 0.0 : kToolbarHeight - 4;
@@ -239,7 +241,7 @@ class _ToastState extends State<SnackBar> {
                       const SizedBox(width: 4),
                       IconButton(
                         key: const ValueKey('app-toast-close'),
-                        tooltip: 'Close',
+                        tooltip: tr('Close'),
                         iconSize: 16,
                         onPressed: () => _close(SnackBarClosedReason.dismiss),
                         icon: const Icon(AppIcons.close),

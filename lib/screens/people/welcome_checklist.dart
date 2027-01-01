@@ -439,7 +439,7 @@ class _StepRow extends StatelessWidget {
           child: Row(
             children: [
               AnimatedContainer(
-                duration: Motion.of(context, const Duration(milliseconds: 200)),
+                duration: Motion.of(context, Motion.medium),
                 width: 32,
                 height: 32,
                 alignment: Alignment.center,

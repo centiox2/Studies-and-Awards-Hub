@@ -21,6 +21,7 @@ import '../../services/leave_service.dart' show upcomingLeaveProvider;
 import 'person_avatar.dart';
 import 'profile_photo.dart';
 import 'welcome_checklist.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 
@@ -147,9 +148,9 @@ class PersonProfileDialog extends ConsumerWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
-            TextButton(
-              onPressed: () => ref.invalidate(staffProfileProvider(userId)),
-              child: const TrText('Try again'),
+            TryAgainButton(
+              () => ref.refresh(staffProfileProvider(userId).future),
+              kind: ButtonKind.quiet,
             ),
           ],
         ),
@@ -828,6 +829,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
               TextField(
                 key: const ValueKey('profile-title'),
                 controller: _title,
+                textInputAction: TextInputAction.next,
                 enabled: !busy,
                 maxLength: 80,
                 textCapitalization: TextCapitalization.sentences,
@@ -844,6 +846,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
               TextField(
                 key: const ValueKey('profile-phone'),
                 controller: _phone,
+                textInputAction: TextInputAction.next,
                 enabled: !busy,
                 keyboardType: TextInputType.phone,
                 autofillHints: const [AutofillHints.telephoneNumber],
@@ -858,6 +861,8 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
               TextField(
                 key: const ValueKey('profile-email'),
                 controller: _email,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => busy ? null : _save(),
                 enabled: !busy,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
@@ -934,7 +939,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
         FilledButton(
           key: const ValueKey('profile-save'),
           onPressed: busy ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+          child: WorkingWords(_saving, const TrText('Save')),
         ),
       ],
     );
@@ -970,9 +975,9 @@ class MyProfileCard extends ConsumerWidget {
           Expanded(
             child: Text(describeProfileError(async.error!), style: muted),
           ),
-          TextButton(
-            onPressed: () => ref.invalidate(staffProfileProvider(me.id)),
-            child: const TrText('Try again'),
+          TryAgainButton(
+            () => ref.refresh(staffProfileProvider(me.id).future),
+            kind: ButtonKind.quiet,
           ),
         ],
       );

@@ -12,6 +12,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Where this person may put what was made: only what works for them is
 /// offered (the online database checks again).
@@ -264,17 +265,13 @@ class _SendState extends ConsumerState<_Send> {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 10),
-            TextField(
+            SearchField(
               key: const ValueKey('converter-send-search'),
               controller: _query,
               enabled: !sending,
               autofocus: true,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: widget.toTask ? 'Search tasks' : 'Search clients',
-                prefixIcon: const Icon(Icons.search, size: 18),
-              ),
               onChanged: (_) => setState(() {}),
+              hint: widget.toTask ? 'Search tasks' : 'Search clients',
             ),
             if (_error != null)
               Padding(

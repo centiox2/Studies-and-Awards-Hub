@@ -8,8 +8,8 @@ import '../../state/app_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 final _day = DateFormat('d MMM y');
 
@@ -482,7 +482,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
         FilledButton(
           key: const ValueKey('student-document-save'),
           onPressed: _busy ? null : _save,
-          child: _busy ? const LogoLoading() : Text(editing ? 'Save' : 'Add'),
+          child: WorkingWords(_busy, Text(editing ? 'Save' : 'Add')),
         ),
       ],
     );
