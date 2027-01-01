@@ -523,7 +523,7 @@ class _Column extends StatelessWidget {
         final hovering = candidates.isNotEmpty;
         return AnimatedContainer(
           key: ValueKey('board-${column.name}'),
-          duration: Motion.fast,
+          duration: Motion.of(context, Motion.fast),
           // No box round the cards: they stand on the page. It shows only
           // while a card is held over it.
           padding: _list
@@ -2086,7 +2086,7 @@ class _DropLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Clarity.of(Theme.of(context));
     return AnimatedContainer(
-      duration: Motion.press,
+      duration: Motion.of(context, Motion.press),
       height: on ? 3 : 0,
       margin: EdgeInsets.only(bottom: on ? 6 : 0),
       decoration: BoxDecoration(

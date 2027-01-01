@@ -150,7 +150,7 @@ class NewsPicture extends ConsumerWidget {
         frameBuilder: (_, child, frame, sync) => sync
             ? child
             : AnimatedSwitcher(
-                duration: Motion.medium,
+                duration: Motion.of(context, Motion.medium),
                 child: frame == null ? stand : child,
               ),
       ),

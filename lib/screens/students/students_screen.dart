@@ -794,7 +794,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       SizedBox(height: phone ? 4 : 14),
       if (choosing != null) ...[
         AnimatedSwitcher(
-          duration: Motion.fast,
+          duration: Motion.of(context, Motion.fast),
           child: _bulkBar(data, tab, shown, choosing),
         ),
         const SizedBox(height: 12),

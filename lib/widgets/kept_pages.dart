@@ -131,6 +131,10 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
         if (page != widget.current) _drop(page);
       }
     }
+    // Fewer are kept from now on.
+    while (_recent.length > widget.keep) {
+      _drop(_recent.first == widget.current ? _recent[1] : _recent.first);
+    }
     if (old.current != widget.current) {
       _show(widget.current);
       if (widget.together?.call(old.current, widget.current) ?? false) {

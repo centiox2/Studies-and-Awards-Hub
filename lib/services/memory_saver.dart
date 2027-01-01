@@ -5,6 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_visibility.dart';
@@ -20,10 +21,38 @@ import 'desktop_shell.dart';
 /// Notifications and sync carry on: they don't live in the pages.
 final dormantProvider = NotifierProvider<Dormancy, bool>(Dormancy.new);
 
+/// Settings › Appearance › Lighter on this device, for a slow computer or
+/// phone: nothing moves (app.dart and [AppBinding]), only the page before is
+/// kept open, and the picture and drawing caches are half the size.
+abstract final class Lighter {
+  static bool _on = false;
+  static bool get on => _on;
+
+  /// Pictures no longer on the screen: half of what's usual (100 MB) is
+  /// plenty for avatars, news photos and files.
+  static int get pictureBytes => (_on ? 24 : 48) << 20;
+
+  /// At start, and when the setting changes.
+  static void set(bool on) {
+    _on = on;
+    PaintingBinding.instance.imageCache.maximumSizeBytes = pictureBytes;
+    GraphicsCache.inUse();
+  }
+}
+
+/// Flutter's own movements (pages and windows opening, ripples) follow this
+/// rather than MediaQuery: they're cut short too when [Lighter] is on, as
+/// they are when the device itself asks for less motion.
+class AppBinding extends WidgetsFlutterBinding {
+  @override
+  bool get disableAnimations => Lighter.on || super.disableAnimations;
+}
+
 class Dormancy extends Notifier<bool> {
   /// How long the window stays hidden before memory is given back: a quick
   /// minimise and back costs nothing.
-  static const after = Duration(minutes: 2);
+  static Duration get after =>
+      Lighter.on ? const Duration(seconds: 30) : const Duration(minutes: 2);
 
   Timer? _timer;
   Timer? _trim;
@@ -127,7 +156,11 @@ abstract final class GraphicsCache {
     final pixels = size == null
         ? 1920 * 1080
         : (size.width * size.height).round();
-    return (pixels * 4 * 6).clamp(48 << 20, 160 << 20);
+    final screens = Lighter.on ? 3 : 6;
+    return (pixels * 4 * screens).clamp(
+      (Lighter.on ? 24 : 48) << 20,
+      (Lighter.on ? 80 : 160) << 20,
+    );
   }
 
   /// The cap while the window is showing.

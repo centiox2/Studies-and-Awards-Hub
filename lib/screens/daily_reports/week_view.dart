@@ -604,7 +604,7 @@ class _DayColumn extends StatelessWidget {
           ],
         );
         final box = AnimatedContainer(
-          duration: Motion.fast,
+          duration: Motion.of(context, Motion.fast),
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           decoration: BoxDecoration(
             color: muted

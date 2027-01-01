@@ -475,7 +475,7 @@ class _PickRow extends StatelessWidget {
                   Icon(Icons.chevron_right, size: 18, color: c.textMuted)
                 else
                   AnimatedSwitcher(
-                    duration: Motion.fast,
+                    duration: Motion.of(context, Motion.fast),
                     child: Icon(
                       ticked
                           ? Icons.check_circle

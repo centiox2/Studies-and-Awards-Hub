@@ -113,6 +113,46 @@ void main() {
     expect(builds['a'], 2, reason: 'built again');
   });
 
+  testWidgets('fewer kept from now on: the oldest go at once, never the one '
+      'showing', (tester) async {
+    final builds = <String, int>{};
+    Widget app(String current, {required int keep}) => MaterialApp(
+      home: KeptPages<String>(
+        current: current,
+        keep: keep,
+        builder: (p) => ProviderScope(child: _Page(p, builds)),
+      ),
+    );
+    for (final page in ['a', 'b', 'c', 'd']) {
+      await tester.pumpWidget(app(page, keep: 6));
+    }
+    await tester.pumpWidget(app('d', keep: 2));
+    Finder kept(String page) => find.text('$page 0', skipOffstage: false);
+    expect(kept('a'), findsNothing);
+    expect(kept('b'), findsNothing);
+    expect(kept('c'), findsOne, reason: 'the one before');
+    expect(find.text('d 0'), findsOne);
+
+    await tester.pumpWidget(app('a', keep: 2));
+    await tester.pumpAndSettle();
+    expect(kept('c'), findsNothing);
+    expect(kept('d'), findsOne);
+    expect(find.text('a 0'), findsOne);
+  });
+
+  testWidgets('lighter on this device: smaller caches, dormant sooner', (
+    tester,
+  ) async {
+    addTearDown(() => Lighter.set(false));
+    final cache = PaintingBinding.instance.imageCache;
+    final before = Dormancy.after;
+    Lighter.set(false);
+    final full = cache.maximumSizeBytes;
+    Lighter.set(true);
+    expect(cache.maximumSizeBytes, full ~/ 2);
+    expect(Dormancy.after, lessThan(before));
+  });
+
   testWidgets('hidden for two minutes: dormant; shown: awake at once', (
     tester,
   ) async {

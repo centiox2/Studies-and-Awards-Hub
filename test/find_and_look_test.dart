@@ -3,8 +3,12 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/screens/quick_search/quick_search_dialog.dart';
 import 'package:client_tracker/screens/settings/settings_index.dart';
+import 'package:client_tracker/screens/settings/tour_dialog.dart';
+import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/services/profile_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/kept_pages.dart';
+import 'package:client_tracker/widgets/motion.dart';
 import 'package:client_tracker/widgets/parts/parts.dart';
 import 'package:client_tracker/widgets/sliding_mark.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -169,6 +173,63 @@ void main() {
       Theme.of(tester.element(key('theme-dark'))).brightness,
       Brightness.dark,
     );
+  });
+
+  testWidgets('lighter on this device: remembered, nothing moves, and only '
+      'the page before is kept', (tester) async {
+    addTearDown(() => Lighter.set(false));
+    final container = await pump(tester);
+    final nav = container.read(navTabProvider.notifier);
+    for (final tab in [AppTab.students, AppTab.applications]) {
+      nav.set(tab);
+      await tester.pumpAndSettle();
+    }
+    nav.set(AppTab.settings);
+    container.read(settingsCategoryRequestProvider.notifier).open('appearance');
+    await tester.pumpAndSettle();
+    int kept() =>
+        find.byType(PageActivity, skipOffstage: false).evaluate().length;
+    final before = kept();
+    expect(before, greaterThan(2));
+
+    await tester.ensureVisible(key('lighter-switch'));
+    await tester.tap(key('lighter-switch'));
+    await tester.pumpAndSettle();
+    final context = tester.element(key('lighter-switch'));
+    expect(Motion.of(context, Motion.slow), Duration.zero);
+    expect(Lighter.on, isTrue);
+    expect(container.read(uiPrefProvider).get('lighter'), '1');
+    expect(kept(), 2);
+
+    await tester.tap(key('lighter-switch'));
+    await tester.pumpAndSettle();
+    expect(Motion.of(context, Motion.slow), Motion.slow);
+    expect(Lighter.on, isFalse);
+  });
+
+  testWidgets('the tour turns its pages with less motion asked for', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showTour(context),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('tour-next'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(key('tour-page-1').hitTestable(), findsOne);
   });
 
   group('the mark', () {

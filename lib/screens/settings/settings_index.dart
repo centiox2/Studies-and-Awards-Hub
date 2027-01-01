@@ -75,7 +75,7 @@ const settingPlaces = <String, SettingPlace>{
     'Theme and text size',
     'dark light mode colour font bigger smaller zoom read compact '
         'comfortable density row height more on screen menu sidebar recent '
-        'recently opened',
+        'recently opened lighter slow fast speed motion animation memory ram',
   ),
   'language': SettingPlace(
     'appearance',

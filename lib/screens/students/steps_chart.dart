@@ -250,7 +250,7 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
                                 ),
                                 const SizedBox(height: 3),
                                 AnimatedContainer(
-                                  duration: Motion.medium,
+                                  duration: Motion.of(context, Motion.medium),
                                   curve: Motion.curve,
                                   height: 100 * total(i) / top + 2,
                                   margin: EdgeInsets.symmetric(

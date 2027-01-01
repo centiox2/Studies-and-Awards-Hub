@@ -2910,7 +2910,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                     Icon(icon, size: 19, color: c.textSecondary)
                   else if (editor != null)
                     AnimatedRotation(
-                      duration: Motion.fast,
+                      duration: Motion.of(context, Motion.fast),
                       turns: open ? .5 : 0,
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,

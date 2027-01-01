@@ -77,11 +77,9 @@ class _TourDialogState extends State<_TourDialog> {
   }
 
   void _go(int page) {
-    _controller.animateToPage(
-      page,
-      duration: Motion.of(context, Motion.slow),
-      curve: Motion.curve,
-    );
+    final time = Motion.of(context, Motion.slow);
+    if (time == Duration.zero) return _controller.jumpToPage(page);
+    _controller.animateToPage(page, duration: time, curve: Motion.curve);
   }
 
   @override

@@ -499,7 +499,7 @@ class _ChatBubbleState extends State<ChatBubble>
                     child: IgnorePointer(
                       ignoring: !_over && !_focused,
                       child: AnimatedOpacity(
-                        duration: Motion.press,
+                        duration: Motion.of(context, Motion.press),
                         opacity: _over || _focused ? 1 : 0,
                         child: _menuButton(
                           open,

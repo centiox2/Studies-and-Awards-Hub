@@ -70,7 +70,7 @@ class ChoiceBar<T> extends StatelessWidget {
         inMutuallyExclusiveGroup: true,
         button: true,
         child: AnimatedContainer(
-          duration: Motion.fast,
+          duration: Motion.of(context, Motion.fast),
           curve: Motion.curve,
           decoration: BoxDecoration(
             color: on ? raised : raised.withValues(alpha: 0),

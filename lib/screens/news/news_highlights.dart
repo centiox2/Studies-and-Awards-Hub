@@ -56,11 +56,12 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
   void _go(int page, int count) {
     if (!_pages.hasClients) return;
     final target = page % count;
+    final time = Motion.of(context, Motion.slow);
     // Wrapping round jumps instead of sliding back past every story.
-    if ((target - _index).abs() > 1) {
+    if ((target - _index).abs() > 1 || time == Duration.zero) {
       _pages.jumpToPage(target);
     } else {
-      _pages.animateToPage(target, duration: Motion.slow, curve: Motion.curve);
+      _pages.animateToPage(target, duration: time, curve: Motion.curve);
     }
   }
 
@@ -180,7 +181,7 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
                           child: Padding(
                             padding: const EdgeInsets.all(4),
                             child: AnimatedContainer(
-                              duration: Motion.medium,
+                              duration: Motion.of(context, Motion.medium),
                               width: i == _index ? 18 : 7,
                               height: 7,
                               decoration: BoxDecoration(

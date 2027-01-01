@@ -459,7 +459,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: _dropped,
       child: AnimatedContainer(
-        duration: Motion.fast,
+        duration: Motion.of(context, Motion.fast),
         foregroundDecoration: _dragging
             ? BoxDecoration(
                 border: Border.all(color: c.accent, width: 1.5),

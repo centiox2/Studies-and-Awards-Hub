@@ -1551,7 +1551,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       children: [
         if (chosen != null || !byWeek || widget.phone || note != null)
           AnimatedSwitcher(
-            duration: Motion.fast,
+            duration: Motion.of(context, Motion.fast),
             child: chosen == null
                 ? bar
                 : BulkBar(
@@ -3103,7 +3103,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         const SizedBox(height: 12),
         if (columns != null)
           AnimatedSwitcher(
-            duration: Motion.fast,
+            duration: Motion.of(context, Motion.fast),
             child: _chosen == null
                 ? const SizedBox.shrink()
                 : BulkBar(

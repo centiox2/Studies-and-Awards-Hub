@@ -403,7 +403,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                         ],
                       ),
                       AnimatedRotation(
-                        duration: Motion.fast,
+                        duration: Motion.of(context, Motion.fast),
                         turns: _open ? .5 : 0,
                         child: Icon(
                           Icons.keyboard_arrow_down_rounded,

@@ -515,7 +515,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
       onDragDone: _dropped,
       child: AnimatedContainer(
         key: const ValueKey('files-drop'),
-        duration: Motion.fast,
+        duration: Motion.of(context, Motion.fast),
         padding: EdgeInsets.all(_dragging ? 6 : 0),
         decoration: BoxDecoration(
           color: _dragging ? c.accentSoft : null,

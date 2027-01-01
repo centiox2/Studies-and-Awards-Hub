@@ -510,6 +510,8 @@ const swahili = <String, String>{
       'Uache gharama nyingine bila kuhifadhi?',
   'Leave without saving?': 'Uondoke bila kuhifadhi?',
   'Length of the course': 'Muda wa kozi',
+  'For a slow computer or phone: nothing slides or drifts, and fewer pages stay open in memory. Going back to one can take a moment.': 'Kwa kompyuta au simu iliyo polepole: hakuna kinachoteleza wala kuelea, na kurasa chache hubaki wazi kwenye kumbukumbu. Kurudi kwenye ukurasa kunaweza kuchukua muda kidogo.',
+  'Lighter on this device': 'Nyepesi kwenye kifaa hiki',
   'Light': 'Angavu',
   'Like 1500 or 1,500.50': 'Kama 1500 au 1,500.50',
   'Link': 'Kiungo',

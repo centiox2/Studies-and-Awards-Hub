@@ -579,7 +579,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             borderRadius: BorderRadius.circular(Dt.rMark),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: done / total),
-              duration: Motion.medium,
+              duration: Motion.of(context, Motion.medium),
               curve: Motion.curve,
               builder: (context, v, _) => FilledBar(
                 key: const ValueKey('checklist-progress'),
@@ -883,7 +883,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               SizedBox(height: 32, child: handle(hover)),
             if (canLink || (widget.inPanel && enabled))
               AnimatedOpacity(
-                duration: Motion.press,
+                duration: Motion.of(context, Motion.press),
                 opacity: hover ? 1 : 0,
                 alwaysIncludeSemantics: true,
                 child: PopupMenuButton<void>(
@@ -936,7 +936,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
               ),
             if (enabled && !widget.inPanel)
               AnimatedOpacity(
-                duration: Motion.press,
+                duration: Motion.of(context, Motion.press),
                 opacity: hover ? 1 : 0,
                 alwaysIncludeSemantics: true,
                 child: IconButton(

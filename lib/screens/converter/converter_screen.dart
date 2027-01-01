@@ -204,9 +204,12 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen> {
     if (!mounted || !made) return;
     // One column: what was made is at the top.
     if (_scroll.hasClients && !_wide) {
-      unawaited(
-        _scroll.animateTo(0, duration: Motion.slow, curve: Motion.curve),
-      );
+      final time = Motion.of(context, Motion.slow);
+      if (time == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        unawaited(_scroll.animateTo(0, duration: time, curve: Motion.curve));
+      }
     }
   }
 

@@ -132,6 +132,7 @@ class ClientTrackerApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final scale = ref.watch(textScaleProvider);
     final compact = !isTouchDevice && ref.watch(compactProvider);
+    final lighter = ref.watch(lighterProvider);
     // Before anything is drawn: the words of the pages.
     ref.watch(languageProvider);
     // Windows: the tray, from the sign-in page on.
@@ -162,11 +163,14 @@ class ClientTrackerApp extends ConsumerWidget {
         final app = isTouchDevice
             ? Theme(data: _forTouch(Theme.of(context)), child: notices)
             : notices;
-        if (scale == 1.0) return app;
+        if (scale == 1.0 && !lighter) return app;
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(
-            textScaler: TextScaler.linear(mq.textScaler.scale(1) * scale),
+            textScaler: scale == 1.0
+                ? null
+                : TextScaler.linear(mq.textScaler.scale(1) * scale),
+            disableAnimations: lighter || mq.disableAnimations,
           ),
           child: app,
         );
@@ -1199,7 +1203,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         // The last few pages stay open: hidden ones are paused (no
         // rebuilds, timers or animations), and coming back is instant.
         // Older ones are built again when next opened.
-        keep: 6,
+        // (Lighter on this device: only the one before.)
+        keep: ref.watch(lighterProvider) ? 2 : 6,
         // The tracker's grid of editors: going back to it is the most
         // common switch, and pausing it made that slow.
         keepRunning: const {AppTab.week},

@@ -1312,6 +1312,29 @@ class CompactNotifier extends Notifier<bool> {
   }
 }
 
+/// Lighter on this device: nothing moves and less is kept in memory
+/// ([Lighter]). For slow computers and phones.
+final lighterProvider = NotifierProvider<LighterNotifier, bool>(
+  LighterNotifier.new,
+);
+
+class LighterNotifier extends Notifier<bool> {
+  static const _key = 'lighter';
+
+  @override
+  bool build() {
+    final on = ref.read(uiPrefProvider).get(_key) == '1';
+    if (on != Lighter.on) Lighter.set(on);
+    return on;
+  }
+
+  void set(bool on) {
+    ref.read(uiPrefProvider).set(_key, on ? '1' : '0');
+    Lighter.set(on);
+    state = on;
+  }
+}
+
 /// Small per-device remembered choices (a page's last tab, sort…), kept in
 /// the local sync_state table under "ui." plus the name. Never synced.
 /// Bumped when card orders are reset, so every grid reloads its order.

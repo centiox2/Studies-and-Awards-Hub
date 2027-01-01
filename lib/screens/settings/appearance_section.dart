@@ -50,6 +50,18 @@ class AppearanceSection extends ConsumerWidget {
                 onChanged: ref.read(compactProvider.notifier).set,
               ),
             ),
+          SettingLine(
+            'Lighter on this device',
+            note:
+                'For a slow computer or phone: nothing slides or drifts, and '
+                'fewer pages stay open in memory. Going back to one can take '
+                'a moment.',
+            child: Switch(
+              key: const ValueKey('lighter-switch'),
+              value: ref.watch(lighterProvider),
+              onChanged: ref.read(lighterProvider.notifier).set,
+            ),
+          ),
           if (AppLayout.sidebar(context))
             SettingLine(
               'Recently opened in the menu',

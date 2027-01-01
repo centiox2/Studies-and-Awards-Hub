@@ -210,7 +210,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                         ),
                       ),
                       AnimatedContainer(
-                        duration: Motion.slow,
+                        duration: Motion.of(context, Motion.slow),
                         curve: Motion.curve,
                         height: 22,
                         width: all.applied == 0

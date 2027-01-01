@@ -81,7 +81,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
   void didUpdateWidget(GridTabs old) {
     super.didUpdateWidget(old);
     if (old.open.id != widget.open.id) {
-      _reveal(Motion.medium);
+      _reveal(Motion.of(context, Motion.medium));
     }
   }
 
@@ -121,14 +121,13 @@ class _GridTabsState extends ConsumerState<GridTabs> {
   /// Most of a strip further.
   void _page(int by) {
     final at = _scroll.position;
-    _scroll.animateTo(
-      (at.pixels + by * at.viewportDimension * .7).clamp(
-        at.minScrollExtent,
-        at.maxScrollExtent,
-      ),
-      duration: Motion.medium,
-      curve: Motion.curve,
+    final to = (at.pixels + by * at.viewportDimension * .7).clamp(
+      at.minScrollExtent,
+      at.maxScrollExtent,
     );
+    final time = Motion.of(context, Motion.medium);
+    if (time == Duration.zero) return _scroll.jumpTo(to);
+    _scroll.animateTo(to, duration: time, curve: Motion.curve);
   }
 
   /// The list of them all, under its button.

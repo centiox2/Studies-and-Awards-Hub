@@ -49,7 +49,7 @@ import 'widgets/drifting_drawings.dart';
 final _launch = Stopwatch()..start();
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppBinding();
   // Sync with the online database (Supabase) when this build was given its
   // details. Tests leave this off.
   CloudConfig.active = CloudConfig.configured;
@@ -99,9 +99,8 @@ Future<void> main() async {
   ReportBadgeNotifier.checkWhileHidden = windows || kIsWeb;
   GraphicsCache.enabled = windows;
   if (windows) MemoryNotes(write: AppDiagnosticLog.flush).start();
-  // Pictures no longer on the screen: half of what's usual (100 MB) is
-  // plenty for avatars, news photos and files.
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
+  // (Smaller still once the settings are read, if they ask for it.)
+  PaintingBinding.instance.imageCache.maximumSizeBytes = Lighter.pictureBytes;
   // Recorded with each revenue change, so the history says where it came
   // from.
   RevenueRepository.deviceLabel = kIsWeb
