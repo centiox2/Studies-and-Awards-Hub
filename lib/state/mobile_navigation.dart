@@ -57,7 +57,10 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           (tab != AppTab.students || accounts) &&
           // Whoever has been given a table.
           (tab != AppTab.tables || tables) &&
-          (tab != AppTab.aiSummary || aiAccess))
+          (tab != AppTab.aiSummary || aiAccess) &&
+          // The admins', read online.
+          (tab != AppTab.appInsights ||
+              accounts && user != null && (role?.isAdmin ?? false)))
         tab,
   ];
   return [
@@ -71,6 +74,7 @@ final availableAppTabsProvider = Provider<List<AppTab>>((ref) {
           tab == AppTab.converter ||
           // Everyone can be written to, so everyone can answer.
           tab == AppTab.inbox ||
+          tab == AppTab.appInsights ||
           tab == AppTab.settings ||
           (user?.mayOpen(tab.name) ?? true) ||
           // Staff allowed to see all transactions, whatever their pages.
@@ -219,8 +223,11 @@ void markMobileNavigationAsked(WidgetRef ref) {
   ref.invalidate(mobileNavigationAskedProvider);
 }
 
-/// The first of [pages] they have, then the rest of the [menu].
+/// The first of [pages] they have, then the rest of the [menu] (but for App
+/// insights, which is looked at now and then).
 List<MenuEntry> _firstFour(List<MenuEntry> menu, List<MenuPage> pages) => [
   ..._entries(menu, pages),
-  ...menu.where((e) => !pages.contains(e.page)),
+  ...menu.where(
+    (e) => !pages.contains(e.page) && e.page != MenuPage.appInsights,
+  ),
 ].take(MobileNavigationNotifier.maxPinned).toList();

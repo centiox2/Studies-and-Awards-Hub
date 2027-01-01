@@ -9,6 +9,7 @@ import '../../design/app_theme.dart';
 import '../../repositories/week_repository.dart';
 import '../../state/app_state.dart';
 import '../../services/plain_error.dart';
+import '../../services/usage/usage.dart';
 
 /// Opens the New Week flow, set to [initialMonday]'s week (default: this
 /// week). Returns the opened week id, or null if cancelled.
@@ -17,9 +18,12 @@ Future<int?> showNewWeekDialog(
   WidgetRef ref, {
   DateTime? initialMonday,
 }) async {
-  final result = await showAppDialog<_NewWeekResult>(
-    context: context,
-    builder: (_) => _NewWeekDialog(initialMonday: initialMonday),
+  final result = await Usage.form(
+    'week',
+    () => showAppDialog<_NewWeekResult>(
+      context: context,
+      builder: (_) => _NewWeekDialog(initialMonday: initialMonday),
+    ),
   );
   if (result == null) return null;
   return result.weekId;

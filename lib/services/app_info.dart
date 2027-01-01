@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.54.0';
+  static const version = '3.55.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,12 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.55.0', 'January 2027', [
+      '“What could be better?” in your account menu: tell the admins what is slow, confusing or missing.',
+      'Problems in the app are reported by themselves more completely, also those from before you signed in or without internet.',
+      'Admins: a new page, App insights, with the problems people met, each once and marked as fixed when it is, and what people wrote.',
+      'App insights can also count which pages and buttons are used, by role and never by name, and nothing anyone types. It is off until an admin switches it on; Settings › About says what is counted.',
+    ]),
     Release('3.54.0', 'January 2027', [
       'Every page follows one design: the same sizes of letters, corners, bars and shadows, and each field’s name stands above it where it stays readable.',
       'Phones: students per contact person fit the screen, dates aren’t cut off, cards side by side are equally tall, and Revenue’s download sits beside the month.',

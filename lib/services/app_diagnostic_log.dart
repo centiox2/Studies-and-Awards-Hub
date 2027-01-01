@@ -80,6 +80,13 @@ enum DiagnosticEvent {
   handled('Handled problem', error: true),
   flutterError('Flutter error', area: DiagnosticArea.crash, error: true),
   unhandledError('Unhandled error', area: DiagnosticArea.crash, error: true),
+
+  /// The last run stopped without being closed: a crash, or the computer
+  /// went off.
+  ended('Closed unexpectedly', area: DiagnosticArea.crash, error: true),
+
+  /// It stood still for seconds.
+  frozen('App stood still', area: DiagnosticArea.crash, error: true),
   startupError('Startup error', area: DiagnosticArea.crash, error: true);
 
   const DiagnosticEvent(

@@ -11,6 +11,7 @@ import 'chat_motion.dart';
 import 'chat_style.dart';
 import 'send_later.dart' show pickTimeAhead, sendTimes, timeWords;
 import '../../../l10n/words.dart';
+import '../../../services/usage/usage.dart';
 
 /// "3 votes", "No votes yet".
 String votesText(int n) => n == 0
@@ -594,10 +595,13 @@ Future<void> showPollMaker(
   BuildContext context, {
   required Future<void> Function(NewPoll poll) send,
   required String Function(Object e) describe,
-}) => showAppWindow<void>(
-  context: context,
-  width: WindowWidth.small,
-  builder: (_) => _PollMaker(send: send, describe: describe),
+}) => Usage.form(
+  'poll',
+  () => showAppWindow<void>(
+    context: context,
+    width: WindowWidth.small,
+    builder: (_) => _PollMaker(send: send, describe: describe),
+  ),
 );
 
 class _PollMaker extends StatefulWidget {
@@ -707,6 +711,7 @@ class _PollMakerState extends State<_PollMaker> {
         hidden: _hidden,
         open: _open,
       ));
+      Usage.saved('poll');
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;

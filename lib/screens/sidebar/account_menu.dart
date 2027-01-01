@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/parts/parts.dart';
+import '../app_insights/note_window.dart';
 import '../auth/login_screen.dart' show showChangeOwnPassword;
 import '../quick_search/shortcuts_dialog.dart';
 import '../recent_changes/recent_changes_dialog.dart';
@@ -74,6 +75,13 @@ class AccountMenu extends ConsumerWidget {
           onPressed: () => showShortcutsDialog(context),
           child: const TrText('Keyboard shortcuts'),
         ),
+        if (user != null)
+          MenuItemButton(
+            key: const ValueKey('menu-better'),
+            leadingIcon: const Icon(Icons.lightbulb_outline, size: 16),
+            onPressed: () => showNoteWindow(context),
+            child: const TrText('What could be better?'),
+          ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.refresh, size: 16),
           onPressed: () => ref.read(dataVersionProvider.notifier).bump(),

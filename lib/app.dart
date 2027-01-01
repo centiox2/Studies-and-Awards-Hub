@@ -41,6 +41,8 @@ import 'widgets/app_toast.dart';
 import 'screens/quick_search/quick_search_dialog.dart';
 import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
+import 'screens/app_insights/app_insights_screen.dart';
+import 'screens/app_insights/note_window.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/profile_picker.dart';
 import 'screens/auth/sign_in_screen.dart';
@@ -69,6 +71,8 @@ import 'state/sidebar_state.dart';
 import 'services/auto_backup.dart';
 import 'services/error_reporter.dart';
 import 'services/app_diagnostic_log.dart';
+import 'services/usage/usage.dart';
+import 'state/usage_state.dart';
 import 'services/memory_saver.dart';
 import 'screens/auth/lock_screen.dart' show AppLockCover;
 import 'screens/settings/about_section.dart';
@@ -316,6 +320,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ref.read(cloudSyncProvider.notifier).start();
       // Unexpected errors go online from now on (Settings › Problems).
       ErrorReporter.send = ref.read(cloudSyncProvider.notifier).reportError;
+      unawaited(ErrorReporter.sendWaiting());
       maybeShowWhatsNew(context, ref).then((_) {
         // First sign-in on a phone: choose the bottom bar's four pages.
         if (!mounted) return;
@@ -686,6 +691,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ),
     AppTab.news => const NewsScreen(),
     AppTab.converter => const ToolsScreen(),
+    AppTab.appInsights => const AppInsightsScreen(),
     AppTab.students => const StudentsScreen(),
     AppTab.tables => const TablesScreen(),
   };
@@ -703,6 +709,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     AppTab.dailyReports,
     AppTab.inbox,
     AppTab.converter,
+    AppTab.appInsights,
     AppTab.settings,
   };
 
@@ -1119,6 +1126,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listen(reportStartProvider, (_, _) {});
     // The to-do list stays loaded (its badge, the end-of-day reminder).
     ref.listen(todoListProvider, (_, _) {});
+    // How the app is used, when an admin has that on.
+    ref.listen(usageWatchProvider, (_, _) {});
     // The public holidays, before a page counts working days.
     ref.listen(holidaysProvider, (_, _) {});
     // A message about the page being left (its Undo included) doesn't
@@ -1126,6 +1135,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listen(navTabProvider, (before, after) {
       if (before == after) return;
       AppDiagnosticLog.record(DiagnosticEvent.pageOpened, _activeTab.name);
+      Usage.page(_activeTab.name);
       ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     });
     ref.listen(cloudSyncProvider.select((state) => state.phase), (
@@ -1801,6 +1811,13 @@ void _showAccountSheet(BuildContext from, WidgetRef ref) {
                     .read(themeModeProvider.notifier)
                     .toggle(MediaQuery.platformBrightnessOf(context)),
               ),
+              if (user != null)
+                row(
+                  'account-better',
+                  Icons.lightbulb_outline,
+                  'What could be better?',
+                  () => showNoteWindow(context),
+                ),
               row(
                 'account-refresh',
                 Icons.refresh,

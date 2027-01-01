@@ -12,6 +12,7 @@ import '../../services/account_services.dart';
 import '../../services/app_info.dart';
 import '../../services/cloud/cloud_api.dart' show CloudException;
 import '../../state/app_state.dart';
+import '../../state/usage_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
@@ -430,6 +431,20 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                   ),
               ],
             ),
+            if (widget.online) ...[
+              const SizedBox(height: 14),
+              TrText(
+                ref.watch(usageWatchProvider) == true
+                    ? 'The app counts which pages and buttons are used, by '
+                          'role and never by name, and never what anyone '
+                          'types. Errors are sent to the admins with your '
+                          'name.'
+                    : 'Errors in the app are sent to the admins with your '
+                          'name, and never what you typed.',
+                key: const ValueKey('about-counted'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
             if (widget.online && widget.admin) ...[
               const SizedBox(height: 18),
               Wrap(

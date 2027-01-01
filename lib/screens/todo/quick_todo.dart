@@ -21,6 +21,7 @@ import 'todo_editor.dart' show todoDayLabel;
 import 'todo_send.dart' show canSendTodos;
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
+import '../../services/usage/usage.dart';
 
 /// Adds a to-do from anywhere (the + in the top bar, the T key, a client's
 /// card). [title] starts the box; [clientKey]/[clientName] link a client.
@@ -33,13 +34,16 @@ Future<void> showQuickTodo(
 }) async {
   final ref = ProviderScope.containerOf(context, listen: false);
   if (!ref.read(availableAppTabsProvider).contains(AppTab.todo)) return;
-  await showAppDialog<void>(
-    context: context,
-    builder: (_) => _QuickTodo(
-      title: title,
-      clientKey: clientKey,
-      clientName: clientName,
-      notes: notes,
+  await Usage.form(
+    'quick-todo',
+    () => showAppDialog<void>(
+      context: context,
+      builder: (_) => _QuickTodo(
+        title: title,
+        clientKey: clientKey,
+        clientName: clientName,
+        notes: notes,
+      ),
     ),
   );
 }
@@ -126,6 +130,7 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
     final messenger = ScaffoldMessenger.of(context);
     final actions = ref.read(appActionsProvider);
     final onTodo = ref.read(navTabProvider) == AppTab.todo;
+    Usage.saved('quick-todo');
     Navigator.pop(context);
     messenger.showSnackBar(
       SnackBar(

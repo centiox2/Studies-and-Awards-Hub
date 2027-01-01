@@ -6,6 +6,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app_diagnostic_log.dart';
+import 'error_reporter.dart';
+import 'usage/usage.dart';
 
 /// What someone did just before a problem, kept in the diagnostic log:
 /// the keyed controls they pressed (the key only, never words on screen
@@ -35,6 +37,7 @@ abstract final class DiagnosticTrail {
 
   static void _pointer(PointerEvent event) {
     try {
+      Usage.touch();
       if (event is PointerDownEvent) {
         _down[event.pointer] = (
           event.position,
@@ -47,6 +50,7 @@ abstract final class DiagnosticTrail {
         final key = _keyIn(down.$2);
         if (key != null) {
           AppDiagnosticLog.recordTrail(DiagnosticEvent.tapped, key);
+          Usage.tap(key);
         }
       } else if (event is PointerCancelEvent) {
         _down.remove(event.pointer);
@@ -103,6 +107,10 @@ abstract final class DiagnosticTrail {
 
   static void _timings(List<FrameTiming> timings) {
     for (final t in timings) {
+      // (Its own work, not the wait for the screen: a computer that slept
+      // isn't an app that stood still.)
+      final work = t.buildDuration + t.rasterDuration;
+      if (work >= ErrorReporter.frozenAfter) ErrorReporter.frozen(work);
       final ms = t.totalSpan.inMilliseconds;
       if (ms < slowFrame.inMilliseconds) continue;
       if (_slow > 0 && _slowPage != AppDiagnosticLog.page) _flushSlow();
@@ -138,14 +146,26 @@ class DiagnosticRouteObserver extends NavigatorObserver {
     return route.runtimeType.toString().split('<').first;
   }
 
+  /// What kind of thing it is, for [Usage].
+  static String _kind(Route<dynamic> route) => switch (route) {
+    PopupRoute(:final runtimeType) => switch ('$runtimeType') {
+      final t when t.contains('Menu') => 'menu',
+      final t when t.contains('Sheet') => 'sheet',
+      _ => 'window',
+    },
+    _ => 'page',
+  };
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (previousRoute == null) return; // the app's first page
     AppDiagnosticLog.recordTrail(DiagnosticEvent.routeOpened, _name(route));
+    Usage.opened(_kind(route));
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     AppDiagnosticLog.recordTrail(DiagnosticEvent.routeClosed, _name(route));
+    Usage.closed(_kind(route));
   }
 }
