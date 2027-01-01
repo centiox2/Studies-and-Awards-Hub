@@ -574,12 +574,6 @@ class _WeekRow extends ConsumerWidget {
         if (isCurrent) const _ThisWeekBadge(),
       ],
     );
-    final range = Text(
-      '${displayDate(summary.week.startDate)} – '
-      '${displayDate(summary.week.endDate)}',
-      style: Dt.tab(theme.textTheme.labelSmall!)
-          .copyWith(color: Dt.textMuted(theme)),
-    );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -671,12 +665,7 @@ class _WeekRow extends ConsumerWidget {
         decoration: BoxDecoration(border: border),
         child: Row(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [title, const SizedBox(height: 2), range],
-              ),
-            ),
+            Expanded(child: title),
             SizedBox(
               width: _numW,
               child: count(

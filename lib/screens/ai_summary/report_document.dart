@@ -86,7 +86,6 @@ class ReportDocument extends StatelessWidget {
                     'Daily business report',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.accent,
-                      letterSpacing: 1.2,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

@@ -884,7 +884,7 @@ Shared widgets used across pages.
 | [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
-| [panels.dart](../lib/widgets/panels.dart) | A card's look: the usual surface, or the calm amber tint used for AI output and insights. | PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
+| [panels.dart](../lib/widgets/panels.dart) | Cards side by side, [perRow] to a row, all in a row as tall as the tallest. | EvenRows, PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
 | [password_strength.dart](../lib/widgets/password_strength.dart) | Three bars and a word under a new password: how hard it is to guess. Nothing until something is typed. | PasswordStrengthLine |
 | [pdf_pages.dart](../lib/widgets/pdf_pages.dart) | A PDF, page under page. Only the pages on the screen (and just beside it) are drawn, one at a time, and let go once scrolled away: a long file takes no more memory than a short one. All of them used to be drawn at once: | PdfDraw, PdfPages |
 | [phone_bits.dart](../lib/widgets/phone_bits.dart) | Phones: a page's main action, floating over the bottom right corner. | PhoneFab, WithPhoneFab, PhoneMenuItem, PhoneMoreMenu, PhoneChoice, PhoneFilterButton, showPhoneFilters(), PhoneFilterRow, PhoneFilterSwitch, PhoneListLine, PhoneRecordRow |
@@ -903,7 +903,7 @@ Shared widgets used across pages.
 | [unmeasured.dart](../lib/widgets/unmeasured.dart) | Lets a shrink-wrapped list sit inside a dialog that measures its content before laying it out: asked for a size it hasn't got, it says nothing (zero) rather than failing, and its parent's real constraints decide. | Unmeasured, RenderUnmeasured |
 | [update_prompt.dart](../lib/widgets/update_prompt.dart) | Restart to update: asking first if something is typed, the window while it closes, and the row in Settings › Help › About. | restartToUpdate(), showUpdating(), updateSize(), downloadUpdate(), updateStatusText(), UpdateRow |
 | [updates_dialog.dart](../lib/widgets/updates_dialog.dart) | A long list of updates in a dialog, so a card on the page stays short: a search box, optional filters ("Notes", "Steps") and the rows, built as they scroll into view (hundreds stay quick). |  |
-| [week_label.dart](../lib/widgets/week_label.dart) | Formats a date as DD/MM/YYYY (the app's canonical display format). | displayDate(), shortRangeLabel() |
+| [week_label.dart](../lib/widgets/week_label.dart) | A short range, Clarity style: "9 – 13 Nov 2026", "28 Sep – 2 Oct 2026", "29 Dec – 2 Jan 2027". | shortRangeLabel() |
 
 ### `lib/widgets/parts/`
 

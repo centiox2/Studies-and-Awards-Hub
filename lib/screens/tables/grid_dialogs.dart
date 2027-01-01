@@ -333,7 +333,7 @@ class _FilterDialogState extends State<_FilterDialog> {
           style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
           icon: const Icon(Icons.calendar_today_outlined, size: 15),
           label: Text(
-            day == null ? 'Choose a day…' : DateFormat('MMMM d, y').format(day),
+            day == null ? 'Choose a day…' : DateFormat('d MMM y').format(day),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

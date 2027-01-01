@@ -796,7 +796,7 @@ class _Toolbar extends ConsumerWidget {
                     vsLastYear ? 'vs last year' : 'vs previous $unit',
                     style: theme.textTheme.labelSmall?.copyWith(color: muted),
                   ),
-                  Icon(Icons.arrow_drop_down, size: 16, color: muted),
+                  Icon(AppIcons.opensList, size: 16, color: muted),
                 ],
               ),
             ),

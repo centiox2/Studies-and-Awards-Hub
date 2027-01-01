@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
+import '../../widgets/panels.dart';
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
 import '../../l10n/words.dart';
@@ -264,20 +265,15 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
                 : box.maxWidth >= 420
                 ? 3
                 : 2;
-            final w = (box.maxWidth - 12 * (perRow - 1)) / perRow;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            return EvenRows(
+              perRow: perRow,
               children: [
                 for (final (key, label, value, note) in kpis)
-                  SizedBox(
-                    width: w,
-                    child: _Kpi(
-                      key: ValueKey(key),
-                      label: label,
-                      value: value,
-                      note: note,
-                    ),
+                  _Kpi(
+                    key: ValueKey(key),
+                    label: label,
+                    value: value,
+                    note: note,
                   ),
               ],
             );
@@ -529,6 +525,7 @@ class _Calendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     final weeks = <List<DateTime>>[];
     for (var m = mondayOf(from); !m.isAfter(to); m = _add(m, 7)) {
       weeks.add([for (var i = 0; i < 5; i++) _add(m, i)]);
@@ -565,7 +562,9 @@ class _Calendar extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 78),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                padding: narrow
+                    ? const EdgeInsets.fromLTRB(8, 8, 4, 8)
+                    : const EdgeInsets.fromLTRB(12, 10, 10, 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -580,7 +579,10 @@ class _Calendar extends StatelessWidget {
                     const SizedBox(height: 18),
                     if (!outside && !future && n.expected > 0)
                       Text(
-                        d == today
+                        // A phone's day is too narrow for more.
+                        narrow
+                            ? '${n.reported}/${n.expected}'
+                            : d == today
                             ? '${n.reported} of ${n.expected} so far'
                             : '${n.reported} of ${n.expected}',
                         maxLines: 1,

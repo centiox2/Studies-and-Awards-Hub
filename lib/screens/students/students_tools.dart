@@ -8,6 +8,7 @@ import '../../services/students_checks.dart';
 import '../../services/students_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/parts/parts.dart';
 import '../open_link.dart';
 import '../../l10n/words.dart';
 
@@ -102,6 +103,58 @@ class _WorkloadDialog extends StatelessWidget {
       ),
     );
 
+    const about =
+        'Students each contact person looks after, by stage (finished '
+        'ones left out). Tap a person to list their students.';
+
+    // Too narrow for the columns: a row for each person, its figures under
+    // the name.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return AppDialog(
+        title: const TrText('Workload'),
+        scrollable: true,
+        content: SizedBox(
+          width: width,
+          child: Column(
+            key: const ValueKey('students-workload-list'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(about, style: muted),
+              const SizedBox(height: Dt.s8),
+              for (final w in rows)
+                AppListRow(
+                  title: w.contact.isEmpty ? 'No contact person' : w.contact,
+                  padding: const EdgeInsets.symmetric(vertical: Dt.s8),
+                  key: ValueKey(
+                    'students-workload-${w.contact.isEmpty ? '-' : w.contact.toLowerCase()}',
+                  ),
+                  trailing: [
+                    for (final s in stages)
+                      if (w.byStage[s]! > 0)
+                        Text('${s.label} ${w.byStage[s]}', style: muted),
+                    if (w.quiet > 0)
+                      Text(
+                        '${w.quiet} with no note in $studentFollowUpDays days',
+                        style: muted?.copyWith(color: c.warningFg),
+                      ),
+                  ],
+                  button: Text(
+                    '${w.total}',
+                    style: Dt.tab(theme.textTheme.titleMedium!),
+                  ),
+                  onTap: w.contact.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, w.contact.toLowerCase()),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          DismissButton('Close', onPressed: () => Navigator.pop(context)),
+        ],
+      );
+    }
+
     return AppDialog(
       title: const TrText('Workload'),
       content: SizedBox(
@@ -110,11 +163,7 @@ class _WorkloadDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Students each contact person looks after, by stage (finished '
-              'ones left out). Tap a person to list their students.',
-              style: muted,
-            ),
+            Text(about, style: muted),
             const SizedBox(height: 12),
             Flexible(
               child: SingleChildScrollView(

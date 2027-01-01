@@ -726,7 +726,7 @@ class _UserRow extends ConsumerWidget {
         ActionRight.describe(user.blocked).toLowerCase(),
       last == null
           ? 'Never signed in'
-          : 'Last signed in ${DateFormat('dd/MM/yyyy HH:mm').format(last)}',
+          : 'Last signed in ${DateFormat('d MMM y, HH:mm').format(last)}',
     ].join(' · ');
     Widget chip(String text) => Container(
       margin: const EdgeInsets.only(left: 6),
@@ -850,7 +850,7 @@ class _UserRow extends ConsumerWidget {
                       ),
                     ),
                 ],
-                icon: const Icon(Icons.more_vert, size: 18),
+                icon: const Icon(AppIcons.more, size: 18),
               ),
             ],
           ),

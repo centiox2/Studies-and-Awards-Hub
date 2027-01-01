@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../database/database.dart';
 import '../models/staff.dart';
 import 'row_snapshot.dart';
@@ -217,4 +219,4 @@ class WeekRepository {
 String _dateKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-String _displayDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
+String _displayDate(DateTime d) => DateFormat('d MMM y').format(d);

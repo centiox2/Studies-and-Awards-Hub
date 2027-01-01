@@ -96,12 +96,7 @@ class _StaffProfileDialog extends ConsumerWidget {
                 1,
                 compact ? 2 : 4,
               );
-              final w = (c.maxWidth - 10 * (perRow - 1)) / perRow;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [for (final t in tiles) SizedBox(width: w, child: t)],
-              );
+              return EvenRows(perRow: perRow, children: tiles);
             },
           ),
           const SizedBox(height: 12),

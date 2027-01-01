@@ -267,7 +267,7 @@ class TodoRow extends StatelessWidget {
                 PopupMenuButton<TodoAction>(
                   key: ValueKey('todo-menu-${t.id}'),
                   tooltip: 'More',
-                  icon: Icon(Icons.more_vert, size: 18, color: c.textMuted),
+                  icon: Icon(AppIcons.more, size: 18, color: c.textMuted),
                   onSelected: onAction,
                   itemBuilder: (_) => [
                     // Phones: the star is here rather than in every row.

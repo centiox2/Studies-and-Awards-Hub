@@ -4685,7 +4685,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(find.text('1 of 3 done today'), findsOneWidget);
-    expect(find.text('Done (1)'), findsOneWidget);
+    expect(find.text('Done 1'), findsOneWidget);
 
     // Delete with Undo.
     await tester.tap(find.byKey(ValueKey('todo-menu-${ids[2]}')));
@@ -4909,12 +4909,12 @@ void main() {
     TodoItem item(int id, {bool team = false}) =>
         items().singleWhere((t) => t.id == id && t.team == team);
 
-    expect(find.text('Unfinished from earlier (1)'), findsOneWidget);
-    expect(find.text('Overdue (1)'), findsOneWidget);
+    expect(find.text('Unfinished from earlier 1'), findsOneWidget);
+    expect(find.text('Overdue 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('todo-due-2')), findsOneWidget);
-    expect(find.text('Today (1)'), findsOneWidget);
+    expect(find.text('Today 1'), findsOneWidget);
     expect(
-      find.text('Team list · Visa Processing & Documentation (1)'),
+      find.text('Team list · Visa Processing & Documentation 1'),
       findsOneWidget,
     );
     // Later is folded away until asked for.
@@ -4929,7 +4929,7 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('todo-earlier')), findsNothing);
     expect(item(1).planned, DateTime(2026, 11, 18));
-    expect(find.text('Today (2)'), findsOneWidget);
+    expect(find.text('Today 2'), findsOneWidget);
 
     // A star keeps it at the top and is saved.
     await tester.tap(find.byKey(const ValueKey('todo-star-1')));
@@ -5044,13 +5044,13 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    expect(find.text('Today (1)'), findsOneWidget);
+    expect(find.text('Today 1'), findsOneWidget);
 
     // The next morning: the unfinished one waits at the top.
     now = DateTime(2026, 11, 18, 8);
     await tester.pump(const Duration(seconds: 31));
     await settle(tester);
-    expect(find.text('Yesterday’s unfinished (1)'), findsOneWidget);
+    expect(find.text('Yesterday’s unfinished 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('todo-today')), findsNothing);
     expect(find.text('Yesterday'), findsOneWidget);
     // The one finished yesterday is not carried over.
@@ -5066,16 +5066,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('todo-edit-save')));
     await settle(tester);
-    expect(find.text('Yesterday’s unfinished (1)'), findsOneWidget);
+    expect(find.text('Yesterday’s unfinished 1'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('todo-carry-today')));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(find.byKey(const ValueKey('todo-earlier')), findsNothing);
-    expect(find.text('Today (1)'), findsOneWidget);
+    expect(find.text('Today 1'), findsOneWidget);
     // And it stays on today after the next sync.
     await tester.pump(const Duration(seconds: 31));
     await settle(tester);
-    expect(find.text('Today (1)'), findsOneWidget);
+    expect(find.text('Today 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
     container.dispose();
   });

@@ -6,7 +6,6 @@ import '../../design/app_theme.dart';
 import '../../services/airtable_sync_service.dart';
 import '../../services/students_service.dart' show describeStudentsError;
 import '../../widgets/panels.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/parts.dart';
 
 /// Settings › Airtable (admins): the sync's health in one place: when

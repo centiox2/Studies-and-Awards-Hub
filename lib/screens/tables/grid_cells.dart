@@ -31,7 +31,7 @@ class GridTag extends StatelessWidget {
   final GridChoice choice;
   final bool wrap;
 
-  static const textStyle = TextStyle(
+  static final textStyle = TextStyle(
     fontFamily: Dt.font,
     fontSize: AppText.cell.fontSize,
     fontWeight: FontWeight.w400,

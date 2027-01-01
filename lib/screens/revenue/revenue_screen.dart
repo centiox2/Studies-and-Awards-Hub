@@ -1561,7 +1561,6 @@ class _WeekBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final shown = [
       for (final d in days)
         if (d.date.weekday <= 5 || d.entries > 0) d,

@@ -752,7 +752,7 @@ class _RevenueReport extends ConsumerWidget {
       icon: Icons.bar_chart,
       child: _ValueBars(
         key: const ValueKey('revenue-chart'),
-        color: c.positiveFg,
+        color: Dt.money(theme.brightness),
         axisFormat: (v) => formatMoneyShort(v.round(), currency),
         bars: [
           for (final b in buckets)
@@ -811,7 +811,7 @@ class _RevenueReport extends ConsumerWidget {
                     value: cents < 0 ? 0 : cents,
                     max: max,
                     valueLabel: money(cents),
-                    color: c.positiveFg,
+                    color: Dt.money(theme.brightness),
                   ),
                 ),
               if (rest.isNotEmpty)

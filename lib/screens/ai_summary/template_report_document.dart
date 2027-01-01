@@ -351,11 +351,7 @@ class _BriefCard extends StatelessWidget {
         children: [
           Text(
             'In brief',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.noticeFg,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
+            style: theme.textTheme.titleSmall?.copyWith(color: colors.noticeFg),
           ),
           const SizedBox(height: 8),
           Text(brief, style: theme.textTheme.bodyLarge),

@@ -6,6 +6,47 @@ import 'motion.dart';
 import 'chart_tip.dart';
 import '../l10n/words.dart';
 
+/// Cards side by side, [perRow] to a row, all in a row as tall as the
+/// tallest.
+class EvenRows extends StatelessWidget {
+  const EvenRows({
+    super.key,
+    required this.perRow,
+    required this.children,
+    this.gap = Dt.s12,
+  });
+
+  final int perRow;
+  final List<Widget> children;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i += perRow) ...[
+        if (i > 0) SizedBox(height: gap),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = i; j < i + perRow; j++) ...[
+                if (j > i) SizedBox(width: gap),
+                // An odd one out keeps its column, with room beside it.
+                Expanded(
+                  child: j < children.length
+                      ? children[j]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 /// A card's look: the usual surface, or the calm amber tint used for AI
 /// output and insights.
 enum PanelTone { normal, notice }

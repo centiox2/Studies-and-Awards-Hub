@@ -108,7 +108,7 @@ void main() {
     await tester.tap(find.text('New week').first);
     await tester.pumpAndSettle();
 
-    final fmt = DateFormat('EEEE – dd/MM/yyyy');
+    final fmt = DateFormat('EEEE d MMM');
     final monday = WeekRepository.mondayOf(DateTime.now());
     for (var i = 0; i < 5; i++) {
       expect(

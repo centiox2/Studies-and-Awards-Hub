@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/panels.dart' show EvenRows;
 import '../../widgets/parts/parts.dart';
 
 /// The small building blocks the Daily reports pages share: tags, rows in a
@@ -157,8 +158,11 @@ final _short = DateFormat('EEE d MMM');
 final _shortYear = DateFormat('EEE d MMM y');
 final _time = DateFormat('HH:mm');
 
+/// Within half a year either side there is only one "Thu 31 Dec".
 String _day(DateTime d, DateTime today) =>
-    d.year == today.year ? _short.format(d) : _shortYear.format(d);
+    d.difference(today).inDays.abs() < 180
+    ? _short.format(d)
+    : _shortYear.format(d);
 
 /// "Due today", "Due Fri 5 Dec" or "Overdue, Wed 2 Dec"; empty when there
 /// is no due date or the task is finished.
@@ -499,12 +503,7 @@ class SummaryRow extends StatelessWidget {
           : box.maxWidth >= 360
           ? (tiles.length == 5 ? 3 : 2)
           : 2;
-      final w = (box.maxWidth - gap * (cols - 1)) / cols;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [for (final t in tiles) SizedBox(width: w, child: t)],
-      );
+      return EvenRows(perRow: cols, gap: gap, children: tiles);
     },
   );
 }

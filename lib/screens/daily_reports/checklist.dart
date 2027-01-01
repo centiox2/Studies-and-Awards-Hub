@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/app_theme.dart';
-import '../../design/tone.dart';
 import '../../widgets/app_dialog.dart';
 import 'chat/chat_style.dart' show ChatColors;
 import '../../state/app_state.dart';
@@ -900,7 +899,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                         )
                       : null,
                   icon: Icon(
-                    widget.inPanel ? Icons.more_vert_rounded : Icons.add_link,
+                    widget.inPanel ? AppIcons.more : Icons.add_link,
                     size: 17,
                     color: c.textMuted,
                   ),

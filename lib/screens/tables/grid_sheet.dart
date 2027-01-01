@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../design/airtable_tags.dart' show gridFoundTint;
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
 import '../../services/grid_summary.dart';

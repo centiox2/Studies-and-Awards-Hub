@@ -659,7 +659,7 @@ class _Unplaced extends StatelessWidget {
                         children: [
                           _PersonChip(u),
                           Icon(
-                            Icons.arrow_drop_down,
+                            AppIcons.opensList,
                             size: 16,
                             color: c.textMuted,
                           ),

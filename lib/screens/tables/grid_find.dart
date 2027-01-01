@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
+import '../../design/airtable_tags.dart' show gridFoundTint;
 import '../../design/app_theme.dart';
 import '../../services/grid_search.dart';
 import '../../services/grid_tables.dart' show gridServiceProvider;

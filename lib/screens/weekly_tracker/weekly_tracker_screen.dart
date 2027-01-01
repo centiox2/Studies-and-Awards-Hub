@@ -1279,11 +1279,8 @@ class _BoardStaffRow extends ConsumerWidget {
                                 const SizedBox(width: 3),
                                 Text(
                                   '${offDayLabels.length}',
-                                  style: Dt.mono(
-                                    context,
-                                    size: 11,
-                                    color: Dt.textMuted(theme),
-                                  ),
+                                  style: Dt.tab(AppText.smallest)
+                                      .copyWith(color: Dt.textMuted(theme)),
                                 ),
                               ],
                             ),
@@ -2109,7 +2106,7 @@ class InlineCountPair extends StatelessWidget {
       width: _mobileFieldWidth,
       height: 44,
       plusSize: 44,
-      fontSize: AppText.title.fontSize,
+      fontSize: AppText.title.fontSize!,
       accent: accent,
       valueColor: bright,
       placeholder: '–',

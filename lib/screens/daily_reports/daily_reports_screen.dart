@@ -2962,7 +2962,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
               children: [
                 Text(_urgency == null ? 'Any urgency' : _urgency!.label),
                 const SizedBox(width: 2),
-                Icon(Icons.arrow_drop_down, size: 18, color: c.textMuted),
+                Icon(AppIcons.opensList, size: 18, color: c.textMuted),
               ],
             ),
           ),

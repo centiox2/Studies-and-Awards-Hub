@@ -149,7 +149,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(Icons.arrow_drop_down, size: 20, color: muted),
+                  Icon(AppIcons.opensList, size: 18, color: muted),
                 ],
               ),
             ),
@@ -316,7 +316,19 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
       _duplicates = repo.duplicateGroups();
     }
     final duplicates = _duplicates;
-    final tools = Wrap(
+    Widget download({bool compact = false}) => RevenueDownloadButton(
+      entries: () => [...entries.reversed],
+      from: _month,
+      to: DateTime(_month.year, _month.month + 1, 0),
+      currency: currency,
+      title: 'Revenue · ${DateFormat('MMMM y').format(_month)}',
+      compact: compact,
+    );
+    final mayDownload =
+        !searching &&
+        entries.isNotEmpty &&
+        ref.watch(mayDoProvider(ActionRight.exportMoney));
+    Widget tools({bool phone = false}) => Wrap(
       spacing: 8,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -333,16 +345,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
               '${duplicates.length == 1 ? 'code' : 'codes'} entered twice',
             ),
           ),
-        if (!searching &&
-            entries.isNotEmpty &&
-            ref.watch(mayDoProvider(ActionRight.exportMoney)))
-          RevenueDownloadButton(
-            entries: () => [...entries.reversed],
-            from: _month,
-            to: DateTime(_month.year, _month.month + 1, 0),
-            currency: currency,
-            title: 'Revenue · ${DateFormat('MMMM y').format(_month)}',
-          ),
+        if (mayDownload && !phone) download(),
       ],
     );
 
@@ -372,34 +375,36 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
                     if (!searching) ...[
                       const SizedBox(height: 6),
                       // The month and the tools share a line when there is
-                      // room; on a phone the tools go underneath.
+                      // room; on a phone the download is a button of its own.
                       LayoutBuilder(
                         builder: (context, box) => box.maxWidth >= 640
                             ? Row(
                                 children: [
                                   Expanded(child: monthBar),
                                   const SizedBox(width: 8),
-                                  tools,
+                                  tools(),
                                 ],
                               )
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  monthBar,
-                                  if (duplicates.isNotEmpty ||
-                                      entries.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Expanded(child: monthBar),
+                                      if (mayDownload) download(compact: true),
+                                    ],
+                                  ),
+                                  if (duplicates.isNotEmpty)
                                     Align(
                                       alignment: Alignment.centerRight,
-                                      child: tools,
+                                      child: tools(phone: true),
                                     ),
-                                  ],
                                 ],
                               ),
                       ),
                     ] else if (duplicates.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Align(alignment: Alignment.centerRight, child: tools),
+                      Align(alignment: Alignment.centerRight, child: tools()),
                     ],
                     const SizedBox(height: 10),
                   ],

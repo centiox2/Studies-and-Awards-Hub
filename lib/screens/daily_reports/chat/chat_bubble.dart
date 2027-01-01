@@ -642,7 +642,7 @@ class _ChatBubbleState extends State<ChatBubble>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: base.copyWith(
-                    fontSize: theme.textTheme.bodySmall?.fontSize,
+                    fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
                     fontWeight: FontWeight.w600,
                     color: mine
                         ? c.gold
@@ -656,7 +656,7 @@ class _ChatBubbleState extends State<ChatBubble>
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: base.copyWith(
-                    fontSize: theme.textTheme.labelMedium?.fontSize,
+                    fontSize: Theme.of(context).textTheme.labelMedium?.fontSize,
                     height: 1.3,
                   ),
                 ),
@@ -764,7 +764,10 @@ class _ChatBubbleState extends State<ChatBubble>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: base.copyWith(
-                        fontSize: theme.textTheme.labelMedium?.fontSize,
+                        fontSize: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.fontSize,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -775,7 +778,10 @@ class _ChatBubbleState extends State<ChatBubble>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: small.copyWith(
-                        fontSize: theme.textTheme.bodySmall?.fontSize,
+                        fontSize: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.fontSize,
                         height: 1.4,
                       ),
                     ),
@@ -833,7 +839,7 @@ class _ChatBubbleState extends State<ChatBubble>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: base.copyWith(
-              fontSize: theme.textTheme.labelMedium?.fontSize,
+              fontSize: Theme.of(context).textTheme.labelMedium?.fontSize,
             ),
           ),
         ),
