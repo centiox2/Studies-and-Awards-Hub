@@ -4,8 +4,6 @@
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/app_user.dart';
-import 'package:client_tracker/models/user_role.dart';
 import 'package:client_tracker/screens/app_insights/app_insights_screen.dart';
 import 'package:client_tracker/screens/app_insights/insight_charts.dart';
 import 'package:client_tracker/screens/app_insights/note_window.dart';

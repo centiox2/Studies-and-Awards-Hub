@@ -87,9 +87,8 @@ class _Overview extends ConsumerWidget {
             const SizedBox(height: Dt.s16),
             _EachDay(u),
             const SizedBox(height: Dt.s16),
-            EvenRows(
-              perRow: two ? 2 : 1,
-              gap: Dt.s16,
+            _SideBySide(
+              two: two,
               children: [
                 _WorthALook(worthALook(u, problems)),
                 AppPanel(
@@ -139,6 +138,43 @@ class _Overview extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Cards in two columns, each as tall as it needs to be (every second one
+/// on the right); one column where there's no room.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide({required this.two, required this.children});
+
+  final bool two;
+  final List<Widget> children;
+
+  Widget _column(Iterable<Widget> cards) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, card) in cards.indexed) ...[
+        if (i > 0) const SizedBox(height: Dt.s16),
+        card,
+      ],
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => !two
+      ? _column(children)
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final side in [0, 1]) ...[
+              if (side > 0) const SizedBox(width: Dt.s16),
+              Expanded(
+                child: _column([
+                  for (final (i, card) in children.indexed)
+                    if (i % 2 == side) card,
+                ]),
+              ),
+            ],
+          ],
+        );
 }
 
 IconData _pageIcon(String code) =>
