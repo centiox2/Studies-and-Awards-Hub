@@ -127,7 +127,7 @@ class BubblePainter extends CustomPainter {
   final bool tail;
   final bool shadow;
 
-  static const radius = Radius.circular(12);
+  static const radius = Radius.circular(Dt.rMd);
 
   /// How far the point reaches out.
   static const point = 8.0;

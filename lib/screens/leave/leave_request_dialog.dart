@@ -198,7 +198,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: after != null && after < 0 ? c.warningBg : c.chrome,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Dt.rSm),
           border: Border.all(color: c.borderSubtle),
         ),
         child: Column(

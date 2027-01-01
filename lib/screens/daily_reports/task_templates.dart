@@ -260,7 +260,9 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
     }
 
     return AppDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+      ),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 20, 14, 0),
       contentPadding: EdgeInsets.fromLTRB(
         phone ? 16 : 24,
@@ -650,7 +652,9 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
         );
 
     return AppDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+      ),
       titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 20, 14, 0),
       contentPadding: EdgeInsets.fromLTRB(
         phone ? 20 : 28,

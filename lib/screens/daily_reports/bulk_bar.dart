@@ -119,15 +119,7 @@ class BulkBar extends StatelessWidget {
             color: c.surfaceRaised,
             border: Border.all(color: c.accent.withValues(alpha: .55)),
             borderRadius: BorderRadius.circular(Dt.rMd),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: theme.brightness == Brightness.dark ? .3 : .06,
-                ),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            boxShadow: c.shadowCard,
           ),
           child: LayoutBuilder(
             builder: (context, box) {

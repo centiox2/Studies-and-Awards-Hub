@@ -182,9 +182,8 @@ class _MonthViewState extends ConsumerState<MonthView> {
             key: const ValueKey('month-title'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
+            style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              fontSize: 15,
             ),
           ),
         ),
@@ -197,7 +196,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
         ),
       ],
     );
-    final small = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5);
+    final small = theme.textTheme.bodySmall;
     // Work sent for review is read for the last 60 days only, so a month
     // before that shows open tasks but not what was finished then.
     final older = DateTime(
@@ -488,7 +487,7 @@ class _DayCell extends StatelessWidget {
       decoration: today
           ? BoxDecoration(
               color: Dt.brandGold,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Dt.rMd),
             )
           : null,
       child: Text(
@@ -585,10 +584,10 @@ class _Chip extends StatelessWidget {
         waitDuration: const Duration(milliseconds: 500),
         child: Material(
           color: color.withValues(alpha: dark ? .2 : .1),
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(Dt.rTag),
           child: InkWell(
             key: ValueKey('month-chip-${task.id ?? task.description}'),
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(Dt.rTag),
             onTap: () => onOpen(task),
             child: Container(
               padding: const EdgeInsets.fromLTRB(0, 2, 5, 2),
@@ -601,7 +600,7 @@ class _Chip extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: color,
                       borderRadius: const BorderRadius.horizontal(
-                        right: Radius.circular(2),
+                        right: Radius.circular(Dt.rMark),
                       ),
                     ),
                   ),
@@ -610,8 +609,7 @@ class _Chip extends StatelessWidget {
                       task.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: 12,
+                      style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w500,
                         color: done ? c.textMuted : c.text,
                         decoration: done ? TextDecoration.lineThrough : null,
@@ -776,9 +774,8 @@ class _DayPanel extends StatelessWidget {
                     Flexible(
                       child: Text(
                         _dayTitle.format(day),
-                        style: theme.textTheme.titleSmall?.copyWith(
+                        style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w600,
-                          fontSize: 15,
                         ),
                       ),
                     ),

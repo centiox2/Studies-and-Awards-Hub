@@ -222,7 +222,7 @@ class UrgencyBars extends StatelessWidget {
                     height: size * h,
                     decoration: BoxDecoration(
                       color: i < lit ? color : c.borderStrong,
-                      borderRadius: BorderRadius.circular(1),
+                      borderRadius: BorderRadius.circular(Dt.rMark),
                     ),
                   ),
               ],
@@ -342,6 +342,7 @@ class FilledBar extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(Dt.rPill),
     child: SizedBox(
+      width: double.infinity,
       height: height,
       child: ColoredBox(
         color: behind ?? context.clarity.track,

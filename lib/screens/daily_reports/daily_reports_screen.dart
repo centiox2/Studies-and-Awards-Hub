@@ -3040,10 +3040,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     ref.listen(reportsChangedProvider, (_, _) => _load());
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 13,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final columns = _columns;
     final waitingForMe = [
       for (final t in columns?[BoardColumn.review] ?? const <ActivityReport>[])
@@ -3411,7 +3408,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                                 '${meta.department(d.id)?.outputLabel(e.key) ?? e.key}: ${e.value}',
                             ].join(' · '),
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

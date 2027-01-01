@@ -185,7 +185,7 @@ class _GridTabsState extends ConsumerState<GridTabs> {
     final scaler = MediaQuery.textScalerOf(context);
     final height = scaler.scale(18) + 16;
     final words = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 13,
+      fontSize: AppText.cell.fontSize,
       color: c.textSecondary,
     );
     final hidden = widget.tables.where((t) => t.hidden).length;
@@ -212,7 +212,9 @@ class _GridTabsState extends ConsumerState<GridTabs> {
         child: Material(
           key: ValueKey('tables-item-${t.id}'),
           color: on ? c.surface : Colors.transparent,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(Dt.rTag),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Builder(
             builder: (context) => InkWell(
@@ -291,7 +293,8 @@ class _GridTabsState extends ConsumerState<GridTabs> {
             color: strip,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: .22),
+                color: Theme.of(context).colorScheme.shadow
+                    .withValues(alpha: .22),
                 blurRadius: 4,
               ),
             ],

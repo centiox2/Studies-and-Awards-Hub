@@ -3330,7 +3330,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
                     decoration: BoxDecoration(
                       color: c.noticeBg,
                       border: Border.all(color: c.noticeBorder),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(Dt.rMd),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

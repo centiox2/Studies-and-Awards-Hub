@@ -904,7 +904,7 @@ class _MixPanel extends ConsumerWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(Dt.rMark),
                 ),
               ),
               const SizedBox(width: 6),
@@ -939,7 +939,7 @@ class _MixPanel extends ConsumerWidget {
           children: [
             ExcludeSemantics(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(Dt.rMark),
                 child: SizedBox(
                   height: 8,
                   child: total == 0

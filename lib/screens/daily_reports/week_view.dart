@@ -202,7 +202,7 @@ class _WeekViewState extends State<WeekView> {
         ),
     ];
 
-    final small = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5);
+    final small = theme.textTheme.bodySmall;
     final sunday0 = _add(monday, 6);
     final range = monday.month == sunday0.month
         ? '${monday.day} – ${sunday0.day} ${_month.format(monday)}'
@@ -227,9 +227,8 @@ class _WeekViewState extends State<WeekView> {
         Text(
           range,
           key: const ValueKey('week-title'),
-          style: theme.textTheme.titleSmall?.copyWith(
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
-            fontSize: 15,
           ),
         ),
         IconButton(
@@ -484,7 +483,6 @@ class _DayColumn extends StatelessWidget {
                     '${day!.day}',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      fontSize: 22,
                       color: past ? c.textMuted : c.text,
                     ),
                   ),
@@ -515,7 +513,7 @@ class _DayColumn extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: Dt.brandGold,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(Dt.rTag),
                     ),
                     child: TrText(
                       'Today',
@@ -541,7 +539,6 @@ class _DayColumn extends StatelessWidget {
                       : Text(
                           subtitle!,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12,
                             color: c.textMuted,
                           ),
                         ),
@@ -854,7 +851,7 @@ class WeekCard extends StatelessWidget {
       child: Material(
         color: c.surface,
         elevation: lifted ? 8 : 0,
-        shadowColor: Colors.black26,
+        shadowColor: theme.colorScheme.shadow.withValues(alpha: .26),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Dt.rMd + 2),
           side: BorderSide(
@@ -1016,7 +1013,7 @@ class TodayReportBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
           color: colors.bg,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(Dt.rPill),
         ),
         child: Text(
           text,

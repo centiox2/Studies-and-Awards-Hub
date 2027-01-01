@@ -195,7 +195,7 @@ class NewExistingLegend extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(Dt.rMark),
           ),
         ),
         const SizedBox(width: 6),
@@ -322,7 +322,7 @@ class StackedDayChart extends StatelessWidget {
                       index: index,
                       child: ClipRRect(
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
+                          top: Radius.circular(Dt.rTag),
                         ),
                         child: SizedBox(
                           width: barW,

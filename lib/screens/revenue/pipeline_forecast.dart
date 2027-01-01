@@ -467,7 +467,7 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
                                               alpha: 0.55,
                                             ),
                                       borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(4),
+                                        top: Radius.circular(Dt.rTag),
                                       ),
                                     ),
                                     child: const SizedBox.expand(),

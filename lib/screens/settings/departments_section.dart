@@ -576,7 +576,6 @@ class _PersonChip extends StatelessWidget {
           Text(
             head ? '${user.fullName} · Head' : user.fullName,
             style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 12.5,
               fontWeight: head ? FontWeight.w600 : null,
             ),
           ),

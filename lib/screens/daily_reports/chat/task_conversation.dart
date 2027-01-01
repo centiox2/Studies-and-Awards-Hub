@@ -137,8 +137,7 @@ class ChatHeader extends StatelessWidget {
                     if (named)
                       TrText(
                         'Conversation',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontSize: 15,
+                        style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -168,7 +167,6 @@ class ChatHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
-                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -1227,10 +1225,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
 
   Widget _list(BuildContext context, ChatColors c, List<QueuedEdit> waiting) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.theirsMuted,
-      fontSize: 13,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.theirsMuted);
     if (_chat.live && _chat.chat == null) {
       return Center(
         child: _chat.unreachable
@@ -1461,7 +1456,6 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final c = Clarity.of(theme);
     final small = theme.textTheme.bodySmall?.copyWith(
       color: refused ? c.negativeFg : c.textMuted,
-      fontSize: 12,
     );
     // On plain paper: small words over the wallpaper are hard to read.
     return Container(
@@ -1480,7 +1474,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
           for (final (key, label, run) in links)
             InkWell(
               key: ValueKey(key),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(Dt.rTag),
               onTap: run,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -1608,9 +1602,7 @@ class _Pill extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.chip,
         borderRadius: BorderRadius.circular(Dt.rMd),
-        boxShadow: theme.brightness == Brightness.light
-            ? const [BoxShadow(color: Color(0x14000000), blurRadius: 1.5)]
-            : null,
+        boxShadow: context.clarity.shadowCard,
       ),
       child: Text(
         text,
@@ -1618,7 +1610,6 @@ class _Pill extends StatelessWidget {
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall?.copyWith(
           color: c.chipText,
-          fontSize: 12.5,
           fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
         ),
       ),
@@ -2024,7 +2015,9 @@ class _ReactRowState extends State<_ReactRow> {
                     child: Text(
                       e,
                       textScaler: TextScaler.noScaling,
-                      style: emojiFont.copyWith(fontSize: 21),
+                      style: emojiFont.copyWith(
+                        fontSize: 21,
+                      ), // style: an emoji
                     ),
                   ),
                 ),

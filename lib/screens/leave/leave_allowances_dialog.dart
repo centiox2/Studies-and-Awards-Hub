@@ -227,7 +227,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 decoration: BoxDecoration(
                   color: c.chrome,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Dt.rSm),
                   border: Border.all(color: c.borderSubtle),
                 ),
                 child: Row(

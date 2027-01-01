@@ -936,7 +936,7 @@ class _HidePanelState extends State<_HidePanel> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
+                      fontSize: AppText.cell.fontSize,
                       color: on ? c.text : c.textMuted,
                     ),
                   ),

@@ -733,7 +733,7 @@ class _UserRow extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         border: Border.all(color: scheme.outline),
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(Dt.rPill),
       ),
       child: Text(text, style: theme.textTheme.labelSmall),
     );

@@ -36,7 +36,7 @@ class ChoiceBar<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final style = theme.textTheme.labelLarge!.copyWith(fontSize: 13.5);
+    final style = theme.textTheme.labelMedium!;
     // Lighter than the track in the dark too.
     final raised = theme.brightness == Brightness.dark
         ? Color.alphaBlend(c.text.withValues(alpha: .16), c.surface)
@@ -77,7 +77,7 @@ class ChoiceBar<T> extends StatelessWidget {
             boxShadow: on
                 ? [
                     BoxShadow(
-                      color: Colors.black.withValues(
+                      color: theme.colorScheme.shadow.withValues(
                         alpha: theme.brightness == Brightness.dark ? .35 : .14,
                       ),
                       blurRadius: 3,

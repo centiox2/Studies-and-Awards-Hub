@@ -1111,10 +1111,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(
       text,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w600,
-      ),
+      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
     ),
   );
 
@@ -1175,9 +1172,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       child: Text(
                         isToday && !_assign ? 'Today' : _shortDay.format(d),
                         maxLines: 1,
-                        style: theme.textTheme.titleSmall?.copyWith(
+                        style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: past ? FontWeight.w500 : FontWeight.w600,
-                          fontSize: 15,
                           color: fg,
                         ),
                       ),
@@ -1188,7 +1184,6 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12.5,
                         color: selected
                             ? look.gold
                             : n > 2 && !past
@@ -1504,7 +1499,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     final look = ChatColors.of(context);
     final small = IconButton.styleFrom(foregroundColor: look.mineMuted);
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(Dt.rLg)),
       child: CustomPaint(
         painter: NavyPanel(
           look.mine,
@@ -1840,9 +1835,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                   : amberButton(theme, big: true))
               .copyWith(
                 textStyle: WidgetStatePropertyAll(
-                  theme.textTheme.titleSmall?.copyWith(
+                  theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 15,
                   ),
                 ),
               ),
@@ -1909,7 +1903,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         : const <Widget>[];
 
     return AppDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dt.rLg),
+      ),
       making: _isNew,
       tools: [
         if (_isNew)

@@ -21,10 +21,7 @@ class DraftRestoredLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final small = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 12.5,
-    );
+    final small = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     return Row(
       key: ValueKey('$keyPrefix-restored'),
       mainAxisSize: MainAxisSize.min,
@@ -35,7 +32,7 @@ class DraftRestoredLine extends StatelessWidget {
         Text(' · ', style: small),
         InkWell(
           key: ValueKey('$keyPrefix-discard'),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(Dt.rTag),
           onTap: onDiscard,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),

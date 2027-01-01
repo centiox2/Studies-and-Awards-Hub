@@ -1025,7 +1025,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                           child: LayoutBuilder(
                             // A Clarity meter in the status tag's tone.
                             builder: (context, box) => ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
+                              borderRadius: BorderRadius.circular(Dt.rMark),
                               child: Container(
                                 height: 6,
                                 color: context.clarity.track,
@@ -1039,7 +1039,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                                       AirtableTags.statusColor(s),
                                       theme.brightness,
                                     ).$2,
-                                    borderRadius: BorderRadius.circular(3),
+                                    borderRadius: BorderRadius.circular(
+                                      Dt.rMark,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -2617,7 +2619,7 @@ class OfferReminderBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.noticeBg,
         border: Border.all(color: c.noticeBorder),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Dt.rMd),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2636,7 +2638,7 @@ class OfferReminderBox extends StatelessWidget {
                   'Waiting $days days for an offer letter',
                   style: TextStyle(
                     fontFamily: Dt.font,
-                    fontSize: 14,
+                    fontSize: AppText.strong.fontSize,
                     fontWeight: FontWeight.w600,
                     color: c.noticeFg,
                   ),
@@ -2649,7 +2651,7 @@ class OfferReminderBox extends StatelessWidget {
                   '${app.assignee.isEmpty ? '' : ' (${app.assignee})'}.',
                   style: TextStyle(
                     fontFamily: Dt.font,
-                    fontSize: 13,
+                    fontSize: AppText.cell.fontSize,
                     height: 1.45,
                     color: c.noticeFg,
                   ),

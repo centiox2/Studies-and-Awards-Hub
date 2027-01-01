@@ -2480,8 +2480,8 @@ class _TableViewState extends ConsumerState<_TableView> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Dt.rSm),
           ),
-          textStyle: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+          textStyle: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(fontWeight: FontWeight.w500),
         ),
         icon: Icon(icon, size: 16),
         // A field may have a long name.
@@ -2908,9 +2908,11 @@ class _TableViewState extends ConsumerState<_TableView> {
     _show(_config.copyWith(color: () => picked == 0 ? null : picked));
   }
 
-  static const _gridBlue = Color(0xFF166EE1),
-      _calendarRed = Color(0xFFD54402),
-      _boardGreen = Color(0xFF048A0E);
+  static const _gridBlue =
+          Color(0xFF166EE1), // style: Airtable's
+      _calendarRed =
+          Color(0xFFD54402), // style: Airtable's
+      _boardGreen = Color(0xFF048A0E); // style: Airtable's
 
   Widget _viewIcon({bool calendar = false, bool board = false}) => calendar
       ? const Icon(Icons.calendar_month_outlined, size: 17, color: _calendarRed)
@@ -2962,7 +2964,7 @@ class _TableViewState extends ConsumerState<_TableView> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 13,
+                            fontSize: AppText.cell.fontSize,
                             color: c.text,
                             fontWeight: id == open ? FontWeight.w600 : null,
                           ),
@@ -3016,7 +3018,9 @@ class _TableViewState extends ConsumerState<_TableView> {
             key: const ValueKey('grid-side-find'),
             controller: _findView,
             onChanged: (_) => setState(() {}),
-            style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: AppText.cell.fontSize,
+            ),
             decoration: const InputDecoration(
               isDense: true,
               hintText: 'Find a view',
@@ -3302,7 +3306,7 @@ class _Card extends StatelessWidget {
                       width: 4,
                       decoration: BoxDecoration(
                         color: color,
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(Dt.rMark),
                       ),
                     ),
                     const SizedBox(width: 10),

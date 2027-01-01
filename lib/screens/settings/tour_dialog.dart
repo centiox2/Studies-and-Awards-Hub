@@ -144,7 +144,7 @@ class _TourDialogState extends State<_TourDialog> {
                       height: 7,
                       decoration: BoxDecoration(
                         color: i == _page ? c.accent : c.border,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(Dt.rTag),
                       ),
                     ),
                 ],

@@ -77,6 +77,10 @@ abstract final class AppText {
   static final captionTouch = _s(13, 18, _regular);
   static final micro = _s(12, 16, _medium);
 
+  /// What a table's cell is written in, with a mouse or a finger: as much
+  /// as can be seen at once, and still read.
+  static final cell = _s(13, 18, _regular);
+
   /// The smallest there is: counts, keys, the bottom bar.
   static final smallest = _s(11, 14, _medium);
 

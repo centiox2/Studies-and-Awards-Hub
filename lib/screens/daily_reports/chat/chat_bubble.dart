@@ -248,11 +248,14 @@ class _ChatBubbleState extends State<ChatBubble>
     final muted = w.mine ? c.mineMuted : c.theirsMuted;
     final soft = w.mine ? c.mineSoft : c.theirsSoft;
     final base = (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-      fontSize: 14.5,
       height: 1.4,
       color: fg,
     );
-    final small = base.copyWith(fontSize: 11.5, height: 1.2, color: muted);
+    final small = base.copyWith(
+      fontSize: AppText.caption.fontSize,
+      height: 1.2,
+      color: muted,
+    );
     final stamp = _stamp(small, c);
     final stampRoom = _stampRoom(context, small);
     final message = w.message;
@@ -384,7 +387,7 @@ class _ChatBubbleState extends State<ChatBubble>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: base.copyWith(
-                fontSize: 13.5,
+                fontSize: theme.textTheme.labelMedium?.fontSize,
                 fontWeight: FontWeight.w600,
                 color: chatName(Clarity.of(theme), w.name),
               ),
@@ -400,7 +403,7 @@ class _ChatBubbleState extends State<ChatBubble>
                 TrText(
                   'Forwarded',
                   style: small.copyWith(
-                    fontSize: 12.5,
+                    fontSize: theme.textTheme.bodySmall?.fontSize,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -639,7 +642,7 @@ class _ChatBubbleState extends State<ChatBubble>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: base.copyWith(
-                    fontSize: 12.5,
+                    fontSize: theme.textTheme.bodySmall?.fontSize,
                     fontWeight: FontWeight.w600,
                     color: mine
                         ? c.gold
@@ -652,7 +655,10 @@ class _ChatBubbleState extends State<ChatBubble>
                   q.words,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: base.copyWith(fontSize: 13.5, height: 1.3),
+                  style: base.copyWith(
+                    fontSize: theme.textTheme.labelMedium?.fontSize,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
@@ -758,7 +764,7 @@ class _ChatBubbleState extends State<ChatBubble>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: base.copyWith(
-                        fontSize: 13.5,
+                        fontSize: theme.textTheme.labelMedium?.fontSize,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -768,7 +774,10 @@ class _ChatBubbleState extends State<ChatBubble>
                           : '${fileKind(f.ending)} · ${f.sizeText}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: small.copyWith(fontSize: 12.5, height: 1.4),
+                      style: small.copyWith(
+                        fontSize: theme.textTheme.bodySmall?.fontSize,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -823,7 +832,9 @@ class _ChatBubbleState extends State<ChatBubble>
                 : 'Voice message · ${clockText(Duration(milliseconds: f.voice!.ms))}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: base.copyWith(fontSize: 13.5),
+            style: base.copyWith(
+              fontSize: theme.textTheme.labelMedium?.fontSize,
+            ),
           ),
         ),
       ],
@@ -885,9 +896,9 @@ class FileEnding extends StatelessWidget {
         child: Text(
           ending,
           textScaler: TextScaler.noScaling,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: Dt.font,
-            fontSize: 11,
+            fontSize: AppText.smallest.fontSize,
             fontWeight: FontWeight.w600,
             color: Clarity.onGold,
           ),
@@ -1083,13 +1094,25 @@ class _LinkCardState extends State<_LinkCard> {
                         w.link.about,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: w.small.copyWith(fontSize: 12.5, height: 1.4),
+                        style: w.small.copyWith(
+                          fontSize: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.fontSize,
+                          height: 1.4,
+                        ),
                       ),
                     Text(
                       w.link.site,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: w.small.copyWith(fontSize: 12.5, height: 1.4),
+                      style: w.small.copyWith(
+                        fontSize: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.fontSize,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ),
@@ -1193,7 +1216,7 @@ class ChatVoice extends StatelessWidget {
                 clockText(on == null || on.at == Duration.zero ? long : on.at),
                 style: TextStyle(
                   fontFamily: Dt.font,
-                  fontSize: 13,
+                  fontSize: AppText.cell.fontSize,
                   color: muted,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),

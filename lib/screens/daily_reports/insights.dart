@@ -383,9 +383,8 @@ class _Kpi extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: theme.textTheme.headlineMedium?.copyWith(
+            style: theme.textTheme.displaySmall?.copyWith(
               fontWeight: FontWeight.w600,
-              fontSize: 32,
               letterSpacing: -0.5,
             ),
           ),
@@ -420,7 +419,7 @@ class _Legend extends StatelessWidget {
             height: 14,
             decoration: BoxDecoration(
               color: _shade(theme, r).$1,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(Dt.rMark),
             ),
           ),
           const SizedBox(width: 3),
@@ -434,18 +433,14 @@ class _Legend extends StatelessWidget {
 
 /// A day's background and text colour for the share who reported.
 (Color, Color) _shade(ThemeData theme, double ratio) {
-  final dark = theme.brightness == Brightness.dark;
   final c = Clarity.of(theme);
   if (ratio >= 1) {
-    return (
-      dark ? const Color(0xFF16803D) : const Color(0xFF16A34A),
-      Colors.white,
-    );
+    return (c.green.solid, c.surface);
   }
   if (ratio >= 0.85) {
     return (
-      dark ? const Color(0xFF1F6B3A) : const Color(0xFF86EFAC),
-      dark ? Colors.white : const Color(0xFF14532D),
+      Color.alphaBlend(c.green.solid.withValues(alpha: .38), c.surface),
+      c.text,
     );
   }
   if (ratio >= 0.6) {
@@ -590,10 +585,7 @@ class _Calendar extends StatelessWidget {
                             : '${n.reported} of ${n.expected}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12.5,
-                          color: fg,
-                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: fg),
                       ),
                   ],
                 ),
@@ -778,25 +770,18 @@ class _DepartmentBars extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: e.value.onTime / e.value.expected,
-                    minHeight: 6,
-                    backgroundColor: c.track,
-                    // Green from 90%, grey from 80%, orange below.
-                    color: switch (e.value.onTime / e.value.expected) {
-                      >= 0.9 => StateColors.approved(theme),
-                      >= 0.8 => c.textMuted,
-                      _ => c.amber.solid,
-                    },
-                  ),
+                FilledBar(
+                  share: e.value.onTime / e.value.expected,
+                  color: switch (e.value.onTime / e.value.expected) {
+                    >= 0.9 => StateColors.approved(theme),
+                    >= 0.8 => c.textMuted,
+                    _ => c.amber.solid,
+                  },
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${e.value.onTime} of ${e.value.expected} days on time',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
                     color: c.textMuted,
                   ),
                 ),

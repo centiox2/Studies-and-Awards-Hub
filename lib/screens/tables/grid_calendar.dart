@@ -347,9 +347,8 @@ class _GridCalendarState extends State<GridCalendar> {
                 key: const ValueKey('grid-cal-title'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
+                style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
-                  fontSize: 15,
                 ),
               ),
             ),
@@ -649,7 +648,7 @@ class _GridCalendarState extends State<GridCalendar> {
         waitDuration: const Duration(milliseconds: 500),
         child: Material(
           color: fill,
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(Dt.rTag),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('grid-cal-rec-${r.rec}'),
@@ -661,8 +660,7 @@ class _GridCalendarState extends State<GridCalendar> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontSize: 12,
+                style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: text,
                 ),

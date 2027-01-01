@@ -504,7 +504,7 @@ class _FeaturedTag extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: Dt.font,
-                fontSize: 12,
+                fontSize: AppText.micro.fontSize,
                 fontWeight: FontWeight.w600,
                 color: c.onAccent,
                 height: 1.3,

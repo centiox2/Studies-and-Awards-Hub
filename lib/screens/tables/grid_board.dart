@@ -348,8 +348,7 @@ class _GridBoardState extends State<GridBoard> {
     ];
     final style = TextButton.styleFrom(
       foregroundColor: c.textSecondary,
-      textStyle: theme.textTheme.labelLarge?.copyWith(
-        fontSize: 13,
+      textStyle: theme.textTheme.labelMedium?.copyWith(
         fontWeight: FontWeight.w500,
       ),
     );

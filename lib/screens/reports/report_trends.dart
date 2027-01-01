@@ -509,7 +509,7 @@ class _BucketBars extends StatelessWidget {
                                     decoration: BoxDecoration(
                                       color: Dt.newGreen(theme.brightness),
                                       borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(4),
+                                        top: Radius.circular(Dt.rTag),
                                       ),
                                     ),
                                   ),

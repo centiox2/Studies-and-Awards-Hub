@@ -184,9 +184,8 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
                 ? '${_monday.day} – ${sunday.day} ${DateFormat('MMMM').format(_monday)}'
                 : '${DateFormat('d MMM').format(_monday)} – ${DateFormat('d MMM').format(sunday)}';
           }(),
-          style: theme.textTheme.titleSmall?.copyWith(
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
-            fontSize: 15,
           ),
         ),
         if (departments.length > 1 && widget.meta.scope == ReportScope.all)
@@ -451,9 +450,8 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 TextSpan(
                   text: big,
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: theme.textTheme.displaySmall?.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 28,
                   ),
                 ),
                 TextSpan(
@@ -468,15 +466,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           if (progress != null) ...[
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: progress!.clamp(0.0, 1.0),
-                minHeight: 6,
-                backgroundColor: c.track,
-                color: StateColors.approved(theme),
-              ),
-            ),
+            FilledBar(share: progress!, color: StateColors.approved(theme)),
           ],
           if (tags.isNotEmpty) ...[
             const SizedBox(height: 10),

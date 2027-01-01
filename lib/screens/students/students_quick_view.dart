@@ -589,9 +589,7 @@ class StudentsQuickView extends StatelessWidget {
                             e.key,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 13,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(),
                           ),
                         ),
                         Expanded(
@@ -699,7 +697,7 @@ class StudentsQuickView extends StatelessWidget {
                                     ? c.accent
                                     : c.accent.withValues(alpha: .45),
                                 borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(3),
+                                  top: Radius.circular(Dt.rMark),
                                 ),
                               ),
                             ),

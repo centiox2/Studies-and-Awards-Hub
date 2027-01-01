@@ -408,7 +408,7 @@ class _NameChip extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontFamily: Dt.font,
-          fontSize: 11.5,
+          fontSize: AppText.smallest.fontSize,
           fontWeight: FontWeight.w500,
           color: fg,
           height: 1.35,
@@ -439,7 +439,7 @@ class _Count extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontFamily: Dt.font,
-          fontSize: 11,
+          fontSize: AppText.smallest.fontSize,
           fontWeight: FontWeight.w600,
           color: c.accent,
           height: 1.4,

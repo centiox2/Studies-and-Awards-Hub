@@ -77,7 +77,6 @@ class ReportBell extends ConsumerWidget {
                     '$unread',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: red.fg,
-                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -646,15 +645,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Dt.rLg),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: theme.brightness == Brightness.dark ? .4 : .1,
-            ),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: c.shadowFloat,
       ),
       child: Material(
         color: c.surface,
@@ -804,7 +795,6 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                       ].join(' · '),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
-                        fontSize: 11.5,
                       ),
                     ),
                   ],

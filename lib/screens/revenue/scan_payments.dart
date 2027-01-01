@@ -729,9 +729,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
     Widget thumb(_Source s) => InkWell(
       onTap: () => _showPhoto(context, s),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(Dt.rInner),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Dt.rInner),
         child: SizedBox(
           width: 44,
           height: 56,

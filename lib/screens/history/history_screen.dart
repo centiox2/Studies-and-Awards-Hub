@@ -375,7 +375,6 @@ class _MonthPanel extends StatelessWidget {
     final scheme = theme.colorScheme;
     final clients = weeks.fold<int>(0, (a, w) => a + w.totals.total);
     final head = (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: 12,
       color: Dt.textMuted(theme),
     );
 
@@ -728,7 +727,7 @@ class _ThisWeekBadge extends StatelessWidget {
       child: TrText(
         'This week',
         style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 9.5,
+          fontSize: AppText.smallest.fontSize,
           fontWeight: FontWeight.w600,
           color: Dt.textMuted(theme),
         ),
@@ -778,7 +777,7 @@ class _DayBars extends StatelessWidget {
                             ? Container(height: 2, color: c.track)
                             : ClipRRect(
                                 borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(2),
+                                  top: Radius.circular(Dt.rMark),
                                 ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -800,7 +799,7 @@ class _DayBars extends StatelessWidget {
                     Text(
                       DateFormat('E').format(d.date).substring(0, 1),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
+                        fontSize: AppText.smallest.fontSize,
                         color: c.textMuted,
                         height: 1,
                       ),

@@ -20,6 +20,7 @@ import '../../widgets/chart_tip.dart';
 import 'applications_screen.dart'
     show ApplicationUpdateRow, showApplicationDetails;
 import '../../widgets/mentions.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Applications at a glance, for the boss: what happened today (milestones,
 /// notes the team dated today, changes in today's uploads), the week day by
@@ -610,7 +611,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                                   color: p == 'No assignee'
                                       ? context.clarity.textMuted
                                       : AirtableTags.assigneeBar(p),
-                                  borderRadius: BorderRadius.circular(3),
+                                  borderRadius: BorderRadius.circular(Dt.rMark),
                                 ),
                               ),
                             ),
@@ -818,12 +819,9 @@ class ApplicationsQuickView extends ConsumerWidget {
                         Expanded(
                           flex: 3,
                           child: ExcludeSemantics(
-                            child: LinearProgressIndicator(
-                              value: stageCounts[s]! / maxStage,
-                              minHeight: 6,
-                              backgroundColor: context.clarity.track,
+                            child: FilledBar(
+                              share: stageCounts[s]! / maxStage,
                               color: context.clarity.seriesExisting,
-                              borderRadius: BorderRadius.circular(3),
                             ),
                           ),
                         ),
@@ -1294,7 +1292,7 @@ class MonthlyByAssignee extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   color: c.track,
                                   borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(3),
+                                    top: Radius.circular(Dt.rMark),
                                   ),
                                 ),
                                 child: Column(
@@ -1352,7 +1350,7 @@ class MonthlyByAssignee extends StatelessWidget {
                           height: 8,
                           decoration: BoxDecoration(
                             color: colorOf(p),
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: BorderRadius.circular(Dt.rMark),
                           ),
                         ),
                         const SizedBox(width: 5),

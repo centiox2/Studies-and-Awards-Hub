@@ -148,7 +148,6 @@ class DriveRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.textMuted,
-                        fontSize: 12,
                       ),
                     ),
                 ],
@@ -710,7 +709,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
             child: Text(
               'Drop files here to upload them to ${_hereName ?? folder.name}.',
               key: const ValueKey('drive-drop-hint'),
-              style: muted?.copyWith(fontSize: 12),
+              style: muted,
             ),
           ),
         if (_dragging && folder != null)
@@ -864,7 +863,6 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
                               SendState.failed => x.problem ?? 'Not uploaded',
                             },
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
                               color: x.state == SendState.failed
                                   ? c.negativeFg
                                   : c.textMuted,
@@ -884,7 +882,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
 
   Widget _crumb(ThemeData theme, Clarity c, String text, VoidCallback onTap) =>
       InkWell(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(Dt.rTag),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),

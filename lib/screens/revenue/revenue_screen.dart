@@ -29,6 +29,7 @@ import '../../services/app_links.dart';
 import '../open_link.dart' show openAppLink;
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -1586,15 +1587,10 @@ class _WeekBars extends StatelessWidget {
         style: Dt.tab(theme.textTheme.bodySmall!)
             .copyWith(fontWeight: active ? FontWeight.w600 : null),
       );
-      final bar = ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: LinearProgressIndicator(
-          value: max <= 0 ? 0 : (day.totalCents / max).clamp(0.0, 1.0),
-          minHeight: 10,
-          backgroundColor: scheme.outline.withValues(alpha: 0.35),
-          color: Dt.money(theme.brightness)
-              .withValues(alpha: active ? 1 : 0.55),
-        ),
+      final bar = FilledBar(
+        share: max <= 0 ? 0 : (day.totalCents / max),
+        color: Dt.money(theme.brightness).withValues(alpha: active ? 1 : 0.55),
+        height: 10,
       );
       return stack
           ? Column(

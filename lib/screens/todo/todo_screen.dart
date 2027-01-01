@@ -1086,14 +1086,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Dt.rPill),
-                  child: LinearProgressIndicator(
-                    value: doneToday.length / planned,
-                    minHeight: 6,
-                    backgroundColor: c.track,
-                    color: Dt.statusGreen(theme.brightness),
-                  ),
+                child: FilledBar(
+                  share: doneToday.length / planned,
+                  color: Dt.statusGreen(theme.brightness),
                 ),
               ),
             ],

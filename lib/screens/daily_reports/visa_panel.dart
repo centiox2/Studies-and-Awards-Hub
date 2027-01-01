@@ -179,9 +179,8 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
                       key: const ValueKey('visa-panel-client'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        fontSize: 15,
                       ),
                     ),
                     const SizedBox(height: 2),

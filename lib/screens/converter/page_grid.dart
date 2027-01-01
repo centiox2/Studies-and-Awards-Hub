@@ -363,7 +363,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: c.accent,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(Dt.rMark),
                   ),
                 ),
               ),
@@ -430,7 +430,9 @@ class _PageCell extends StatelessWidget {
                     from!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: AppText.smallest.fontSize,
+                    ),
                   ),
                 ),
               Expanded(

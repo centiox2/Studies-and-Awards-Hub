@@ -244,7 +244,7 @@ class _StaffTable extends ConsumerWidget {
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 600;
     final head = (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: 10.5,
+      fontSize: AppText.smallest.fontSize,
       color: Dt.textMuted(theme),
     );
 

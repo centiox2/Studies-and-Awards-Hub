@@ -423,7 +423,7 @@ class _DesktopIndex extends StatelessWidget {
                     vertical: 9,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(Dt.rSm),
                   ),
                   foregroundColor: title == active
                       ? colors.accent
@@ -933,7 +933,7 @@ class _Pipeline extends StatelessWidget {
 
     // One bar for the whole tracker, split by group.
     final bar = ClipRRect(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(Dt.rTag),
       child: SizedBox(
         height: 10,
         child: Row(

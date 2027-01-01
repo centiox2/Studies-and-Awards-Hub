@@ -758,7 +758,7 @@ class SplitMeter extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(Dt.rMark),
             child: SizedBox(
               height: 6,
               child: Stack(

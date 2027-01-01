@@ -107,7 +107,7 @@ class _ValueBars extends StatelessWidget {
                                 ? Border.all(color: color, width: 1.2)
                                 : null,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(3),
+                              top: Radius.circular(Dt.rMark),
                             ),
                           ),
                         ),
@@ -640,7 +640,7 @@ class _SeriesLegend extends StatelessWidget {
                 height: 10,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(Dt.rMark),
                 ),
               ),
               const SizedBox(width: 5),

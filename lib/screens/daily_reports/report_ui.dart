@@ -146,7 +146,7 @@ InlineSpan? urgencySpan(TaskUrgency u, ThemeData theme) {
   return TextSpan(
     text: '  ${u.label}',
     style: TextStyle(
-      fontSize: 12,
+      fontSize: AppText.micro.fontSize,
       fontWeight: FontWeight.w600,
       color: u == TaskUrgency.urgent ? c.negativeFg : c.warningFg,
     ),
@@ -397,8 +397,7 @@ class ReportRow extends StatelessWidget {
           ),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontSize: 15,
+          style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
             height: 1.3,
           ),
@@ -408,7 +407,6 @@ class ReportRow extends StatelessWidget {
           Text(
             metaLine,
             style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 13,
               color: metaColor ?? c.textMuted,
               height: 1.35,
             ),

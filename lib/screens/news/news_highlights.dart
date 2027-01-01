@@ -188,7 +188,7 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
                               height: 7,
                               decoration: BoxDecoration(
                                 color: i == _index ? c.accent : c.border,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(Dt.rTag),
                               ),
                             ),
                           ),
@@ -377,7 +377,7 @@ class _Badge extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
       color: color,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(Dt.rTag),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -388,9 +388,9 @@ class _Badge extends StatelessWidget {
         ],
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
-            fontSize: 11,
+            fontSize: AppText.smallest.fontSize,
             fontWeight: FontWeight.w600,
           ),
         ),

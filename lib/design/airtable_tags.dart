@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'app_text.dart';
 
+/// Behind the letters a search found.
+const gridFoundTint = Color(0xFFFFC93C);
+
 /// The tag colours used in the Airtable "Applications Tracker", so a status,
 /// school (RTO), country or assignee looks the same in the app as it does
 /// there. Values not listed get a steady colour of their own.

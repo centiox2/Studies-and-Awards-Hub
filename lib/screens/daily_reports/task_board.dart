@@ -511,8 +511,7 @@ class _Column extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final title = theme.textTheme.titleSmall?.copyWith(
-      fontSize: 15,
+    final title = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
     return DragTarget<ActivityReport>(
@@ -1312,8 +1311,7 @@ class _Card extends StatelessWidget {
       t.description,
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyLarge?.copyWith(
-        fontSize: 15,
+      style: theme.textTheme.bodyMedium?.copyWith(
         height: 1.35,
         fontWeight: FontWeight.w500,
         color: finished ? c.textSecondary : null,
@@ -1773,7 +1771,6 @@ class _Label extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12.5,
                 color: fg,
                 fontWeight: FontWeight.w500,
               ),
@@ -1917,7 +1914,7 @@ class _CardMenuState extends State<_CardMenu> {
                   trailingIcon: Text(
                     snoozeDayText(day, today!),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppText.caption.fontSize,
                       color: Clarity.of(Theme.of(context)).textMuted,
                     ),
                   ),
@@ -2051,7 +2048,7 @@ class _UrgencyWord extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
+                fontSize: AppText.smallest.fontSize,
                 fontWeight: FontWeight.w600,
                 color: fg,
               ),
@@ -2081,7 +2078,7 @@ class _DropLine extends StatelessWidget {
       margin: EdgeInsets.only(bottom: on ? 6 : 0),
       decoration: BoxDecoration(
         color: c.accent,
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(Dt.rMark),
       ),
     );
   }

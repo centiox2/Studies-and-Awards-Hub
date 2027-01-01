@@ -26,8 +26,8 @@ ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
   foregroundColor: context.clarity.textSecondary,
   visualDensity: VisualDensity.compact,
   padding: const EdgeInsets.symmetric(horizontal: 8),
-  textStyle: Theme.of(context).textTheme.labelLarge
-      ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600),
+  textStyle: Theme.of(context).textTheme.labelMedium
+      ?.copyWith(fontWeight: FontWeight.w600),
 );
 
 /// Finds a record in the tables and links it to [task]; [linked]: those it
@@ -322,10 +322,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
               .map((f) => GridWords.choicesOf(f, row[f]).firstOrNull)
               .nonNulls
               .firstOrNull;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: c.textMuted,
-      fontSize: 12.5,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
@@ -364,7 +361,6 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
-                                fontSize: 14.5,
                               ),
                             ),
                             Text(
@@ -526,7 +522,6 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
               color: text.isEmpty ? c.textMuted : null,
             ),
           );
@@ -542,7 +537,6 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: c.textSecondary,
-                fontSize: 13,
               ),
             ),
           ),
@@ -641,7 +635,7 @@ class NewTaskRecords extends StatelessWidget {
                         style: TextStyle(
                           color: c.textMuted,
                           fontWeight: FontWeight.w400,
-                          fontSize: 13,
+                          fontSize: AppText.cell.fontSize,
                         ),
                       ),
                     ],

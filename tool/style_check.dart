@@ -49,7 +49,7 @@ const styleRules = [
   StyleRule(
     'corner',
     r'\b(BorderRadius|Radius)\.circular\(\s*\d',
-    'Dt.rTag, rInner, rSm, rMd, rLg or rPill',
+    'Dt.rMark, rTag, rInner, rSm, rMd, rLg or rPill',
   ),
   StyleRule(
     'loading',

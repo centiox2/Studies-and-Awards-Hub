@@ -173,7 +173,7 @@ class _Add {
   final GridGroup? group;
 }
 
-const _picked = Color(0xFF166EE1);
+const _picked = Color(0xFF166EE1); // style: Airtable's chosen cell
 const _edge = BorderSide(color: _picked, width: 2);
 
 class _GridSheetState extends State<GridSheet> {
@@ -1757,7 +1757,7 @@ class _GridSheetState extends State<GridSheet> {
           (y > range.bottom && y <= fillTo || y < range.top && y >= fillTo);
       if (gridCellHas(f, r[f], widget.terms, widget.words)) {
         colour = Color.alphaBlend(
-          const Color(0xFFFFC93C).withValues(
+          gridFoundTint.withValues(
             alpha: widget.found == (r.rec, f.id)
                 ? (dark ? .55 : .85)
                 : (dark ? .24 : .34),
@@ -1784,7 +1784,7 @@ class _GridSheetState extends State<GridSheet> {
           textAlign: f.type.isNumber ? TextAlign.right : TextAlign.left,
           style: theme.textTheme.bodySmall?.copyWith(
             color: c.text,
-            fontSize: 13,
+            fontSize: AppText.cell.fontSize,
             height: 1.35,
           ),
           // Picked in full, or not (typed over), as it was opened.
@@ -1818,7 +1818,7 @@ class _GridSheetState extends State<GridSheet> {
               decoration: boxed
                   ? BoxDecoration(
                       color: c.surface,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(Dt.rTag),
                       border: Border.all(color: c.border),
                     )
                   : null,
@@ -1919,7 +1919,7 @@ class _GridSheetState extends State<GridSheet> {
                   decoration: BoxDecoration(
                     color: c.surface,
                     border: Border.all(color: _picked, width: 1.5),
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(Dt.rMark),
                   ),
                 ),
               ),
@@ -1999,7 +1999,7 @@ class _GridSheetState extends State<GridSheet> {
                           overflow: TextOverflow.ellipsis,
                           style: small.copyWith(
                             color: c.text,
-                            fontSize: 13,
+                            fontSize: AppText.cell.fontSize,
                             fontWeight: FontWeight.w500,
                             height: 1.25,
                           ),
@@ -2261,7 +2261,9 @@ class _GridSheetState extends State<GridSheet> {
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
                                         color: color,
-                                        borderRadius: BorderRadius.circular(2),
+                                        borderRadius: BorderRadius.circular(
+                                          Dt.rMark,
+                                        ),
                                       ),
                                       child: const SizedBox.expand(),
                                     ),
@@ -2364,7 +2366,7 @@ class _GridSheetState extends State<GridSheet> {
         };
     Widget sumText(GridSum sum, GridField f, List<GridRow> rows) {
       final value = _sum(sum, f, rows);
-      final style = Dt.tab(small).copyWith(fontSize: 12);
+      final style = Dt.tab(small);
       TextSpan text(bool named) => TextSpan(
         text: named ? '${sum.label}  ' : '',
         style: style.copyWith(color: c.textMuted),
@@ -2503,7 +2505,7 @@ class _GridSheetState extends State<GridSheet> {
                                       overflow: TextOverflow.ellipsis,
                                       style: small.copyWith(
                                         color: c.textMuted,
-                                        fontSize: 10,
+                                        fontSize: AppText.smallest.fontSize,
                                         height: 1.2,
                                       ),
                                     ),
@@ -2517,7 +2519,8 @@ class _GridSheetState extends State<GridSheet> {
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
-                                                  fontSize: 13,
+                                                  fontSize:
+                                                      AppText.cell.fontSize,
                                                   fontWeight: FontWeight.w500,
                                                 ),
                                           ),
@@ -2571,7 +2574,7 @@ class _GridSheetState extends State<GridSheet> {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: c.textMuted,
-                          fontSize: 13,
+                          fontSize: AppText.cell.fontSize,
                         ),
                       ),
                     ),
@@ -2817,17 +2820,13 @@ class _TickBox extends StatelessWidget {
         height: 16,
         decoration: BoxDecoration(
           color: on || some ? _picked : c.surface,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(Dt.rMark),
           border: on || some
               ? null
               : Border.all(color: c.textMuted.withValues(alpha: .6)),
         ),
         child: on || some
-            ? Icon(
-                on ? Icons.check : Icons.remove,
-                size: 13,
-                color: Colors.white,
-              )
+            ? Icon(on ? Icons.check : Icons.remove, size: 13, color: c.onAccent)
             : null,
       ),
     );

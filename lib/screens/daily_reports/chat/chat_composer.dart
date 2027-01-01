@@ -815,7 +815,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.theirsMuted,
-                    fontSize: 13,
                   ),
                 ),
             ],
@@ -884,7 +883,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     final editing = _editing != null;
     final talk = _empty && !editing && _reading == 0 && voiceSupported;
     OutlineInputBorder edge(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(22), // style: half of one line
       borderSide: BorderSide(color: color),
     );
     final field = TextField(
@@ -902,10 +901,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         if (!editing) _chat.typing(words.trim().isNotEmpty);
         setState(() {});
       },
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 14.5,
-        color: clarity.text,
-      ),
+      style: theme.textTheme.bodyMedium?.copyWith(color: clarity.text),
       decoration: InputDecoration(
         counterText: '',
         isDense: true,
@@ -1219,7 +1215,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   color: clarity.surface,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(
+                    22,
+                  ), // style: half of one line
                   border: Border.all(color: clarity.border),
                 ),
                 child: Row(

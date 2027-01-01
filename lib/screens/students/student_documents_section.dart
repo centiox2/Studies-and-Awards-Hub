@@ -212,7 +212,6 @@ class _DocumentRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: c.textMuted,
-                      fontSize: 12,
                     ),
                   ),
                 ],

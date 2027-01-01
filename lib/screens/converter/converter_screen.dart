@@ -1486,7 +1486,7 @@ class _RunBar extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: BorderRadius.circular(Dt.rMark),
                         child: LinearProgressIndicator(
                           minHeight: 6,
                           value: s.progress == 0 ? null : s.progress,

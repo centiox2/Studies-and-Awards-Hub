@@ -180,15 +180,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Dt.rPill),
-            child: LinearProgressIndicator(
-              value: days / gridCleanDaysNeeded,
-              minHeight: 6,
-              color: c.positiveFg,
-              backgroundColor: c.neutralBg,
-            ),
-          ),
+          FilledBar(share: days / gridCleanDaysNeeded, color: c.positiveFg),
           const SizedBox(height: 8),
           Text(
             'After $gridCleanDaysNeeded, the table is ready to move from '

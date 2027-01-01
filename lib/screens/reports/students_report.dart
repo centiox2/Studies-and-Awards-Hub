@@ -272,7 +272,7 @@ class _StageLegend extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   color: _stageColor(context, st),
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(Dt.rMark),
                 ),
               ),
               const SizedBox(width: 4),

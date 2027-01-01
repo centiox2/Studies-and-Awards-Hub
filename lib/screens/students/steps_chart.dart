@@ -264,7 +264,7 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
                                         ? Border.all(color: c.accent, width: 2)
                                         : null,
                                     borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(3),
+                                      top: Radius.circular(Dt.rMark),
                                     ),
                                   ),
                                   child: Column(
@@ -315,7 +315,7 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
                           height: 9,
                           decoration: BoxDecoration(
                             color: colour(name),
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: BorderRadius.circular(Dt.rMark),
                           ),
                         ),
                         const SizedBox(width: 5),
