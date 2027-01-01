@@ -14,9 +14,9 @@ import '../../services/auto_backup.dart';
 import '../../services/daily_reports_service.dart' show reportsChangedProvider;
 import '../../services/export_actions.dart';
 import '../../services/file_delivery.dart';
+import '../../services/plain_error.dart';
 import '../../services/search_text.dart';
 import '../../state/app_state.dart';
-import '../../state/sidebar_state.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import 'help_section.dart';
@@ -39,6 +39,7 @@ import '../revenue/receipt_settings.dart' show ReceiptDetailsSection;
 import '../../services/backup_crypto.dart';
 import '../../services/backup_service.dart';
 import 'about_section.dart';
+import 'appearance_section.dart';
 import 'business_section.dart';
 import 'backup_password_section.dart';
 import 'ai_summary_settings.dart';
@@ -52,6 +53,7 @@ import 'diagnostics_section.dart';
 import '../auth/lock_screen.dart' show AppLockSwitch;
 import '../people/profile_sheet.dart' show MyProfileCard;
 import 'security_section.dart';
+import 'settings_index.dart';
 import 'table_access_section.dart';
 import 'updates_section.dart';
 import 'users_section.dart';
@@ -60,7 +62,6 @@ import 'notifications_section.dart';
 import 'chat_storage_section.dart';
 import 'online_backup_section.dart';
 import '../../widgets/app_select.dart';
-import '../../widgets/detail_pane.dart' show isTouchDevice;
 import '../../l10n/language.dart';
 import '../../l10n/words.dart';
 
@@ -96,13 +97,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // "Open settings" from the line above the page: that category.
     void openRequested(String? id) {
       if (id == null) return;
-      _category = id;
+      // ("people/departments": that setting in the part.)
+      final [part, ...entry] = id.split('/');
+      _category = part;
       _phoneOpen = true;
       // A search typed earlier would cover it.
       _query.clear();
       Future.microtask(() {
         if (mounted) ref.read(settingsCategoryRequestProvider.notifier).done();
       });
+      if (entry.isNotEmpty) _showEntry(entry.first);
     }
 
     openRequested(ref.read(settingsCategoryRequestProvider));
@@ -158,7 +162,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppDiagnosticLog.record(DiagnosticEvent.settingsOpened, category);
     ref.read(uiPrefProvider).set('settings.category', category);
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    if (entry == null) return;
+    if (entry != null) _showEntry(entry);
+  }
+
+  void _showEntry(String entry) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _sectionKeys[entry]?.currentContext;
       if (target == null || !target.mounted) return;
@@ -173,7 +180,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final weeks = ref.watch(historyProvider);
-    final themeMode = ref.watch(themeModeProvider);
     final lastBackup = ref.watch(lastBackupProvider);
     // Rebuilt after each sync, so a recovery copy shows when it's made.
     final syncOn =
@@ -202,65 +208,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final user = ref.watch(currentUserProvider);
 
     final appearance = <_Entry>[
-      _Entry(
-        'theme',
-        'Theme and text size',
-        'dark light mode colour font bigger smaller zoom read compact '
-            'comfortable density row height more on screen menu sidebar '
-            'recent recently opened',
-        _Section(
-          title: 'Theme and text size',
-          icon: Icons.palette_outlined,
-          description: 'How the app looks on this device.',
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 12,
-            children: [
-              SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(value: ThemeMode.light, label: TrText('Light')),
-                  ButtonSegment(
-                    value: ThemeMode.system,
-                    label: TrText('System'),
-                  ),
-                  ButtonSegment(value: ThemeMode.dark, label: TrText('Dark')),
-                ],
-                selected: {themeMode},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) =>
-                    ref.read(themeModeProvider.notifier).set(s.first),
-              ),
-              const TextSizePicker(),
-              if (!isTouchDevice)
-                SegmentedButton<bool>(
-                  key: const ValueKey('row-height'),
-                  segments: const [
-                    ButtonSegment(value: false, label: TrText('Comfortable')),
-                    ButtonSegment(value: true, label: TrText('Compact')),
-                  ],
-                  selected: {ref.watch(compactProvider)},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) =>
-                      ref.read(compactProvider.notifier).set(s.first),
-                ),
-              if (AppLayout.sidebar(context))
-                FilterChip(
-                  key: const ValueKey('menu-recent-switch'),
-                  label: const Text('Recently opened in the menu'),
-                  tooltip:
-                      'The last 3 records, tasks or tables you opened, at '
-                      'the foot of the menu',
-                  selected: ref.watch(menuRecentProvider),
-                  onSelected: ref.read(menuRecentProvider.notifier).set,
-                ),
-            ],
-          ),
-        ),
-      ),
+      _Entry('theme', const AppearanceSection()),
       _Entry(
         'language',
-        'Language',
-        'swahili kiswahili english lugha translate words',
         _Section(
           title: 'Language',
           icon: Icons.translate,
@@ -280,16 +230,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
-      const _Entry(
-        'bottom-bar',
-        'Bottom bar',
-        'mobile tablet phone navigation pages menu order more',
-        NavigationSection(),
-      ),
+      const _Entry('bottom-bar', NavigationSection()),
       _Entry(
         'cards',
-        'Card layout',
-        'home overview applications drag reorder move reset cards',
         _Section(
           title: 'Card layout',
           icon: Icons.dashboard_customize_outlined,
@@ -321,8 +264,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final data = <_Entry>[
       _Entry(
         'backup',
-        'Back up and restore',
-        'backup restore json file copy save download recover',
         _Section(
           title: 'Back up and restore',
           icon: Icons.backup_outlined,
@@ -366,42 +307,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Entry(
         'auto-backup',
-        'Automatic backups',
-        'daily schedule folder automatic restore',
         _AutoBackupSection(onRestore: _busy ? null : _restoreAuto),
       ),
       if (admin && accounts)
-        const _Entry(
-          'online-backup',
-          'Nightly online backup',
-          'backup online cloud night server copy database restore failed',
-          OnlineBackupSection(),
-        ),
-      if (admin && accounts)
-        const _Entry(
-          'chat-storage',
-          'Room for chat files',
-          'inbox chat storage space full photos voice messages clear old files',
-          ChatStorageSection(),
-        ),
-      if (admin)
-        const _Entry(
-          'backup-password',
-          'Backup password',
-          'encryption encrypt password lock backup',
-          BackupPasswordSection(),
-        ),
-      if (syncOn)
-        const _Entry(
-          'sync',
-          'Online sync',
-          'cloud internet send download fresh copy recovery code offline',
-          _OnlineSyncSection(),
-        ),
+        const _Entry('online-backup', OnlineBackupSection()),
+      if (admin && accounts) const _Entry('chat-storage', ChatStorageSection()),
+      if (admin) const _Entry('backup-password', BackupPasswordSection()),
+      if (syncOn) const _Entry('sync', _OnlineSyncSection()),
       _Entry(
         'excel',
-        'Excel import and export',
-        'xlsx spreadsheet import export week old weekly',
         _Section(
           title: 'Excel import and export',
           icon: Icons.table_view_outlined,
@@ -475,8 +389,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       _Entry(
         'history',
-        'Change history',
-        'audit changes numbers log edits who changed',
         _Section(
           title: 'Change history',
           icon: Icons.manage_history,
@@ -498,44 +410,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final people = <_Entry>[
       // Personal accounts replace the shared profiles and their passwords.
       if (accounts) ...[
-        const _Entry(
-          'users',
-          'Users',
-          'accounts people staff password sign in reset role pages access '
-              'switch off delete new add',
-          UsersSection(),
-        ),
-        const _Entry(
-          'departments',
-          'Departments',
-          'teams heads department members daily reports counts people',
-          DepartmentsSection(),
-        ),
-        const _Entry(
-          'security',
-          'Security',
-          'security safe sign-ins wrong password locked new device temporary '
-              'unused accounts admins',
-          SecuritySection(),
-        ),
-        const _Entry(
-          'table-access',
-          'Tables staff can use',
-          'airtable tables access permission share staff people view edit '
-              'manage who',
-          TableAccessSection(),
-        ),
+        const _Entry('users', UsersSection()),
+        const _Entry('departments', DepartmentsSection()),
+        const _Entry('security', SecuritySection()),
+        const _Entry('table-access', TableAccessSection()),
       ] else ...[
-        const _Entry(
-          'profiles',
-          'Profiles',
-          'admin team director password open lock',
-          _ProfilesSection(),
-        ),
+        const _Entry('profiles', _ProfilesSection()),
         _Entry(
           'admin-password',
-          'Admin password',
-          'admin password change key',
           _Section(
             title: 'Admin password',
             icon: Icons.key_outlined,
@@ -564,27 +446,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'out.',
           _Group.personal,
           [
-            _Entry(
-              'profile',
-              'Your profile',
-              'profile photo picture phone email job title welcome checklist '
-                  'tour',
-              MyProfileCard(),
-            ),
-            _Entry(
-              'account',
-              'Your account',
-              'password sessions devices sign out record profile me lock '
-                  'fingerprint face pin windows hello',
-              _YouSection(),
-            ),
-            _Entry(
-              'notifications',
-              'Notifications',
-              'notify notifications alerts bell mention comment reminder '
-                  'to-do',
-              NotificationsSection(),
-            ),
+            _Entry('profile', MyProfileCard()),
+            _Entry('account', _YouSection()),
+            _Entry('notifications', NotificationsSection()),
           ],
         ),
       _Category(
@@ -602,15 +466,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Icons.badge_outlined,
           'The names on the tracker, their order and records.',
           _Group.organisation,
-          [
-            _Entry(
-              'staff',
-              'Staff',
-              'staff team names tracker add rename remove inactive order '
-                  'record people',
-              SizedBox.shrink(),
-            ),
-          ],
+          [_Entry('staff', SizedBox.shrink())],
         ),
       if (admin) ...[
         _Category(
@@ -632,22 +488,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               : 'The daily target, currency and payment purposes.',
           _Group.organisation,
           [
-            const _Entry(
-              'business',
-              'Targets and money',
-              'daily target clients per day currency ksh usd payment purposes '
-                  'revenue fees',
-              BusinessSection(),
-            ),
+            const _Entry('business', BusinessSection()),
             // Receipts are numbered online: only with accounts.
-            if (accounts)
-              const _Entry(
-                'receipts',
-                'Receipts',
-                'receipt business name address phone email website logo tax pin '
-                    'kra footer paper a4 a5',
-                ReceiptDetailsSection(),
-              ),
+            if (accounts) const _Entry('receipts', ReceiptDetailsSection()),
           ],
         ),
         if (accounts)
@@ -658,30 +501,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             'Airtable, Google Drive and the AI features, with their keys.',
             _Group.organisation,
             [
-              _Entry(
-                'airtable',
-                'Airtable',
-                'applications tracker sync api calls read',
-                AirtableSection(),
-              ),
-              _Entry(
-                'google-drive',
-                'Google Drive',
-                'google drive files folders clients documents upload connect',
-                DriveSection(),
-              ),
-              _Entry(
-                'ai-summary',
-                'AI daily summary',
-                'gemini key model report schedule access ai',
-                AiSummarySettings(),
-              ),
-              _Entry(
-                'news-ai',
-                'News AI',
-                'news research gemini openrouter perplexity key model ai',
-                NewsAiSettings(),
-              ),
+              _Entry('airtable', AirtableSection()),
+              _Entry('google-drive', DriveSection()),
+              _Entry('ai-summary', AiSummarySettings()),
+              _Entry('news-ai', NewsAiSettings()),
             ],
           ),
         _Category(
@@ -699,15 +522,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Icons.auto_awesome_outlined,
         'Your version, what’s new, and who makes the app.',
         _Group.help,
-        [
-          _Entry(
-            'updates',
-            'Updates and what’s new',
-            'version update updates check for updates what’s new whats new '
-                'release history developer made by credit',
-            UpdatesSection(),
-          ),
-        ],
+        [_Entry('updates', UpdatesSection())],
       ),
       _Category(
         'help',
@@ -716,27 +531,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'How-tos, shortcuts, problems and the diagnostic log.',
         _Group.help,
         [
-          _Entry('how-tos', 'How-tos', howToKeywords, const HowTosSection()),
-          _Entry(
-            'about',
-            'About',
-            'version shortcuts keyboard activity log '
-                'problems errors',
-            AboutSection(online: accounts, admin: admin),
-          ),
+          _Entry('how-tos', const HowTosSection()),
+          _Entry('about', AboutSection(online: accounts, admin: admin)),
           _Entry(
             'diagnostics',
-            'Diagnostic log',
-            'diagnostics log events errors copy server jobs support',
             DiagnosticsSection(serverAvailable: accounts && admin),
           ),
-          if (admin)
-            const _Entry(
-              'design',
-              'Design system',
-              'gallery colours fonts buttons parts look',
-              DesignSystemSection(),
-            ),
+          if (admin) const _Entry('design', DesignSystemSection()),
         ],
       ),
     ];
@@ -770,7 +571,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final hits = [
         for (final cat in categories)
           for (final e in cat.entries)
-            if (query.matchesAny([e.title, e.keywords, cat.label])) (cat, e),
+            if (query.matchesAny([e.place.title, e.place.keywords, cat.label]))
+              (cat, e),
       ];
       return AppPanel(
         key: const ValueKey('settings-results'),
@@ -794,7 +596,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ListTile(
                         key: ValueKey('settings-result-${e.id}'),
                         leading: Icon(cat.icon, size: 20),
-                        title: TrText(e.title),
+                        title: TrText(e.place.title),
                         subtitle: TrText(cat.label),
                         trailing: const Icon(Icons.chevron_right, size: 18),
                         onTap: () => _goTo(cat.id, e.id),
@@ -1184,7 +986,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+            .showSnackBar(SnackBar(content: Text(plainError('settings', e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1610,7 +1412,7 @@ class _AutoBackupSection extends ConsumerWidget {
       child: !state.loaded
           ? const SizedBox(height: 20)
           : !state.enabled && state.entries.isEmpty
-          ? const SizedBox.shrink()
+          ? null
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1744,13 +1546,11 @@ class _Category {
 
 /// One section in a part of Settings, findable by search.
 class _Entry {
-  const _Entry(this.id, this.title, this.keywords, this.child);
+  const _Entry(this.id, this.child);
   final String id;
-  final String title;
-
-  /// Other words someone might search for it by.
-  final String keywords;
   final Widget child;
+
+  SettingPlace get place => settingPlaces[id]!;
 }
 
 /// A part of Settings in the phone menu: icon, name and what's in it.
@@ -1961,7 +1761,7 @@ class _Section extends StatelessWidget {
       icon: icon,
       subtitle: description,
       child: child == null
-          ? const SizedBox.shrink()
+          ? const SizedBox(height: Dt.s16)
           : Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
               child: child!,
@@ -2055,30 +1855,24 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            PasswordField(
               controller: _current,
               autofocus: true,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Current admin password',
-              ),
+              label: 'Current admin password',
             ),
             const SizedBox(height: Dt.s12),
-            TextField(
+            PasswordField(
               controller: _next,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
+              label: 'New password',
+              newPassword: true,
             ),
             const SizedBox(height: Dt.s12),
-            TextField(
+            PasswordField(
               controller: _confirm,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'Confirm new password',
-                errorText: _error,
-                errorMaxLines: 2,
-              ),
+              label: 'Confirm new password',
+              errorText: _error,
               onSubmitted: (_) => _save(),
+              newPassword: true,
             ),
           ],
         ),
@@ -2278,23 +2072,21 @@ class _ProfilePasswordDialogState extends State<_ProfilePasswordDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
+          PasswordField(
             key: const ValueKey('profile-new-password'),
             controller: _first,
             autofocus: true,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
+            label: 'New password',
+            newPassword: true,
           ),
           const SizedBox(height: 10),
-          TextField(
+          PasswordField(
             key: const ValueKey('profile-new-password-again'),
             controller: _second,
-            obscureText: true,
             onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              labelText: 'Type it again',
-              errorText: _error,
-            ),
+            label: 'Type it again',
+            errorText: _error,
+            newPassword: true,
           ),
         ],
       ),

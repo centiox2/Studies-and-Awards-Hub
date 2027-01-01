@@ -9,6 +9,7 @@ import '../../state/mobile_navigation.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 import 'application_parts.dart' show studentsForApplication;
+import '../../widgets/parts/parts.dart';
 
 /// How applications made in a time turned out: offer letters, COEs and,
 /// through Student tracker, visas granted.
@@ -174,6 +175,10 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
       if (all.visas != null) ('Visa granted', all.visas!, c.positiveFg),
     ];
 
+    // The columns of the people's figures: closer on a phone, so the names
+    // keep their room.
+    final figure = MediaQuery.sizeOf(context).width < 480 ? 46.0 : 58.0;
+
     Widget funnelRow(int i) {
       final (label, n, colour) = steps[i];
       final share = Conversion.rate(n, all.applied);
@@ -248,17 +253,15 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<int>(
+        AppSegments<int>(
           key: const ValueKey('conversion-range'),
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(value: 3, label: Text('3 months')),
-            ButtonSegment(value: 6, label: Text('6 months')),
-            ButtonSegment(value: 12, label: Text('12 months')),
+          options: const [
+            (3, '3 months', null),
+            (6, '6 months', null),
+            (12, '12 months', null),
           ],
-          selected: {_months},
-          onSelectionChanged: (v) => setState(() => _months = v.first),
+          selected: _months,
+          onChanged: (v) => setState(() => _months = v),
         ),
       ],
     );
@@ -311,7 +314,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                       if (all.visas != null) 'Visa',
                     ])
                       SizedBox(
-                        width: 58,
+                        width: figure,
                         child: Text(
                           h,
                           textAlign: TextAlign.right,
@@ -336,7 +339,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                           ),
                         ),
                         SizedBox(
-                          width: 58,
+                          width: figure,
                           child: Text(
                             '${conv.applied}',
                             textAlign: TextAlign.right,
@@ -344,7 +347,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                           ),
                         ),
                         SizedBox(
-                          width: 58,
+                          width: figure,
                           child: Text(
                             pct(conv.offers, conv.applied),
                             textAlign: TextAlign.right,
@@ -352,7 +355,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                           ),
                         ),
                         SizedBox(
-                          width: 58,
+                          width: figure,
                           child: Text(
                             pct(conv.coes, conv.applied),
                             textAlign: TextAlign.right,
@@ -361,7 +364,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                         ),
                         if (conv.visas != null)
                           SizedBox(
-                            width: 58,
+                            width: figure,
                             child: Text(
                               pct(conv.visas!, conv.applied),
                               textAlign: TextAlign.right,

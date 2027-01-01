@@ -190,9 +190,6 @@
   "lib/screens/people/welcome_checklist.dart": {
     "loading": 1
   },
-  "lib/screens/quick_search/quick_search_dialog.dart": {
-    "letters": 3
-  },
   "lib/screens/reports/compare_periods.dart": {
     "corner": 2,
     "loading": 1

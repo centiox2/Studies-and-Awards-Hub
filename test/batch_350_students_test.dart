@@ -740,26 +740,30 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('All students'));
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('students-search')),
-          'i',
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('students-view-save')));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('students-view-name')),
-          'Names with i',
-        );
-        await tester.pump();
-        await tester.tap(find.byKey(const ValueKey('students-view-name-save')));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('students-clear')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('students-clear')));
-        await tester.pumpAndSettle();
+        // (Narrower than a computer, the search is with the filters,
+        // and views aren't saved.)
+        final search = find.byKey(const ValueKey('students-search'));
+        if (size.width >= 1000) {
+          await tester.enterText(search, 'i');
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('students-view-save')));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const ValueKey('students-view-name')),
+            'Names with i',
+          );
+          await tester.pump();
+          await tester.tap(
+            find.byKey(const ValueKey('students-view-name-save')),
+          );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('students-clear')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('students-clear')));
+          await tester.pumpAndSettle();
+        }
         // Phones keep Select in the More menu.
         final select = find.byKey(const ValueKey('students-select-mode'));
         if (select.evaluate().isEmpty) {

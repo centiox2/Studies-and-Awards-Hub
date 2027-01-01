@@ -50,6 +50,63 @@ class NewsSourcesScreen extends ConsumerWidget {
     String when(DateTime? t) =>
         t == null ? 'never' : DateFormat('d MMM, HH:mm').format(t);
 
+    void collect() => _run(
+      context,
+      ref,
+      () => service.collectNow(),
+      'Collecting from every source that is on. Refresh in a '
+      'minute to see the results.',
+    );
+    // A phone: under each source, so its name keeps the room.
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    List<Widget> tools(NewsSource s) => [
+      IconButton(
+        key: ValueKey('news-check-${s.id}'),
+        tooltip: 'Check this source now',
+        onPressed: () => _run(
+          context,
+          ref,
+          () => service.collectNow(source: s.id),
+          'Checking ${s.name}…',
+        ),
+        icon: const Icon(Icons.playlist_add_check),
+      ),
+      IconButton(
+        key: ValueKey('news-edit-source-${s.id}'),
+        tooltip: 'Edit',
+        onPressed: () => _editSource(context, ref, s),
+        icon: const Icon(Icons.edit_outlined),
+      ),
+      Tooltip(
+        message: s.verifiedAt == null
+            ? 'Check the source before turning it on'
+            : s.enabled
+            ? 'Collected every hour'
+            : 'Off',
+        child: Switch(
+          key: ValueKey('news-enable-${s.id}'),
+          value: s.enabled,
+          onChanged: s.verifiedAt == null && !s.enabled
+              ? null
+              : (on) => _run(
+                  context,
+                  ref,
+                  () => service.saveSource(
+                    id: s.id,
+                    name: s.name,
+                    country: s.country!,
+                    url: s.url,
+                    language: s.language,
+                    keywords: s.keywords,
+                    enabled: on,
+                    kind: s.kind,
+                  ),
+                  on ? '${s.name} is on.' : '${s.name} is off.',
+                ),
+        ),
+      ),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('News sources'),
@@ -60,21 +117,23 @@ class NewsSourcesScreen extends ConsumerWidget {
             icon: const Icon(Icons.refresh),
           ),
           const SizedBox(width: 4),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
+          if (narrow)
+            IconButton(
               key: const ValueKey('news-collect-now'),
-              onPressed: () => _run(
-                context,
-                ref,
-                () => service.collectNow(),
-                'Collecting from every source that is on. Refresh in a '
-                'minute to see the results.',
+              tooltip: 'Collect now',
+              onPressed: collect,
+              icon: const Icon(Icons.download),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.icon(
+                key: const ValueKey('news-collect-now'),
+                onPressed: collect,
+                icon: const Icon(Icons.download, size: 18),
+                label: const Text('Collect now'),
               ),
-              icon: const Icon(Icons.download, size: 18),
-              label: const Text('Collect now'),
             ),
-          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -190,56 +249,15 @@ class NewsSourcesScreen extends ConsumerWidget {
                                         ),
                                     ],
                                   ),
+                                  if (narrow)
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: tools(s),
+                                    ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              key: ValueKey('news-check-${s.id}'),
-                              tooltip: 'Check this source now',
-                              onPressed: () => _run(
-                                context,
-                                ref,
-                                () => service.collectNow(source: s.id),
-                                'Checking ${s.name}…',
-                              ),
-                              icon: const Icon(Icons.playlist_add_check),
-                            ),
-                            IconButton(
-                              key: ValueKey('news-edit-source-${s.id}'),
-                              tooltip: 'Edit',
-                              onPressed: () => _editSource(context, ref, s),
-                              icon: const Icon(Icons.edit_outlined),
-                            ),
-                            Tooltip(
-                              message: s.verifiedAt == null
-                                  ? 'Check the source before turning it on'
-                                  : s.enabled
-                                  ? 'Collected every hour'
-                                  : 'Off',
-                              child: Switch(
-                                key: ValueKey('news-enable-${s.id}'),
-                                value: s.enabled,
-                                onChanged: s.verifiedAt == null && !s.enabled
-                                    ? null
-                                    : (on) => _run(
-                                        context,
-                                        ref,
-                                        () => service.saveSource(
-                                          id: s.id,
-                                          name: s.name,
-                                          country: s.country!,
-                                          url: s.url,
-                                          language: s.language,
-                                          keywords: s.keywords,
-                                          enabled: on,
-                                          kind: s.kind,
-                                        ),
-                                        on
-                                            ? '${s.name} is on.'
-                                            : '${s.name} is off.',
-                                      ),
-                              ),
-                            ),
+                            if (!narrow) ...tools(s),
                           ],
                         ),
                       ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' show Random, max;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -140,7 +141,12 @@ class DailyReportsService {
   /// Adds or changes a task (no [ActivityReport.id]: a new one).
   Future<ActivityReport> save(ActivityReport report) async {
     final saved = ActivityReport.fromJson(
-      _map(await _call('report_save', {'p_report': report.toSaveJson()})),
+      _map(
+        await _call('report_save', {
+          // (A saved task's steps are saved on their own.)
+          'p_report': report.toSaveJson(steps: false),
+        }),
+      ),
     );
     onChanged?.call();
     return saved;
@@ -155,13 +161,20 @@ class DailyReportsService {
     final saved = ActivityReport.fromJson(
       _map(
         await _call('report_save', {
-          'p_report': report.toSaveJson(submit: true, note: note),
+          'p_report': report.toSaveJson(submit: true, note: note, steps: false),
         }),
       ),
     );
     onChanged?.call();
     return saved;
   }
+
+  /// Task #[id] as it is now; null when it's gone (or isn't this person's to
+  /// see).
+  Future<ActivityReport?> byId(int id) async =>
+      (await list(ReportFilter(search: '#$id', limit: 1)))
+          .where((t) => t.id == id)
+          .firstOrNull;
 
   /// Sends what was saved on this device while offline, as it was.
   Future<ActivityReport> saveQueued(Map<String, Object?> payload) async =>
@@ -758,11 +771,27 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
 
   int _seq = 0;
 
+  /// The counts the tasks shown go with. (Kept here: what came while nothing
+  /// was showing them is still noticed.)
+  ReportBadge? _heard;
+
+  /// Something came from someone else (a task given, returned or sent for
+  /// review): whatever shows tasks reads them again, on every page.
+  void _news(ReportBadge? now) {
+    final before = _heard;
+    if (now == null || before == null) return;
+    _heard = now;
+    if (now.workSince(before)) {
+      ref.read(reportsChangedProvider.notifier).bump();
+    }
+  }
+
   @override
   ReportsStart? build() {
     // Not the tracker's local data: Daily reports lives online only, and a
     // sync after signing in would load it all again for nothing.
     ref.watch(reportsChangedProvider);
+    ref.listen(reportBadgeProvider, (_, now) => _news(now));
     final me = ref.watch(_reportsPerson);
     if (me == null) {
       _seq++;
@@ -772,9 +801,12 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
     // The copy saved on this device first, then the latest.
     final current = stateOrNull;
     if (current == null || current.meta.myId != me) {
+      _heard = null;
       unawaited(_fromDisk(me));
     }
-    if (online != null) unawaited(refresh());
+    final own = _own;
+    _own = false;
+    if (online != null && !own) unawaited(_read(told: true));
     final now = stateOrNull;
     return now != null && now.meta.myId == me ? now : null;
   }
@@ -793,9 +825,28 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
     }
   }
 
+  /// The change just told ([reportsChangedProvider]) came from here: it's
+  /// read already.
+  bool _own = false;
+
+  void _tell() {
+    _own = true;
+    ref.read(reportsChangedProvider.notifier).bump();
+  }
+
   /// Reads the latest; keeps what's shown if it can't. Anything saved on
-  /// this device while offline is sent first.
-  Future<void> refresh() async {
+  /// this device while offline is sent first. News in it is told to
+  /// whatever else shows tasks.
+  Future<void> refresh() => _read();
+
+  /// Refresh, pressed or pulled: everything that shows tasks reads them
+  /// again, the team's board too.
+  Future<void> reload() {
+    _tell();
+    return _read(told: true);
+  }
+
+  Future<void> _read({bool told = false}) async {
     final seq = ++_seq;
     final me = ref.read(_reportsPerson);
     try {
@@ -808,7 +859,10 @@ class ReportStartNotifier extends Notifier<ReportsStart?> {
       if (seq != _seq || ref.read(_reportsPerson) != me) return;
       _error = null;
       state = start;
+      final had = _heard;
+      _heard = start.badge;
       badge.set(start.badge, asked: asked);
+      if (!told && had != null && start.badge.workSince(had)) _tell();
       final prefs = await SharedPreferences.getInstance();
       final key = _key(start.meta.myId), text = jsonEncode(start.toJson());
       // Saving writes all of the settings file: only when there's news.
@@ -1088,7 +1142,7 @@ String describeReportError(Object e) {
     'needs_update' =>
       'The online database hasn’t been set up for this version yet. Ask '
           'the admin to apply the update.',
-    _ => 'That didn’t work (${e.code}).',
+    _ => 'That didn’t work. Try again in a minute.',
   };
 }
 
@@ -1257,8 +1311,16 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
           ? await service.submit(report, note: note)
           : await service.save(report);
       return (task: saved, queued: false);
-    } on CloudException {
-      rethrow;
+    } on CloudException catch (e) {
+      final again = await _onLatest(
+        service,
+        e,
+        report.toSaveJson(submit: submit, note: note, steps: false),
+      );
+      if (again == null || _user != me) rethrow;
+      final saved = await service.saveQueued(again);
+      if (ref.mounted) ref.read(reportsChangedProvider.notifier).bump();
+      return (task: saved, queued: false);
     } catch (e) {
       // Only a lost connection is queued; any other fault is shown.
       if (!isConnectionError(e)) rethrow;
@@ -1271,6 +1333,56 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
       await _write(me, _with(waiting, item));
       return (task: item.report, queued: true);
     }
+  }
+
+  /// Refused because the task changed meanwhile, and what was sent still had
+  /// the old of what someone else sets.
+  static const _outOfDate = {
+    'set_by_assigner',
+    'status_by_doer',
+    'steps_by_assigner',
+    'ticks_by_doer',
+  };
+
+  /// [payload] on the task as it is now, for one that was refused ([why])
+  /// only because it was made on an older copy: whoever gave the task keeps
+  /// what they changed and the doer's status, the doer theirs and what the
+  /// task is now. Null: it isn't that, or it can't be read.
+  Future<Map<String, Object?>?> _onLatest(
+    DailyReportsService service,
+    CloudException why,
+    Map<String, Object?> payload,
+  ) async {
+    final id = payload['id'];
+    if (id is! int || !_outOfDate.contains(why.code)) return null;
+    final ActivityReport? now;
+    try {
+      now = await service.byId(id);
+    } catch (_) {
+      return null;
+    }
+    if (now == null) return null;
+    final latest = now.toSaveJson(steps: false);
+    return switch (TaskRole.of(now, _user)) {
+      TaskRole.doer => {
+        ...latest,
+        for (final k in const [
+          'status',
+          'blocker',
+          'outputs',
+          'submit',
+          'note',
+          'done_on',
+        ])
+          if (payload.containsKey(k)) k: payload[k],
+      },
+      TaskRole.assigner => {
+        for (final MapEntry(:key, :value) in payload.entries)
+          if (key != 'checklist') key: value,
+        for (final k in const ['status', 'blocker']) k: latest[k],
+      },
+      _ => null,
+    };
   }
 
   static List<QueuedTask> _with(List<QueuedTask> waiting, QueuedTask item) => [
@@ -1325,6 +1437,12 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
       submit: submitting,
       note: note,
       doneOn: submitting ? today : null,
+      // Steps changed while it waits here go with it; else they're left as
+      // they are online.
+      steps:
+          old != null &&
+          (old.payload.containsKey('checklist') ||
+              !listEquals(old.report.checklist, report.checklist)),
     );
     return QueuedTask(report: shown, payload: payload, submit: submitting);
   }
@@ -1354,15 +1472,21 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     await _loading;
     if (_user != me || _flushing || state.isEmpty) return;
     _flushing = true;
-    var sent = false;
+    var sent = false, changed = false;
     try {
       final service = ref.read(dailyReportsProvider);
       for (final q in [...state]) {
         // Refused already: it waits to be changed (a new copy, without
         // the reason) or discarded, not sent again as it is.
         if (q.error != null) continue;
+        // Changed or taken back since this round began: the next one has it.
+        if (!state.any((x) => identical(x, q))) {
+          changed = true;
+          continue;
+        }
+        final ActivityReport saved;
         try {
-          await service.saveQueued(q.payload);
+          saved = await _send(service, q.payload, me);
         } on CloudException catch (e) {
           if (_user != me || _tryLater.contains(e.code)) break;
           final why = describeReportError(e);
@@ -1388,16 +1512,72 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
           break;
         }
         sent = true;
+        final op = q.report.clientOp, id = saved.id;
+        if (op != null && id != null && !q.report.isSaved) {
+          ref.read(reportSentAsProvider.notifier).add(op, id);
+        }
+        final had = state.any((x) => x.report.id == q.report.id);
         state = [
           for (final x in state)
-            if (!identical(x, q)) x,
+            if (!identical(x, q))
+              x.report.id == q.report.id ? _nowSaved(x, saved) : x,
         ];
         await _store();
+        if (!had) await _tookBack(service, q, saved);
       }
     } finally {
       _flushing = false;
     }
-    if (sent) ref.read(reportsChangedProvider.notifier).bump();
+    if (sent || changed) ref.read(reportsChangedProvider.notifier).bump();
+  }
+
+  Future<ActivityReport> _send(
+    DailyReportsService service,
+    Map<String, Object?> payload,
+    int? me,
+  ) async {
+    try {
+      return await service.saveQueued(payload);
+    } on CloudException catch (e) {
+      final again = _user == me ? await _onLatest(service, e, payload) : null;
+      if (again == null || _user != me) rethrow;
+      return service.saveQueued(again);
+    }
+  }
+
+  /// [q] was changed here while the new task it is was being sent: the
+  /// change goes to the task that made ([saved]), not into the same one again
+  /// (which the online database would take for the first).
+  static QueuedTask _nowSaved(QueuedTask q, ActivityReport saved) {
+    if (q.report.isSaved || !saved.isSaved) return q;
+    final report = q.report.copyWith(id: saved.id);
+    final note = q.payload['note'], doneOn = q.payload['done_on'];
+    return QueuedTask(
+      report: report,
+      payload: {
+        ...report.toSaveJson(submit: q.submit),
+        'note': ?note,
+        'done_on': ?doneOn,
+      },
+      submit: q.submit,
+      error: q.error,
+    );
+  }
+
+  /// Undone here just as it was being sent: undone online too.
+  Future<void> _tookBack(
+    DailyReportsService service,
+    QueuedTask q,
+    ActivityReport saved,
+  ) async {
+    final id = saved.id;
+    if (id == null) return;
+    try {
+      if (q.submit && saved.isSubmitted) await service.withdraw(id);
+      if (!q.report.isSaved) await service.delete(id);
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Undo of a sent task not made', e, s);
+    }
   }
 
   /// Why each waiting task was refused, by its id (only those refused).
@@ -1405,6 +1585,19 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
     for (final q in state)
       if (q.error != null && q.report.id != null) q.report.id!: q.error!,
   };
+}
+
+/// New tasks that waited on this device and are online now: the id each got,
+/// by the name it was made with ([ActivityReport.clientOp]).
+final reportSentAsProvider = NotifierProvider<ReportSentAs, Map<String, int>>(
+  ReportSentAs.new,
+);
+
+class ReportSentAs extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => const {};
+
+  void add(String op, int id) => state = {...state, op: id};
 }
 
 /// Tasks deleted a moment ago, hidden while their Undo is offered.

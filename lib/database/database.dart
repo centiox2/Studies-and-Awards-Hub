@@ -762,8 +762,8 @@ class AppDatabase {
     final Map<String, Object?> doc;
     try {
       doc = jsonDecode(json) as Map<String, Object?>;
-    } catch (e) {
-      throw DatabaseExceptionApp('Backup file is not valid JSON: $e');
+    } catch (_) {
+      throw DatabaseExceptionApp('This isn’t a backup file, or it’s damaged.');
     }
     if (doc['format'] != 'client-tracker-backup') {
       throw DatabaseExceptionApp('Not an S&A Hub backup file.');

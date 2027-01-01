@@ -5,6 +5,7 @@ import '../../design/app_theme.dart';
 import '../../models/holidays.dart';
 import '../../models/leave.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/motion.dart';
 import 'leave_widgets.dart';
 import '../../l10n/words.dart';
 
@@ -27,7 +28,14 @@ class LeaveMonthCalendar extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onMonth,
+    this.known = true,
+    this.failed = false,
   });
+
+  /// [month]'s leave has been read. Until then it doesn't say that nobody's
+  /// away; [failed]: it couldn't be.
+  final bool known;
+  final bool failed;
 
   /// The first of the month shown.
   final DateTime month;
@@ -102,7 +110,9 @@ class LeaveMonthCalendar extends StatelessWidget {
           )
         else
           Text(
-            inMonth == 0
+            !known
+                ? ''
+                : inMonth == 0
                 ? 'Nobody away'
                 : '$inMonth ${inMonth == 1 ? 'person' : 'people'} away',
             style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
@@ -193,14 +203,23 @@ class LeaveMonthCalendar extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         Text(
-          away.isEmpty
+          !known
+              ? DateFormat('EEEE d MMMM').format(selected)
+              : away.isEmpty
               ? 'Nobody’s away on ${DateFormat('EEEE d MMMM').format(selected)}'
               : 'Away on ${DateFormat('EEEE d MMMM').format(selected)}',
           key: const ValueKey('leave-day-heading'),
           style: theme.textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
-        if (away.isEmpty)
+        if (!known)
+          failed
+              ? const InlineEmpty(
+                  'This month couldn’t be read.',
+                  icon: Icons.cloud_off_outlined,
+                )
+              : const Skeleton(lines: 2)
+        else if (away.isEmpty)
           InlineEmpty(
             HolidayBook.nameOf(selected) != null
                 ? '${HolidayBook.nameOf(selected)}: a public holiday.'

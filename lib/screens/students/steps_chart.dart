@@ -6,7 +6,7 @@ import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
 import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
-import '../../l10n/words.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Months or quarters along the chart.
 enum StepsPeriod { month, quarter }
@@ -169,37 +169,27 @@ class _StudentStepsChartState extends State<StudentStepsChart> {
       spacing: 8,
       runSpacing: 6,
       children: [
-        SegmentedButton<StepsPeriod>(
+        AppSegments<StepsPeriod>(
           key: const ValueKey('steps-period'),
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(value: StepsPeriod.month, label: TrText('Months')),
-            ButtonSegment(
-              value: StepsPeriod.quarter,
-              label: TrText('Quarters'),
-            ),
+          options: const [
+            (StepsPeriod.month, 'Months', null),
+            (StepsPeriod.quarter, 'Quarters', null),
           ],
-          selected: {_period},
-          onSelectionChanged: (v) => setState(() {
-            _period = v.first;
+          selected: _period,
+          onChanged: (v) => setState(() {
+            _period = v;
             _picked = null;
           }),
         ),
         if (widget.showContacts)
-          SegmentedButton<StepsSplit>(
+          AppSegments<StepsSplit>(
             key: const ValueKey('steps-split'),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(value: StepsSplit.step, label: TrText('By step')),
-              ButtonSegment(
-                value: StepsSplit.contact,
-                label: TrText('By contact'),
-              ),
+            options: const [
+              (StepsSplit.step, 'By step', null),
+              (StepsSplit.contact, 'By contact', null),
             ],
-            selected: {_split},
-            onSelectionChanged: (v) => setState(() => _split = v.first),
+            selected: _split,
+            onChanged: (v) => setState(() => _split = v),
           ),
       ],
     );

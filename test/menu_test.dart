@@ -626,7 +626,11 @@ void main() {
       await tester.enterText(key('quick-search-field'), typed);
       await tester.pumpAndSettle();
       final row = find.descendant(
-        of: key('quick-search'),
+        // (A line that's pressed, not a heading of the same name.)
+        of: find.descendant(
+          of: key('quick-search'),
+          matching: find.byType(InkWell),
+        ),
         matching: find.text(found),
       );
       expect(row, findsWidgets, reason: typed);
@@ -762,6 +766,16 @@ void main() {
     });
   });
 
+  testWidgets('only an admin is asked for a backup', (tester) async {
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(key('backup-notice'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, user: _user(UserRole.team), scope: ReportScope.own);
+    await tester.pumpAndSettle();
+    expect(key('backup-notice'), findsNothing);
+  });
+
   // UI_REVIEW_CAPTURE=1: pictures of the menu and of every tab.
   for (final (mode, size, text, ratio, dark) in [
     ('desktop', const Size(1440, 900), 1.0, 1.0, false),
@@ -834,6 +848,45 @@ void main() {
       } else {
         await tap(tester, 'sidebar-expand');
         await shot('open');
+      }
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  // The same app as someone on the staff sees it, not an admin.
+  for (final (mode, size, dark) in [
+    ('desktop', const Size(1440, 900), false),
+    ('phone', const Size(375, 812), false),
+    ('tablet-portrait-dark', const Size(720, 1152), true),
+  ]) {
+    testWidgets('pictures for the staff at $mode', skip: !reviewCapture, (
+      tester,
+    ) async {
+      if (size.width > 1000) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      }
+      SharedPreferences.setMockInitialValues({
+        'themeMode': (dark ? ThemeMode.dark : ThemeMode.light).index,
+      });
+      final container = await pump(
+        tester,
+        user: _user(UserRole.team),
+        scope: ReportScope.own,
+        size: size,
+        text: size.width > 700 && size.width < 1000 ? 1.15 : 1,
+      );
+      await tester.pumpAndSettle();
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-staff-$name.png'),
+      );
+      await shot('start');
+      for (final view in container.read(availableAppTabsProvider)) {
+        if (view == AppTab.start) continue;
+        container.read(navTabProvider.notifier).set(view);
+        await tester.pumpAndSettle();
+        await shot(view.name);
       }
       expect(tester.takeException(), isNull);
       debugDefaultTargetPlatformOverride = null;

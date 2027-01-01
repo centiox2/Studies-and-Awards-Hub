@@ -339,7 +339,14 @@ void main() {
 
   group('notification centre', () {
     final now = DateTime.now();
-    String at(Duration ago) => now.subtract(ago).toUtc().toIso8601String();
+    // (Just after midnight, minutes ago is still today and the day before
+    // still yesterday.)
+    String at(Duration ago) {
+      final day = DateTime(now.year, now.month, now.day - ago.inDays);
+      final then = now.subtract(ago);
+      return (then.isBefore(day) ? day : then).toUtc().toIso8601String();
+    }
+
     late List<Map<String, Object?>> rows;
     late List<Object?> marked;
 

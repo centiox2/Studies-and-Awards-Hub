@@ -1841,7 +1841,7 @@ class _ScrollEdgeHeaderState extends State<_ScrollEdgeHeader> {
       children: [
         AnimatedContainer(
           key: const ValueKey('page-header-edge'),
-          duration: const Duration(milliseconds: 150),
+          duration: Motion.of(context, Motion.fast),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(

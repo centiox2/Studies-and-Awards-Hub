@@ -423,6 +423,19 @@ void main() {
         ),
         findsWidgets,
       );
+      String label(String id) =>
+          tester.widget<Text>(find.byKey(ValueKey('compare-label-$id'))).data!;
+      final before = label('b');
+      // The second follows the first; swapped, it stays as it was.
+      await tester.tap(find.byKey(const ValueKey('compare-pick-a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('compare-preset-lastWeek')));
+      await tester.pumpAndSettle();
+      expect(label('b'), isNot(before));
+      final (a, b) = (label('a'), label('b'));
+      await tester.tap(find.byKey(const ValueKey('compare-swap')));
+      await tester.pumpAndSettle();
+      expect((label('a'), label('b')), (b, a));
       expect(tester.takeException(), isNull);
     });
   });

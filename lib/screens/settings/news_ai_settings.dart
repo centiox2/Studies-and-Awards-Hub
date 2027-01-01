@@ -7,6 +7,7 @@ import '../../services/news_service.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Admin: which AI researches the news (Gemini, or a model on OpenRouter
 /// such as Perplexity's Sonar), its key, model and the daily research.
@@ -122,15 +123,9 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
               .watch(newsAiSettingsProvider)
               .when(
                 loading: () => const Skeleton(lines: 4),
-                error: (error, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(newsErrorMessage(error)),
-                    TextButton(
-                      onPressed: () => ref.invalidate(newsAiSettingsProvider),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+                error: (error, _) => LoadFailed(
+                  newsErrorMessage(error),
+                  onRetry: () async => ref.invalidate(newsAiSettingsProvider),
                 ),
                 data: (data) {
                   if (!_seeded) {
@@ -168,23 +163,17 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: SegmentedButton<String>(
+                        child: AppSegments<String>(
                           key: const ValueKey('news-ai-provider'),
-                          segments: const [
-                            ButtonSegment(
-                              value: 'gemini',
-                              label: Text('Gemini'),
-                            ),
-                            ButtonSegment(
-                              value: 'openrouter',
-                              label: Text('OpenRouter'),
-                            ),
+                          options: const [
+                            ('gemini', 'Gemini', null),
+                            ('openrouter', 'OpenRouter', null),
                           ],
-                          selected: {_provider},
-                          onSelectionChanged: _busy
+                          selected: _provider,
+                          onChanged: _busy
                               ? null
                               : (v) => setState(() {
-                                  _provider = v.first;
+                                  _provider = v;
                                   _replacing = false;
                                   _key.clear();
                                   _message = null;
@@ -240,22 +229,18 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                       ),
                       if (!configured || _replacing) ...[
                         const SizedBox(height: 8),
-                        TextField(
+                        PasswordField(
                           key: const ValueKey('news-ai-key'),
                           controller: _key,
                           enabled: !_busy,
-                          obscureText: true,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          decoration: InputDecoration(
-                            labelText: 'New API key',
-                            helperText: _openRouter
-                                ? 'From openrouter.ai/keys. It is kept on the '
-                                      'server and never shown again.'
-                                : 'Use a key with Google Search grounding. '
-                                      'It is kept on the server and never '
-                                      'shown again.',
-                          ),
+                          what: 'key',
+                          label: 'New API key',
+                          helperText: _openRouter
+                              ? 'From openrouter.ai/keys. It is kept on the '
+                                    'server and never shown again.'
+                              : 'Use a key with Google Search grounding. '
+                                    'It is kept on the server and never '
+                                    'shown again.',
                         ),
                       ],
                       const SizedBox(height: 16),

@@ -1643,14 +1643,14 @@ String describeAccountError(Object e) {
           'admin role. Ask another admin.',
     'unknown_user' => 'That account no longer exists.',
     'role_name_taken' => 'There’s already a role called that.',
-    'bad_namedRolename' => 'Give the role a name of up to 40 characters.',
+    'bad_role_name' => 'Give the role a name of up to 40 characters.',
     'unknown_role' => 'That role no longer exists.',
     // A role function the online database doesn't have yet.
     'PGRST202' => 'Roles aren’t set up online yet.',
     'not_signed_in' =>
       'Only an admin can manage accounts, and your sign-in may have ended. '
           'Sign out and in again.',
-    _ => 'That didn’t work (${e.code}).',
+    _ => 'That didn’t work. Try again in a minute.',
   };
 }
 

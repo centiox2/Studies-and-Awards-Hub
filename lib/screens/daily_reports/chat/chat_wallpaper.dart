@@ -347,7 +347,15 @@ const wallpaperPlaces = <(String, double, double, double)>[
 
 /// The panel's colour with the conversations' drawings faintly on it.
 class NavyPanel extends CustomPainter {
-  const NavyPanel(this.color, {required this.line, required this.gold});
+  const NavyPanel(
+    this.color, {
+    required this.line,
+    required this.gold,
+    this.all = false,
+  });
+
+  /// Over the whole of it, not only beside the words.
+  final bool all;
 
   final Color color;
   final Color line;
@@ -359,7 +367,11 @@ class NavyPanel extends CustomPainter {
       ..drawRect(Offset.zero & size, Paint()..color = color)
       ..clipRect(Offset.zero & size);
     // On the right half only: the words are on the left.
-    final from = size.width > 700 ? size.width * .55 : size.width * .7;
+    final from = all
+        ? 0.0
+        : size.width > 700
+        ? size.width * .55
+        : size.width * .7;
     for (var x = from; x < size.width; x += wallpaperTile.width) {
       for (var y = 0.0; y < size.height; y += wallpaperTile.height) {
         canvas
@@ -373,5 +385,8 @@ class NavyPanel extends CustomPainter {
 
   @override
   bool shouldRepaint(NavyPanel old) =>
-      old.color != color || old.line != line || old.gold != gold;
+      old.color != color ||
+      old.line != line ||
+      old.gold != gold ||
+      old.all != all;
 }

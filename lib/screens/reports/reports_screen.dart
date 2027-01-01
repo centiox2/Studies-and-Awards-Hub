@@ -35,7 +35,8 @@ import '../../widgets/panels.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/section_tabs.dart';
 import '../applications/applications_quick_view.dart' show FirstFew;
-import '../applications/applications_screen.dart' show ApplicationUpdateRow;
+import '../applications/applications_screen.dart'
+    show ApplicationUpdateRow, openApplicationByKey, showApplicationDetails;
 import '../../services/student_history.dart';
 import '../../services/students_checks.dart';
 import '../../services/students_service.dart';
@@ -273,9 +274,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         }
       : switch (_period) {
           ReportPeriod.day => 'previous day',
-          ReportPeriod.week => 'last week',
-          ReportPeriod.month => 'last month',
-          ReportPeriod.year => 'last year',
+          // (Looking back at October, "last month" would mean September.)
+          ReportPeriod.week => _isCurrent ? 'last week' : 'the week before',
+          ReportPeriod.month => _isCurrent ? 'last month' : 'the month before',
+          ReportPeriod.year => _isCurrent ? 'last year' : 'the year before',
           ReportPeriod.custom => 'the $_customDays days before',
         };
 
@@ -670,30 +672,18 @@ class _Toolbar extends ConsumerWidget {
       ReportPeriod.custom => 'period',
     };
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final segments = SegmentedButton<ReportPeriod>(
+    final segments = AppSegments<ReportPeriod>(
       key: const ValueKey('reports-period'),
-      segments: [
-        const ButtonSegment(value: ReportPeriod.day, label: TrText('Day')),
-        const ButtonSegment(value: ReportPeriod.week, label: Text('Week')),
-        const ButtonSegment(value: ReportPeriod.month, label: Text('Month')),
-        const ButtonSegment(value: ReportPeriod.year, label: Text('Year')),
-        // Phones: an icon, so five segments still fit.
-        ButtonSegment(
-          value: ReportPeriod.custom,
-          tooltip: 'Choose dates',
-          label: phone
-              ? const Icon(Icons.date_range, size: 18)
-              : const Text('Custom'),
-        ),
+      options: [
+        (ReportPeriod.day, 'Day', null),
+        (ReportPeriod.week, 'Week', null),
+        (ReportPeriod.month, 'Month', null),
+        (ReportPeriod.year, 'Year', null),
+        (ReportPeriod.custom, 'Dates', null),
       ],
-      selected: {period},
-      showSelectedIcon: false,
-      // Four segments must fit a phone: full width, equal segments.
-      expandedInsets: MediaQuery.sizeOf(context).width < 600
-          ? EdgeInsets.zero
-          : null,
-      style: MediaQuery.sizeOf(context).width < 600 ? Dt.phoneSegments : null,
-      onSelectionChanged: (s) => onPeriod(s.first),
+      selected: period,
+      expand: MediaQuery.sizeOf(context).width < 600,
+      onChanged: onPeriod,
     );
     final custom = period == ReportPeriod.custom;
     final navigator = Row(
@@ -1408,7 +1398,13 @@ class _Row extends StatelessWidget {
           for (var i = 1; i < cells.length; i++)
             SizedBox(
               width: widths[i - 1],
-              child: Align(alignment: Alignment.centerRight, child: cells[i]),
+              // Bigger text shrinks to its column rather than breaking a
+              // number over two lines.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: cells[i],
+              ),
             ),
         ],
       ),
@@ -1859,10 +1855,12 @@ void _downloadReport(
       .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
       .replaceAll(RegExp(r'^_|_$'), '');
   final target = ref.read(dailyTargetProvider);
-  // Revenue goes in only for the profiles allowed to see it. Money
+  // Revenue goes in only for those allowed to see and export it. Money
   // is by calendar day: a Monday–Friday week's file has the whole
   // week's money, Saturday and Sunday included.
-  final revenue = ref.read(seesRevenueProvider)
+  final revenue =
+      ref.read(seesRevenueProvider) &&
+          ref.read(mayDoProvider(ActionRight.exportMoney))
       ? ref
             .read(revenueRepositoryProvider)
             .entriesBetween(report.from, moneyEnd(report.from, report.to))

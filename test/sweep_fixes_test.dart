@@ -76,7 +76,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('Unable to load AI summaries'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     // It keeps trying meanwhile; then the plain message.
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();

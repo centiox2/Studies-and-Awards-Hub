@@ -12,6 +12,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/task_detail.dart' show showReportDetails;
+import 'receipt_preview.dart' show receiptsAvailable, showPaymentReceipt;
 import 'revenue_screen.dart' show payerOf;
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
@@ -67,6 +68,83 @@ String paymentLabel(RevenueEntry e, String currency) => [
   DateFormat('d MMM').format(e.date),
   if ((payerOf(e.note) ?? '').isNotEmpty) payerOf(e.note)!,
 ].join(' · ');
+
+/// One payment, whole: what it was, who for, and its receipt. Opened from
+/// a student's payments and their timeline.
+Future<void> showPaymentDetails(BuildContext context, RevenueEntry entry) =>
+    showAppDialog<void>(
+      context: context,
+      builder: (_) => _PaymentDetails(entry: entry),
+    );
+
+class _PaymentDetails extends ConsumerWidget {
+  const _PaymentDetails({required this.entry});
+  final RevenueEntry entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final currency = ref.watch(currencyProvider);
+    // Changed or taken away meanwhile (on another device, say).
+    ref.watch(dataVersionProvider);
+    final now = ref.read(revenueRepositoryProvider).entry(entry.id);
+    final p = now ?? entry;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: context.clarity.textMuted,
+    );
+    Widget line(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(84),
+            child: TrText(label, style: muted),
+          ),
+          Expanded(child: SelectableText(value)),
+        ],
+      ),
+    );
+    return AppDialog(
+      key: const ValueKey('timeline-payment'),
+      title: TrText(p.isRefund ? 'Refund' : 'Payment'),
+      content: SizedBox(
+        width: 380,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (now == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: TrText(
+                    'This payment was removed on the Revenue page.',
+                    style: muted,
+                  ),
+                ),
+              line('Amount', formatMoney(p.amountCents, currency)),
+              line('Day', DateFormat('EEEE d MMMM y').format(p.date)),
+              if (p.purpose.isNotEmpty) line('For', p.purpose),
+              if (!p.student.isNone) line('Student', p.student.name),
+              if (p.note.isNotEmpty) line('Payer', p.note),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (now != null && !p.isRefund && receiptsAvailable(ref))
+          TextButton.icon(
+            key: const ValueKey('payment-receipt'),
+            onPressed: () => showPaymentReceipt(context, p),
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            label: const TrText('Receipt'),
+          ),
+        DismissButton('Close', onPressed: () => Navigator.pop(context)),
+      ],
+    );
+  }
+}
 
 /// The tasks a payment is linked to, as small chips (tap one to open it).
 class LinkedTaskChips extends StatelessWidget {

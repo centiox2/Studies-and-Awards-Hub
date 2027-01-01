@@ -8,6 +8,7 @@ import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';
@@ -23,6 +24,7 @@ void main() {
     WidgetTester tester,
     Widget page, {
     Size size = const Size(1400, 1000),
+    List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -34,6 +36,7 @@ void main() {
           AppTab.revenue,
           AppTab.students,
         ]),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);
@@ -122,6 +125,59 @@ void main() {
       expect(
         repo.paymentsForStudent('Amina Said', studentId: 'r2').single.$2,
         PaymentMatch.chosen,
+      );
+    });
+
+    testWidgets('may be one who is done with', (tester) async {
+      final asked = <Object?>[];
+      Map<String, Object?> read({required bool all}) => {
+        'version': 'v1',
+        'columns': <Object?>[],
+        'sees_all': true,
+        'with_finished': all,
+        'finished': 1,
+        'students': [
+          {'id': 'r1', 'n': 'Ellis Reed', 's': 'Ongoing', 'c': 'Tori'},
+          if (all)
+            {
+              'id': 'r9',
+              'n': 'Amina Said',
+              's': 'Visa granted',
+              'c': 'NO FURTHER TRACKING NEEDED',
+            },
+        ],
+      };
+      final container = await pump(
+        tester,
+        const RevenueScreen(),
+        overrides: [
+          studentsProvider.overrideWithValue(
+            StudentsService((name, [p]) async {
+              asked.add(p?['p_finished']);
+              return read(all: p?['p_finished'] == true);
+            }),
+          ),
+        ],
+      );
+      container
+          .read(studentsCacheProvider.notifier)
+          .put(StudentsData.fromJson(read(all: false)));
+      await tester.tap(find.byKey(const ValueKey('revenue-student')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pick-student-r9')), findsNothing);
+      final more = find.byKey(const ValueKey('pick-student-finished'));
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(asked, [true]);
+      expect(find.text('Visa granted · Finished'), findsOne);
+      expect(more, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('pick-student-r9')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<StudentBox>(find.byKey(const ValueKey('revenue-student')))
+            .student,
+        const PaymentStudent('r9', 'Amina Said'),
       );
     });
 

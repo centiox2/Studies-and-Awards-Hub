@@ -51,6 +51,7 @@ void addRevenueSheets(
     'Type',
     'For',
     'Note',
+    'Student',
   ], style: _header);
   for (final e in entries) {
     _row(tx, r++, [
@@ -60,6 +61,7 @@ void addRevenueSheets(
       e.isRefund ? 'Refund' : 'Payment',
       e.purpose,
       e.note,
+      e.student.name,
     ]);
   }
   final total = entries.fold<int>(0, (s, e) => s + e.amountCents);
@@ -70,11 +72,13 @@ void addRevenueSheets(
     '${entries.length} transactions',
     '',
     '',
+    '',
   ], style: _total);
   tx.setColumnWidth(0, 14);
   tx.setColumnWidth(2, 16);
   tx.setColumnWidth(4, 18);
   tx.setColumnWidth(5, 60);
+  tx.setColumnWidth(6, 26);
 
   final byDay = excel['Revenue by day'];
   r = 0;
@@ -91,9 +95,12 @@ void addRevenueSheets(
     // number of payments.
     totals[e.date] = (c + e.amountCents, n + (e.amountCents > 0 ? 1 : 0));
   }
+  // Every day of the period, and any after it with money on it (the weekend
+  // after a Monday-Friday week).
+  final end = totals.keys.fold(to, (a, b) => b.isAfter(a) ? b : a);
   for (
     var d = DateTime(from.year, from.month, from.day);
-    !d.isAfter(to);
+    !d.isAfter(end);
     d = DateTime(d.year, d.month, d.day + 1)
   ) {
     final (c, n) = totals[d] ?? (0, 0);

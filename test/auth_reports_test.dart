@@ -416,7 +416,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Wrong password. Try again.'), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.text('Back to profiles'));
     await tester.pumpAndSettle();
     expect(find.text('Who’s using the app?'), findsOneWidget);
     expect(find.text('Clients this month'), findsNothing);

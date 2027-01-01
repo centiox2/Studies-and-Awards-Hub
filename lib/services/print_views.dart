@@ -12,6 +12,7 @@ import 'app_info.dart';
 import 'export_actions.dart' show deliverFile;
 import 'export_mark.dart';
 import 'print_fonts.dart';
+import 'plain_error.dart';
 
 // Printable pages (A4 PDFs, in the brand colours): one week, one month's
 // report, one student's application. Open the saved file to print it.
@@ -467,7 +468,10 @@ Future<Uint8List> revenueToPdf(
             e.note.isEmpty ? (e.isRefund ? 'Refund' : 'Payment') : e.note,
             DateFormat('d MMM y').format(e.date),
             DateFormat('HH:mm').format(e.createdAt),
-            e.purpose,
+            [
+              if (e.purpose.isNotEmpty) e.purpose,
+              if (!e.student.isNone) e.student.name,
+            ].join('\n'),
             money(e.amountCents),
           ],
         if (entries.isNotEmpty) ['Total', '', '', '', money(paid - refunded)],
@@ -498,7 +502,9 @@ Future<void> savePrintable(
     );
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Couldn’t make the PDF: $e')),
+      SnackBar(
+        content: Text('Couldn’t make the PDF. ${plainError('print views', e)}'),
+      ),
     );
   }
 }

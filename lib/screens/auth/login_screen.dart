@@ -20,6 +20,8 @@ import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/password_field.dart';
+import 'front_door.dart';
 
 /// The first screen when nobody is signed in: username, password and
 /// "Remember me". A brand-new online database (no accounts yet) asks for the
@@ -77,92 +79,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final notice = ref.watch(signInNoticeProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Dt.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Brand(),
-                  const SizedBox(height: Dt.s24),
-                  if (notice != null && _stage != _Stage.newPassword) ...[
-                    _Notice(notice),
-                    const SizedBox(height: Dt.s12),
-                  ],
-                  switch (_stage) {
-                    _Stage.checking => const Padding(
-                      padding: EdgeInsets.all(Dt.s24),
-                      child: AppLoading(),
-                    ),
-                    _Stage.signIn => _SignInForm(
-                      onTemporaryPassword: _needsNewPassword,
-                    ),
-                    _Stage.setup => const _SetupForm(),
-                    _Stage.newPassword => _NewPasswordForm(
-                      signIn: _temporary!,
-                      temporary: _temporaryPassword,
-                      remember: _remember,
-                      onCancel: () => setState(() {
-                        // Not finished: end that sign-in online too.
-                        final temporary = _temporary;
-                        if (temporary != null) {
-                          ref
-                              .read(cloudSyncProvider.notifier)
-                              .discardSignIn(temporary);
-                        }
-                        _temporary = null;
-                        _temporaryPassword = '';
-                        _stage = _Stage.signIn;
-                      }),
-                    ),
-                  },
-                ],
-              ),
+    return FrontDoor(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (notice != null && _stage != _Stage.newPassword) ...[
+            _Notice(notice),
+            const SizedBox(height: Dt.s12),
+          ],
+          switch (_stage) {
+            _Stage.checking => const Padding(
+              padding: EdgeInsets.all(Dt.s24),
+              child: AppLoading(),
             ),
-          ),
-        ),
+            _Stage.signIn => _SignInForm(
+              onTemporaryPassword: _needsNewPassword,
+            ),
+            _Stage.setup => const _SetupForm(),
+            _Stage.newPassword => _NewPasswordForm(
+              signIn: _temporary!,
+              temporary: _temporaryPassword,
+              remember: _remember,
+              onCancel: () => setState(() {
+                // Not finished: end that sign-in online too.
+                final temporary = _temporary;
+                if (temporary != null) {
+                  ref.read(cloudSyncProvider.notifier).discardSignIn(temporary);
+                }
+                _temporary = null;
+                _temporaryPassword = '';
+                _stage = _Stage.signIn;
+              }),
+            ),
+          },
+        ],
       ),
-    );
-  }
-}
-
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Dt.rLg),
-          child: Image.asset(
-            Dt.logoAsset,
-            width: 64,
-            height: 64,
-            filterQuality: FilterQuality.medium,
-            semanticLabel: '${Dt.companyName} logo',
-          ),
-        ),
-        const SizedBox(height: Dt.s12),
-        Text(
-          Dt.appName,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          Dt.companyName,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Dt.textMuted(theme),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -194,126 +145,23 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// Card chrome shared by the forms.
+/// What the forms share: straight on the page, in the browser's or phone's
+/// own list of passwords.
 class _Card extends StatelessWidget {
   const _Card({required this.children});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // A Material (not a coloured box), so "Remember me" shows its ripple.
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: scheme.outline),
-        borderRadius: BorderRadius.circular(Dt.rLg),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(Dt.s20),
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AutofillGroup(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
 }
 
 Widget _spinnerOr(bool busy, String label) =>
     busy ? const LogoLoading() : Text(label);
-
-/// A password field with a show/hide button.
-class PasswordField extends StatefulWidget {
-  const PasswordField({
-    super.key,
-    required this.controller,
-    required this.label,
-    this.errorText,
-    this.autofocus = false,
-    this.enabled = true,
-    this.newPassword = false,
-    this.onSubmitted,
-    this.focusNode,
-  });
-
-  final TextEditingController controller;
-  final FocusNode? focusNode;
-  final String label;
-  final String? errorText;
-  final bool autofocus;
-  final bool enabled;
-
-  /// A password being chosen (not typed in to sign in).
-  final bool newPassword;
-  final ValueChanged<String>? onSubmitted;
-
-  @override
-  State<PasswordField> createState() => _PasswordFieldState();
-}
-
-class _PasswordFieldState extends State<PasswordField> {
-  bool _show = false;
-
-  /// Caps Lock is on: said under the field, since a password typed in
-  /// capitals is the commonest "wrong password".
-  bool _capsLock = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _capsLock = _capsOn;
-    HardwareKeyboard.instance.addHandler(_onKey);
-  }
-
-  @override
-  void dispose() {
-    HardwareKeyboard.instance.removeHandler(_onKey);
-    super.dispose();
-  }
-
-  static bool get _capsOn => HardwareKeyboard.instance.lockModesEnabled
-      .contains(KeyboardLockMode.capsLock);
-
-  bool _onKey(KeyEvent event) {
-    final on = _capsOn;
-    if (on != _capsLock && mounted) setState(() => _capsLock = on);
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) => TextField(
-    controller: widget.controller,
-    focusNode: widget.focusNode,
-    autofocus: widget.autofocus,
-    enabled: widget.enabled,
-    obscureText: !_show,
-    autocorrect: false,
-    enableSuggestions: false,
-    autofillHints: [
-      widget.newPassword ? AutofillHints.newPassword : AutofillHints.password,
-    ],
-    onSubmitted: widget.onSubmitted,
-    decoration: InputDecoration(
-      labelText: widget.label,
-      errorText: widget.errorText,
-      errorMaxLines: 4,
-      helperText: _capsLock && widget.errorText == null
-          ? 'Caps Lock is on'
-          : null,
-      suffixIcon: IconButton(
-        tooltip: _show ? 'Hide password' : 'Show password',
-        icon: Icon(
-          _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-          size: 18,
-        ),
-        onPressed: () => setState(() => _show = !_show),
-      ),
-    ),
-  );
-}
 
 /// Usernames are typed in lower case.
 final _usernameFormatter = TextInputFormatter.withFunction(
@@ -498,7 +346,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     );
     return _Card(
       children: [
-        TrText('Sign in', style: theme.textTheme.titleMedium),
+        TrText('Sign in', style: theme.textTheme.headlineSmall),
         const SizedBox(height: Dt.s16),
         TextField(
           key: const ValueKey('login-username'),
@@ -510,9 +358,12 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.username],
           inputFormatters: [_usernameFormatter],
-          decoration: const InputDecoration(
-            labelText: 'Username',
+          decoration: InputDecoration(
+            labelText: tr('Username'),
             hintText: 'e.g. mary.wanjiku',
+            // As high as the password's box, which has a button.
+            suffixIcon: const SizedBox.shrink(),
+            suffixIconConstraints: PasswordField.endSize(context),
           ),
         ),
         const SizedBox(height: Dt.s12),
@@ -535,6 +386,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                 : (v) => setState(() => _remember = v ?? false),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
+            horizontalTitleGap: Dt.s4,
             dense: true,
             title: const TrText('Remember me'),
             subtitle: const TrText(

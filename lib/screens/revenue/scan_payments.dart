@@ -19,6 +19,7 @@ import 'revenue_screen.dart' show PickerBox, PurposeField;
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/windows.dart';
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
 
 /// Image files that can be dropped or picked.
 const photoExtensions = {
@@ -136,7 +137,9 @@ Future<void> importPaymentPhotos(
         work: (tell) => readPhotoTexts(photos, onProgress: tell),
       );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(plainError('scan payments', e))),
+      );
       return;
     }
     if (!context.mounted) return;

@@ -13,6 +13,7 @@ import '../../services/news_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/kept_pages.dart';
 import 'country_flag.dart';
 import 'news_highlights.dart';
 import 'news_pictures.dart';
@@ -46,15 +47,51 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
   );
   final _scroll = ScrollController();
   Timer? _debounce;
+  Timer? _live;
+
+  /// News is collected every hour: what's shown is read again when it's
+  /// older than this, so the page left open all day isn't yesterday's.
+  static const _old = Duration(minutes: 20);
+  DateTime _todayRead = DateTime.now();
+  bool _active = false;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_maybeLoadMore);
+    _live = Timer.periodic(const Duration(minutes: 5), (_) => _catchUp());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = PageActivity.of(context);
+    if (active && !_active) Future.microtask(_catchUp);
+    _active = active;
+  }
+
+  void _catchUp() {
+    if (!mounted || !PageActivity.read(context)) return;
+    // Not under someone reading further down.
+    if (_scroll.hasClients && _scroll.offset > 200) return;
+    final now = DateTime.now();
+    final query = ref.read(newsQueryProvider);
+    if (query.view == NewsView.today) {
+      if (now.difference(_todayRead) < _old) return;
+      _todayRead = now;
+      ref.invalidate(newsTodayProvider);
+    } else if (query.isDefault) {
+      final feed = ref.read(newsFeedProvider);
+      final read = feed.value?.readAt;
+      if (feed.isLoading || read == null || now.difference(read) < _old) return;
+      ref.invalidate(newsFeedProvider);
+      ref.invalidate(newsHighlightsProvider);
+    }
   }
 
   @override
   void dispose() {
+    _live?.cancel();
     _debounce?.cancel();
     _search.dispose();
     _scroll.dispose();

@@ -72,6 +72,11 @@ jobs:
             mkdir -p build/runs && cp build/perf/summary.md "build/runs/$1.md"
           }
           head=$(git rev-parse HEAD)
+          # A branch is only there by its remote name; one that isn't there stops
+          # the run, or it would time the same app twice.
+          if [ -n "$BASE" ]; then
+            BASE=$(git rev-parse -q --verify "origin/$BASE^{commit}" || git rev-parse -q --verify "$BASE^{commit}") || { echo "No such base"; exit 1; }
+          fi
           if [ -z "$BASE" ]; then
             drive head
           else

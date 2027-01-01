@@ -12,6 +12,7 @@ import 'package:client_tracker/screens/people/profile_photo.dart';
 import 'package:client_tracker/screens/people/profile_sheet.dart';
 import 'package:client_tracker/screens/people/welcome_checklist.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
+import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/profile_service.dart';
 import 'package:client_tracker/services/team_activity_service.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -471,6 +472,11 @@ void main() {
           accountsEnabledProvider.overrideWithValue(true),
           currentUserProvider.overrideWith(_Mary.new),
           profileServiceProvider.overrideWithValue(ProfileService(cloud.call)),
+          inboxServiceProvider.overrideWithValue(
+            InboxService(
+              (name, [p]) async => name == 'inbox_direct' ? 44 : null,
+            ),
+          ),
           if (activity != null)
             teamActivityProvider.overrideWith(
               (ref, back) async => TeamDay(DateUtils.dateOnly(_now), activity),
@@ -565,7 +571,13 @@ void main() {
       expect(find.text('+254 712 345 678'), findsOneWidget);
       expect(find.text('hana@studiesandawards.com'), findsOneWidget);
       expect(find.text('1 February 2021'), findsOneWidget);
-      expect(find.text('3 hours ago'), findsOneWidget);
+      // ("Yesterday" before three in the morning.)
+      expect(
+        find.text(
+          lastActiveText(_now.subtract(const Duration(hours: 3)), now: _now),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('2 open tasks'), findsOneWidget);
       expect(find.text('Send the offer letter to Jane'), findsOneWidget);
       expect(find.text('Blocked'), findsOneWidget);
@@ -575,6 +587,24 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('person-profile-close')));
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
+    });
+
+    testWidgets('from someone’s profile to the chat with them', (tester) async {
+      final container = await pump(
+        tester,
+        (context, ref) =>
+            opener('open', () => showPersonProfile(context, ref, 3)),
+      );
+      container
+        ..listen(chatRequestProvider, (_, _) {})
+        ..listen(navTabProvider, (_, _) {});
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('person-profile-message')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('person-profile')), findsNothing);
+      expect(container.read(chatRequestProvider)?.chat, 44);
+      expect(container.read(navTabProvider), AppTab.inbox);
     });
 
     testWidgets('without Daily reports, no activity; a failure says so', (

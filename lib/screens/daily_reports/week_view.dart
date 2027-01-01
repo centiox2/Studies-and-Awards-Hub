@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/detail_pane.dart' show isTouchDevice;
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'task_slip.dart';
@@ -762,19 +763,32 @@ class WeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = _face(context);
     if (!draggable) return card;
+    // Touch (a tablet): held first, so a swipe still scrolls the page.
+    final touch = isTouchDevice;
     return LayoutBuilder(
-      builder: (context, box) => Draggable<ActivityReport>(
-        data: task,
-        feedback: Material(
+      builder: (context, box) {
+        final feedback = Material(
           color: Colors.transparent,
           child: SizedBox(
             width: box.maxWidth,
             child: Opacity(opacity: 0.92, child: _face(context, lifted: true)),
           ),
-        ),
-        childWhenDragging: Opacity(opacity: 0.35, child: card),
-        child: card,
-      ),
+        );
+        final left = Opacity(opacity: 0.35, child: card);
+        return touch
+            ? LongPressDraggable<ActivityReport>(
+                data: task,
+                feedback: feedback,
+                childWhenDragging: left,
+                child: card,
+              )
+            : Draggable<ActivityReport>(
+                data: task,
+                feedback: feedback,
+                childWhenDragging: left,
+                child: card,
+              );
+      },
     );
   }
 
@@ -1090,7 +1104,7 @@ class TodayReportBar extends StatelessWidget {
               )
             : Row(
                 children: [
-                  info,
+                  Flexible(flex: 2, child: info),
                   const SizedBox(width: 24),
                   Expanded(child: chips),
                   const SizedBox(width: 12),

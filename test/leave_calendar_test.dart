@@ -921,9 +921,11 @@ void main() {
       expect(find.byKey(const ValueKey('overview-soon-23')), findsOne);
       expect(find.text('2 requests waiting for your answer'), findsOne);
       // Read from today for four weeks.
+      // (Nairobi's day, whatever the device's clock is set to.)
+      final day = nairobiToday();
       expect(cloud.last('leave_list'), {
-        'p_from': _iso(_today),
-        'p_to': _iso(_in(28)),
+        'p_from': _iso(day),
+        'p_to': _iso(DateTime(day.year, day.month, day.day + 28)),
       });
       await tester.tap(find.byKey(const ValueKey('overview-leave-waiting')));
       await tester.pumpAndSettle();
@@ -1114,10 +1116,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('leave-allowances')));
       await tester.pumpAndSettle();
       await shot('allowances');
-      await tester.tap(find.text('Cancel'));
+      // (A page with an arrow on a phone, a window with Cancel elsewhere.)
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('leave-tab-calendar')));
       await tester.pumpAndSettle();
+      // Next Monday may be in the next month.
+      if (_monday.month != _today.month) {
+        await tester.tap(find.byKey(const ValueKey('leave-month-next')));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(
         find.byKey(
           ValueKey('leave-day-${_monday.year}-${_monday.month}-${_monday.day}'),

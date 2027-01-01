@@ -228,10 +228,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tab-Past weeks')));
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('September 28 – October 2, 2026'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('28 Sep – 2 Oct 2026'), findsOneWidget);
   });
 
   testWidgets('staff screen lists seeded staff', (tester) async {

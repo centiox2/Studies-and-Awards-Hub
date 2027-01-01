@@ -1,5 +1,4 @@
 import '../../widgets/app_dialog.dart';
-import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/section_tabs.dart';
 import '../../widgets/phone_bits.dart';
 import '../../widgets/mentions.dart';
@@ -44,6 +43,8 @@ import '../../services/spell_check.dart';
 import '../open_link.dart';
 import '../visa_board/visa_board.dart' show VisaBoardButton, showVisaBoard;
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
+import '../../widgets/parts/parts.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -225,14 +226,6 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         _snack(context, 'Something saved offline couldn’t be sent: $why');
       }
     });
-    // Something changed elsewhere (work sent for review, a task returned
-    // or assigned): reload what's shown.
-    ref.listen(reportBadgeProvider, (before, after) {
-      if (before == null || after == null) return;
-      if (before.toReview != after.toReview || after.newSince(before)) {
-        ref.read(reportsChangedProvider.notifier).bump();
-      }
-    });
     final start = ref.watch(reportViewProvider);
     final badge = ref.watch(reportBadgeProvider) ?? start?.badge;
     if (start == null) {
@@ -385,7 +378,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             IconButton(
               key: const ValueKey('reports-refresh'),
               tooltip: 'Refresh',
-              onPressed: () => ref.read(reportStartProvider.notifier).refresh(),
+              onPressed: () => ref.read(reportStartProvider.notifier).reload(),
               icon: const Icon(Icons.refresh, size: 20),
             ),
           if (!phone && meta.canAssign) assignButton,
@@ -472,7 +465,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
         final scroller = WithPhoneFab(
           fab: fab,
           page: RefreshIndicator(
-            onRefresh: () => ref.read(reportStartProvider.notifier).refresh(),
+            onRefresh: () => ref.read(reportStartProvider.notifier).reload(),
             child: SingleChildScrollView(
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -2102,6 +2095,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
                 final to = await pickPerson(
                   context,
                   meta: meta,
+                  away: true,
                   title:
                       'Give ${movable.length} task${movable.length == 1 ? '' : 's'} to…',
                   people: [
@@ -2161,6 +2155,10 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   bool _exporting = false;
   int _summarySeq = 0;
 
+  /// The period and people [_summary] is of, and why it couldn't be read.
+  (DateTime, DateTime, int?, int?)? _summaryOf;
+  Object? _summaryError;
+
   ReportsMeta get meta => widget.meta;
 
   @override
@@ -2178,12 +2176,16 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           : _rangeFor(_period, meta.today);
       _from = from;
       _to = to;
-      if (_from == _f.from && _to == _f.to) _summary = _f.summary;
+      if (_from == _f.from && _to == _f.to) {
+        _summary = _f.summary;
+        _summaryOf = (_from, _to, _departmentId, _userId);
+      }
     }
     _load();
     // Picks up new work sent for review even when the count stays the same.
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted &&
+          !widget.reporting &&
           PageActivity.read(context) &&
           ref.read(appVisibleProvider)) {
         _loadBoard();
@@ -2192,7 +2194,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     // The window shown again after being minimised: catch up at once.
     ref.listenManual(appVisibleProvider, (before, visible) {
       if (visible && before == false && mounted && PageActivity.read(context)) {
-        _loadBoard();
+        _load();
       }
     });
   }
@@ -2205,7 +2207,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     final active = PageActivity.of(context);
     if (active && !_active) {
       Future.microtask(() {
-        if (mounted) _loadBoard();
+        if (mounted) _load();
       });
     }
     _active = active;
@@ -2231,9 +2233,13 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
     super.dispose();
   }
 
+  /// What this page shows, read again: the board, or the figures.
   void _load() {
-    _loadBoard();
-    if (meta.seesOthers) _loadSummary();
+    if (!widget.reporting) {
+      _loadBoard();
+    } else if (meta.seesOthers) {
+      _loadSummary();
+    }
   }
 
   ReportFilter _filter({
@@ -2334,12 +2340,17 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
 
   Future<void> _loadSummary() async {
     final seq = ++_summarySeq;
+    final of = (_from, _to, _departmentId, _userId);
     try {
       final s = await ref
           .read(dailyReportsProvider)
           .summary(_from, _to, departmentId: _departmentId, userId: _userId);
       if (mounted && seq == _summarySeq) {
-        setState(() => _summary = s);
+        setState(() {
+          _summary = s;
+          _summaryOf = of;
+          _summaryError = null;
+        });
         _f
           ..summary = s
           ..period = _period
@@ -2347,7 +2358,13 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           ..to = _to;
       }
     } catch (e) {
-      if (mounted && seq == _summarySeq) setState(() => _error = e);
+      if (mounted && seq == _summarySeq) {
+        setState(() {
+          _summaryError = e;
+          // Never another period's figures under this one's name.
+          if (_summaryOf != of) _summary = null;
+        });
+      }
     }
   }
 
@@ -2603,7 +2620,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         bytes: bytes,
       );
     } catch (e) {
-      if (mounted) _snack(context, 'Couldn’t make the report: $e');
+      if (mounted) {
+        _snack(
+          context,
+          'Couldn’t make the report. ${plainError('daily reports', e)}',
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -2675,7 +2697,12 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         bytes: bytes,
       );
     } catch (e) {
-      if (mounted) _snack(context, 'Couldn’t make the report: $e');
+      if (mounted) {
+        _snack(
+          context,
+          'Couldn’t make the report. ${plainError('daily reports', e)}',
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -3037,10 +3064,6 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         key: const ValueKey('team-reporting-page'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_error != null) ...[
-            Text(describeReportError(_error!), style: muted),
-            const SizedBox(height: 8),
-          ],
           WeekSummaryPanel(meta: meta, onOpenTask: _openById),
           const SizedBox(height: 20),
           _reporting(theme, c, muted),
@@ -3061,7 +3084,14 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(describeReportError(_error!), style: muted),
+          if (columns == null)
+            LoadFailed(
+              describeReportError(_error!),
+              key: const ValueKey('team-board-error'),
+              onRetry: _loadBoard,
+            )
+          else
+            Text(describeReportError(_error!), style: muted),
         ],
         const SizedBox(height: 12),
         if (columns != null)
@@ -3137,29 +3167,15 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   /// and the exports.
   Widget _reporting(ThemeData theme, Clarity c, TextStyle? muted) {
     final summary = _summary;
-    final periodPills = SegmentedButton<_Period>(
-      segments: [
+    final periodPills = AppSegments<_Period>(
+      options: [
         for (final p in _Period.values)
-          ButtonSegment(
-            value: p,
-            label: Text(p.label, key: ValueKey('period-${p.name}')),
-          ),
+          (p, p.label, ValueKey('period-${p.name}')),
       ],
-      selected: {_period},
-      showSelectedIcon: false,
-      expandedInsets: widget.phone ? EdgeInsets.zero : null,
-      style: widget.phone ? Dt.phoneSegments : null,
-      // Tapping Dates… again picks other dates; the others stay chosen.
-      emptySelectionAllowed: true,
-      onSelectionChanged: (s) {
-        if (s.isNotEmpty) {
-          _setPeriod(s.first);
-        } else if (_period == _Period.custom) {
-          _setPeriod(_Period.custom);
-        } else {
-          setState(() {});
-        }
-      },
+      selected: _period,
+      expand: widget.phone,
+      // (Dates… again picks other dates.)
+      onChanged: _setPeriod,
     );
     final export = MenuAnchor(
       menuChildren: [
@@ -3224,7 +3240,14 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         children: [
           ...head,
           const SizedBox(height: 16),
-          const Skeleton(lines: 5),
+          if (_summaryError case final e?)
+            LoadFailed(
+              describeReportError(e),
+              key: const ValueKey('reporting-error'),
+              onRetry: _loadSummary,
+            )
+          else
+            const Skeleton(lines: 5),
         ],
       );
     }
@@ -3255,6 +3278,11 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...head,
+        // Those of before still show, so it's said they may be old.
+        if (_summaryError case final e?) ...[
+          const SizedBox(height: 8),
+          Text(describeReportError(e), style: muted),
+        ],
         // Chosen dates: which ones (the other periods say it on the chip).
         if (_period == _Period.custom) ...[
           const SizedBox(height: 8),

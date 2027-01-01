@@ -78,7 +78,8 @@ class _SendState extends ConsumerState<_Send> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  /// [finished]: clients who are done with too.
+  Future<void> _load({bool finished = false}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -89,10 +90,10 @@ class _SendState extends ConsumerState<_Send> {
             .read(dailyReportsProvider)
             .list(const ReportFilter(openOnly: true, assignedByMe: true));
         if (mounted) setState(() => _given = given);
-      } else if (ref.read(studentsCacheProvider) == null) {
+      } else if (finished || ref.read(studentsCacheProvider) == null) {
         await ref
             .read(studentsCacheProvider.notifier)
-            .load(ref.read(studentsProvider));
+            .load(ref.read(studentsProvider), withFinished: finished);
       }
     } catch (e) {
       if (mounted) {
@@ -242,6 +243,7 @@ class _SendState extends ConsumerState<_Send> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final list = _choices();
+    final clients = widget.toTask ? null : ref.watch(studentsCacheProvider);
     final sending = _sent != null;
     final n = widget.files.length;
     return AppDialog(
@@ -355,6 +357,13 @@ class _SendState extends ConsumerState<_Send> {
         ),
       ),
       actions: [
+        // Those done with are only read when asked for.
+        if (clients != null && !clients.withFinished && clients.finished > 0)
+          TextButton(
+            key: const ValueKey('converter-send-finished'),
+            onPressed: sending || _loading ? null : () => _load(finished: true),
+            child: const TrText('Look among finished students'),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(sending ? 'Hide' : 'Cancel'),

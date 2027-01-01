@@ -14,6 +14,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../applications/applications_screen.dart' show showApplicationDetails;
 import '../daily_reports/task_detail.dart';
 import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
@@ -425,6 +426,16 @@ Future<void> openTeamEvent(
       actions.selectTab(AppTab.students);
     case TeamEventGroup.applications:
       actions.selectTab(AppTab.applications);
+      // The application itself, when the name says which one it is.
+      final name = e.title?.trim().toLowerCase();
+      final all = ref.read(applicationRepositoryProvider).all();
+      final theirs = [
+        for (final a in all)
+          if (a.student.trim().toLowerCase() == name) a,
+      ];
+      if (theirs.length == 1 && context.mounted) {
+        await showApplicationDetails(context, ref, theirs.single);
+      }
     case TeamEventGroup.money:
       actions.selectTab(AppTab.revenue);
     case TeamEventGroup.clients:

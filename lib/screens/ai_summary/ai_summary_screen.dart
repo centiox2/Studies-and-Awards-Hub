@@ -19,6 +19,7 @@ import 'report_document.dart';
 import 'template_report_document.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/messages.dart';
 
 String _reportDate(Object? raw) {
   final value = raw?.toString() ?? '';
@@ -78,6 +79,10 @@ class AiSummaryPreview extends ConsumerWidget {
     final state = ref.watch(
       PageActivity.of(context) ? _overviewSummaryProvider : aiSummariesProvider,
     );
+    final failed = LoadFailed(
+      'Unable to load the summary.',
+      onRetry: () async => ref.invalidate(aiSummariesProvider),
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: AppPanel(
@@ -95,14 +100,10 @@ class AiSummaryPreview extends ConsumerWidget {
           // Offline, it tries again a few times: says so meanwhile rather
           // than "Loading" for half a minute.
           child: state.hasError && !state.hasValue
-              ? const Text(
-                  'Unable to load the summary. Open the summary page to retry.',
-                )
+              ? failed
               : state.when(
-                  loading: () => const Text('Loading AI summary…'),
-                  error: (_, _) => const Text(
-                    'Unable to load the summary. Open the summary page to retry.',
-                  ),
+                  loading: () => const Skeleton(lines: 3),
+                  error: (_, _) => failed,
                   data: (data) {
                     final latest = _reports(data['summaries'])
                         .values
@@ -185,14 +186,16 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         detailed: false,
         header: const _ReportHeader(),
         fallback: access.isLoading && !access.hasError
-            ? const Text('Checking access…')
+            ? const Skeleton(cards: 1, lines: 8)
             : access.hasError
-            ? _ReportNotice(
-                message: 'Unable to check report access.',
-                onRetry: () => ref.invalidate(aiSummaryAccessProvider),
+            ? LoadFailed(
+                'Unable to check report access.',
+                onRetry: () async => ref.invalidate(aiSummaryAccessProvider),
               )
-            : const Text(
-                'Admin must assign AI summary access to your account.',
+            : const PanelEmpty(
+                icon: Icons.lock_outline,
+                title: 'Not open to you yet',
+                message: 'Admin must assign AI summary access to your account.',
               ),
       );
     }
@@ -235,11 +238,11 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
         // say so meanwhile instead of loading all that time.
         state.isLoading && !state.hasError
             ? const Skeleton(cards: 1, lines: 8)
-            : _ReportNotice(
-                message: state.isLoading
+            : LoadFailed(
+                state.isLoading
                     ? 'Unable to load AI summaries. Trying again shortly.'
                     : 'Unable to load AI summaries.',
-                onRetry: () => ref.invalidate(aiSummariesProvider),
+                onRetry: () async => ref.invalidate(aiSummariesProvider),
               ),
       (_, null, _) => const PanelEmpty(
         key: ValueKey('ai-summary-empty'),
@@ -279,22 +282,6 @@ class _AiSummaryScreenState extends ConsumerState<AiSummaryScreen> {
       ],
     );
   }
-}
-
-class _ReportNotice extends StatelessWidget {
-  const _ReportNotice({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(message),
-      TextButton(onPressed: onRetry, child: const Text('Retry')),
-    ],
-  );
 }
 
 class _ReportHeader extends StatelessWidget {

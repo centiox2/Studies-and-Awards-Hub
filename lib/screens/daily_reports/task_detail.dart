@@ -41,6 +41,7 @@ import 'choice_bar.dart';
 import 'visa_panel.dart';
 import 'task_files.dart';
 import 'task_records.dart';
+import '../leave/away_note.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
 import '../../widgets/mentions.dart';
 import '../../services/spell_check.dart';
@@ -288,14 +289,104 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         }
       },
     );
+    _chat.addListener(_lookAgain);
+    ref.listenManual(
+      editQueueProvider,
+      (_, now) => _queued = now,
+      fireImmediately: true,
+    );
+    // Tasks changed (on another page, or someone else's news came).
+    ref.listenManual(reportsChangedProvider, (_, _) {
+      final id = _task.id;
+      if (id != null && _still) unawaited(_readAgain(id));
+    });
     _load();
     _keepReturnDraft();
+  }
+
+  /// The edits waiting on this device, as they are now: an answer that comes
+  /// late has them without asking for them.
+  List<QueuedEdit> _queued = const [];
+
+  /// The newest line of the conversation the task was read again for.
+  int _lookedAt = 0;
+
+  /// It's online, and nothing of it is being saved here: its answer brings
+  /// the latest itself.
+  bool get _still =>
+      mounted &&
+      _task.isSaved &&
+      !_task.pending &&
+      !_busy &&
+      _sending == null &&
+      _checklistSending == null;
+
+  /// Its conversation says it changed after the copy shown here (someone
+  /// else's change): the task is read again.
+  void _lookAgain() {
+    final id = _task.id, had = _task.updatedAt;
+    // (While something is being saved, it's looked at again after.)
+    if (!_still || id == null) return;
+    final last = _chat.messages.where((m) => !m.isMessage).lastOrNull;
+    if (last == null || last.id <= _lookedAt) return;
+    // (The change and its line are written at the same moment.)
+    if (had != null && !last.createdAt.isAfter(had)) return;
+    _lookedAt = last.id;
+    unawaited(_readAgain(id));
+  }
+
+  Future<void> _readAgain(int id) async {
+    final ActivityReport? now;
+    try {
+      now = await ref.read(dailyReportsProvider).byId(id);
+    } catch (_) {
+      // Offline for a moment: with the next look.
+      _lookedAt = 0;
+      return;
+    }
+    if (now != null && _still) _adopt(now);
+  }
+
+  /// The fields are being filled from a newer copy: nobody is typing.
+  bool _adopting = false;
+
+  /// Shows [now] in place of an older copy. What's being typed stays.
+  void _adopt(ActivityReport now) {
+    final old = _task;
+    final had = old.updatedAt, at = now.updatedAt;
+    if (now.id != old.id || had != null && at != null && at.isBefore(had)) {
+      return;
+    }
+    // Quick edits still waiting on this device stay on it.
+    now = withQueuedEdits(now, [
+      for (final q in _queued)
+        if (q.area == EditArea.reports && q.target == '${now.id}') q,
+    ], meta.myId);
+    final title = _title.text.trim() == old.description;
+    final details = _details.text == old.details;
+    final counts = mapEquals(_outputs, old.outputs);
+    final refs = _reference == TaskRefs.parse(old.reference).text;
+    _adopting = true;
+    setState(() {
+      _task = now;
+      if (title && _title.text != now.description) {
+        _title.text = now.description;
+      }
+      if (details && _details.text != now.details) _details.text = now.details;
+      if (counts) _counts = {...now.outputs};
+      if (refs) _refs = TaskRefs.parse(now.reference);
+      if (_blocking == null) _blocker.text = now.blocker;
+    });
+    _adopting = false;
+    _talkSource.task = now;
+    _chat.sourceChanged();
   }
 
   @override
   void dispose() {
     _typing?.cancel();
     _feedSoon?.cancel();
+    _chat.removeListener(_lookAgain);
     _chat.dispose();
     _returnDraft?.dispose();
     for (final c in [_title, _details, _blocker, _returnNote]) {
@@ -411,7 +502,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
       _reference != TaskRefs.parse(_task.reference).text;
 
   void _typed() {
-    if (!mounted) return;
+    if (!mounted || _adopting) return;
     setState(() {});
     if (!_rights.editContent || !_typedChanges) return;
     _typing?.cancel();
@@ -3306,6 +3397,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
           people: _givable,
           doer: _mine ? 'you' : _first(_task.userName),
           title: _task.description,
+          until: _task.dueDate,
         ),
       ),
     );
@@ -3714,7 +3806,11 @@ class _GiveDialog extends StatefulWidget {
     required this.people,
     required this.doer,
     required this.title,
+    this.until,
   });
+
+  /// When it's due: who's on leave before then is said by their name.
+  final DateTime? until;
 
   final List<MentionPerson> people;
 
@@ -3802,7 +3898,13 @@ class _GiveDialogState extends State<_GiveDialog> {
                               borderRadius: BorderRadius.circular(Dt.rSm),
                             ),
                             leading: Initial(p.fullName, size: 26, dark: false),
-                            title: Text(p.fullName),
+                            title: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(p.fullName),
+                                AwayLine(p.id, until: widget.until),
+                              ],
+                            ),
                             trailing: p.id == to?.id
                                 ? const Icon(Icons.check_rounded, size: 18)
                                 : null,
@@ -3955,7 +4057,6 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final who = widget.to == 'Management' ? 'management' : widget.to;
     return AppDialog(
       key: const ValueKey('ask-take-back-dialog'),
       title: const TrText('Ask to take it back'),
@@ -3967,8 +4068,8 @@ class _AskTakeBackDialogState extends State<_AskTakeBackDialog> {
           children: [
             Text(
               '${widget.opened ? 'A reviewer has opened it' : 'It was sent more than two hours ago'}. '
-              '$who ${widget.to == 'Management' ? 'get' : 'gets'} a '
-              'notification and can return it to you with a note.',
+              '${widget.to} gets a notification and can '
+              'return it to you with a note.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),

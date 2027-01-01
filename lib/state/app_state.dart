@@ -759,8 +759,11 @@ class LastBackupNotifier extends Notifier<DateTime?> {
 }
 
 /// True when the backup reminder should show: never backed up, or not in
-/// the last 7 days.
+/// the last 7 days. (With accounts only an admin is told: the others have
+/// no backups in Settings, and their work is online.)
 final backupDueProvider = Provider<bool>((ref) {
+  final user = ref.watch(currentUserProvider);
+  if (user != null && user.role != UserRole.admin) return false;
   final last = ref.watch(lastBackupProvider);
   if (!ref.read(lastBackupProvider.notifier).loaded) return false;
   return last == null ||

@@ -8,6 +8,7 @@ import 'chat/chat_style.dart' show ChatColors, navyButton;
 import 'chat/chat_wallpaper.dart' show NavyPanel;
 import 'checklist.dart';
 import 'checklist_links.dart';
+import '../leave/away_note.dart';
 import '../revenue/payment_links.dart' show TaskPaymentsField;
 import 'people_field.dart';
 import 'student_refs_field.dart';
@@ -548,7 +549,8 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
     setState(() {
       final next = _visa.title;
       final typed = _title.text.trim();
-      if (next.isNotEmpty && (typed.isEmpty || typed == _autoTitle.trim())) {
+      // (The client taken off: their title goes too.)
+      if ((typed.isEmpty || typed == _autoTitle.trim()) && typed != next) {
         _title.text = next;
       }
       _autoTitle = next;
@@ -645,6 +647,10 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   @override
   void initState() {
     super.initState();
+    // Brought back with Undo: a title the Visa tab filled in still is one.
+    if (_visaMode && _title.text.trim() == _visa.title) {
+      _autoTitle = _visa.title;
+    }
     _opened;
     _title.addListener(_typedDraft);
     _details.addListener(_typedDraft);
@@ -792,7 +798,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       lastDate: initial.isAfter(last) ? initial : last,
       helpText: 'Due date',
     );
-    if (picked != null) setState(() => _due = picked);
+    if (picked != null && mounted) setState(() => _due = picked);
   }
 
   Future<void> _pickDueTime() async {
@@ -802,7 +808,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
       initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
       helpText: 'Due by',
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _dueMinute = picked.hour * 60 + picked.minute);
     }
   }
@@ -855,6 +861,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         : _e?.helpers ?? const [],
   );
 
+  /// What each person's copy is called while it's being given out.
+  final _ops = <int, String>{};
+
   Future<void> _save({bool? another}) async {
     final again = another ?? (_isNew && _another);
     String? error;
@@ -888,7 +897,12 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         final everyone = [..._people];
         for (final person in everyone) {
           try {
-            last = await service.save(_build(forUser: person));
+            // (The same name each try: an answer that got lost doesn't
+            // give it to them twice.)
+            last = await service.save(
+              _build(forUser: person)
+                  .copyWith(clientOp: _ops[person] ??= newClientOp()),
+            );
           } catch (e) {
             final done = total - _people.length;
             if (done == 0) rethrow;
@@ -904,6 +918,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             return;
           }
           _people.remove(person);
+          _ops.remove(person);
         }
         // All done: the same people stay picked for "Add another".
         _people.addAll(everyone);
@@ -2580,6 +2595,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
         meta: meta,
         enabled: !_busy && left > 0,
         hint: chosen.isEmpty ? 'Choose a person' : 'Add another',
+        until: _due,
         onPicked: (id) => setState(() => _people.add(id)),
       ),
       if (chosen.isNotEmpty) ...[
@@ -2606,6 +2622,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
               ),
           ],
         ),
+        AwayNote({for (final p in chosen) p.id: p.fullName}, until: _due),
       ],
       const SizedBox(height: 6),
       TrText(
@@ -2628,7 +2645,11 @@ class _PersonSearchField extends StatefulWidget {
     required this.enabled,
     required this.hint,
     required this.onPicked,
+    this.until,
   });
+
+  /// When the task is due: who's on leave before then is said by their name.
+  final DateTime? until;
 
   final List<ReportPerson> people;
   final ReportsMeta meta;
@@ -2784,6 +2805,7 @@ class _PersonSearchFieldState extends State<_PersonSearchField> {
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(color: c.textMuted),
                                       ),
+                                      AwayLine(p.id, until: widget.until),
                                     ],
                                   ),
                                 ),
@@ -2832,7 +2854,12 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
   late final _details = MentionController(text: widget.task.details);
 
   /// Your own task's title can be changed here; an assigned one's can't.
-  late final bool _titleEditable = !widget.task.isAssigned;
+  late final bool _titleEditable = _own;
+
+  /// Their own work: its details say what was done. What someone else asked
+  /// for stays as they wrote it, and what was done goes in the note.
+  late final bool _own =
+      TaskRole.of(widget.task, widget.meta.myId) != TaskRole.doer;
   bool get _returned => widget.task.review == ReviewState.returned;
   final _note = TextEditingController();
   late final Department? _dept = widget.meta.department(
@@ -2871,7 +2898,7 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
             submit: true,
             t.copyWith(
               description: _titleEditable ? _title.text.trim() : null,
-              details: _details.text,
+              details: _own ? _details.text : null,
               outputs: {
                 for (final e in t.outputs.entries)
                   if (!_outputs.containsKey(e.key)) e.key: e.value,
@@ -2955,24 +2982,37 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                 style: theme.textTheme.titleSmall?.copyWith(height: 1.3),
               ),
             const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('submit-details'),
-              controller: _details,
-              autofocus: !_returned,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 8,
-              maxLength: 4000,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              decoration: const InputDecoration(
-                labelText: 'What you did',
-                hintText: 'The work done, results, anything left over',
-                counterText: '',
+            if (_own) ...[
+              TextField(
+                key: const ValueKey('submit-details'),
+                controller: _details,
+                autofocus: !_returned,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 8,
+                maxLength: 4000,
+                textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
+                decoration: const InputDecoration(
+                  labelText: 'What you did',
+                  hintText: 'The work done, results, anything left over',
+                  counterText: '',
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ] else if (t.details.trim().isNotEmpty) ...[
+              Text(
+                t.details.trim(),
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: c.textSecondary,
+                ),
+              ),
+              // (The next field's label stands on its line.)
+              const SizedBox(height: 18),
+            ],
             if (dept != null && dept.outputs.isNotEmpty) ...[
               TrText(
                 'Department counts',
@@ -2994,7 +3034,10 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
             TextField(
               key: const ValueKey('submit-note'),
               controller: _note,
+              autofocus: !_own,
               enabled: !_busy,
+              minLines: _own ? 1 : 2,
+              maxLines: _own ? 4 : 8,
               maxLength: 1000,
               textCapitalization: TextCapitalization.sentences,
               spellCheckConfiguration: AppSpellCheck.configuration,
@@ -3002,7 +3045,12 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               decoration: InputDecoration(
                 labelText: _returned
                     ? 'What you changed (optional)'
-                    : 'Note to $reviewer (optional)',
+                    : _own
+                    ? 'Note to $reviewer (optional)'
+                    : 'What you did (optional)',
+                hintText: _own
+                    ? null
+                    : 'The work done, results, anything left over',
                 counterText: '',
               ),
             ),

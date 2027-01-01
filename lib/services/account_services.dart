@@ -666,7 +666,7 @@ String describeAccountError(Object e) {
             'apply it.',
       'busy' ||
       'slow' => 'The online database is busy right now. Try again in a minute.',
-      _ => 'That didn’t work (${e.code}).',
+      _ => 'That didn’t work. Try again in a minute.',
     };
   }
   return 'Couldn’t reach the online database. Check the internet connection.';

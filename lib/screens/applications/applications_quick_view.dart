@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
+import '../../services/airtable_sync_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/card_board.dart';
 import '../../widgets/clarity.dart';
@@ -175,8 +176,8 @@ class ApplicationsQuickView extends ConsumerWidget {
         child: activity.isEmpty && changesByStudent.isEmpty
             ? Text(
                 !uploadedToday
-                    ? 'Nothing dated today yet. Upload today’s Airtable '
-                          'export to see today’s progress.'
+                    ? 'Nothing dated today yet. What the team dates today '
+                          'shows here.'
                     : 'Nothing new today in the tracker.',
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               )
@@ -344,73 +345,79 @@ class ApplicationsQuickView extends ConsumerWidget {
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               )
             else
-              for (final (a, daysWaiting, last) in stale.take(8))
-                InkWell(
-                  onTap: () => showApplicationDetails(context, ref, a),
-                  borderRadius: BorderRadius.circular(Dt.rSm),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 58,
-                          child: Text(
-                            '$daysWaiting d',
-                            style: Dt.tab(theme.textTheme.titleSmall!).copyWith(
-                              color: daysWaiting >= 30
-                                  ? theme.colorScheme.error
-                                  : null,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                a.student,
-                                style: theme.textTheme.bodyMedium,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                'Last: ${last.what} · '
-                                '${DateFormat('d MMM').format(last.day)}',
-                                key: ValueKey('stale-last-${a.key}'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: muted,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 3,
-                                children: [
-                                  TagChip(
-                                    a.status,
-                                    AirtableTags.status(a.status),
-                                    dense: true,
-                                  ),
-                                  if (a.assignee.isNotEmpty)
-                                    TagChip(
-                                      a.assignee,
-                                      AirtableTags.assignee(a.assignee),
-                                      dense: true,
+              FirstFew(
+                showAllKey: const ValueKey('stale-show-all'),
+                title: 'No change in 14+ days',
+                searchTexts: [
+                  for (final (a, _, _) in stale)
+                    '${a.student} ${a.status} ${a.assignee}',
+                ],
+                children: [
+                  for (final (a, daysWaiting, last) in stale)
+                    InkWell(
+                      onTap: () => showApplicationDetails(context, ref, a),
+                      borderRadius: BorderRadius.circular(Dt.rSm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 58,
+                              child: Text(
+                                '$daysWaiting d',
+                                style: Dt.tab(theme.textTheme.titleSmall!)
+                                    .copyWith(
+                                      color: daysWaiting >= 30
+                                          ? theme.colorScheme.error
+                                          : null,
                                     ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    a.student,
+                                    style: theme.textTheme.bodyMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    'Last: ${last.what} · '
+                                    '${DateFormat('d MMM').format(last.day)}',
+                                    key: ValueKey('stale-last-${a.key}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 3,
+                                    children: [
+                                      TagChip(
+                                        a.status,
+                                        AirtableTags.status(a.status),
+                                        dense: true,
+                                      ),
+                                      if (a.assignee.isNotEmpty)
+                                        TagChip(
+                                          a.assignee,
+                                          AirtableTags.assignee(a.assignee),
+                                          dense: true,
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-            if (stale.length > 8)
-              Text(
-                'and ${stale.length - 8} more',
-                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ],
               ),
             if (unassigned > 0) ...[
               const SizedBox(height: 6),
@@ -841,7 +848,10 @@ class ApplicationsQuickView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (latest != null && !uploadedToday) ...[
+        // (Applications that come in by themselves aren't uploaded.)
+        if (latest != null &&
+            !uploadedToday &&
+            !(ref.watch(airtableStatusProvider).value?.enabled ?? false)) ...[
           Text(
             'No application upload today',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -1117,8 +1127,8 @@ Future<void> showHandling(
             ),
             const SizedBox(height: 8),
             Text(
-              'In progress applications from the latest upload. Assign them '
-              'in Airtable, then upload the CSV again.',
+              'Open one and choose “Find their records in Tables” to change '
+              'who has it.',
               style: theme.textTheme.labelSmall?.copyWith(color: muted),
             ),
           ],

@@ -18,6 +18,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/report_style.dart';
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
 
 /// Shows [job] as it will be printed, with the paper and the buttons. For
 /// a record, [job] is asked for with or without its empty fields.
@@ -161,7 +162,10 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
           );
     } catch (e) {
       if (mounted && run == _run) {
-        setState(() => _error = 'Couldn’t make the pages: $e');
+        setState(
+          () => _error =
+              'Couldn’t make the pages. ${plainError('grid print dialog', e)}',
+        );
       }
     }
   }
@@ -181,8 +185,13 @@ class _GridPrintDialogState extends ConsumerState<GridPrintDialog> {
       await act(pdf);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Couldn’t finish that: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Couldn’t finish that. ${plainError('grid print dialog', e)}',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

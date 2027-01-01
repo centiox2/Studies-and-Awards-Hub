@@ -182,7 +182,8 @@ bool notificationShown(ReportNotification n, NotificationFilter f) =>
     switch (f) {
       NotificationFilter.all => true,
       NotificationFilter.unread => !n.read,
-      NotificationFilter.mentions => n.code.endsWith('mention'),
+      NotificationFilter.mentions =>
+        n.mentionsYou || n.code.endsWith('mention'),
       NotificationFilter.tasks => n.reportId != null,
       NotificationFilter.students => n.kind.topic == NotificationTopic.students,
       NotificationFilter.tables => isTableNotification(n),

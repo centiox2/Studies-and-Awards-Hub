@@ -396,6 +396,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a link to a finished student opens them', (tester) async {
+    reader = (f) => _read(me: 15, withFinished: f);
+    newContainer();
+    await pump(tester);
+    final focus = container.value!.read(studentsFocusProvider.notifier);
+    focus.request(const StudentsFocus(studentId: 'r4'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('student-details')), findsOneWidget);
+    expect(find.text('Amina Hassan'), findsWidgets);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    // Someone who isn't there at all: said, rather than nothing.
+    focus.request(const StudentsFocus(studentId: 'gone'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('student-details')), findsNothing);
+    expect(find.textContaining('isn’t in the list'), findsOneWidget);
+  });
+
   testWidgets('no access says so, with a way to try again', (tester) async {
     container.value = ProviderContainer(
       overrides: [

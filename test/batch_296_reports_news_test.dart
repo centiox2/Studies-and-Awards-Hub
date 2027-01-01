@@ -195,7 +195,7 @@ void main() {
     ) async {
       final container = await pumpReports(tester);
       // Choose dates: the picker opens on the current week.
-      await tester.tap(find.text('Custom'));
+      await tester.tap(find.text('Dates'));
       await tester.pumpAndSettle();
       expect(find.text('Report dates'), findsOneWidget);
       await tester.tap(find.text('Show'));

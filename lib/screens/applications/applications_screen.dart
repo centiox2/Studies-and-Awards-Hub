@@ -44,7 +44,11 @@ import '../../widgets/app_select.dart';
 import '../../widgets/mentions.dart';
 import '../open_link.dart';
 import '../inbox/share_things.dart';
+import '../tables/grid_find.dart' show showGridFind;
+import '../../state/mobile_navigation.dart' show availableAppTabsProvider;
+import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../l10n/words.dart';
+import '../../services/plain_error.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -378,7 +382,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       },
     );
 
-    if (!widget.canUpload || !photoDropSupported) return page;
+    if (!widget.canUpload || !photoDropSupported || _ownTable) return page;
     // Windows: drop the CSV onto the page.
     return DropTarget(
       enable: PageActivity.takesDrops(context),
@@ -400,7 +404,11 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         } catch (e) {
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Couldn’t read ${csv.name}: $e')),
+            SnackBar(
+              content: Text(
+                'Couldn’t read ${csv.name}. ${plainError('applications', e)}',
+              ),
+            ),
           );
         }
       },
@@ -431,6 +439,11 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   /// a fallback (a smaller button).
   bool get _airtable =>
       ref.watch(airtableStatusProvider).value?.enabled ?? false;
+
+  /// The applications are the app's own table: a file from Airtable would
+  /// only be written over by it, so there's nothing to upload.
+  bool get _ownTable =>
+      _airtable && (ref.watch(airtableStatusProvider).value?.ownTable ?? false);
 
   Future<void> _syncNow() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -475,13 +488,15 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            key: const ValueKey('upload-applications'),
-            tooltip: 'Upload a CSV instead',
-            onPressed: _busy || _syncing ? null : _pickCsv,
-            icon: _busy ? spinner : const Icon(Icons.upload_file, size: 18),
-          ),
-          const SizedBox(width: 4),
+          if (!_ownTable) ...[
+            IconButton(
+              key: const ValueKey('upload-applications'),
+              tooltip: 'Upload a CSV instead',
+              onPressed: _busy || _syncing ? null : _pickCsv,
+              icon: _busy ? spinner : const Icon(Icons.upload_file, size: 18),
+            ),
+            const SizedBox(width: 4),
+          ],
           FilledButton.icon(
             key: const ValueKey('sync-airtable'),
             onPressed: _busy || _syncing ? null : _syncNow,
@@ -514,8 +529,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               widget.canUpload
                   ? 'Upload the Applications Tracker from Airtable to see '
                         'every application here.'
-                  : 'No applications yet. They appear here once the admin '
-                        'uploads the Applications Tracker.',
+                  : 'No applications yet. They show here as soon as there '
+                        'are any.',
               style: theme.textTheme.bodyMedium,
             ),
             if (widget.canUpload) ...[
@@ -838,11 +853,15 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           viewSwitch,
           // The list has its own line for these.
           if (_view == _View.quick || apps.isEmpty)
-            Row(
-              children: [
-                Expanded(child: updated ?? const SizedBox()),
-                _phoneMenu(apps),
-              ],
+            // (As high with the menu as without it.)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: Dt.s40),
+              child: Row(
+                children: [
+                  Expanded(child: updated ?? const SizedBox()),
+                  _phoneMenu(apps),
+                ],
+              ),
             )
           else if (updated != null && warn) ...[
             const SizedBox(height: 12),
@@ -942,7 +961,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                         ApplicationUpdateRow(
                           student: entry.value.first.student,
                           changes: entry.value,
-                          onTap: () => _openByKey(entry.key),
+                          onTap: () =>
+                              openApplicationByKey(context, ref, entry.key),
                         ),
                     ],
                   ),
@@ -950,15 +970,6 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
               ),
       ),
     );
-  }
-
-  void _openByKey(String key) {
-    final app = ref
-        .read(applicationRepositoryProvider)
-        .all()
-        .where((a) => a.key == key)
-        .firstOrNull;
-    if (app != null) showApplicationDetails(context, ref, app);
   }
 
   // ---- By stage --------------------------------------------------------------
@@ -1554,7 +1565,8 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         decoration: InputDecoration(labelText: label, isDense: true),
         items: [
           const DropdownMenuItem(value: null, child: TrText('All')),
-          for (final v in values)
+          // The chosen one stays listed even when nothing has it any more.
+          for (final v in {...values, ?value})
             DropdownMenuItem(
               value: v,
               child: Text(v, overflow: TextOverflow.ellipsis),
@@ -1678,12 +1690,13 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
             label: 'Sync now',
             onTap: _syncNow,
           ),
-        (
-          key: const ValueKey('upload-applications'),
-          icon: Icons.upload_file,
-          label: 'Upload a CSV',
-          onTap: _pickCsv,
-        ),
+        if (!_ownTable)
+          (
+            key: const ValueKey('upload-applications'),
+            icon: Icons.upload_file,
+            label: 'Upload a CSV',
+            onTap: _pickCsv,
+          ),
       ],
     ],
   );
@@ -2262,6 +2275,24 @@ Widget describeApplicationChange(
   }
 }
 
+/// Opens the application with [key]; says so when it isn't there any more.
+void openApplicationByKey(BuildContext context, WidgetRef ref, String key) {
+  final app = ref
+      .read(applicationRepositoryProvider)
+      .all()
+      .where((a) => a.key == key)
+      .firstOrNull;
+  if (app != null) {
+    showApplicationDetails(context, ref, app);
+    return;
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('That application isn’t in Applications any more.'),
+    ),
+  );
+}
+
 /// Everything about one application, with its history of changes.
 Future<void> showApplicationDetails(
   BuildContext context,
@@ -2293,7 +2324,9 @@ Future<void> showApplicationDetails(
               label,
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             );
-            if (box.maxWidth < 400) {
+            // Larger letters need a wider place for the names too.
+            final scaler = MediaQuery.textScalerOf(context);
+            if (box.maxWidth < scaler.scale(400)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [caption, const SizedBox(height: 4), value],
@@ -2302,7 +2335,7 @@ Future<void> showApplicationDetails(
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 150, child: caption),
+                SizedBox(width: scaler.scale(150), child: caption),
                 Expanded(child: value),
               ],
             );
@@ -2318,6 +2351,9 @@ Future<void> showApplicationDetails(
         clientKey: a.key,
         clientName: a.student,
       );
+      // Their rows on Tables: where an application is changed.
+      final tables = ref.read(availableAppTabsProvider).contains(AppTab.tables);
+      void find() => showGridFind(context, query: a.student);
       void printApplication() => savePrintable(
         context,
         fileName:
@@ -2342,10 +2378,24 @@ Future<void> showApplicationDetails(
                   ? () => shareToChat(context, clientCard(a.student))
                   : null,
             ),
+            if (!page && tables)
+              AppIconButton(
+                Icons.table_view_outlined,
+                key: const ValueKey('application-records'),
+                name: 'Find their records in Tables',
+                onPressed: find,
+              ),
             if (page)
               PhoneMoreMenu(
                 key: const ValueKey('application-more'),
                 items: [
+                  if (tables)
+                    (
+                      key: const ValueKey('application-records'),
+                      icon: Icons.table_view_outlined,
+                      label: 'Find their records in Tables',
+                      onTap: find,
+                    ),
                   (
                     key: const ValueKey('application-print'),
                     icon: Icons.print_outlined,

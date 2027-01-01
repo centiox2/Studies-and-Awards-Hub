@@ -12,6 +12,7 @@ import '../../widgets/chart_tip.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart' show Skeleton, showAppDialog;
 import '../../widgets/panels.dart';
+import '../../l10n/words.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 
 // Pieces the Quick view, the list, the table, the details and Student
@@ -415,13 +416,33 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
     if (s != null && mounted) await _link(s.id);
   }
 
-  Future<void> _load() async {
+  /// [finished]: those not followed up any more as well.
+  Future<void> _load({bool finished = false}) async {
+    if (_failed || finished) {
+      setState(() {
+        _failed = false;
+        _busy = finished;
+      });
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      final data = await ref.read(studentsProvider).read();
+      final before = ref.read(studentsCacheProvider);
+      final data = await ref
+          .read(studentsProvider)
+          .read(since: before, withFinished: finished);
       if (!mounted) return;
       ref.read(studentsCacheProvider.notifier).put(data);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+    } catch (e) {
+      if (!mounted) return;
+      if (finished) {
+        messenger?.showSnackBar(
+          SnackBar(content: Text(describeStudentsError(e))),
+        );
+      } else {
+        setState(() => _failed = true);
+      }
+    } finally {
+      if (mounted && finished) setState(() => _busy = false);
     }
   }
 
@@ -438,7 +459,18 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
     final Widget body;
     if (data == null) {
       body = _failed
-          ? Text('Couldn’t load the students.', style: muted)
+          ? Row(
+              children: [
+                Expanded(
+                  child: TrText('Couldn’t load the students.', style: muted),
+                ),
+                TextButton(
+                  key: const ValueKey('app-student-retry'),
+                  onPressed: _load,
+                  child: const TrText('Try again'),
+                ),
+              ],
+            )
           : const Skeleton(lines: 2);
     } else {
       final links = ref.watch(studentLinksProvider);
@@ -480,6 +512,15 @@ class _StudentLinkSectionState extends ConsumerState<StudentLinkSection> {
                   style: muted,
                 ),
                 actions,
+                // (Linked or named the same, but finished: those are only
+                // read when asked for.)
+                if (!data.withFinished && data.finished > 0)
+                  TextButton.icon(
+                    key: const ValueKey('app-student-finished'),
+                    onPressed: _busy ? null : () => _load(finished: true),
+                    icon: const Icon(Icons.manage_search, size: 16),
+                    label: const TrText('Look among finished students'),
+                  ),
               ],
             )
           : Column(

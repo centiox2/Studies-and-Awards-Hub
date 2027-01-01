@@ -429,6 +429,31 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('the country goes with the client it was filled in for', (
+      tester,
+    ) async {
+      await openAssign(tester);
+      await pickClient(tester, 'dor', 'recDoreen0001');
+      String title() => tester
+          .widget<TextField>(find.byKey(const ValueKey('report-description')))
+          .controller!
+          .text;
+      expect(title(), 'Visa review: Doreen Kiptoo (UK)');
+      await tester.tap(find.byKey(const ValueKey('visa-client-clear')));
+      await tester.pumpAndSettle();
+      expect(title(), isEmpty);
+      await pickClient(tester, 'ivy', 'recIvy0000001');
+      expect(title(), 'Visa review: Ivy Bungei');
+      // One that was typed is nobody else's to change.
+      await tester.enterText(
+        find.byKey(const ValueKey('report-description')),
+        'Ivy’s visa, before Friday',
+      );
+      await tester.tap(find.byKey(const ValueKey('visa-client-clear')));
+      await tester.pumpAndSettle();
+      expect(title(), 'Ivy’s visa, before Friday');
+    });
+
     testWidgets('a client, their folder and a saved list become a visa task', (
       tester,
     ) async {

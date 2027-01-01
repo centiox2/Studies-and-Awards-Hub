@@ -77,11 +77,36 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
     super.dispose();
   }
 
+  /// What the line means. The words it opened with (an article's title, a
+  /// message) are only words: "Visa rules change on Monday" isn't a day.
+  TodoDraft _read(String line) {
+    final team = ref.read(todoListProvider.notifier).teamName != null;
+    final given = widget.title.trim();
+    if (given.isEmpty || !line.startsWith(given)) {
+      return parseTodoLine(line, allowTeam: team);
+    }
+    final rest = line.substring(given.length).trim();
+    if (rest.isEmpty) return TodoDraft(title: line);
+    // (A word before it, so that all of what was added can be a day.)
+    final d = parseTodoLine('· $rest', allowTeam: team);
+    final own = d.title.substring(1).trim();
+    return TodoDraft(
+      title: own.isEmpty ? given : '$given $own',
+      day: d.day,
+      later: d.later,
+      due: d.due,
+      dueTime: d.dueTime,
+      starred: d.starred,
+      repeat: d.repeat,
+      team: d.team,
+    );
+  }
+
   void _add() {
     final line = _text.text.trim();
     if (line.isEmpty) return;
     final list = ref.read(todoListProvider.notifier);
-    final d = parseTodoLine(line, allowTeam: list.teamName != null);
+    final d = _read(line);
     final item = list.add(
       TodoItem(
         id: 0,
@@ -121,10 +146,8 @@ class _QuickTodoState extends ConsumerState<_QuickTodo> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = Clarity.of(theme);
-    final list = ref.read(todoListProvider.notifier);
-    final d = _text.text.trim().isEmpty
-        ? null
-        : parseTodoLine(_text.text, allowTeam: list.teamName != null);
+    final line = _text.text.trim();
+    final d = line.isEmpty ? null : _read(line);
     return AppDialog(
       title: const TrText('Add a to-do'),
       content: SizedBox(

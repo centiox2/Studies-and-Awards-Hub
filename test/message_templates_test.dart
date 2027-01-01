@@ -297,6 +297,22 @@ void main() {
       expect(opened.last, startsWith('mailto:wren@example.com?subject=Visa'));
     });
 
+    testWidgets('without a template', (tester) async {
+      final opened = await openFor(tester, clients(phone: '0700 000 001'));
+      await tap(tester, 'message-own');
+      expect(words(tester).text, isEmpty);
+      await tester.enterText(key('message-words'), 'Your visa came.');
+      await tester.pumpAndSettle();
+      await tap(tester, 'message-whatsapp');
+      expect(
+        Uri.parse(opened.single).queryParameters['text'],
+        'Your visa came.',
+      );
+      // It isn't lost to a template either.
+      await tap(tester, 'template-3');
+      expect(key('message-replace'), findsOne);
+    });
+
     testWidgets('what was written isn’t lost to another template', (
       tester,
     ) async {

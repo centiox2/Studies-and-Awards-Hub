@@ -742,7 +742,8 @@ String describeStudentsError(Object e) {
     'note_too_long' => 'Keep a note under 1,000 characters.',
     'too_many' => 'Choose up to 100 students at a time.',
     _ when e is CloudException => describeAccountError(e),
-    _ => 'Couldn’t reach Airtable ($code).',
+    // (Its code is in the log.)
+    _ => 'The students couldn’t be reached. Check the internet and try again.',
   };
 }
 
@@ -838,11 +839,14 @@ class StudentsCache extends Notifier<StudentsData?> {
   void put(StudentsData? data) => state = data;
 
   /// Keeps what [service] reads, unless someone else has signed in
-  /// meanwhile (they read their own).
-  Future<void> load(StudentsService service) async {
+  /// meanwhile (they read their own). [withFinished]: those done with too.
+  Future<void> load(
+    StudentsService service, {
+    bool withFinished = false,
+  }) async {
     int? user() => ref.read(currentUserProvider)?.id;
     final who = user();
-    final data = await service.read();
+    final data = await service.read(withFinished: withFinished);
     if (ref.mounted && user() == who) state = data;
   }
 }

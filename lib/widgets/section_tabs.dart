@@ -4,15 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/app_theme.dart';
 import '../services/daily_reports_service.dart';
 import '../screens/todo/quick_todo.dart' show todoNewCountProvider;
+import '../state/app_state.dart' show AppTab;
 import '../state/menu_pages.dart';
 import 'app_layout.dart';
 import 'clarity.dart';
+import 'kept_pages.dart' show PageActivity;
 import '../l10n/words.dart';
 
 /// The tabs along the top of a page of the menu, the same row in the same
 /// place whichever of its views is open: going from Tasks' My week to To-do
 /// only changes what's under it. Nothing for someone with a single part.
-class SectionTabs extends ConsumerWidget {
+class SectionTabs extends ConsumerStatefulWidget {
   const SectionTabs({
     super.key,
     required this.tab,
@@ -46,7 +48,45 @@ class SectionTabs extends ConsumerWidget {
       : 48;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SectionTabs> createState() => _SectionTabsState();
+}
+
+class _SectionTabsState extends ConsumerState<SectionTabs> {
+  /// The tab last open on each page of the menu. Its views are pages of
+  /// their own, each with this row: the one coming in slides its line from
+  /// where the one before had it.
+  static final _lastOpen = <AppTab, SectionTab>{};
+
+  SectionTab? _cameFrom;
+  bool _showing = false;
+
+  AppTab get _page =>
+      ref.read(sectionTabsProvider(widget.tab.view)).firstOrNull?.view ??
+      widget.tab.view;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final showing = PageActivity.of(context);
+    if (showing && !_showing) {
+      final before = _lastOpen[_page];
+      _cameFrom = before == widget.tab ? null : before;
+      _lastOpen[_page] = widget.tab;
+    } else if (!showing) {
+      _cameFrom = null;
+    }
+    _showing = showing;
+  }
+
+  @override
+  void didUpdateWidget(SectionTabs old) {
+    super.didUpdateWidget(old);
+    if (_showing && old.tab != widget.tab) _lastOpen[_page] = widget.tab;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final SectionTabs(:tab, :onPart, :trailing, :beside) = widget;
     final tabs = ref.watch(sectionTabsProvider(tab.view));
     if (tabs.length < 2 && trailing == null && beside == null) {
       return const SizedBox.shrink();
@@ -61,12 +101,12 @@ class SectionTabs extends ConsumerWidget {
       tabs: [for (final t in tabs) (t, tr(t.label))],
       selected: tab,
       badges: _badges(ref, tabs),
+      cameFrom: _cameFrom,
       trailing: trailing,
       onChanged: (t) {
         if (t == tab) return;
-        final part = onPart;
-        if (part != null && t.view == tab.view) {
-          part(t);
+        if (onPart != null && t.view == tab.view) {
+          onPart(t);
         } else {
           openSectionTab(ref, t);
         }
@@ -76,12 +116,12 @@ class SectionTabs extends ConsumerWidget {
     // stay where they are, whichever is opened.
     final row = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: AppLayout.sidebar(context) ? height(context) : 0,
+        minHeight: AppLayout.sidebar(context) ? SectionTabs.height(context) : 0,
       ),
       child: tabRow,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(pad, top, pad, 0),
+      padding: EdgeInsets.fromLTRB(pad, SectionTabs.top, pad, 0),
       child: Center(
         heightFactor: 1,
         child: ConstrainedBox(
@@ -92,7 +132,7 @@ class SectionTabs extends ConsumerWidget {
                   children: [
                     Expanded(child: row),
                     const SizedBox(width: 8),
-                    beside!,
+                    beside,
                   ],
                 ),
         ),

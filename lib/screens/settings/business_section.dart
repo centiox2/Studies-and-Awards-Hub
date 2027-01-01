@@ -252,7 +252,7 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
                                 setState(() => _purposeError = null),
                             onSubmitted: (_) => _addPurpose(),
                             decoration: InputDecoration(
-                              labelText: 'Add a purpose',
+                              hintText: 'Add a purpose',
                               isDense: true,
                               errorText: _purposeError,
                             ),
