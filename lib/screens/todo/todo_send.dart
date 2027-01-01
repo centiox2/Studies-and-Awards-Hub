@@ -104,6 +104,9 @@ class _SendDialogState extends ConsumerState<_SendDialog> {
             outputs: t.done ? t.outputs : const {},
             status: t.done ? ReportStatus.done : ReportStatus.toDo,
             dueDate: t.done || t.due == null ? null : dateOnly(t.due!),
+            dueMinute: t.done || t.due == null || !t.dueTime
+                ? null
+                : t.due!.hour * 60 + t.due!.minute,
           ),
           submit: t.done,
         );

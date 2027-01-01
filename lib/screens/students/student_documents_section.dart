@@ -334,6 +334,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
   }
 
   Future<void> _run(Future<List<StudentDocument>> Function() job) async {
+    final expiring = ref.read(expiringDocumentsProvider.notifier);
     setState(() {
       _busy = true;
       _error = null;
@@ -341,7 +342,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
     try {
       final docs = await job();
       // "Expiring soon" on the page follows.
-      ref.read(expiringDocumentsProvider.notifier).refresh().ignore();
+      expiring.refresh().ignore();
       if (mounted) Navigator.pop(context, docs);
     } catch (e) {
       if (mounted) {

@@ -109,6 +109,8 @@ class _BackupPasswordSectionState extends ConsumerState<BackupPasswordSection> {
     if (result == null || !mounted) return;
     final (password, current) = result;
     final service = ref.read(backupServiceProvider);
+    // All of it is done, also when Settings is left meanwhile.
+    final providers = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _message = null;
@@ -123,11 +125,11 @@ class _BackupPasswordSectionState extends ConsumerState<BackupPasswordSection> {
         return;
       }
       await service.setPassword(password);
-      final key = ref.read(databaseKeyProvider);
+      final key = providers.read(databaseKeyProvider);
       if (key != null) await service.saveKeyRecovery(key);
-      ref.read(backupPasswordVersionProvider.notifier).bump();
+      providers.read(backupPasswordVersionProvider.notifier).bump();
       // A backup that opens with the new password straight away.
-      await ref.read(autoBackupProvider.notifier).backupNow();
+      await providers.read(autoBackupProvider.notifier).backupNow();
       if (!mounted) return;
       setState(() {
         _error = false;
