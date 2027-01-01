@@ -129,7 +129,7 @@ class FakeInbox {
         [
               for (final c in chats.values)
                 for (final m in _messages(c)) ?m['poll'],
-            ].last!
+            ].last
             as Map;
     for (final MapEntry(key: who, value: n) in votes.entries) {
       final o = (poll['options']! as List)[n] as Map;

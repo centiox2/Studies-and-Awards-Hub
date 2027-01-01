@@ -9,7 +9,6 @@ import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/screens/inbox/presence.dart';
 import 'package:client_tracker/screens/settings/chat_storage_section.dart';
-import 'package:client_tracker/models/inbox.dart';
 import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';

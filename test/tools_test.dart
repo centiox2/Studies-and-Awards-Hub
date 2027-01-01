@@ -847,7 +847,9 @@ void main() {
         'Leave form',
       );
       await tap(tester, 'form-save-it');
-      expect(office.calls.last.$2['p_file_name'], 'Leave_form.pdf');
+      // (Then it's read for its picture.)
+      final saved = office.calls.lastWhere((c) => c.$1 == 'office_form_save');
+      expect(saved.$2['p_file_name'], 'Leave_form.pdf');
       expect(key('form-card-90'), findsOne);
 
       await tap(tester, 'forms-new');
