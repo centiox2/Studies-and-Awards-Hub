@@ -913,7 +913,12 @@ void main() {
       final phone = size.width / ratio < 600;
 
       if (phone) {
-        await tester.tap(find.byKey(const ValueKey('layout-switch')));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('layout-switch')),
+            matching: find.byIcon(Icons.expand_more),
+          ),
+        );
         await tester.pumpAndSettle();
       }
       await tester.tap(find.byKey(const ValueKey('layout-month')));

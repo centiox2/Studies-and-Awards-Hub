@@ -836,7 +836,16 @@ class _Column extends StatelessWidget {
               children: [
                 Icon(Icons.snooze, size: 14, color: c.textMuted),
                 const SizedBox(width: 6),
-                Text('Snoozed · ${snoozed.length}', style: microLabel(theme)),
+                // Before the line beside it, which takes what's left.
+                Flexible(
+                  flex: 100,
+                  child: Text(
+                    'Snoozed · ${snoozed.length}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: microLabel(theme),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: Divider(height: 1, color: c.borderSubtle)),
                 Icon(
