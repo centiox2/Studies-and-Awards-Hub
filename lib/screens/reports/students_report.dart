@@ -143,7 +143,7 @@ class _StudentsReport extends ConsumerWidget {
     // ---- By contact person -----------------------------------------------
     final work = studentWorkload(current, today);
     final quietToo = data.seesAll;
-    const w = 74.0;
+    const w = 88.0;
     final byPerson = _Panel(
       title: 'Students per contact person',
       icon: Icons.groups_outlined,
@@ -155,7 +155,7 @@ class _StudentsReport extends ConsumerWidget {
               builder: (context, box) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
-                  width: box.maxWidth < 540 ? 540 : box.maxWidth,
+                  width: box.maxWidth < 620 ? 620 : box.maxWidth,
                   child: Column(
                     key: const ValueKey('students-by-person'),
                     children: [
