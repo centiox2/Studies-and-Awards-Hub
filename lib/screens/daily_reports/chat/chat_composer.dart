@@ -357,15 +357,18 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     await showPollMaker(
       context,
       describe: inbox.describe,
-      send: (question, options, many) async {
+      send: (p) async {
         try {
           _chat.show(
             await inbox.service.poll(
               inbox.id,
-              question,
-              options,
-              many: many,
-              key: key.of('$question $options $many'),
+              p.question,
+              p.options,
+              many: p.many,
+              ends: p.ends,
+              hidden: p.hidden,
+              open: p.open,
+              key: key.of('$p'),
             ),
           );
         } catch (_) {

@@ -20,6 +20,7 @@ import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/os_version.dart';
+import 'screens/auth/drifting_drawings.dart';
 import 'services/app_info.dart';
 import 'services/alert_sound.dart';
 import 'services/app_links.dart';
@@ -71,6 +72,7 @@ Future<void> main() async {
     CloudConfig.active ? 'configured' : 'offline_build',
   );
   AppInfo.showWhatsNew = true;
+  DriftingDrawings.moves = true;
   // A new version: downloaded quietly (Windows), then said in one line
   // (not in tests).
   UpdateCheckNotifier.enabled = true;

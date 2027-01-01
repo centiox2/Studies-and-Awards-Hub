@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
 import '../../services/converter/converter_problem.dart' show sizeInWords;
+import '../../services/form_previews.dart';
 import '../../services/office_forms.dart';
 import '../../services/message_templates.dart' show topicMost;
 import '../../services/risky_files.dart';
@@ -141,6 +142,9 @@ class _FormEditorState extends ConsumerState<_FormEditor> {
     }
     setState(() => _busy = true);
     try {
+      if (widget.now?.id case final id? when _file != null) {
+        ref.read(formPreviewsProvider).forget(id);
+      }
       await ref
           .read(officeFormsProvider.notifier)
           .change(

@@ -925,7 +925,7 @@ void main() {
     expect(find.text('“monday” is there twice.'), findsOne);
     await tester.enterText(key('poll-answer-1'), 'Friday');
     await tap(tester, 'poll-send');
-    expect(inbox.last('inbox_poll')['p_options'], ['Monday', 'Friday']);
+    expect(inbox.last('inbox_poll_ask')['p_options'], ['Monday', 'Friday']);
     expect(key('poll-maker'), findsNothing);
     expect(find.text('When do we meet?'), findsWidgets);
     await tap(tester, 'poll-option-1');
@@ -941,6 +941,85 @@ void main() {
     await tap(tester, 'poll-option-0');
     expect(inbox.last('inbox_vote')['p_choices'], isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a poll that ends, keeps votes secret and takes answers', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await tap(tester, 'chat-attach');
+    await tap(tester, 'chat-attach-poll');
+    await tester.enterText(key('poll-question'), 'Shall we?');
+    // Ready answers, and there's always room for one more.
+    await tap(tester, 'poll-yes-no');
+    expect(key('poll-answer-2'), findsOne);
+    expect(key('poll-yes-no'), findsNothing);
+    await tap(tester, 'poll-open');
+    await tap(tester, 'poll-hidden');
+    expect(find.textContaining('nobody is told who'), findsOne);
+    await tap(tester, 'poll-end');
+    await tap(tester, 'time-ahead-0');
+    await tap(tester, 'poll-send');
+    final sent = inbox.last('inbox_poll_ask');
+    expect(sent['p_options'], ['Yes', 'No']);
+    expect((sent['p_hidden'], sent['p_open']), (true, true));
+    expect(DateTime.parse('${sent['p_ends']}').isAfter(DateTime.now()), isTrue);
+    expect(find.textContaining('Choose one · Ends '), findsOne);
+    expect(find.text('Votes are secret'), findsOne);
+    await tap(tester, 'poll-option-0');
+    // Who voted isn't there to be seen.
+    expect(find.text('1 person voted'), findsOne);
+    await tap(tester, 'poll-votes');
+    expect(key('poll-votes-window'), findsNothing);
+    await tap(tester, 'poll-add-answer');
+    await tap(tester, 'poll-add-send');
+    expect(find.text('Write the answer.'), findsOne);
+    await tester.enterText(key('poll-add-text'), 'Maybe');
+    await tap(tester, 'poll-add-send');
+    expect(inbox.last('inbox_poll_add')['p_text'], 'Maybe');
+    expect(key('poll-option-2'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a vote runs the bar to its new length, and shows who waits', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tap(tester, 'inbox-chat-1');
+    await tap(tester, 'chat-attach');
+    await tap(tester, 'chat-attach-poll');
+    await tester.enterText(key('poll-question'), 'When?');
+    await tester.enterText(key('poll-answer-0'), 'Monday');
+    await tester.enterText(key('poll-answer-1'), 'Friday');
+    await tap(tester, 'poll-send');
+    double bar() => tester
+        .widget<FilledBar>(
+          find.descendant(
+            of: key('poll-option-0'),
+            matching: find.byType(FilledBar),
+          ),
+        )
+        .share;
+    expect(bar(), 0);
+    await tester.tap(key('poll-option-0'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(bar(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(bar(), 1);
+    await tap(tester, 'poll-votes');
+    expect(find.text('100%'), findsOne);
+    expect(find.text('Not voted yet'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a poll ends by itself', () {
+    final now = DateTime(2027, 1, 4, 12);
+    ChatPoll until(DateTime? at) => ChatPoll(options: const [], ends: at);
+    expect(until(null).over(now), isFalse);
+    expect(until(now.add(const Duration(seconds: 1))).over(now), isFalse);
+    expect(until(now).over(now), isTrue);
   });
 
   testWidgets('sent later: it waits, and can go now', (tester) async {
@@ -1180,6 +1259,7 @@ void main() {
       await tester.pumpAndSettle();
       await shot('poll-new');
       await tap(tester, 'poll-send');
+      inbox.voteAs({2: 0, 3: 1, 4: 0});
       await tap(tester, 'poll-option-0');
       await openMessageMenu(tester, 104);
       await tap(tester, 'chat-top-104');

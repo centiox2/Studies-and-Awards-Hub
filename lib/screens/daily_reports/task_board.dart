@@ -2040,13 +2040,24 @@ class _UrgencyWord extends StatelessWidget {
         color: urgent ? c.negativeFg.withValues(alpha: 0.12) : c.warningBg,
         borderRadius: BorderRadius.circular(Dt.rTag),
       ),
-      child: Text(
-        u.label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: fg,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          UrgencyIcon(u, size: 11, labelled: false),
+          const SizedBox(width: Dt.s4),
+          Flexible(
+            child: Text(
+              u.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

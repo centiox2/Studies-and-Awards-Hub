@@ -111,8 +111,8 @@ class LogoLoadingPainter extends CustomPainter {
   final Color line;
   final bool still;
 
-  /// Which part of the line is there at [t] of a round, from its left end
-  /// (0) to its right (1). A round starts with the whole logo, so that a
+  /// Which part of the line is there at [t] of a round, along it from its
+  /// left end (0) to its right (1). A round starts with the whole logo, so that a
   /// short wait shows that and not half of it.
   static (double, double) part(double t) {
     if (t < .2) return (0, 1);
@@ -140,12 +140,7 @@ class LogoLoadingPainter extends CustomPainter {
     }
     canvas.drawPath(logoLine, paint..color = _faded(line, .22));
     final (from, to) = part(turn.value);
-    if (to <= from) return;
-    canvas
-      ..clipRect(
-        Rect.fromLTRB(from * logoLineEnd, 0, to * logoLineEnd, logoHeight),
-      )
-      ..drawPath(logoLine, paint..color = line);
+    paintLogoLine(canvas, line, from: from, to: to);
   }
 
   static Color _faded(Color c, double by) => c.withValues(alpha: c.a * by);

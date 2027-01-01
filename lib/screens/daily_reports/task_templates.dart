@@ -793,6 +793,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
             FilterPills<TaskUrgency>(
               keyPrefix: 'template-urgency',
               options: [for (final u in TaskUrgency.values) (u, u.label)],
+              avatarOf: (u) => UrgencyIcon(u, size: 13, labelled: false),
               selected: _urgency,
               onChanged: (u) => setState(() => _urgency = u),
             ),

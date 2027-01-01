@@ -6,12 +6,15 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tools/cost_slip.dart';
 import 'package:client_tracker/screens/tools/form_editor.dart';
+import 'package:client_tracker/screens/tools/form_picture.dart';
 import 'package:client_tracker/screens/tools/tools_screen.dart';
 import 'package:client_tracker/screens/tools/tools_view.dart';
 import 'package:client_tracker/services/client_files.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/cost_sheets.dart';
+import 'package:client_tracker/services/converter/jpeg.dart';
 import 'package:client_tracker/services/exchange_rates.dart' show Money;
+import 'package:client_tracker/services/form_previews.dart';
 import 'package:client_tracker/services/message_templates.dart';
 import 'package:client_tracker/services/office_forms.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -284,6 +287,25 @@ class _Office {
   }
 }
 
+/// The top of a made-up page: a heading and lines of words.
+final _page = () {
+  const w = 640, h = 420;
+  final rgba = Uint8List(w * h * 4)..fillRange(0, w * h * 4, 255);
+  void bar(int left, int top, int wide, int high, int shade) {
+    for (var y = top; y < top + high; y++) {
+      for (var x = left; x < left + wide; x++) {
+        rgba.fillRange((y * w + x) * 4, (y * w + x) * 4 + 3, shade);
+      }
+    }
+  }
+
+  bar(60, 48, 260, 22, 40);
+  for (var i = 0; i < 9; i++) {
+    bar(60, 110 + i * 34, i % 3 == 2 ? 330 : 520, 8, 170);
+  }
+  return encodeJpeg(Pixels(w, h, rgba));
+}();
+
 void main() {
   setUpAll(loadShotFonts);
 
@@ -330,6 +352,13 @@ void main() {
         ),
         officeFormsServiceProvider.overrideWithValue(
           OfficeFormsService(office.call),
+        ),
+        formPreviewsProvider.overrideWithValue(
+          FormPreviews(
+            UiPrefs(db),
+            (id) => OfficeFormsService(office.call).file(id),
+            (_, _) async => _page,
+          ),
         ),
         messageTemplatesServiceProvider.overrideWithValue(
           MessageTemplatesService(office.call),
@@ -684,11 +713,25 @@ void main() {
       expect(out.sent.single.$1, 'client-details.pdf');
       expect(out.opened, 1);
       // Not read again to send it once more.
+      int reads() =>
+          office.calls.where((c) => c.$1 == 'office_form_get').length;
+      final before = reads();
       await tap(tester, 'form-send-1');
-      expect(
-        office.calls.where((c) => c.$1 == 'office_form_get'),
-        hasLength(1),
-      );
+      expect(reads(), before);
+    });
+
+    testWidgets('are shown by their first page, or in a list', (tester) async {
+      await pump(tester, ToolsView.forms);
+      expect(find.byType(FormPicture), findsNWidgets(2));
+      int reads() =>
+          office.calls.where((c) => c.$1 == 'office_form_get').length;
+      // Read once for its picture; the page online isn't read at all.
+      expect(reads(), 1);
+      await tap(tester, 'forms-look-list');
+      expect(find.byType(FormPicture), findsNothing);
+      await tap(tester, 'forms-look-preview');
+      expect(find.byType(Image), findsOne);
+      expect(reads(), 1, reason: 'the picture is kept');
     });
 
     testWidgets('are added as a file or a link', (tester) async {
@@ -782,7 +825,16 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await open(ToolsView.forms);
+      // (Pictures are read outside the test's own time.)
+      for (final e in find.byType(Image).evaluate().toList()) {
+        await tester.runAsync(
+          () => precacheImage((e.widget as Image).image, e),
+        );
+      }
+      await tester.pumpAndSettle();
       await shot('forms');
+      await tap(tester, 'forms-look-list');
+      await shot('forms-list');
       await tap(tester, 'forms-new');
       await shot('add-form');
       await tester.pumpWidget(const SizedBox());

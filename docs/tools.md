@@ -42,6 +42,13 @@ see.
 The real prices and figures are only in the online database. This repository
 is public: tests and examples use made-up ones.
 
+## Pictures of the forms
+
+A form's card shows the top of its first page (`lib/services/form_previews.dart`).
+Each device reads a form once to draw it and keeps the small picture in its own
+database, so looking at the forms again costs nothing. Links, old Word and Excel
+files and files with a password show an icon.
+
 ## Sending to a client
 
 Android hands the file to WhatsApp. WhatsApp on Windows takes nothing from

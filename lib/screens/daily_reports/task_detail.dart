@@ -2647,7 +2647,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                         value: u,
                         label: u.label,
                         key: ValueKey('detail-urgency-${u.name}'),
-                        lead: null,
+                        lead: UrgencyIcon(u, size: 13, labelled: false),
                       ),
                   ],
                 )

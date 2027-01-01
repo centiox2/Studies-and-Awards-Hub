@@ -119,7 +119,7 @@ Design tokens: sizes, colours, the light and dark palettes.
 | [app_theme.dart](../lib/design/app_theme.dart) | Design system for S&A Hub: "Clarity". Calm and data-focused: a quiet menu beside a warm neutral page, one accent, and colour kept for data and for what needs a person. The parts live in lib/widgets/parts; | Dt, MeaningDot, microLabel(), FieldRing, buildAppTheme(), touchTargets() |
 | [button_styles.dart](../lib/design/button_styles.dart) | How much a button matters. | ButtonKind, ButtonSize, buttonStyle() |
 | [clarity.dart](../lib/design/clarity.dart) | The colours of the design system, light and dark. Read them with `context.clarity` or `Clarity.of(theme)`; no page writes a colour of its own. test/design_system_test.dart checks that every pair is readable. | ToneSet, Clarity, ClarityContext |
-| [logo_shapes.dart](../lib/design/logo_shapes.dart) | The size the shapes are drawn at. |  |
+| [logo_shapes.dart](../lib/design/logo_shapes.dart) | Draws the gold line from [from] to [to] of its length (0: its left end, 1: its right). It follows the line's bends, and ends square across it as the line itself does. | paintLogoLine() |
 | [tone.dart](../lib/design/tone.dart) | The tones a tag, notice or notification can take (their colours, light and dark: toneColors in screens/daily_reports/report_style.dart). | Tone |
 
 ### `lib/l10n/`
@@ -206,6 +206,7 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [drifting_drawings.dart](../lib/screens/auth/drifting_drawings.dart) | [child] on [color], with the office's small drawings floating behind it: all of them drift slowly across, each sways on its own, and the stars twinkle. | DriftingDrawings, drawingsSheet() |
 | [front_door.dart](../lib/screens/auth/front_door.dart) | What everyone meets first, whoever they are: the office's navy with its logo being drawn, and beside it (under it on a phone) what opens the app. | FrontDoor |
 | [lock_screen.dart](../lib/screens/auth/lock_screen.dart) | Covers the whole app, windows and menus too, while it's locked. What's under it stays as it was, out of sight and out of reach. | AppLockCover, AppLockSwitch |
 | [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
@@ -279,7 +280,7 @@ Reading and writing the device database.
 | [chat_composer.dart](../lib/screens/daily_reports/chat/chat_composer.dart) | The message box: words, photos and files to go with them, and voice messages. What's being answered or changed shows over it. | ChatShare, ShareChoice, ChatComposer, ChatComposerState |
 | [chat_controller.dart](../lib/screens/daily_reports/chat/chat_controller.dart) | A conversation while it's open (a task's, or a chat of the Inbox): reads it every few seconds, says what this person has seen and that they're typing, and sends. | ChatFile, Outgoing, OnceKey, chatOutboxProvider, ChatOutbox, VoiceState, ChatController |
 | [chat_motion.dart](../lib/screens/daily_reports/chat/chat_motion.dart) | A message that has just come (or been sent) grows into its place from its writer's side. Without [play] it's only the child. | Arrive, PopIn, SwapPop, RowGlide, Glow, SideIn, SwapLine, Pressed, TypingDots, SwipeToReply |
-| [chat_poll.dart](../lib/screens/daily_reports/chat/chat_poll.dart) | A poll in a message: its question, the answers with how many chose each, and who did. A press votes; pressed again it's taken back. | votesText(), ChatPollCard, showPollVotes(), showPollMaker() |
+| [chat_poll.dart](../lib/screens/daily_reports/chat/chat_poll.dart) | A poll in a message: its question, the answers with how many chose each, and who did. A press votes; pressed again it's taken back. | votesText(), ChatPollCard, showPollVotes(), showAddAnswer(), NewPoll, showPollMaker() |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | draftKeyOf(), ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
@@ -556,7 +557,8 @@ Reading and writing the device database.
 | [cost_windows.dart](../lib/screens/tools/cost_windows.dart) | Writes a new cost, or changes [now]. [money]: what the course is paid in. | showCostLine(), showCostSave(), showCostFigures() |
 | [costs_view.dart](../lib/screens/tools/costs_view.dart) | Tools › Costs: what a course costs a client. A course is chosen, its costs are put on, taken off or changed, and the client gets a clean copy. | openCosts(), workOutCostsFor(), CostsView |
 | [form_editor.dart](../lib/screens/tools/form_editor.dart) | Adds a form, or changes [now]. [topic]: the group to begin in. | showFormEditor() |
-| [forms_view.dart](../lib/screens/tools/forms_view.dart) | Tools › Forms: the forms the office sends to clients, looked at here and sent on WhatsApp. | FormsView |
+| [form_picture.dart](../lib/screens/tools/form_picture.dart) | The top of a form's first page, as a sheet of paper coming up in the card; [face], the kind of file it is, where that can't be shown. | FormPicture |
+| [forms_view.dart](../lib/screens/tools/forms_view.dart) | Tools › Forms: the forms the office sends to clients, looked at here and sent on WhatsApp. | FormsView, FormsLook, FormFace |
 | [templates_view.dart](../lib/screens/tools/templates_view.dart) | Tools › Templates: the messages the office sends to clients again and again, in groups. Copied with one press, or filled in first. | TemplatesView |
 | [tool_library.dart](../lib/screens/tools/tool_library.dart) | Things kept in groups, to be found and used: the search and what can be added on top, a chip for each group, then the cards under their group's name. Only the cards in sight are built. | ToolLibrary, ToolCard, TopicField |
 | [tools_screen.dart](../lib/screens/tools/tools_screen.dart) | Tools: what helps with the work and belongs to no other page. Everyone has it, whatever pages they were given. | ToolsScreen |
@@ -636,6 +638,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [file_delivery_stub.dart](../lib/services/file_delivery_stub.dart) | Fallback for unsupported targets; replaced by the conditional import. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [file_delivery_web.dart](../lib/services/file_delivery_web.dart) | Saves [bytes] by triggering a browser download of [defaultName]. Returns the suggested filename (browsers don't report the chosen path), or null if the download was blocked or failed. | saveFileBytes(), openFileBytes(), launchFileBytes() |
 | [follow_ups.dart](../lib/services/follow_ups.dart) | The day someone means to call a client again. Each person has one of their own for a client; whoever may see the client sees them all. | FollowUp, FollowUpsService, followUpsProvider, myFollowUpsProvider, MyFollowUps, describeFollowUpError() |
+| [form_previews.dart](../lib/services/form_previews.dart) | Small pictures of the office's forms, to be told apart by. A form is read once for its picture, which is then kept on the device (in its own database, as everything else here), so looking at the forms doesn't read them a… | FormPreviews, drawForm(), formPreviewsProvider |
 | [grid_edits.dart](../lib/services/grid_edits.dart) | A change on its way to the online database, or waiting on this device. | gridCanEdit(), gridTyped(), gridEditText(), gridNewRecord(), gridDayCell(), gridTimeCell(), gridParse(), gridTsv(), gridFromTsv(), gridSameCell(), GridEdit, gridWithEdits(), GridChoiceDraft, gridNextColour() +1 more |
 | [grid_here.dart](../lib/services/grid_here.dart) | The others in one table. | GridPerson, gridFirstName(), GridHere, gridHereProvider, GridHereNotifier, gridBusyProvider, GridBusyNotifier |
 | [grid_make.dart](../lib/services/grid_make.dart) | A field of the table being made. [values]: what the rows hold for it. | GridOwn, GridMaker, gridMakerProvider, GridMade, GridMaking, gridMakeRef(), gridMayHaveArrived(), GridBook, gridRowsOf(), gridCommas(), gridRowsOfFile(), gridFromCsv(), gridFromExcel(), GridDraftField +7 more |
@@ -1085,7 +1088,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_page_picture` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_page_save` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |  |
 | `inbox_pin` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_poll` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_poll` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |  |
+| `inbox_poll_add` | [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_poll_ask` | [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_poll_close` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_presence` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_presence_set` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
@@ -1099,7 +1104,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_storage_clear` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) | [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql) | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_things` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_typing` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
-| `inbox_vote` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
+| `inbox_vote` | [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1451,13 +1456,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `inbox_may_write` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_me` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_message` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
-| `inbox_messages_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_messages_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) | [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql) |
 | `inbox_new_person` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_office_people` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_open` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_open_bytes` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_people` | [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql) |  |
-| `inbox_poll_json` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
+| `inbox_poll_json` | [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql) |  |
+| `inbox_poll_over` | [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql) |  |
 | `inbox_post` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_remove` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  |
 | `inbox_ring` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -1887,6 +1893,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270209090000_grid_move_added_once.sql](../supabase/migrations/20270209090000_grid_move_added_once.sql): A record made here is added to Airtable once, also when the run that added it is stopped half way. A run is one transaction.
 - [20270209100000_cost_sheet_extras.sql](../supabase/migrations/20270209100000_cost_sheet_extras.sql): Costs kept for a client come back as they were left: the exchange rate agreed with them, how long the course is, the bank figures typed in, and whether their copy shows those. A course for everyone keeps only its length:
 - [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql): Two small gaps. * An article's effective date can be taken off again: '-infinity' says so. (Nothing still leaves it as it is, as older apps send.) * A leave request taken back before anyone answered it:
+- [20270211090000_poll_more.sql](../supabase/migrations/20270211090000_poll_more.sql): More that a poll can do, all of it chosen by whoever asks: * it ends by itself at a time; * who chose what is kept from everyone in the chat (the counts are not); * others may add an answer.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1979,6 +1986,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [fast_reads_test.dart](../test/fast_reads_test.dart) | The quicker reads (History's totals in one go, the report's dates and cells) give exactly what the old, slower ones gave. |
 | [features_test.dart](../test/features_test.dart) | Future-day guard, daily summary, comparisons, staff profiles, Trends, year reports, change history, automatic backups, Excel import and the brand colours. |
 | [find_and_look_test.dart](../test/find_and_look_test.dart) | The search for everything (settings, tools and colleagues in it), the theme's pictures, and the mark that slides between tabs. |
+| [front_door_test.dart](../test/front_door_test.dart) | What everyone meets first: the sign-in page on each screen, and the |
 | [google_drive_test.dart](../test/google_drive_test.dart) | Picks [files] (name, bytes) when asked. |
 | [grid_board_test.dart](../test/grid_board_test.dart) | A table as a board (docs/tables.md): cards in a column for each choice, moved by dragging or from a menu. |
 | [grid_find_test.dart](../test/grid_find_test.dart) | Finding things in tables: every table at once, going through what a search found, one's own records, totals, reading a cell cut off, a record in Airtable, and a photo from the camera (docs/tables.md). |

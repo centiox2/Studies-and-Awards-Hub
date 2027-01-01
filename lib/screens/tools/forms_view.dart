@@ -8,13 +8,16 @@ import '../../services/client_files.dart';
 import '../../services/converter/converter_files.dart';
 import '../../services/converter/converter_jobs.dart' show ConvertedFile;
 import '../../services/converter/converter_problem.dart';
+import '../../services/form_previews.dart';
 import '../../services/office_forms.dart';
+import '../../state/app_state.dart' show uiPrefProvider;
 import '../../widgets/launch_or_copy.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/phone_bits.dart';
 import '../converter/converter_preview.dart';
 import '../templates/message_client.dart' show whatsAppUri;
 import 'form_editor.dart';
+import 'form_picture.dart';
 import 'tool_library.dart';
 
 /// Tools › Forms: the forms the office sends to clients, looked at here and
@@ -26,9 +29,17 @@ class FormsView extends ConsumerStatefulWidget {
   ConsumerState<FormsView> createState() => _FormsViewState();
 }
 
+/// How the forms are shown.
+enum FormsLook { preview, list }
+
 class _FormsViewState extends ConsumerState<FormsView> {
   final _query = TextEditingController();
   String? _topic;
+
+  static const _lookKey = 'forms.look';
+  late FormsLook _shown = ref
+      .read(uiPrefProvider)
+      .pick(_lookKey, FormsLook.values, FormsLook.preview);
 
   /// Files read already while this is open: sending one after looking at it
   /// doesn't read it again. Only the last one, so it stays light.
@@ -177,7 +188,26 @@ class _FormsViewState extends ConsumerState<FormsView> {
       topics: topics,
       topic: topic,
       onTopic: (t) => setState(() => _topic = t),
-      actions: [if (mayEdit) add],
+      actions: [
+        if (all != null && all.all.isNotEmpty)
+          AppSegments<FormsLook>(
+            key: const ValueKey('forms-look'),
+            options: const [
+              (FormsLook.preview, 'Preview', ValueKey('forms-look-preview')),
+              (FormsLook.list, 'List', ValueKey('forms-look-list')),
+            ],
+            icons: const {
+              FormsLook.preview: Icons.grid_view_outlined,
+              FormsLook.list: Icons.view_agenda_outlined,
+            },
+            selected: _shown,
+            onChanged: (look) {
+              ref.read(uiPrefProvider).set(_lookKey, look.name);
+              setState(() => _shown = look);
+            },
+          ),
+        if (mayEdit) add,
+      ],
       groups: [
         for (final (name, own) in inGroups(found, topics, (f) => f.topic))
           (name, [for (final f in own) _card(f, mayEdit)]),
@@ -219,6 +249,9 @@ class _FormsViewState extends ConsumerState<FormsView> {
     return ToolCard(
       key: ValueKey('form-card-${f.id}'),
       onTap: () => _look(f),
+      top: _shown == FormsLook.preview
+          ? FormPicture(f, face: FormFace(f, large: true))
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -227,8 +260,10 @@ class _FormsViewState extends ConsumerState<FormsView> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _FormFace(f),
-                const SizedBox(width: Dt.s12),
+                if (_shown == FormsLook.list) ...[
+                  FormFace(f),
+                  const SizedBox(width: Dt.s12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,10 +360,11 @@ class _FormsViewState extends ConsumerState<FormsView> {
 
 /// What kind of form it is: a sheet of paper, a table, a picture or a page
 /// online.
-class _FormFace extends StatelessWidget {
-  const _FormFace(this.form);
+class FormFace extends StatelessWidget {
+  const FormFace(this.form, {super.key, this.large = false});
 
   final OfficeForm form;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -341,13 +377,13 @@ class _FormFace extends StatelessWidget {
     };
     final look = context.clarity.tone(tone);
     return Container(
-      width: 40,
-      height: 40,
+      width: large ? 56 : 40,
+      height: large ? 56 : 40,
       decoration: BoxDecoration(
         color: look.bg,
-        borderRadius: BorderRadius.circular(Dt.rSm),
+        borderRadius: BorderRadius.circular(large ? Dt.rMd : Dt.rSm),
       ),
-      child: Icon(icon, size: 20, color: look.fg),
+      child: Icon(icon, size: large ? 28 : 20, color: look.fg),
     );
   }
 }

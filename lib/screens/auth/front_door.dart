@@ -7,8 +7,8 @@ import '../../design/logo_shapes.dart';
 import '../../l10n/words.dart';
 import '../../widgets/motion.dart';
 import '../daily_reports/chat/chat_style.dart';
-import '../daily_reports/chat/chat_wallpaper.dart' show NavyPanel;
 import '../home/home_data.dart' show homeGreeting;
+import 'drifting_drawings.dart';
 
 /// What everyone meets first, whoever they are: the office's navy with its
 /// logo being drawn, and beside it (under it on a phone) what opens the app.
@@ -57,7 +57,7 @@ class FrontDoor extends StatelessWidget {
                   padding: EdgeInsets.all(Dt.s12),
                   child: ClipRRect(
                     borderRadius: BorderRadius.all(Radius.circular(Dt.rLg)),
-                    child: _Panel(tall: true),
+                    child: _Panel(),
                   ),
                 ),
               ),
@@ -88,36 +88,125 @@ class FrontDoor extends StatelessWidget {
         ),
       );
     }
+    return _Upright(width: width, onBack: onBack, child: inside);
+  }
+}
+
+/// A phone, or a tablet held upright: navy all over with the day, hello and
+/// the logo, and what opens the app on a sheet that comes up from the bottom
+/// (a card with navy around it when there's room).
+class _Upright extends StatelessWidget {
+  const _Upright({required this.width, required this.child, this.onBack});
+
+  final double width;
+
+  final Widget child;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = ChatColors.of(context);
+    final safe = MediaQuery.paddingOf(context);
+    final theme = Theme.of(context);
     return Scaffold(
+      backgroundColor: look.mine,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         // The clock and battery over navy.
         value: SystemUiOverlayStyle.light,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _Panel(tall: false),
-              if (back != null)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(Dt.s8, Dt.s8, 0, 0),
-                    child: back,
+        child: DriftingDrawings(
+          look.mine,
+          line: look.mineText.withValues(alpha: .06),
+          gold: look.gold.withValues(alpha: .18),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final card = box.maxWidth >= 600;
+              // Little height (a small phone, or its keyboard is open).
+              final low = box.maxHeight < 600;
+              final around = card ? Dt.s32 : Dt.s20;
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    // The logo is in the middle of what the sheet leaves.
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          around,
+                          safe.top + (onBack == null ? Dt.s24 : Dt.s8),
+                          around,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (onBack != null)
+                              Transform.translate(
+                                // (Its arrow in line with the words.)
+                                offset: const Offset(-Dt.s12, 0),
+                                child: TextButton.icon(
+                                  onPressed: onBack,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: look.mineText,
+                                  ),
+                                  icon: const Icon(AppIcons.back, size: 18),
+                                  label: const TrText(FrontDoor.backTo),
+                                ),
+                              ),
+                            const _Hello(),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: around,
+                          vertical: low ? Dt.s16 : Dt.s24,
+                        ),
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              width: low ? 120 : (card ? 240 : 176),
+                              height: low ? 80 : (card ? 158 : 116),
+                              child: _DrawnLogo(letters: look.mineText),
+                            ),
+                            SizedBox(height: low ? Dt.s8 : Dt.s16),
+                            const _Names(middle: true),
+                          ],
+                        ),
+                      ),
+                      Center(
+                        heightFactor: 1,
+                        child: Container(
+                          width: card ? width + 2 * Dt.s32 : double.infinity,
+                          margin: EdgeInsets.only(
+                            bottom: card ? safe.bottom + Dt.s32 : 0,
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            card ? Dt.s32 : Dt.s20,
+                            card ? Dt.s32 : Dt.s24,
+                            card ? Dt.s32 : Dt.s20,
+                            card ? Dt.s32 : safe.bottom + Dt.s24,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.scaffoldBackgroundColor,
+                            borderRadius: card
+                                ? BorderRadius.circular(Dt.rLg)
+                                : const BorderRadius.vertical(
+                                    top: Radius.circular(Dt.rLg),
+                                  ),
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: Center(heightFactor: 1, child: child),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    Dt.s16,
-                    back == null ? Dt.s24 : Dt.s8,
-                    Dt.s16,
-                    Dt.s24,
-                  ),
-                  child: Center(heightFactor: 1, child: inside),
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -125,23 +214,46 @@ class FrontDoor extends StatelessWidget {
   }
 }
 
-/// The navy side: the day and hello, the logo, whose app it is.
-class _Panel extends StatelessWidget {
-  const _Panel({required this.tall});
-
-  /// Beside the form, the whole height; otherwise a band over it.
-  final bool tall;
+/// The day, and hello.
+class _Hello extends StatelessWidget {
+  const _Hello();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final look = ChatColors.of(context);
     final now = DateTime.now();
-    final muted = theme.textTheme.bodyMedium?.copyWith(color: look.mineMuted);
-    final names = Column(
-      crossAxisAlignment: tall
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          DateFormat('EEEE, d MMMM').format(now),
+          style: theme.textTheme.bodyMedium?.copyWith(color: look.mineMuted),
+        ),
+        const SizedBox(height: Dt.s4),
+        Text(
+          homeGreeting(now, null),
+          style: theme.textTheme.displaySmall?.copyWith(color: look.mineText),
+        ),
+      ],
+    );
+  }
+}
+
+/// Whose app it is.
+class _Names extends StatelessWidget {
+  const _Names({this.middle = false});
+
+  final bool middle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final look = ChatColors.of(context);
+    return Column(
+      crossAxisAlignment: middle
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
@@ -149,67 +261,50 @@ class _Panel extends StatelessWidget {
           style: theme.textTheme.titleLarge?.copyWith(color: look.mineText),
         ),
         const SizedBox(height: 2),
-        Text(Dt.companyName, style: muted, textAlign: TextAlign.center),
+        Text(
+          Dt.companyName,
+          style: theme.textTheme.bodyMedium?.copyWith(color: look.mineMuted),
+          textAlign: middle ? TextAlign.center : null,
+        ),
       ],
     );
+  }
+}
+
+/// The navy side beside the form: the day and hello, the logo, whose app it
+/// is.
+class _Panel extends StatelessWidget {
+  const _Panel();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = ChatColors.of(context);
     return RepaintBoundary(
-      child: CustomPaint(
-        painter: NavyPanel(
-          look.mine,
-          line: look.mineText.withValues(alpha: .06),
-          gold: look.gold.withValues(alpha: .18),
-          all: true,
-        ),
-        child: tall
-            ? Padding(
-                padding: const EdgeInsets.all(40),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(DateFormat('EEEE, d MMMM').format(now), style: muted),
-                    const SizedBox(height: Dt.s4),
-                    Text(
-                      homeGreeting(now, null),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: look.mineText,
-                      ),
+      child: DriftingDrawings(
+        look.mine,
+        line: look.mineText.withValues(alpha: .06),
+        gold: look.gold.withValues(alpha: .18),
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Hello(),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 300,
+                      maxHeight: 210,
                     ),
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: 300,
-                            maxHeight: 210,
-                          ),
-                          child: _DrawnLogo(letters: look.mineText),
-                        ),
-                      ),
-                    ),
-                    names,
-                  ],
-                ),
-              )
-            : SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Dt.s16,
-                    vertical: Dt.s24,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 112,
-                        height: 78,
-                        child: _DrawnLogo(letters: look.mineText),
-                      ),
-                      const SizedBox(height: Dt.s12),
-                      names,
-                    ],
+                    child: _DrawnLogo(letters: look.mineText),
                   ),
                 ),
               ),
+              const _Names(),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -259,10 +354,7 @@ class _LogoPainter extends CustomPainter {
     canvas
       ..drawPath(logoLetters, paint..color = letters)
       ..drawPath(logoLine, paint..color = gold.withValues(alpha: .18));
-    if (drawn <= 0) return;
-    canvas
-      ..clipRect(Rect.fromLTRB(0, 0, logoLineEnd * drawn, logoHeight))
-      ..drawPath(logoLine, paint..color = gold);
+    paintLogoLine(canvas, gold, to: drawn);
   }
 
   @override

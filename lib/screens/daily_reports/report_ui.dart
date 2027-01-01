@@ -541,7 +541,11 @@ class FilterPills<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.keyPrefix,
+    this.avatarOf,
   });
+
+  /// A picture before a pill's label.
+  final Widget? Function(T value)? avatarOf;
 
   final List<(T, String)> options;
   final T selected;
@@ -561,6 +565,7 @@ class FilterPills<T> extends StatelessWidget {
               ? null
               : ValueKey('$keyPrefix-${value is Enum ? value.name : '$value'}'),
           label: label,
+          avatar: avatarOf?.call(value),
           selected: value == selected,
           onTap: () => onChanged(value),
         ),
