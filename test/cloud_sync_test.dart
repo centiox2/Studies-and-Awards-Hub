@@ -4726,6 +4726,11 @@ void main() {
     expect(find.text('Call the embassy'), findsOneWidget);
 
     // Send to Daily reports: done ones are submitted, the rest listed.
+    container.read(todoListProvider.notifier).edit([
+      container.read(todoListProvider).singleWhere((t) => t.id == ids[1]).key,
+    ], (t) => t.copyWith(due: DateTime(2026, 11, 16, 17, 30), dueTime: true));
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('todo-send')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('todo-send-${ids[1]}')));
@@ -4741,6 +4746,9 @@ void main() {
       (r) => r['description'] == 'Print COE letters',
     );
     expect(print['status'], 'to_do');
+    // Its time goes with its day.
+    expect(print['due_date'], '2026-11-16');
+    expect(print['due_time'], '17:30:00');
     expect(
       cloud.reports.values.where((r) => r['description'] == 'Book interview'),
       isEmpty,

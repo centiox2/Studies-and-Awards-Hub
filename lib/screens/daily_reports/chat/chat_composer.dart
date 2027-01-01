@@ -311,6 +311,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       times: sendTimes(DateTime.now()),
     );
     if (at == null || !mounted) return;
+    final (words, to, files, card) = (_text.text, _reply, [..._files], _card);
     setState(() {
       _saving = true;
       _problem = null;
@@ -318,24 +319,35 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     try {
       await inbox.service.sendLater(
         inbox.id,
-        _text.text.trim(),
+        words.trim(),
         at,
-        reply: _reply,
-        files: await _chat.filesOnline(_files),
+        reply: to,
+        files: await _chat.filesOnline(files),
         key: _laterKey,
-        card: _card?.link,
+        card: card?.link,
       );
       _laterKey = Outgoing.newKey();
       _chat.say('It goes ${timeWords(at)}');
-      if (!mounted) return;
+      if (!mounted) {
+        // Closed meanwhile: it isn't there to be sent again.
+        unawaited(_draft.done());
+        return;
+      }
+      // What was added while it went stays in the box.
+      final now = _editing == null ? _text.text : _before;
+      final rest = now.startsWith(words) ? now.substring(words.length) : now;
       setState(() {
-        _text.clear();
-        _files.clear();
-        _card = null;
-        _reply = null;
+        if (_editing == null) {
+          _text.text = rest.trimLeft();
+        } else {
+          _before = rest.trimLeft();
+        }
+        _files.removeWhere(files.contains);
+        if (_card == card) _card = null;
+        if (_reply == to) _reply = null;
         _restored = false;
       });
-      unawaited(_draft.done());
+      if (rest.trim().isEmpty) unawaited(_draft.done());
       await _chat.refresh();
     } catch (e) {
       // It may be there all the same: then it's shown, and sending again

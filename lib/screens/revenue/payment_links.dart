@@ -276,13 +276,15 @@ class _LinkTaskDialogState extends ConsumerState<_LinkTaskDialog> {
 
   Future<void> _toggle(ActivityReport t, bool on) async {
     final id = t.id!;
+    final providers = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy.add(id));
     try {
       await ref
           .read(dailyReportsProvider)
           .linkPayment(id, widget.entry.id, on: on);
-      // The Revenue list shows it straight away.
-      ref.invalidate(paymentLinksProvider);
+      // The Revenue list shows it straight away, also when this was closed
+      // before it was saved.
+      providers.invalidate(paymentLinksProvider);
       if (mounted) setState(() => _changed[id] = on);
     } catch (e) {
       if (mounted) setState(() => _error = describeReportError(e));

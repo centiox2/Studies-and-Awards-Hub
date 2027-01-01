@@ -2721,6 +2721,11 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   ) async {
     setState(() => _busy = what);
     final service = ref.read(studentsProvider);
+    // (The window may be closed before the answer comes.)
+    final cache = ref.read(studentsCacheProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final who = ref.read(currentUserProvider)?.id;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final String? notes;
       try {
@@ -2745,11 +2750,12 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       var refreshed = true;
       try {
         final data = await service.read(
-          since: ref.read(studentsCacheProvider),
+          since: container.read(studentsCacheProvider),
           withFinished: _data.withFinished,
         );
+        if (container.read(currentUserProvider)?.id != who) return true;
+        cache.put(data);
         if (!mounted) return true;
-        ref.read(studentsCacheProvider.notifier).put(data);
         _data = data;
         _s = data.students.firstWhere((x) => x.id == _s.id, orElse: () => _s);
       } catch (_) {
@@ -2773,7 +2779,19 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       );
       return true;
     } catch (e) {
-      if (!mounted) return false;
+      if (!mounted) {
+        // Closed already: said at the bottom of the app.
+        if (messenger != null && messenger.mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                '${_s.name}: not saved. ${describeStudentsError(e)}',
+              ),
+            ),
+          );
+        }
+        return false;
+      }
       setState(() => _busy = null);
       // Not awaited: the field and buttons are ready again behind it.
       unawaited(

@@ -56,6 +56,9 @@ class FakeInbox {
   /// What waits to be sent later.
   final later = <Map<String, Object?>>[];
 
+  /// A slow connection: a message waits online once this is done.
+  Completer<void>? slow;
+
   /// The last storage answer (admins).
   Map<String, Object?> storage = {
     'limit': 250 * 1024 * 1024,
@@ -254,6 +257,7 @@ class FakeInbox {
     if (searchDown && name == 'inbox_search') {
       throw TimeoutException('no answer');
     }
+    if (name == 'inbox_later_add') await slow?.future;
     // (As it comes over the wire.)
     return jsonDecode(jsonEncode(_answer(name, p)));
   }

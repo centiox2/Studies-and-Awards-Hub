@@ -296,6 +296,7 @@ class _Office {
           'link': p['p_link'],
           'file_name': p['p_file_name'],
           'size': 3,
+          'updated_at': 'change ${calls.length}',
         });
       case 'office_link_save':
         links = put(links, {
@@ -737,6 +738,13 @@ void main() {
       await pump(tester, ToolsView.costs);
       await tap(tester, 'cost-figures-open');
       await type(tester, 'figure-aud', '90');
+      // On to the next box: what was typed stays.
+      await tester.tap(box('figure-living'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(box('figure-aud')).controller.text,
+        '90',
+      );
       await tap(tester, 'figures-save');
       expect(office.figures['rates'], {'AUD': 90.0});
       expect(find.text('KSh 238,045'), findsOne);
@@ -815,6 +823,17 @@ void main() {
       final before = reads();
       await tap(tester, 'form-send-1');
       expect(reads(), before);
+      // A new file of the same name took its place: that one goes.
+      final was = pickFormFile;
+      addTearDown(() => pickFormFile = was);
+      pickFormFile = () async => ('client-details.pdf', Uint8List(3));
+      await tap(tester, 'form-more-1');
+      await tap(tester, 'form-change');
+      await tap(tester, 'form-file');
+      await tap(tester, 'form-save-it');
+      final changed = reads();
+      await tap(tester, 'form-send-1');
+      expect(reads(), changed + 1);
     });
 
     testWidgets('are shown by their first page, or in a list', (tester) async {

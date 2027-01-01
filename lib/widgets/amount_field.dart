@@ -111,7 +111,9 @@ class _AmountFieldState extends State<AmountField> {
         extentOffset: _text.text.length,
       );
     } else {
-      _text.text = amountText(widget.value, blank: true);
+      // What's typed, not [AmountField.value]: that's still the old one
+      // where whoever holds it doesn't build again for each figure.
+      _text.text = amountText(amountOf(_text.text) ?? 0, blank: true);
     }
   }
 

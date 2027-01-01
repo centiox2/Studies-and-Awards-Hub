@@ -35,8 +35,9 @@ class NewsSourcesScreen extends ConsumerWidget {
     try {
       await action();
       messenger.showSnackBar(SnackBar(content: Text(done)));
-      // The collector reports back within a minute or so.
-      ref.invalidate(newsSourcesProvider);
+      // The collector reports back within a minute or so. (Nothing to read
+      // again once the page was left.)
+      if (context.mounted) ref.invalidate(newsSourcesProvider);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(newsErrorMessage(e))));
     }

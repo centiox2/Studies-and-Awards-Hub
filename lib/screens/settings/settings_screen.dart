@@ -1106,23 +1106,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!saved || !mounted) return;
     }
 
-    await ref.read(backupServiceProvider).restoreJson(json);
-    ref.read(backupPasswordVersionProvider.notifier).bump();
-    ref.read(dataVersionProvider.notifier).bump();
+    // From here on all of it is done, also when Settings is left meanwhile:
+    // the pages must not go on showing what was there before.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    await providers.read(backupServiceProvider).restoreJson(json);
+    providers.read(backupPasswordVersionProvider.notifier).bump();
+    providers.read(dataVersionProvider.notifier).bump();
     // The restored database has different week ids — clear the selection
     // so the dashboard/tracker fall back to the newest week instead of
     // pointing at an id that may no longer exist.
-    ref.read(currentWeekIdProvider.notifier).set(null);
+    providers.read(currentWeekIdProvider.notifier).set(null);
 
     // A full backup also carries what lives only online: put back whatever
     // is missing there (nothing online is overwritten or deleted).
     var message = 'Data restored.';
     final online = onlinePartOf(json);
     if (online != null &&
-        ref.read(accountsEnabledProvider) &&
-        ref.read(isAdminProvider)) {
+        providers.read(accountsEnabledProvider) &&
+        providers.read(isAdminProvider)) {
       try {
-        final counts = await ref
+        final counts = await providers
             .read(cloudSyncProvider.notifier)
             .restoreOnline(online);
         final back = counts.values.whereType<num>().fold<num>(
@@ -1134,7 +1137,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   'already complete.'
             : 'Data restored, and $back missing online records (daily '
                   'reports, comments, departments) put back.';
-        ref.read(reportsChangedProvider.notifier).bump();
+        providers.read(reportsChangedProvider.notifier).bump();
       } catch (e) {
         message =
             'Data restored on this device. The daily reports in the backup '

@@ -55,10 +55,12 @@ class _BriefState extends ConsumerState<_Brief> {
   Future<void> _researchNow() async {
     setState(() => _starting = true);
     final messenger = ScaffoldMessenger.maybeOf(context);
+    // (The page may be left before the answer comes.)
+    final providers = ProviderScope.containerOf(context, listen: false);
     try {
       await ref.read(newsServiceProvider).researchNow();
-      ref.read(newsDigestDayProvider.notifier).set(null);
-      ref.invalidate(newsTodayProvider);
+      providers.read(newsDigestDayProvider.notifier).set(null);
+      providers.invalidate(newsTodayProvider);
     } catch (error) {
       messenger?.showSnackBar(SnackBar(content: Text(newsErrorMessage(error))));
     } finally {

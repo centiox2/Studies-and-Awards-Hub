@@ -29,13 +29,15 @@ class _HolidaysDialogState extends ConsumerState<HolidaysDialog> {
   String? _error;
 
   Future<void> _run(Future<void> Function() job) async {
+    final leave = ref.read(leaveVersionProvider.notifier);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await job();
-      ref.read(leaveVersionProvider.notifier).bump();
+      // (Also when this was closed meanwhile.)
+      leave.bump();
     } catch (e) {
       if (mounted) _error = describeLeaveError(e);
     } finally {
