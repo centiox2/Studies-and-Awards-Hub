@@ -2,7 +2,7 @@ part of 'app_insights_screen.dart';
 
 /// What a problem is, in words.
 String problemTitle(AppProblem p) {
-  if (p.ended) return 'The app closed without being closed';
+  if (p.ended) return 'The app stopped by itself';
   if (p.frozen) {
     final page = p.message.split(' ').last;
     return 'The app stood still on ${pageName(page)}';

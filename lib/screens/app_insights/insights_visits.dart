@@ -369,7 +369,11 @@ class _VisitWindowState extends ConsumerState<_VisitWindow>
       ),
       const SizedBox(height: Dt.s8),
       SizedBox(
-        height: math.min(row * steps.length, 300),
+        height: math.min(
+          row * steps.length,
+          // As much as the window has room for.
+          math.max(300, MediaQuery.sizeOf(context).height - 460),
+        ),
         child: ListView.builder(
           key: const ValueKey('visit-steps-list'),
           controller: _list,

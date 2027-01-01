@@ -66,30 +66,36 @@ class _PathsState extends State<_Paths> {
                     icon: Icons.route_outlined,
                     title: 'Nobody moved between pages yet',
                   )
-                : Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                : Center(
+                    child: ConstrainedBox(
+                      // (Wider, the names and their headings drift apart.)
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: Column(
                         children: [
-                          Text('Came from', style: microLabel(theme)),
-                          Text('Went to', style: microLabel(theme)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Came from', style: microLabel(theme)),
+                              Text('Went to', style: microLabel(theme)),
+                            ],
+                          ),
+                          const SizedBox(height: Dt.s8),
+                          FlowChart(
+                            page: pageName(page),
+                            icon: _pageIcon(page),
+                            from: sides(
+                              u.moves.where((m) => m.to == page),
+                              (m) => m.from,
+                            ),
+                            to: sides(
+                              u.moves.where((m) => m.from == page),
+                              (m) => m.to,
+                            ),
+                            onPick: (p) => setState(() => _page = p),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: Dt.s8),
-                      FlowChart(
-                        page: pageName(page),
-                        icon: _pageIcon(page),
-                        from: sides(
-                          u.moves.where((m) => m.to == page),
-                          (m) => m.from,
-                        ),
-                        to: sides(
-                          u.moves.where((m) => m.from == page),
-                          (m) => m.to,
-                        ),
-                        onPick: (p) => setState(() => _page = p),
-                      ),
-                    ],
+                    ),
                   ),
           ),
         ),
@@ -112,7 +118,10 @@ class _PathsState extends State<_Paths> {
                           name: formName(f.code),
                           says: '${(f.finishedShare * 100).round()}% saved',
                           share: f.finishedShare,
-                          color: f.opened >= 8 && f.finishedShare < 0.6
+                          // (Too few to say anything: no colour.)
+                          color: f.opened < 8
+                              ? c.textMuted
+                              : f.finishedShare < 0.6
                               ? c.tone(Tone.amber).solid
                               : c.tone(Tone.green).solid,
                           second:
