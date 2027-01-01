@@ -571,7 +571,13 @@ void main() {
       expect(find.text('+254 712 345 678'), findsOneWidget);
       expect(find.text('hana@studiesandawards.com'), findsOneWidget);
       expect(find.text('1 February 2021'), findsOneWidget);
-      expect(find.text('3 hours ago'), findsOneWidget);
+      // ("Yesterday" before three in the morning.)
+      expect(
+        find.text(
+          lastActiveText(_now.subtract(const Duration(hours: 3)), now: _now),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('2 open tasks'), findsOneWidget);
       expect(find.text('Send the offer letter to Jane'), findsOneWidget);
       expect(find.text('Blocked'), findsOneWidget);
