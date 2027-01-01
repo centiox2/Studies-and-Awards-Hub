@@ -346,7 +346,7 @@ class TodoRow extends StatelessWidget {
         color: theme.colorScheme.error.withValues(alpha: 0.12),
         child: Icon(Icons.delete_outline, color: theme.colorScheme.error),
       ),
-      child: row,
+      child: RevealWhen(focused, child: row),
     );
   }
 }

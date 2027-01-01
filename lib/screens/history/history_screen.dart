@@ -416,7 +416,7 @@ class _MonthPanel extends StatelessWidget {
                 ),
                 Text(
                   '${weeks.length} ${weeks.length == 1 ? 'week' : 'weeks'} · '
-                  '$clients clients',
+                  '$clients ${clients == 1 ? 'client' : 'clients'}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),

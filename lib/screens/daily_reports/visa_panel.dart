@@ -14,6 +14,7 @@ import '../../widgets/parts/logo_loading.dart';
 import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 final _checkedTime = DateFormat('HH:mm');
 final _checkedDay = DateFormat('EEE d MMM, HH:mm');
@@ -408,7 +409,7 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
         FilledButton(
           key: const ValueKey('visa-panel-link-use'),
           onPressed: _busy ? null : _use,
-          child: _busy ? const LogoLoading() : const TrText('Use this folder'),
+          child: WorkingWords(_busy, const TrText('Use this folder')),
         ),
       ],
     );

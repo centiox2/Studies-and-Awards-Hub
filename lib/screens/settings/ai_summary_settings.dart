@@ -69,7 +69,7 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
         setState(() {
           saveError = true;
           message = saved
-              ? 'Settings saved. Could not verify the saved key. Retry loading settings.'
+              ? 'Settings saved. Couldn’t check the saved key. Try again.'
               : switch (error) {
                   CloudException(code: 'gemini_key_required') =>
                     'Add a Gemini API key to enable the daily schedule.',
@@ -77,7 +77,7 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                     'Check the Gemini API key and try again.',
                   CloudException(code: 'invalid_model') =>
                     'Enter a valid Gemini model name.',
-                  _ => 'Could not save AI settings. Check the connection and try again.',
+                  _ => 'Couldn’t save AI settings. Check the connection and try again.',
                 };
         });
       }

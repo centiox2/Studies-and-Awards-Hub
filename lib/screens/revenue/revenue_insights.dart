@@ -401,7 +401,8 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
         value: clients.total == 0 || data.totalCents <= 0
             ? '–'
             : avgMoney(data.totalCents ~/ clients.total),
-        caption: '${clients.total} clients seen',
+        caption:
+            '${clients.total} ${clients.total == 1 ? 'client seen' : 'clients seen'}',
       ),
       _Stat(
         label: 'Refunds',

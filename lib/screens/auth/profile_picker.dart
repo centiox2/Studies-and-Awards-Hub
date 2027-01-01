@@ -9,9 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
-import '../../widgets/parts/logo_loading.dart';
 import 'sign_in_screen.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 import 'front_door.dart';
 
 /// The first screen at every launch: who is using the app. Admin opens the
@@ -348,7 +348,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         FilledButton(
           key: const ValueKey('profile-open'),
           onPressed: _busy ? null : _submit,
-          child: _busy ? const LogoLoading() : const TrText('Open'),
+          child: WorkingWords(_busy, const TrText('Open')),
         ),
       ],
     );

@@ -289,7 +289,7 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                 children: [
                   if (all.medianOfferDays != null)
                     Text(
-                      'Offer letters take ${all.medianOfferDays} days '
+                      'Offer letters take ${all.medianOfferDays} ${all.medianOfferDays == 1 ? 'day' : 'days'} '
                       '(middle case)',
                       key: const ValueKey('conversion-offer-days'),
                       style: muted,

@@ -1870,7 +1870,7 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
         DismissButton('Cancel', onPressed: () => Navigator.pop(context, false)),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );

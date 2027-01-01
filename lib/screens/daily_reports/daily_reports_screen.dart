@@ -918,6 +918,9 @@ class _SearchResults extends ConsumerStatefulWidget {
 
 class _SearchResultsState extends ConsumerState<_SearchResults> {
   List<ActivityReport>? _results;
+
+  /// What [_results] were found for.
+  String _for = '';
   Object? _error;
   int _seq = 0;
 
@@ -935,12 +938,18 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
 
   Future<void> _load() async {
     final seq = ++_seq;
-    setState(() => _error = null);
+    final query = widget.query;
     try {
       final r = await ref
           .read(dailyReportsProvider)
-          .list(ReportFilter(search: widget.query, limit: 200));
-      if (mounted && seq == _seq) setState(() => _results = r);
+          .list(ReportFilter(search: query, limit: 200));
+      if (mounted && seq == _seq) {
+        setState(() {
+          _results = r;
+          _for = query;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted && seq == _seq) setState(() => _error = e);
     }
@@ -949,10 +958,15 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
   @override
   Widget build(BuildContext context) {
     ref.listen(reportsChangedProvider, (_, _) => _load());
-    final muted = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: Dt.textMuted(Theme.of(context)));
     final results = _results;
-    if (_error != null) return Text(describeReportError(_error!), style: muted);
+    // Read again behind what's found already: that stays if it can't be.
+    if (_error case final error? when results == null || _for != widget.query) {
+      return LoadFailed(
+        describeReportError(error),
+        key: const ValueKey('search-failed'),
+        onRetry: _load,
+      );
+    }
     if (results == null) return const Skeleton(lines: 4);
     return Column(
       key: const ValueKey('search-results'),
@@ -960,7 +974,7 @@ class _SearchResultsState extends ConsumerState<_SearchResults> {
       children: [
         ReportHeading(
           '${results.length} task${results.length == 1 ? '' : 's'} '
-          'matching “${widget.query}”',
+          'matching “$_for”',
         ),
         const SizedBox(height: 8),
         ReportList(

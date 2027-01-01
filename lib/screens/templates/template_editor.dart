@@ -179,6 +179,7 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
             'Name',
             key: const ValueKey('template-name'),
             controller: _name,
+            action: TextInputAction.next,
             example: 'Documents we still need',
             error: _wrongName,
             autofocus: now == null && !context.sizes.isTouch,

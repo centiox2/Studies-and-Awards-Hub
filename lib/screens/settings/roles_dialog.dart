@@ -8,11 +8,11 @@ import '../../state/cloud_sync.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/logo_loading.dart';
 import 'action_rights_field.dart';
 import 'users_section.dart'
     show describeAccountError, overviewCardChoices, pagesForRole;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// What a role gives, in a few words: "Team · Operations manager · every
 /// page · Department card".
@@ -512,9 +512,10 @@ class _RoleEditorState extends ConsumerState<RoleEditor> {
         FilledButton(
           key: const ValueKey('role-save'),
           onPressed: _busy ? null : _save,
-          child: _busy
-              ? const LogoLoading()
-              : Text(widget.role == null ? 'Create role' : 'Save'),
+          child: WorkingWords(
+            _busy,
+            Text(widget.role == null ? 'Create role' : 'Save'),
+          ),
         ),
       ],
     );

@@ -16,6 +16,7 @@ import '../../widgets/motion.dart';
 import 'grid_cells.dart';
 import 'grid_import_dialog.dart' show gridWhen;
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// Managing a table's fields (docs/tables.md, T6): adding, renaming and
 /// ordering them, their options, who sees them, taking one away and
@@ -168,7 +169,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
       FilledButton(
         key: const ValueKey('grid-field-delete-yes'),
         onPressed: _busy ? null : _delete,
-        child: const TrText('Delete'),
+        child: WorkingWords(_busy, const TrText('Delete')),
       ),
     ],
   );
@@ -1024,7 +1025,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
         FilledButton(
           key: const ValueKey('grid-field-save'),
           onPressed: _busy ? null : _save,
-          child: Text(f == null ? 'Add' : 'Save'),
+          child: WorkingWords(_busy, Text(f == null ? 'Add' : 'Save')),
         ),
       ],
     );

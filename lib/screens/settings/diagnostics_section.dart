@@ -127,7 +127,7 @@ class _DiagnosticsSectionState extends ConsumerState<DiagnosticsSection> {
       await Clipboard.setData(ClipboardData(text: text));
       message = 'Diagnostic log copied';
     } catch (_) {
-      message = 'Could not copy the diagnostic log';
+      message = 'Couldn’t copy the diagnostic log';
     }
     if (mounted) {
       ScaffoldMessenger.of(context)

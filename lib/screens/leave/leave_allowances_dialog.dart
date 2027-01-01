@@ -319,7 +319,7 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
         FilledButton(
           key: const ValueKey('leave-allowances-save'),
           onPressed: _busy || saved == null ? null : _save,
-          child: _busy ? const LogoLoading() : const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );

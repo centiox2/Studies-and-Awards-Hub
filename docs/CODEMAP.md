@@ -880,7 +880,7 @@ Shared widgets used across pages.
 | [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so ([what] in place of a long text). True: it opened. | openOrCopy() |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
-| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, tickFelt(), SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag +2 more |
+| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, tickFelt(), RevealWhen, SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute +3 more |
 | [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
@@ -909,7 +909,7 @@ Shared widgets used across pages.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [buttons.dart](../lib/widgets/parts/buttons.dart) | A button of the design system. How strong it looks says how much it matters ([ButtonKind]); a page or window has one [ButtonKind.main]. | AppButton, AppIconButton, FloatingAction, KeyMark |
+| [buttons.dart](../lib/widgets/parts/buttons.dart) | A button of the design system. How strong it looks says how much it matters ([ButtonKind]); a page or window has one [ButtonKind.main]. | AppButton, WorkingWords, AppIconButton, FloatingAction, KeyMark |
 | [choices.dart](../lib/widgets/parts/choices.dart) | Two to four short ways to look at the same thing (Day, Week, Month), on a grey track with the chosen one raised. More than four: a select. | AppSegments, AppChip, TickShape, TickMark, TickLine |
 | [fields.dart](../lib/widgets/parts/fields.dart) | A field with its label above it, where it stays readable after typing. [child] is one control, without a label of its own. | AppField, AppPickField, AppTextField |
 | [lists.dart](../lib/widgets/parts/lists.dart) | One thing in a list. In order: a tick, a person or icon, the title with a line under it, then urgency, status or date, then "more". Pressing it opens the thing; what's in it acts without opening. | AppListRow, AppRows, GroupHeading, ChosenBar |

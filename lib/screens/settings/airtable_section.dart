@@ -219,7 +219,8 @@ class _AirtableSectionState extends ConsumerState<AirtableSection> {
                   failing: st.failing,
                   ok: st.lastOkAt,
                   full: st.lastFullAt,
-                  extra: '${st.count} students',
+                  extra:
+                      '${st.count} ${st.count == 1 ? 'student' : 'students'}',
                   own: st.ownTable,
                   error: st.lastError == null
                       ? null

@@ -6,7 +6,6 @@ import '../../design/app_theme.dart';
 import '../../services/ai_summary_service.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 

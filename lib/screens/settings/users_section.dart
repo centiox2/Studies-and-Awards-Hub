@@ -1329,6 +1329,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 TextField(
                   key: const ValueKey('user-name'),
                   controller: _name,
+                  textInputAction: TextInputAction.next,
                   autofocus: _isNew,
                   enabled: !_busy,
                   textCapitalization: TextCapitalization.words,
@@ -1481,6 +1482,8 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                   TextField(
                     key: const ValueKey('user-password'),
                     controller: _password,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _busy ? null : _save(),
                     enabled: !_busy,
                     autocorrect: false,
                     decoration: InputDecoration(
@@ -1515,9 +1518,10 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           FilledButton(
             key: const ValueKey('user-save'),
             onPressed: _busy ? null : _save,
-            child: _busy
-                ? const LogoLoading()
-                : Text(_isNew ? 'Create account' : 'Save'),
+            child: WorkingWords(
+              _busy,
+              Text(_isNew ? 'Create account' : 'Save'),
+            ),
           ),
         ],
       ),

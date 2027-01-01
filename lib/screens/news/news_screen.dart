@@ -25,6 +25,7 @@ import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -1139,7 +1140,7 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
         FilledButton(
           key: const ValueKey('news-edit-save'),
           onPressed: _saving ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_saving, const TrText('Save')),
         ),
       ],
     );

@@ -482,7 +482,7 @@ class _AiGenerateReportButtonState
                   ? 'Report requested. Refresh the page to check its progress.'
                   : needsKey
                   ? 'Add your Gemini API key in Settings → Connections → AI daily summary.'
-                  : 'Could not request the report. Try again shortly.',
+                  : 'Couldn’t request the report. Try again shortly.',
             ),
           ),
         );

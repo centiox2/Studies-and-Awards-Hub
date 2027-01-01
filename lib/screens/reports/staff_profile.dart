@@ -69,7 +69,8 @@ class _StaffProfileDialog extends ConsumerWidget {
         _Tile(
           label: 'Average per day worked',
           value: _avgText(profile.dailyAverage),
-          caption: '${s.daysWorked} days worked',
+          caption:
+              '${s.daysWorked} ${s.daysWorked == 1 ? 'day worked' : 'days worked'}',
         ),
         _Tile(
           label: 'Best day',

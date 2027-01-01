@@ -14,6 +14,7 @@ import 'news_pictures.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 Future<void> openNewsSources(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const NewsSourcesScreen()));
@@ -421,6 +422,7 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
               TextField(
                 key: const ValueKey('news-source-name'),
                 controller: _name,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(labelText: 'Name'),
               ),
               const SizedBox(height: 10),
@@ -482,6 +484,8 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
               TextField(
                 key: const ValueKey('news-source-keywords'),
                 controller: _keywords,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _saving ? null : _save(),
                 decoration: const InputDecoration(
                   labelText: 'Only keep items mentioning (optional)',
                   hintText: 'visa, student, immigration',
@@ -509,7 +513,7 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
         FilledButton(
           key: const ValueKey('news-source-save'),
           onPressed: _saving ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_saving, const TrText('Save')),
         ),
       ],
     );

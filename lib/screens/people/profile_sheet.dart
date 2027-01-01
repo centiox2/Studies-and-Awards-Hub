@@ -829,6 +829,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
               TextField(
                 key: const ValueKey('profile-title'),
                 controller: _title,
+                textInputAction: TextInputAction.next,
                 enabled: !busy,
                 maxLength: 80,
                 textCapitalization: TextCapitalization.sentences,
@@ -845,6 +846,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
               TextField(
                 key: const ValueKey('profile-phone'),
                 controller: _phone,
+                textInputAction: TextInputAction.next,
                 enabled: !busy,
                 keyboardType: TextInputType.phone,
                 autofillHints: const [AutofillHints.telephoneNumber],
@@ -859,6 +861,8 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
               TextField(
                 key: const ValueKey('profile-email'),
                 controller: _email,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => busy ? null : _save(),
                 enabled: !busy,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
@@ -935,7 +939,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
         FilledButton(
           key: const ValueKey('profile-save'),
           onPressed: busy ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+          child: WorkingWords(_saving, const TrText('Save')),
         ),
       ],
     );

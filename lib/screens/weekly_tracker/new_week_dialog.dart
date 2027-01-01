@@ -80,7 +80,7 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not create week. ${plainError('new week dialog', e)}',
+              'Couldn’t create the week. ${plainError('new week dialog', e)}',
             ),
           ),
         );

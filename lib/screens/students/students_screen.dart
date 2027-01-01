@@ -513,27 +513,17 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 padding: EdgeInsets.all(24),
                 child: Skeleton(cards: 2, lines: 8),
               )
-            : Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_search_outlined,
-                      size: 32,
-                      color: context.clarity.textMuted,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('students-retry'),
-                      onPressed: _loading ? null : _load,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const TrText('Try again'),
-                    ),
-                  ],
-                ),
+            : EmptyMessage(
+                icon: AppIcons.notSent,
+                title: 'The students can’t be read now',
+                text: _error,
+                actions: [
+                  TryAgainButton(
+                    _load,
+                    key: const ValueKey('students-retry'),
+                    icon: AppIcons.refresh,
+                  ),
+                ],
               ),
       );
     }
@@ -3934,7 +3924,7 @@ class _ManageDialogState extends ConsumerState<_ManageDialog> {
         FilledButton(
           key: const ValueKey('students-manage-save'),
           onPressed: _busy || access == null ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );

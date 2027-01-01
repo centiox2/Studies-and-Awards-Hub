@@ -326,7 +326,7 @@ class _StageBars extends StatelessWidget {
                       message: [
                         '${DateFormat('EEE d MMM y').format(p.day)}'
                             '${weekly ? ' (latest that week)' : ''}: '
-                            '${p.total} students',
+                            '${p.total} ${p.total == 1 ? 'student' : 'students'}',
                         for (final st in StudentStage.values)
                           '${st.label}: ${p.counts[st]}',
                       ].join('\n'),

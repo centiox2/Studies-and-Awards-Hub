@@ -37,6 +37,38 @@ void tickFelt(BuildContext context) {
   if (context.sizes.isTouch) unawaited(HapticFeedback.selectionClick());
 }
 
+/// Brings [child] into sight when it becomes the chosen one ([on]), as when
+/// the arrow keys go down a list. It doesn't move what's in sight already.
+class RevealWhen extends StatefulWidget {
+  const RevealWhen(this.on, {super.key, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<RevealWhen> createState() => _RevealWhenState();
+}
+
+class _RevealWhenState extends State<RevealWhen> {
+  @override
+  void didUpdateWidget(RevealWhen old) {
+    super.didUpdateWidget(old);
+    if (!widget.on || old.on) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.on) return;
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Grows or shrinks with what's in it. With less motion asked for it's only
 /// the child: an [AnimatedSize] that takes no time fails while it's laid out.
 class SmoothSize extends StatelessWidget {

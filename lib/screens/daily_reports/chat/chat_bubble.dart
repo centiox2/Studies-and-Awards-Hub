@@ -477,7 +477,12 @@ class _ChatBubbleState extends State<ChatBubble>
       onExit: (_) => setState(() => _over = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onLongPressStart: touch ? (d) => open(d.globalPosition) : null,
+        onLongPressStart: touch
+            ? (d) {
+                unawaited(Feedback.forLongPress(context));
+                open(d.globalPosition);
+              }
+            : null,
         onSecondaryTapUp: (d) => open(d.globalPosition),
         child: touch
             ? painted

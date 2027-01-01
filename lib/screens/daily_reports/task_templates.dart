@@ -11,10 +11,10 @@ import '../../widgets/motion.dart';
 import 'report_style.dart';
 import 'report_ui.dart';
 import 'week_view.dart' show clockText;
-import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// Task templates: pick one to fill in the task form ("Use a template"),
 /// keep a filled form as one ("Save as template"), and rename, change,
@@ -750,6 +750,7 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
             TextField(
               key: const ValueKey('template-title'),
               controller: _title,
+              textInputAction: TextInputAction.next,
               enabled: !_busy,
               maxLength: 300,
               textCapitalization: TextCapitalization.sentences,
@@ -891,9 +892,10 @@ class _TemplateEditorState extends ConsumerState<TemplateEditor> {
           key: const ValueKey('template-save-confirm'),
           style: inkButton(theme),
           onPressed: _busy ? null : _save,
-          child: _busy
-              ? const LogoLoading()
-              : Text(widget.existing == null ? 'Save template' : 'Save'),
+          child: WorkingWords(
+            _busy,
+            Text(widget.existing == null ? 'Save template' : 'Save'),
+          ),
         ),
       ],
     );

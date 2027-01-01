@@ -16,7 +16,7 @@ import '../../services/password_check.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../services/app_diagnostic_log.dart';
-import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
 import '../../l10n/words.dart';
@@ -160,8 +160,7 @@ class _Card extends StatelessWidget {
   );
 }
 
-Widget _spinnerOr(bool busy, String label) =>
-    busy ? const LogoLoading() : Text(label);
+Widget _spinnerOr(bool busy, String label) => WorkingWords(busy, Text(label));
 
 /// Usernames are typed in lower case.
 final _usernameFormatter = TextInputFormatter.withFunction(
@@ -510,6 +509,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
         TextField(
           key: const ValueKey('setup-name'),
           controller: _name,
+          textInputAction: TextInputAction.next,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(labelText: 'Your name'),
@@ -523,6 +523,7 @@ class _SetupFormState extends ConsumerState<_SetupForm> {
         TextField(
           key: const ValueKey('setup-username'),
           controller: _username,
+          textInputAction: TextInputAction.next,
           autocorrect: false,
           inputFormatters: [_usernameFormatter],
           onChanged: (_) => _usernameEdited = true,

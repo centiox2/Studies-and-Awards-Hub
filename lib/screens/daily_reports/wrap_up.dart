@@ -11,9 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
-import '../../widgets/parts/logo_loading.dart';
 import 'report_editor.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// "Wrap up my day": your open tasks with tick boxes (what you were doing
 /// is ticked already) and counts if your department records them; submits
@@ -228,13 +228,14 @@ class _WrapUpState extends ConsumerState<_WrapUp> {
           FilledButton(
             key: const ValueKey('wrap-submit'),
             onPressed: _busy || _ticked.isEmpty ? null : _submit,
-            child: _busy
-                ? const LogoLoading(size: 14)
-                : Text(
-                    _ticked.isEmpty
-                        ? 'Send for review'
-                        : 'Send ${_ticked.length} for review',
-                  ),
+            child: WorkingWords(
+              _busy,
+              Text(
+                _ticked.isEmpty
+                    ? 'Send for review'
+                    : 'Send ${_ticked.length} for review',
+              ),
+            ),
           ),
         ],
       ),

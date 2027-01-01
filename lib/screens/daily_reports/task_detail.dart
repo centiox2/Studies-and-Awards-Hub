@@ -2573,7 +2573,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
                 key: const ValueKey('detail-blocker-save'),
                 style: inkButton(theme),
                 onPressed: _busy ? null : _saveBlocked,
-                child: const TrText('Save'),
+                child: WorkingWords(_busy, const TrText('Save')),
               ),
             ],
           ),
@@ -3490,7 +3490,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         style: approveButton(theme).copyWith(minimumSize: full, padding: slim),
         onPressed: _busy ? null : _approve,
         icon: const Icon(Icons.check_rounded, size: 18),
-        label: words('Approve'),
+        label: WorkingWords(_busy, words('Approve')),
       );
       extra.add(
         OutlinedButton.icon(
@@ -3534,10 +3534,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
         style: ink,
         onPressed: _busy ? null : _finish,
         icon: const Icon(Icons.send_rounded, size: 17),
-        label: words(
-          long
-              ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
-              : 'Send for review',
+        label: WorkingWords(
+          _busy,
+          words(
+            long
+                ? 'Send again to ${_reviewer == 'Management' ? 'management' : _reviewer}'
+                : 'Send for review',
+          ),
         ),
       );
     } else if (r.reopen) {
@@ -3690,10 +3693,13 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
               key: const ValueKey('review-confirm'),
               style: ink,
               onPressed: _busy ? null : _return,
-              child: Text(
-                _task.review == ReviewState.approved
-                    ? 'Reopen with note'
-                    : 'Return',
+              child: WorkingWords(
+                _busy,
+                Text(
+                  _task.review == ReviewState.approved
+                      ? 'Reopen with note'
+                      : 'Return',
+                ),
               ),
             ),
           ),

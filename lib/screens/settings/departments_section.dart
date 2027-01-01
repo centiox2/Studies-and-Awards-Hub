@@ -972,6 +972,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
           TextField(
             key: const ValueKey('department-name'),
             controller: _name,
+            textInputAction: TextInputAction.next,
             autofocus: widget.department == null,
             enabled: !_busy,
             textCapitalization: TextCapitalization.words,
@@ -1018,7 +1019,7 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
       FilledButton(
         key: const ValueKey('department-save'),
         onPressed: _busy ? null : _save,
-        child: const TrText('Save'),
+        child: WorkingWords(_busy, const TrText('Save')),
       ),
     ],
   );

@@ -223,6 +223,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                         TextField(
                           key: const ValueKey('recovery-code-field'),
                           controller: code,
+                          textInputAction: TextInputAction.next,
                           autofocus: true,
                           textCapitalization: TextCapitalization.characters,
                           decoration: const InputDecoration(

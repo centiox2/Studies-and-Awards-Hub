@@ -11,6 +11,7 @@ import '../../widgets/motion.dart';
 import '../people/person_avatar.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/buttons.dart';
 
 /// Who has a table, and what each may do with it (admins, and whoever made
 /// the table: someone given one to manage can't pass it on). Only admins
@@ -405,7 +406,7 @@ class _AccessDialogState extends ConsumerState<_AccessDialog> {
         FilledButton(
           key: const ValueKey('grid-access-save'),
           onPressed: access == null || _busy || !_changed ? null : _save,
-          child: const TrText('Save'),
+          child: WorkingWords(_busy, const TrText('Save')),
         ),
       ],
     );
