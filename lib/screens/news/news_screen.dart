@@ -26,6 +26,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -1044,15 +1045,18 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                 onChanged: (v) => setState(() => _hidden = v),
               ),
               const SizedBox(height: 8),
-              AppSelect<NewsCountry>(
-                key: const ValueKey('news-edit-country'),
-                value: _country,
-                decoration: const InputDecoration(labelText: 'Country'),
-                items: [
-                  for (final c in NewsCountry.values)
-                    DropdownMenuItem(value: c, child: Text(c.label)),
-                ],
-                onChanged: (v) => setState(() => _country = v),
+              AppField(
+                'Country',
+                child: AppSelect<NewsCountry>(
+                  key: const ValueKey('news-edit-country'),
+                  value: _country,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final c in NewsCountry.values)
+                      DropdownMenuItem(value: c, child: Text(c.label)),
+                  ],
+                  onChanged: (v) => setState(() => _country = v),
+                ),
               ),
               const SizedBox(height: 12),
               Text('Topics', style: theme.textTheme.labelLarge),
@@ -1074,19 +1078,22 @@ class _ArticleEditorState extends ConsumerState<_ArticleEditor> {
                 ],
               ),
               const SizedBox(height: 12),
-              AppSelect<ChangeStatus?>(
-                key: const ValueKey('news-edit-status'),
-                value: _status,
-                decoration: const InputDecoration(labelText: 'Change status'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Not a policy change'),
-                  ),
-                  for (final s in ChangeStatus.values)
-                    DropdownMenuItem(value: s, child: Text(s.label)),
-                ],
-                onChanged: (v) => setState(() => _status = v),
+              AppField(
+                'Change status',
+                child: AppSelect<ChangeStatus?>(
+                  key: const ValueKey('news-edit-status'),
+                  value: _status,
+                  decoration: const InputDecoration(),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Not a policy change'),
+                    ),
+                    for (final s in ChangeStatus.values)
+                      DropdownMenuItem(value: s, child: Text(s.label)),
+                  ],
+                  onChanged: (v) => setState(() => _status = v),
+                ),
               ),
               const SizedBox(height: 12),
               Row(

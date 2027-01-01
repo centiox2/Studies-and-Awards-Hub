@@ -9,6 +9,7 @@ import '../../repositories/client_count_repository.dart';
 import '../../repositories/notes_settings_repository.dart';
 import '../../state/app_state.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Opens the day editor: a short note for the day ("System down 2–4pm"),
 /// then who is off — with a "Holiday" switch that marks the whole team off.
@@ -93,13 +94,16 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _note,
-              maxLength: DayNotesRepository.maxLength,
-              decoration: const InputDecoration(
-                labelText: 'Note for the day (optional)',
-                hintText: 'e.g. System down 2–4pm, outreach day',
-                counterText: '',
+            AppField(
+              'Note for the day',
+              optional: true,
+              child: TextField(
+                controller: _note,
+                maxLength: DayNotesRepository.maxLength,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. System down 2–4pm, outreach day',
+                  counterText: '',
+                ),
               ),
             ),
             const SizedBox(height: 14),

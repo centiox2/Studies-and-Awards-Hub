@@ -968,29 +968,35 @@ class _DepartmentDialogState extends ConsumerState<_DepartmentDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            key: const ValueKey('department-name'),
-            controller: _name,
-            textInputAction: TextInputAction.next,
-            autofocus: widget.department == null,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name'),
+          AppField(
+            'Name',
+            child: TextField(
+              key: const ValueKey('department-name'),
+              controller: _name,
+              textInputAction: TextInputAction.next,
+              autofocus: widget.department == null,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(),
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('department-outputs'),
-            controller: _outputs,
-            enabled: !_busy,
-            minLines: 4,
-            maxLines: 10,
-            textCapitalization: TextCapitalization.sentences,
-            spellCheckConfiguration: AppSpellCheck.configuration,
-            contextMenuBuilder: spellCheckMenu,
-            decoration: const InputDecoration(
-              labelText: 'Outputs counted (one per line)',
-              hintText: 'Applications submitted\nOffers received\nCOEs issued',
-              alignLabelWithHint: true,
+          AppField(
+            'Outputs counted (one per line)',
+            child: TextField(
+              key: const ValueKey('department-outputs'),
+              controller: _outputs,
+              enabled: !_busy,
+              minLines: 4,
+              maxLines: 10,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              decoration: const InputDecoration(
+                hintText:
+                    'Applications submitted\nOffers received\nCOEs issued',
+                alignLabelWithHint: true,
+              ),
             ),
           ),
           SwitchListTile(

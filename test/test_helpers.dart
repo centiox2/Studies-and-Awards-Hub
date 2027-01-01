@@ -2,6 +2,8 @@ import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/widgets/parts/fields.dart';
+import 'package:flutter/material.dart' show TextField;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,3 +47,9 @@ Future<void> openOverview(WidgetTester tester) async {
       .set(AppTab.home);
   await tester.pumpAndSettle();
 }
+
+/// The box under the label [name].
+Finder fieldCalled(String name) => find.descendant(
+  of: find.widgetWithText(AppField, name),
+  matching: find.byType(TextField),
+);

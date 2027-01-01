@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../widgets/panels.dart';
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Settings › Business: the daily target, the revenue currency and what
 /// payments can be for, edited together and saved with one button.
@@ -169,15 +170,15 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
                   width: 180,
-                  child: TextField(
-                    key: const ValueKey('target-field'),
-                    controller: _target,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Clients per day',
-                      isDense: true,
+                  child: AppField(
+                    'Clients per day',
+                    child: TextField(
+                      key: const ValueKey('target-field'),
+                      controller: _target,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(isDense: true),
                     ),
                   ),
                 ),
@@ -191,15 +192,17 @@ class _BusinessSectionState extends ConsumerState<BusinessSection> {
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
                   width: 180,
-                  child: TextField(
-                    key: const ValueKey('currency-field'),
-                    controller: _currency,
-                    maxLength: 8,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Currency',
-                      isDense: true,
-                      counterText: '',
+                  child: AppField(
+                    'Currency',
+                    child: TextField(
+                      key: const ValueKey('currency-field'),
+                      controller: _currency,
+                      maxLength: 8,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        counterText: '',
+                      ),
                     ),
                   ),
                 ),

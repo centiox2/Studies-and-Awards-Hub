@@ -942,34 +942,41 @@ class _AddPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amountField = TextField(
-      key: const ValueKey('revenue-amount'),
-      controller: amount,
-      focusNode: amountFocus,
-      autofocus: !phone,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => onSubmit(),
-      onChanged: (_) => onChanged(),
-      decoration: InputDecoration(
-        labelText: 'Amount',
-        prefixText: '$currency ',
-        errorText: error,
-        isDense: true,
+    final amountField = AppField(
+      'Amount',
+      child: TextField(
+        key: const ValueKey('revenue-amount'),
+        controller: amount,
+        focusNode: amountFocus,
+        autofocus: !phone,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        ],
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => onSubmit(),
+        onChanged: (_) => onChanged(),
+        decoration: InputDecoration(
+          prefixText: '$currency ',
+          errorText: error,
+          isDense: true,
+        ),
       ),
     );
-    final noteField = TextField(
-      key: const ValueKey('revenue-note'),
-      controller: note,
-      maxLength: RevenueRepository.maxNoteLength,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => onSubmit(),
-      decoration: const InputDecoration(
-        labelText: 'Note (optional)',
-        hintText: 'e.g. M-Pesa, client name',
-        counterText: '',
-        isDense: true,
+    final noteField = AppField(
+      'Note',
+      optional: true,
+      child: TextField(
+        key: const ValueKey('revenue-note'),
+        controller: note,
+        maxLength: RevenueRepository.maxNoteLength,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => onSubmit(),
+        decoration: const InputDecoration(
+          hintText: 'e.g. M-Pesa, client name',
+          counterText: '',
+          isDense: true,
+        ),
       ),
     );
     final purposeBox = PurposeField(
@@ -1195,24 +1202,27 @@ class PurposeField extends StatelessWidget {
       ...purposes,
       if (value.isNotEmpty && !purposes.contains(value)) value,
     ];
-    return AppSelect<String>(
-      value: value,
-      // The same size as the text fields beside it.
-      style: Theme.of(context).textTheme.bodyLarge,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'For', isDense: true),
-      items: [
-        for (final o in options)
-          DropdownMenuItem(
-            value: o,
-            child: Text(
-              o.isEmpty ? 'Not set' : o,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    return AppField(
+      'For',
+      child: AppSelect<String>(
+        value: value,
+        // The same size as the text fields beside it.
+        style: Theme.of(context).textTheme.bodyLarge,
+        isExpanded: true,
+        decoration: const InputDecoration(isDense: true),
+        items: [
+          for (final o in options)
+            DropdownMenuItem(
+              value: o,
+              child: Text(
+                o.isEmpty ? 'Not set' : o,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-      ],
-      onChanged: (v) => onChanged(v ?? ''),
+        ],
+        onChanged: (v) => onChanged(v ?? ''),
+      ),
     );
   }
 }
@@ -1283,27 +1293,29 @@ class PickerBox extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(Dt.rMd),
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        enabled: onTap != null,
-        suffixIcon: onClear == null
-            ? Icon(icon, size: 16)
-            : IconButton(
-                tooltip: clearName,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: onClear,
-              ),
-      ),
-      child: Text(
-        value,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: quiet || onTap == null
-            ? TextStyle(color: context.clarity.textMuted)
-            : null,
+    child: AppField(
+      label,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          isDense: true,
+          enabled: onTap != null,
+          suffixIcon: onClear == null
+              ? Icon(icon, size: 16)
+              : IconButton(
+                  tooltip: clearName,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close, size: 16),
+                  onPressed: onClear,
+                ),
+        ),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: quiet || onTap == null
+              ? TextStyle(color: context.clarity.textMuted)
+              : null,
+        ),
       ),
     ),
   );
@@ -1739,20 +1751,22 @@ Future<void> showEditRevenueDialog(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  controller: amount,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  onSubmitted: (_) => save(),
-                  decoration: InputDecoration(
-                    labelText: 'Amount',
-                    prefixText: '$currency ',
-                    errorText: error,
+                AppField(
+                  'Amount',
+                  child: TextField(
+                    controller: amount,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    onSubmitted: (_) => save(),
+                    decoration: InputDecoration(
+                      prefixText: '$currency ',
+                      errorText: error,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1840,13 +1854,14 @@ Future<void> showEditRevenueDialog(
                   ),
                 ],
                 const SizedBox(height: 12),
-                TextField(
-                  controller: note,
-                  maxLength: RevenueRepository.maxNoteLength,
-                  onSubmitted: (_) => save(),
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
-                    counterText: '',
+                AppField(
+                  'Note',
+                  optional: true,
+                  child: TextField(
+                    controller: note,
+                    maxLength: RevenueRepository.maxNoteLength,
+                    onSubmitted: (_) => save(),
+                    decoration: const InputDecoration(counterText: ''),
                   ),
                 ),
                 Align(

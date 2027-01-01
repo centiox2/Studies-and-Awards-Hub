@@ -8,6 +8,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
+import '../../widgets/parts/fields.dart';
 
 /// AI summary › Ask (admins and managers): a question about the figures
 /// (today, this and last week, month and year, per person), answered by
@@ -138,22 +139,24 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
                 ],
               ),
               const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('ai-ask-question'),
-                controller: _question,
-                maxLength: 300,
-                minLines: 1,
-                maxLines: 3,
-                enabled: canSend,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => canSend ? _send() : null,
-                decoration: InputDecoration(
-                  labelText: 'Your question',
-                  hintText: 'e.g. Who saw the most clients last week?',
-                  errorText: _error,
-                  helperText: left == 0
-                      ? 'You’ve asked $limit questions today.'
-                      : '$left of $limit questions left today',
+              AppField(
+                'Your question',
+                child: TextField(
+                  key: const ValueKey('ai-ask-question'),
+                  controller: _question,
+                  maxLength: 300,
+                  minLines: 1,
+                  maxLines: 3,
+                  enabled: canSend,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => canSend ? _send() : null,
+                  decoration: InputDecoration(
+                    hintText: 'e.g. Who saw the most clients last week?',
+                    errorText: _error,
+                    helperText: left == 0
+                        ? 'You’ve asked $limit questions today.'
+                        : '$left of $limit questions left today',
+                  ),
                 ),
               ),
               const SizedBox(height: 4),

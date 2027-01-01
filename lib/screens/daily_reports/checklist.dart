@@ -1009,16 +1009,18 @@ class _MatchWordsDialogState extends State<_MatchWordsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('match-words-field'),
-              controller: _text,
-              autofocus: true,
-              maxLength: 300,
-              onSubmitted: (_) => _done(),
-              decoration: const InputDecoration(
-                labelText: 'Words in the file’s name',
-                hintText: 'passport, bio page',
-                counterText: '',
+            AppField(
+              'Words in the file’s name',
+              child: TextField(
+                key: const ValueKey('match-words-field'),
+                controller: _text,
+                autofocus: true,
+                maxLength: 300,
+                onSubmitted: (_) => _done(),
+                decoration: const InputDecoration(
+                  hintText: 'passport, bio page',
+                  counterText: '',
+                ),
               ),
             ),
             const SizedBox(height: 8),

@@ -15,6 +15,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// The parts of the app the activity log can be narrowed to, as (id,
 /// label, tables).
@@ -236,13 +237,16 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
       required ValueChanged<T?> onChanged,
     }) => SizedBox(
       width: narrow ? double.infinity : 190,
-      child: AppSelect<T>(
-        key: key,
-        value: value,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label, isDense: true),
-        items: items,
-        onChanged: onChanged,
+      child: AppField(
+        label,
+        child: AppSelect<T>(
+          key: key,
+          value: value,
+          isExpanded: true,
+          decoration: InputDecoration(isDense: true),
+          items: items,
+          onChanged: onChanged,
+        ),
       ),
     );
     final filters = Wrap(

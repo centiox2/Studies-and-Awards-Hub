@@ -1308,104 +1308,118 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppSelect<int?>(
-                  key: const ValueKey('user-staff'),
-                  value: _staffId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Staff member (optional)',
-                  ),
-                  items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text('Not linked to a staff member'),
-                    ),
-                    for (final s in staffChoices)
-                      DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
-                  ],
-                  onChanged: _busy ? null : (v) => _pickStaff(v, staff),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const ValueKey('user-name'),
-                  controller: _name,
-                  textInputAction: TextInputAction.next,
-                  autofocus: _isNew,
-                  enabled: !_busy,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Full name'),
-                  onChanged: _nameChanged,
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const ValueKey('user-username'),
-                  controller: _username,
-                  enabled: !_busy,
-                  autocorrect: false,
-                  inputFormatters: [
-                    TextInputFormatter.withFunction(
-                      (old, value) =>
-                          value.copyWith(text: value.text.toLowerCase()),
-                    ),
-                  ],
-                  onChanged: (_) => _usernameEdited = true,
-                  decoration: const InputDecoration(
-                    labelText: 'Username',
-                    helperText: 'What they type to sign in, e.g. mary.wanjiku',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                AppSelect<String>(
-                  key: const ValueKey('user-role'),
-                  value: named == null
-                      ? 'level:${_role.name}'
-                      : 'role:${named.id}',
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Role'),
-                  items: [
-                    // The admin's named roles first, then the access levels.
-                    for (final r in widget.roles ?? const <AccountRole>[])
-                      DropdownMenuItem(
-                        value: 'role:${r.id}',
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                r.name,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(r.base.label, style: muted),
-                          ],
+                AppField(
+                  'Staff member',
+                  optional: true,
+                  child: AppSelect<int?>(
+                    key: const ValueKey('user-staff'),
+                    value: _staffId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('Not linked to a staff member'),
+                      ),
+                      for (final s in staffChoices)
+                        DropdownMenuItem<int?>(
+                          value: s.id,
+                          child: Text(s.name),
                         ),
+                    ],
+                    onChanged: _busy ? null : (v) => _pickStaff(v, staff),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppField(
+                  'Full name',
+                  child: TextField(
+                    key: const ValueKey('user-name'),
+                    controller: _name,
+                    textInputAction: TextInputAction.next,
+                    autofocus: _isNew,
+                    enabled: !_busy,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(),
+                    onChanged: _nameChanged,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppField(
+                  'Username',
+                  child: TextField(
+                    key: const ValueKey('user-username'),
+                    controller: _username,
+                    enabled: !_busy,
+                    autocorrect: false,
+                    inputFormatters: [
+                      TextInputFormatter.withFunction(
+                        (old, value) =>
+                            value.copyWith(text: value.text.toLowerCase()),
                       ),
-                    for (final r in UserRole.values)
-                      DropdownMenuItem(
-                        value: 'level:${r.name}',
-                        child: Text(r.label),
-                      ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (v) {
-                          if (v == null) return;
-                          if (v.startsWith('role:')) {
-                            final id = int.parse(v.substring(5));
-                            final r = widget.roles!.firstWhere(
-                              (r) => r.id == id,
-                            );
-                            _pickRole(r);
-                          } else {
-                            final level = UserRole.values.byName(
-                              v.substring(6),
-                            );
-                            setState(() {
-                              _roleId = null;
-                              _role = level;
-                            });
-                          }
-                        },
+                    ],
+                    onChanged: (_) => _usernameEdited = true,
+                    decoration: const InputDecoration(
+                      helperText:
+                          'What they type to sign in, e.g. mary.wanjiku',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppField(
+                  'Role',
+                  child: AppSelect<String>(
+                    key: const ValueKey('user-role'),
+                    value: named == null
+                        ? 'level:${_role.name}'
+                        : 'role:${named.id}',
+                    isExpanded: true,
+                    decoration: const InputDecoration(),
+                    items: [
+                      // The admin's named roles first, then the access levels.
+                      for (final r in widget.roles ?? const <AccountRole>[])
+                        DropdownMenuItem(
+                          value: 'role:${r.id}',
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  r.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(r.base.label, style: muted),
+                            ],
+                          ),
+                        ),
+                      for (final r in UserRole.values)
+                        DropdownMenuItem(
+                          value: 'level:${r.name}',
+                          child: Text(r.label),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) {
+                            if (v == null) return;
+                            if (v.startsWith('role:')) {
+                              final id = int.parse(v.substring(5));
+                              final r = widget.roles!.firstWhere(
+                                (r) => r.id == id,
+                              );
+                              _pickRole(r);
+                            } else {
+                              final level = UserRole.values.byName(
+                                v.substring(6),
+                              );
+                              setState(() {
+                                _roleId = null;
+                                _role = level;
+                              });
+                            }
+                          },
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -1432,42 +1446,46 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                   const SizedBox(height: 14),
                   Text('Daily reports', style: microLabel(theme)),
                   const SizedBox(height: 4),
-                  AppSelect<int?>(
-                    key: const ValueKey('user-department'),
-                    value: _departmentId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Department'),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('No department'),
-                      ),
-                      for (final d in widget.departments)
-                        if (d.active || d.id == _departmentId)
-                          DropdownMenuItem<int?>(
-                            value: d.id,
-                            child: Text(d.name),
-                          ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _departmentId = v),
+                  AppField(
+                    'Department',
+                    child: AppSelect<int?>(
+                      key: const ValueKey('user-department'),
+                      value: _departmentId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('No department'),
+                        ),
+                        for (final d in widget.departments)
+                          if (d.active || d.id == _departmentId)
+                            DropdownMenuItem<int?>(
+                              value: d.id,
+                              child: Text(d.name),
+                            ),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _departmentId = v),
+                    ),
                   ),
                   const SizedBox(height: 10),
-                  AppSelect<ReportAccess>(
-                    key: const ValueKey('user-access'),
-                    value: _access,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Report access',
+                  AppField(
+                    'Report access',
+                    child: AppSelect<ReportAccess>(
+                      key: const ValueKey('user-access'),
+                      value: _access,
+                      isExpanded: true,
+                      decoration: const InputDecoration(),
+                      items: [
+                        for (final a in ReportAccess.values)
+                          DropdownMenuItem(value: a, child: Text(a.label)),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _access = v ?? _access),
                     ),
-                    items: [
-                      for (final a in ReportAccess.values)
-                        DropdownMenuItem(value: a, child: Text(a.label)),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _access = v ?? _access),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1479,21 +1497,23 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                 ],
                 if (_isNew) ...[
                   const SizedBox(height: 10),
-                  TextField(
-                    key: const ValueKey('user-password'),
-                    controller: _password,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _busy ? null : _save(),
-                    enabled: !_busy,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: 'Temporary password',
-                      helperText: 'They choose their own at first sign-in.',
-                      suffixIcon: IconButton(
-                        tooltip: 'Make another',
-                        icon: const Icon(Icons.casino_outlined, size: 18),
-                        onPressed: () => setState(
-                          () => _password.text = generateTemporaryPassword(),
+                  AppField(
+                    'Temporary password',
+                    child: TextField(
+                      key: const ValueKey('user-password'),
+                      controller: _password,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _busy ? null : _save(),
+                      enabled: !_busy,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        helperText: 'They choose their own at first sign-in.',
+                        suffixIcon: IconButton(
+                          tooltip: 'Make another',
+                          icon: const Icon(Icons.casino_outlined, size: 18),
+                          onPressed: () => setState(
+                            () => _password.text = generateTemporaryPassword(),
+                          ),
                         ),
                       ),
                     ),

@@ -18,6 +18,7 @@ import 'leave_widgets.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// The parts of the Leave page.
 enum LeaveTab { calendar, mine, approvals }
@@ -647,18 +648,21 @@ class _DeclineDialogState extends State<_DeclineDialog> {
                   ?.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: 14),
-            TextField(
-              key: const ValueKey('leave-decline-note'),
-              controller: _note,
-              autofocus: true,
-              maxLength: 500,
-              minLines: 2,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Why (optional)',
-                hintText: 'Two others are away that week…',
-                isDense: true,
+            AppField(
+              'Why',
+              optional: true,
+              child: TextField(
+                key: const ValueKey('leave-decline-note'),
+                controller: _note,
+                autofocus: true,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Two others are away that week…',
+                  isDense: true,
+                ),
               ),
             ),
           ],

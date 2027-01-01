@@ -13,6 +13,7 @@ import 'sign_in_screen.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import 'front_door.dart';
+import '../../widgets/parts/fields.dart';
 
 /// The first screen at every launch: who is using the app. Admin opens the
 /// admin portal (its password); the other profiles open straight away, or
@@ -298,25 +299,27 @@ class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('profile-password'),
-              controller: _password,
-              autofocus: true,
-              obscureText: !_show,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: 'Password',
-                errorText: _error,
-                errorMaxLines: 4,
-                suffixIcon: IconButton(
-                  tooltip: _show ? 'Hide password' : 'Show password',
-                  icon: Icon(
-                    _show
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 18,
+            AppField(
+              'Password',
+              child: TextField(
+                key: const ValueKey('profile-password'),
+                controller: _password,
+                autofocus: true,
+                obscureText: !_show,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  errorText: _error,
+                  errorMaxLines: 4,
+                  suffixIcon: IconButton(
+                    tooltip: _show ? 'Hide password' : 'Show password',
+                    icon: Icon(
+                      _show
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 18,
+                    ),
+                    onPressed: () => setState(() => _show = !_show),
                   ),
-                  onPressed: () => setState(() => _show = !_show),
                 ),
               ),
             ),

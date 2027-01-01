@@ -24,6 +24,7 @@ import 'welcome_checklist.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// "Away until 24 Dec" / "Away 2 – 5 Jan": their approved leave now or in
 /// the next four weeks, from what the Overview's "Who's away" reads. Null
@@ -826,52 +827,58 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                 ],
               ),
               const SizedBox(height: 22),
-              TextField(
-                key: const ValueKey('profile-title'),
-                controller: _title,
-                textInputAction: TextInputAction.next,
-                enabled: !busy,
-                maxLength: 80,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'Job title',
-                  hintText: 'e.g. Admissions counsellor',
-                  counterText: '',
-                  errorText: _tried && _title.text.trim().length > 80
-                      ? 'Keep it under 80 characters.'
-                      : null,
+              AppField(
+                'Job title',
+                child: TextField(
+                  key: const ValueKey('profile-title'),
+                  controller: _title,
+                  textInputAction: TextInputAction.next,
+                  enabled: !busy,
+                  maxLength: 80,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    hintText: 'e.g. Admissions counsellor',
+                    counterText: '',
+                    errorText: _tried && _title.text.trim().length > 80
+                        ? 'Keep it under 80 characters.'
+                        : null,
+                  ),
                 ),
               ),
               const SizedBox(height: Dt.s12),
-              TextField(
-                key: const ValueKey('profile-phone'),
-                controller: _phone,
-                textInputAction: TextInputAction.next,
-                enabled: !busy,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                onChanged: (_) => _tried ? setState(() {}) : null,
-                decoration: InputDecoration(
-                  labelText: 'Work phone',
-                  hintText: 'e.g. +254 712 345 678',
-                  errorText: _tried ? phoneProblem(_phone.text) : null,
+              AppField(
+                'Work phone',
+                child: TextField(
+                  key: const ValueKey('profile-phone'),
+                  controller: _phone,
+                  textInputAction: TextInputAction.next,
+                  enabled: !busy,
+                  keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  onChanged: (_) => _tried ? setState(() {}) : null,
+                  decoration: InputDecoration(
+                    hintText: 'e.g. +254 712 345 678',
+                    errorText: _tried ? phoneProblem(_phone.text) : null,
+                  ),
                 ),
               ),
               const SizedBox(height: Dt.s12),
-              TextField(
-                key: const ValueKey('profile-email'),
-                controller: _email,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => busy ? null : _save(),
-                enabled: !busy,
-                keyboardType: TextInputType.emailAddress,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.email],
-                onChanged: (_) => _tried ? setState(() {}) : null,
-                decoration: InputDecoration(
-                  labelText: 'Work email',
-                  hintText: 'e.g. name@studiesandawards.com',
-                  errorText: _tried ? emailProblem(_email.text) : null,
+              AppField(
+                'Work email',
+                child: TextField(
+                  key: const ValueKey('profile-email'),
+                  controller: _email,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => busy ? null : _save(),
+                  enabled: !busy,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  autofillHints: const [AutofillHints.email],
+                  onChanged: (_) => _tried ? setState(() {}) : null,
+                  decoration: InputDecoration(
+                    hintText: 'e.g. name@studiesandawards.com',
+                    errorText: _tried ? emailProblem(_email.text) : null,
+                  ),
                 ),
               ),
               const SizedBox(height: Dt.s16),

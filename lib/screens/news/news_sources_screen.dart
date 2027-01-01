@@ -15,6 +15,7 @@ import '../../widgets/app_select.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 Future<void> openNewsSources(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const NewsSourcesScreen()));
@@ -419,76 +420,90 @@ class _SourceEditorState extends ConsumerState<_SourceEditor> {
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('news-source-name'),
-                controller: _name,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('news-source-url'),
-                controller: _url,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Feed address',
-                  hintText: 'https://…',
+              AppField(
+                'Name',
+                child: TextField(
+                  key: const ValueKey('news-source-name'),
+                  controller: _name,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(),
                 ),
               ),
               const SizedBox(height: 10),
-              AppSelect<NewsCountry>(
-                key: const ValueKey('news-source-country'),
-                value: _country,
-                decoration: const InputDecoration(labelText: 'Country'),
-                items: [
-                  for (final c in NewsCountry.values)
-                    DropdownMenuItem(value: c, child: Text(c.label)),
-                ],
-                onChanged: (v) => setState(() => _country = v),
+              AppField(
+                'Feed address',
+                child: TextField(
+                  key: const ValueKey('news-source-url'),
+                  controller: _url,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(hintText: 'https://…'),
+                ),
               ),
               const SizedBox(height: 10),
-              AppSelect<SourceKind>(
-                key: const ValueKey('news-source-kind'),
-                value: _kind,
-                decoration: const InputDecoration(
-                  labelText: 'Publisher',
-                  helperText:
-                      'News outlets are shown as news: no status and never '
-                      'an important change.',
+              AppField(
+                'Country',
+                child: AppSelect<NewsCountry>(
+                  key: const ValueKey('news-source-country'),
+                  value: _country,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final c in NewsCountry.values)
+                      DropdownMenuItem(value: c, child: Text(c.label)),
+                  ],
+                  onChanged: (v) => setState(() => _country = v),
                 ),
-                items: [
-                  for (final k in SourceKind.values)
-                    DropdownMenuItem(
-                      value: k,
-                      child: Text(
-                        k == SourceKind.official
-                            ? 'Official (government or authority)'
-                            : 'News outlet',
+              ),
+              const SizedBox(height: 10),
+              AppField(
+                'Publisher',
+                child: AppSelect<SourceKind>(
+                  key: const ValueKey('news-source-kind'),
+                  value: _kind,
+                  decoration: const InputDecoration(
+                    helperText:
+                        'News outlets are shown as news: no status and never '
+                        'an important change.',
+                  ),
+                  items: [
+                    for (final k in SourceKind.values)
+                      DropdownMenuItem(
+                        value: k,
+                        child: Text(
+                          k == SourceKind.official
+                              ? 'Official (government or authority)'
+                              : 'News outlet',
+                        ),
                       ),
-                    ),
-                ],
-                onChanged: (v) =>
-                    setState(() => _kind = v ?? SourceKind.official),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _kind = v ?? SourceKind.official),
+                ),
               ),
               const SizedBox(height: 10),
-              AppSelect<String>(
-                value: _language,
-                decoration: const InputDecoration(labelText: 'Language'),
-                items: const [
-                  DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'de', child: Text('German')),
-                ],
-                onChanged: (v) => setState(() => _language = v ?? 'en'),
+              AppField(
+                'Language',
+                child: AppSelect<String>(
+                  value: _language,
+                  decoration: const InputDecoration(),
+                  items: const [
+                    DropdownMenuItem(value: 'en', child: Text('English')),
+                    DropdownMenuItem(value: 'de', child: Text('German')),
+                  ],
+                  onChanged: (v) => setState(() => _language = v ?? 'en'),
+                ),
               ),
               const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('news-source-keywords'),
-                controller: _keywords,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _saving ? null : _save(),
-                decoration: const InputDecoration(
-                  labelText: 'Only keep items mentioning (optional)',
-                  hintText: 'visa, student, immigration',
+              AppField(
+                'Only keep items mentioning',
+                optional: true,
+                child: TextField(
+                  key: const ValueKey('news-source-keywords'),
+                  controller: _keywords,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saving ? null : _save(),
+                  decoration: const InputDecoration(
+                    hintText: 'visa, student, immigration',
+                  ),
                 ),
               ),
               if (_error != null) ...[

@@ -10,6 +10,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 final _day = DateFormat('d MMM y');
 
@@ -402,17 +403,19 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
                 child: _kind == DocKind.other
                     ? Padding(
                         padding: const EdgeInsets.only(top: 14),
-                        child: TextField(
-                          key: const ValueKey('student-document-label'),
-                          controller: _label,
-                          enabled: !_busy,
-                          maxLength: 60,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                            labelText: 'Document',
-                            hintText: 'Police clearance, medical report…',
-                            isDense: true,
-                            counterText: '',
+                        child: AppField(
+                          'Document',
+                          child: TextField(
+                            key: const ValueKey('student-document-label'),
+                            controller: _label,
+                            enabled: !_busy,
+                            maxLength: 60,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              hintText: 'Police clearance, medical report…',
+                              isDense: true,
+                              counterText: '',
+                            ),
                           ),
                         ),
                       )
@@ -439,18 +442,21 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
                 ),
               ),
               const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('student-document-note'),
-                controller: _note,
-                enabled: !_busy,
-                maxLength: 300,
-                minLines: 1,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'Renewal booked, number ends 4821…',
-                  isDense: true,
+              AppField(
+                'Note',
+                optional: true,
+                child: TextField(
+                  key: const ValueKey('student-document-note'),
+                  controller: _note,
+                  enabled: !_busy,
+                  maxLength: 300,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Renewal booked, number ends 4821…',
+                    isDense: true,
+                  ),
                 ),
               ),
               if (_error != null) ...[

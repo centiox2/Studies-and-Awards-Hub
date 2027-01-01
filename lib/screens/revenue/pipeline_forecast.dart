@@ -16,6 +16,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// One part of the open pipeline.
 class ForecastStage {
@@ -265,17 +266,17 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('forecast-fee'),
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  labelText: 'Amount ($currency)',
-                  isDense: true,
+              AppField(
+                'Amount ($currency)',
+                child: TextField(
+                  key: const ValueKey('forecast-fee'),
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(isDense: true),
+                  onSubmitted: (v) => Navigator.of(context).pop(v),
                 ),
-                onSubmitted: (v) => Navigator.of(context).pop(v),
               ),
             ],
           ),

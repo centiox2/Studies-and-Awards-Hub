@@ -17,6 +17,7 @@ import 'grid_cells.dart';
 import 'grid_import_dialog.dart' show gridWhen;
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Managing a table's fields (docs/tables.md, T6): adding, renaming and
 /// ordering them, their options, who sees them, taking one away and
@@ -773,45 +774,51 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
             style: theme.textTheme.titleSmall,
           )
         else ...[
-          TextField(
-            key: const ValueKey('grid-field-name'),
-            controller: _name,
-            autofocus: f == null,
-            inputFormatters: [LengthLimitingTextInputFormatter(200)],
-            decoration: const InputDecoration(labelText: 'Name'),
-            onSubmitted: options ? null : (_) => _save(),
+          AppField(
+            'Name',
+            child: TextField(
+              key: const ValueKey('grid-field-name'),
+              controller: _name,
+              autofocus: f == null,
+              inputFormatters: [LengthLimitingTextInputFormatter(200)],
+              decoration: const InputDecoration(),
+              onSubmitted: options ? null : (_) => _save(),
+            ),
           ),
           const SizedBox(height: 14),
           if (f == null)
-            AppSelect<GridType>(
-              key: const ValueKey('grid-field-type'),
-              value: _type,
-              isExpanded: true,
-              isDense: true,
-              menuMaxHeight: 420,
-              decoration: const InputDecoration(labelText: 'What it holds'),
-              items: [
-                for (final t in _newTypes)
-                  DropdownMenuItem(
-                    value: t,
-                    child: Row(
-                      children: [
-                        Icon(gridTypeIcon(t), size: 16, color: c.textMuted),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            gridTypeName(t),
-                            overflow: TextOverflow.ellipsis,
+            AppField(
+              'What it holds',
+              child: AppSelect<GridType>(
+                key: const ValueKey('grid-field-type'),
+                value: _type,
+                isExpanded: true,
+                isDense: true,
+                menuMaxHeight: 420,
+                decoration: const InputDecoration(),
+                items: [
+                  for (final t in _newTypes)
+                    DropdownMenuItem(
+                      value: t,
+                      child: Row(
+                        children: [
+                          Icon(gridTypeIcon(t), size: 16, color: c.textMuted),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              gridTypeName(t),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-              onChanged: (t) => setState(() {
-                _type = t!;
-                _error = null;
-              }),
+                ],
+                onChanged: (t) => setState(() {
+                  _type = t!;
+                  _error = null;
+                }),
+              ),
             )
           else
             Row(
@@ -834,24 +841,27 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
             ),
             if (_type == GridType.links) ...[
               const SizedBox(height: 14),
-              AppSelect<int?>(
-                key: const ValueKey('grid-field-table'),
-                value: _linkTo,
-                isExpanded: true,
-                isDense: true,
-                menuMaxHeight: 420,
-                decoration: const InputDecoration(labelText: 'Links to'),
-                items: [
-                  for (final t in _tables)
-                    DropdownMenuItem(
-                      value: t.id,
-                      child: Text(t.name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (t) => setState(() {
-                  _linkTo = t;
-                  _error = null;
-                }),
+              AppField(
+                'Links to',
+                child: AppSelect<int?>(
+                  key: const ValueKey('grid-field-table'),
+                  value: _linkTo,
+                  isExpanded: true,
+                  isDense: true,
+                  menuMaxHeight: 420,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final t in _tables)
+                      DropdownMenuItem(
+                        value: t.id,
+                        child: Text(t.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (t) => setState(() {
+                    _linkTo = t;
+                    _error = null;
+                  }),
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -871,36 +881,42 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
             children: [
               if (_type == GridType.money) ...[
                 Expanded(
-                  child: TextField(
-                    key: const ValueKey('grid-field-currency'),
-                    controller: _currency,
-                    inputFormatters: [LengthLimitingTextInputFormatter(8)],
-                    decoration: const InputDecoration(labelText: 'Currency'),
+                  child: AppField(
+                    'Currency',
+                    child: TextField(
+                      key: const ValueKey('grid-field-currency'),
+                      controller: _currency,
+                      inputFormatters: [LengthLimitingTextInputFormatter(8)],
+                      decoration: const InputDecoration(),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
               ],
               Expanded(
-                child: AppSelect<int?>(
-                  key: const ValueKey('grid-field-decimals'),
-                  value: _precision,
-                  isExpanded: true,
-                  isDense: true,
-                  decoration: const InputDecoration(labelText: 'Decimals'),
-                  items: [
-                    // As it came: however many each number has.
-                    if (f != null && f.precision == null)
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('As typed'),
-                      ),
-                    for (var n = 0; n <= math.max(4, f?.precision ?? 0); n++)
-                      DropdownMenuItem(
-                        value: n,
-                        child: Text(n == 0 ? '1' : '1.${'0' * n}'),
-                      ),
-                  ],
-                  onChanged: (n) => setState(() => _precision = n),
+                child: AppField(
+                  'Decimals',
+                  child: AppSelect<int?>(
+                    key: const ValueKey('grid-field-decimals'),
+                    value: _precision,
+                    isExpanded: true,
+                    isDense: true,
+                    decoration: const InputDecoration(),
+                    items: [
+                      // As it came: however many each number has.
+                      if (f != null && f.precision == null)
+                        const DropdownMenuItem(
+                          value: null,
+                          child: Text('As typed'),
+                        ),
+                      for (var n = 0; n <= math.max(4, f?.precision ?? 0); n++)
+                        DropdownMenuItem(
+                          value: n,
+                          child: Text(n == 0 ? '1' : '1.${'0' * n}'),
+                        ),
+                    ],
+                    onChanged: (n) => setState(() => _precision = n),
+                  ),
                 ),
               ),
             ],

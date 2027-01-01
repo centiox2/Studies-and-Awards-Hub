@@ -10,6 +10,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/choices.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
 /// what's left after. Returns the request sent, or null.
@@ -327,18 +328,21 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
                       ),
               ),
               const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('leave-request-note'),
-                controller: _note,
-                enabled: !_busy,
-                maxLength: 500,
-                minLines: 1,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'Family wedding, doctor’s note to follow…',
-                  isDense: true,
+              AppField(
+                'Note',
+                optional: true,
+                child: TextField(
+                  key: const ValueKey('leave-request-note'),
+                  controller: _note,
+                  enabled: !_busy,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Family wedding, doctor’s note to follow…',
+                    isDense: true,
+                  ),
                 ),
               ),
               if (_error != null) ...[

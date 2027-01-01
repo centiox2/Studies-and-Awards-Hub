@@ -10,6 +10,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/parts/password_field.dart';
+import '../../widgets/parts/fields.dart';
 
 class AiSummarySettings extends ConsumerStatefulWidget {
   const AiSummarySettings({super.key});
@@ -190,11 +191,12 @@ class _AiSummarySettingsState extends ConsumerState<AiSummarySettings> {
                           ),
                         ],
                         const SizedBox(height: 16),
-                        TextField(
-                          controller: modelInput,
-                          enabled: !busy,
-                          decoration: const InputDecoration(
-                            labelText: 'Gemini model',
+                        AppField(
+                          'Gemini model',
+                          child: TextField(
+                            controller: modelInput,
+                            enabled: !busy,
+                            decoration: const InputDecoration(),
                           ),
                         ),
                         const SizedBox(height: 20),

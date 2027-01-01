@@ -25,6 +25,7 @@ import 'todo_send.dart';
 import '../../services/spell_check.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
 String todoDayLabel(DateTime d) {
@@ -681,35 +682,36 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
             style: muted,
           ),
         ),
-      TextField(
-        key: const ValueKey('todo-edit-field'),
-        controller: _title,
-        autofocus: !_inPane,
-        maxLength: 300,
-        textCapitalization: TextCapitalization.sentences,
-        spellCheckConfiguration: AppSpellCheck.configuration,
-        contextMenuBuilder: spellCheckMenu,
-        decoration: InputDecoration(
-          labelText: 'To-do',
-          counterText: '',
-          errorText: _error,
+      AppField(
+        'To-do',
+        child: TextField(
+          key: const ValueKey('todo-edit-field'),
+          controller: _title,
+          autofocus: !_inPane,
+          maxLength: 300,
+          textCapitalization: TextCapitalization.sentences,
+          spellCheckConfiguration: AppSpellCheck.configuration,
+          contextMenuBuilder: spellCheckMenu,
+          decoration: InputDecoration(counterText: '', errorText: _error),
+          onSubmitted: (_) => _save(),
         ),
-        onSubmitted: (_) => _save(),
       ),
       const SizedBox(height: 10),
-      TextField(
-        key: const ValueKey('todo-edit-notes'),
-        controller: _notes,
-        minLines: 2,
-        maxLines: 6,
-        maxLength: 2000,
-        textCapitalization: TextCapitalization.sentences,
-        spellCheckConfiguration: AppSpellCheck.configuration,
-        contextMenuBuilder: spellCheckMenu,
-        decoration: const InputDecoration(
-          labelText: 'Notes',
-          counterText: '',
-          alignLabelWithHint: true,
+      AppField(
+        'Notes',
+        child: TextField(
+          key: const ValueKey('todo-edit-notes'),
+          controller: _notes,
+          minLines: 2,
+          maxLines: 6,
+          maxLength: 2000,
+          textCapitalization: TextCapitalization.sentences,
+          spellCheckConfiguration: AppSpellCheck.configuration,
+          contextMenuBuilder: spellCheckMenu,
+          decoration: const InputDecoration(
+            counterText: '',
+            alignLabelWithHint: true,
+          ),
         ),
       ),
       if (_clientKey != null)
@@ -774,15 +776,15 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
               for (final o in outputs)
                 SizedBox(
                   width: 150,
-                  child: TextField(
-                    key: ValueKey('todo-count-${o.key}'),
-                    controller: _countControllers[o.key],
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: _inPane ? (_) => _rebuild() : null,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      labelText: o.label,
+                  child: AppField(
+                    o.label,
+                    child: TextField(
+                      key: ValueKey('todo-count-${o.key}'),
+                      controller: _countControllers[o.key],
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: _inPane ? (_) => _rebuild() : null,
+                      decoration: InputDecoration(isDense: true),
                     ),
                   ),
                 ),

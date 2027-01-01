@@ -27,6 +27,7 @@ import 'time_off_dialog.dart';
 import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
 import '../../widgets/section_tabs.dart';
+import '../../widgets/parts/fields.dart';
 
 /// "Now" for the tracker's today column (tests set it).
 @visibleForTesting
@@ -1895,21 +1896,26 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
             Dt.s4,
           ),
           child: narrowTextLayout
-              ? AppSelect<int>(
-                  key: ValueKey(day.day.id),
-                  value: index,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Day'),
-                  items: [
-                    for (final (i, entry) in days.indexed)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(DateFormat('EEEE').format(entry.day.date)),
-                      ),
-                  ],
-                  onChanged: (next) {
-                    if (next != null) selectDay(next);
-                  },
+              ? AppField(
+                  'Day',
+                  child: AppSelect<int>(
+                    key: ValueKey(day.day.id),
+                    value: index,
+                    isExpanded: true,
+                    decoration: const InputDecoration(),
+                    items: [
+                      for (final (i, entry) in days.indexed)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(
+                            DateFormat('EEEE').format(entry.day.date),
+                          ),
+                        ),
+                    ],
+                    onChanged: (next) {
+                      if (next != null) selectDay(next);
+                    },
+                  ),
                 )
               : UnderlineTabs<int>(
                   tabs: [

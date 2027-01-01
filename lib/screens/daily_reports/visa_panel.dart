@@ -15,6 +15,7 @@ import 'task_countries.dart';
 import 'visa_assign.dart' show visaCountryName;
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 final _checkedTime = DateFormat('HH:mm');
 final _checkedDay = DateFormat('EEE d MMM, HH:mm');
@@ -374,16 +375,18 @@ class _FolderLinkDialogState extends ConsumerState<_FolderLinkDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('visa-panel-link'),
-              controller: _link,
-              autofocus: true,
-              enabled: !_busy,
-              onSubmitted: (_) => _use(),
-              decoration: const InputDecoration(
-                labelText: 'Folder link',
-                hintText: 'https://drive.google.com/drive/folders/…',
-                prefixIcon: Icon(Icons.link, size: 18),
+            AppField(
+              'Folder link',
+              child: TextField(
+                key: const ValueKey('visa-panel-link'),
+                controller: _link,
+                autofocus: true,
+                enabled: !_busy,
+                onSubmitted: (_) => _use(),
+                decoration: const InputDecoration(
+                  hintText: 'https://drive.google.com/drive/folders/…',
+                  prefixIcon: Icon(Icons.link, size: 18),
+                ),
               ),
             ),
             const SizedBox(height: 8),

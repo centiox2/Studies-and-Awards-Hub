@@ -38,6 +38,7 @@ import 'report_ui.dart';
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
+import '../../widgets/parts/fields.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -2148,24 +2149,26 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
             ],
             if (blocked) ...[
               const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('report-blocker'),
-                controller: _blocker,
-                enabled: !_busy,
-                minLines: 1,
-                maxLines: 3,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                decoration: InputDecoration(
-                  labelText: waiting
-                      ? 'Waiting on who or what? (required)'
-                      : 'Why is it blocked? (required)',
-                  hintText: waiting
-                      ? 'A person, a reply, a document… No due-time alert meanwhile.'
-                      : 'The problem, and the help you need',
-                  counterText: '',
+              AppField(
+                waiting
+                    ? 'Waiting on who or what? (required)'
+                    : 'Why is it blocked? (required)',
+                child: TextField(
+                  key: const ValueKey('report-blocker'),
+                  controller: _blocker,
+                  enabled: !_busy,
+                  minLines: 1,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  decoration: InputDecoration(
+                    hintText: waiting
+                        ? 'A person, a reply, a document… No due-time alert meanwhile.'
+                        : 'The problem, and the help you need',
+                    counterText: '',
+                  ),
                 ),
               ),
             ],
@@ -2961,17 +2964,17 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               const SizedBox(height: 12),
             ],
             if (_titleEditable)
-              TextField(
-                key: const ValueKey('submit-title'),
-                controller: _title,
-                enabled: !_busy,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                decoration: const InputDecoration(
-                  labelText: 'Task',
-                  counterText: '',
+              AppField(
+                'Task',
+                child: TextField(
+                  key: const ValueKey('submit-title'),
+                  controller: _title,
+                  enabled: !_busy,
+                  maxLength: 300,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  decoration: const InputDecoration(counterText: ''),
                 ),
               )
             else
@@ -2981,21 +2984,23 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
               ),
             const SizedBox(height: 12),
             if (_own) ...[
-              TextField(
-                key: const ValueKey('submit-details'),
-                controller: _details,
-                autofocus: !_returned,
-                enabled: !_busy,
-                minLines: 2,
-                maxLines: 8,
-                maxLength: 4000,
-                textCapitalization: TextCapitalization.sentences,
-                spellCheckConfiguration: AppSpellCheck.configuration,
-                contextMenuBuilder: spellCheckMenu,
-                decoration: const InputDecoration(
-                  labelText: 'What you did',
-                  hintText: 'The work done, results, anything left over',
-                  counterText: '',
+              AppField(
+                'What you did',
+                child: TextField(
+                  key: const ValueKey('submit-details'),
+                  controller: _details,
+                  autofocus: !_returned,
+                  enabled: !_busy,
+                  minLines: 2,
+                  maxLines: 8,
+                  maxLength: 4000,
+                  textCapitalization: TextCapitalization.sentences,
+                  spellCheckConfiguration: AppSpellCheck.configuration,
+                  contextMenuBuilder: spellCheckMenu,
+                  decoration: const InputDecoration(
+                    hintText: 'The work done, results, anything left over',
+                    counterText: '',
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -3029,27 +3034,29 @@ class _SubmitDialogState extends ConsumerState<_SubmitDialog> {
                 ),
               const SizedBox(height: 8),
             ],
-            TextField(
-              key: const ValueKey('submit-note'),
-              controller: _note,
-              autofocus: !_own,
-              enabled: !_busy,
-              minLines: _own ? 1 : 2,
-              maxLines: _own ? 4 : 8,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-              spellCheckConfiguration: AppSpellCheck.configuration,
-              contextMenuBuilder: spellCheckMenu,
-              decoration: InputDecoration(
-                labelText: _returned
-                    ? 'What you changed (optional)'
-                    : _own
-                    ? 'Note to $reviewer (optional)'
-                    : 'What you did (optional)',
-                hintText: _own
-                    ? null
-                    : 'The work done, results, anything left over',
-                counterText: '',
+            AppField(
+              _returned
+                  ? 'What you changed (optional)'
+                  : _own
+                  ? 'Note to $reviewer (optional)'
+                  : 'What you did (optional)',
+              child: TextField(
+                key: const ValueKey('submit-note'),
+                controller: _note,
+                autofocus: !_own,
+                enabled: !_busy,
+                minLines: _own ? 1 : 2,
+                maxLines: _own ? 4 : 8,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                spellCheckConfiguration: AppSpellCheck.configuration,
+                contextMenuBuilder: spellCheckMenu,
+                decoration: InputDecoration(
+                  hintText: _own
+                      ? null
+                      : 'The work done, results, anything left over',
+                  counterText: '',
+                ),
               ),
             ),
             const SizedBox(height: 6),

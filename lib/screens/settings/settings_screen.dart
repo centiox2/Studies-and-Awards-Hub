@@ -331,28 +331,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Wrap(
                 spacing: Dt.s8,
                 runSpacing: Dt.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 360),
-                    child: AppSelect<int>(
-                      value: effectiveWeekId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Week to export',
-                        isDense: true,
-                      ),
-                      items: [
-                        for (final w in weeks)
-                          DropdownMenuItem(
-                            value: w.week.id,
-                            child: Text(
-                              _weekLabel(w.week),
-                              overflow: TextOverflow.ellipsis,
+                    child: AppField(
+                      'Week to export',
+                      child: AppSelect<int>(
+                        value: effectiveWeekId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(isDense: true),
+                        items: [
+                          for (final w in weeks)
+                            DropdownMenuItem(
+                              value: w.week.id,
+                              child: Text(
+                                _weekLabel(w.week),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _exportWeekId = v),
+                        ],
+                        onChanged: (v) => setState(() => _exportWeekId = v),
+                      ),
                     ),
                   ),
                   OutlinedButton.icon(

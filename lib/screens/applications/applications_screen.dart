@@ -50,6 +50,7 @@ import '../../widgets/parts/buttons.dart' show AppIconButton;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -1550,29 +1551,32 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       ValueChanged<String?> onChanged,
     ) => SizedBox(
       width: 200,
-      child: AppSelect<String?>(
-        value: value,
-        isExpanded: true,
-        isDense: true,
-        style: theme.textTheme.bodyMedium,
-        decoration: InputDecoration(labelText: label, isDense: true),
-        items: [
-          const DropdownMenuItem(value: null, child: TrText('All')),
-          // The chosen one stays listed even when nothing has it any more.
-          for (final v in {...values, ?value})
-            DropdownMenuItem(
-              value: v,
-              child: Text(v, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: onChanged,
+      child: AppField(
+        label,
+        child: AppSelect<String?>(
+          value: value,
+          isExpanded: true,
+          isDense: true,
+          style: theme.textTheme.bodyMedium,
+          decoration: InputDecoration(isDense: true),
+          items: [
+            const DropdownMenuItem(value: null, child: TrText('All')),
+            // The chosen one stays listed even when nothing has it any more.
+            for (final v in {...values, ?value})
+              DropdownMenuItem(
+                value: v,
+                child: Text(v, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
       ),
     );
 
     final controls = Wrap(
       spacing: 10,
       runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
         SizedBox(width: 260, child: _searchField()),
         filter(
@@ -1604,22 +1608,24 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         if (!table)
           SizedBox(
             width: 230,
-            child: AppSelect<_AppSort>(
-              key: const ValueKey('applications-sort'),
-              value: _sort,
-              isExpanded: true,
-              isDense: true,
-              style: theme.textTheme.bodyMedium,
-              decoration: const InputDecoration(
-                labelText: 'Sort by',
+            child: AppField(
+              'Sort by',
+              child: AppSelect<_AppSort>(
+                key: const ValueKey('applications-sort'),
+                value: _sort,
+                isExpanded: true,
                 isDense: true,
-                prefixIcon: Icon(Icons.sort, size: 18),
+                style: theme.textTheme.bodyMedium,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.sort, size: 18),
+                ),
+                items: [
+                  for (final s in _AppSort.values)
+                    DropdownMenuItem(value: s, child: Text(s.label)),
+                ],
+                onChanged: (v) => setState(() => _sort = v ?? _AppSort.stage),
               ),
-              items: [
-                for (final s in _AppSort.values)
-                  DropdownMenuItem(value: s, child: Text(s.label)),
-              ],
-              onChanged: (v) => setState(() => _sort = v ?? _AppSort.stage),
             ),
           ),
         FilterChip(
@@ -2695,15 +2701,15 @@ class _SaveFilterDialogState extends State<_SaveFilterDialog> {
     title: const Text('Save these filters'),
     content: SizedBox(
       width: 360,
-      child: TextField(
-        key: const ValueKey('saved-filter-name'),
-        controller: _name,
-        autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'My overdue offers',
+      child: AppField(
+        'Name',
+        child: TextField(
+          key: const ValueKey('saved-filter-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'My overdue offers'),
+          onSubmitted: (v) => Navigator.of(context).pop(v),
         ),
-        onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
     ),
     actions: [

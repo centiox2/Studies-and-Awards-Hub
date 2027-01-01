@@ -10,6 +10,7 @@ import '../../repositories/client_count_repository.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Every edit to a client number — which staff member's day, from what to
 /// what, and when — newest first. [weekId] opens it on one week; the week
@@ -73,7 +74,7 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
         child: Wrap(
           spacing: 12,
           runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.end,
           children: [
             Text(
               'Every change to a client number, newest first. Quick '
@@ -84,52 +85,55 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
             ),
             SizedBox(
               width: 240,
-              child: AppSelect<int?>(
-                key: const ValueKey('change-history-week'),
-                value: _week,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Week',
-                  isDense: true,
-                ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('All weeks')),
-                  for (final w in weeks)
-                    DropdownMenuItem(
-                      value: w.week.id,
-                      child: Text(
-                        '${DateFormat('d MMM').format(w.week.startDate)}'
-                        ' – '
-                        '${DateFormat('d MMM y').format(w.week.endDate)}',
-                      ),
+              child: AppField(
+                'Week',
+                child: AppSelect<int?>(
+                  key: const ValueKey('change-history-week'),
+                  value: _week,
+                  isExpanded: true,
+                  decoration: const InputDecoration(isDense: true),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('All weeks'),
                     ),
-                ],
-                onChanged: (v) => setState(() {
-                  _week = v;
-                  _staff = null;
-                }),
+                    for (final w in weeks)
+                      DropdownMenuItem(
+                        value: w.week.id,
+                        child: Text(
+                          '${DateFormat('d MMM').format(w.week.startDate)}'
+                          ' – '
+                          '${DateFormat('d MMM y').format(w.week.endDate)}',
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _week = v;
+                    _staff = null;
+                  }),
+                ),
               ),
             ),
             if (names.length > 1)
               SizedBox(
                 key: ValueKey('staff-filter-$_week'),
                 width: 220,
-                child: AppSelect<String?>(
-                  value: _staff,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Staff',
-                    isDense: true,
+                child: AppField(
+                  'Staff',
+                  child: AppSelect<String?>(
+                    value: _staff,
+                    isExpanded: true,
+                    decoration: const InputDecoration(isDense: true),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: TrText('Everyone'),
+                      ),
+                      for (final n in names)
+                        DropdownMenuItem(value: n, child: Text(n)),
+                    ],
+                    onChanged: (v) => setState(() => _staff = v),
                   ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: TrText('Everyone'),
-                    ),
-                    for (final n in names)
-                      DropdownMenuItem(value: n, child: Text(n)),
-                  ],
-                  onChanged: (v) => setState(() => _staff = v),
                 ),
               ),
           ],

@@ -244,19 +244,21 @@ class _NewsAiSettingsState extends ConsumerState<NewsAiSettings> {
                         ),
                       ],
                       const SizedBox(height: 16),
-                      TextField(
-                        key: ValueKey('news-ai-model-$_provider'),
-                        controller: _model,
-                        enabled: !_busy,
-                        decoration: InputDecoration(
-                          labelText: '$_providerName model',
-                          hintText: _openRouter
-                              ? 'perplexity/sonar'
-                              : 'gemini-3.5-flash-lite',
-                          helperText: _openRouter
-                              ? 'The model id as OpenRouter shows it, '
-                                    'including any :free ending.'
-                              : null,
+                      AppField(
+                        '$_providerName model',
+                        child: TextField(
+                          key: ValueKey('news-ai-model-$_provider'),
+                          controller: _model,
+                          enabled: !_busy,
+                          decoration: InputDecoration(
+                            hintText: _openRouter
+                                ? 'perplexity/sonar'
+                                : 'gemini-3.5-flash-lite',
+                            helperText: _openRouter
+                                ? 'The model id as OpenRouter shows it, '
+                                      'including any :free ending.'
+                                : null,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),

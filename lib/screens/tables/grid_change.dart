@@ -12,6 +12,7 @@ import 'grid_cells.dart';
 import 'grid_day.dart';
 import 'grid_editing.dart';
 import 'grid_links.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Puts one value in the same field of several records. True: it did.
 Future<bool> showGridChange(
@@ -182,29 +183,31 @@ class _ChangeDialogState extends State<_ChangeDialog> {
 
     final Widget value;
     if (_typed) {
-      value = TextField(
-        key: const ValueKey('grid-change-text'),
-        controller: _text,
-        keyboardType: gridKeyboard(f),
-        minLines: long ? 3 : 1,
-        maxLines: long ? 8 : 1,
-        onChanged: (_) => setState(() {
-          _error = null;
-          if (!_none) _clear = false;
-        }),
-        onSubmitted: long ? null : (_) => _save(),
-        decoration: InputDecoration(
-          labelText: 'New value',
-          errorText: _error,
-          errorMaxLines: 3,
-          suffixIcon: f.type.isDate
-              ? IconButton(
-                  key: const ValueKey('grid-change-day'),
-                  tooltip: 'Pick a day',
-                  onPressed: _pickDay,
-                  icon: Icon(gridTypeIcon(f.type), size: 17),
-                )
-              : null,
+      value = AppField(
+        'New value',
+        child: TextField(
+          key: const ValueKey('grid-change-text'),
+          controller: _text,
+          keyboardType: gridKeyboard(f),
+          minLines: long ? 3 : 1,
+          maxLines: long ? 8 : 1,
+          onChanged: (_) => setState(() {
+            _error = null;
+            if (!_none) _clear = false;
+          }),
+          onSubmitted: long ? null : (_) => _save(),
+          decoration: InputDecoration(
+            errorText: _error,
+            errorMaxLines: 3,
+            suffixIcon: f.type.isDate
+                ? IconButton(
+                    key: const ValueKey('grid-change-day'),
+                    tooltip: 'Pick a day',
+                    onPressed: _pickDay,
+                    icon: Icon(gridTypeIcon(f.type), size: 17),
+                  )
+                : null,
+          ),
         ),
       );
     } else if (f.type == GridType.checkbox) {
@@ -266,38 +269,43 @@ class _ChangeDialogState extends State<_ChangeDialog> {
             children: [
               // Room for the label on the box's edge.
               const SizedBox(height: 6),
-              AppSelect<int>(
-                key: const ValueKey('grid-change-field'),
-                value: f.id,
-                isExpanded: true,
-                menuMaxHeight: 420,
-                decoration: const InputDecoration(labelText: 'Field'),
-                items: [
-                  for (final f in widget.fields)
-                    DropdownMenuItem(
-                      value: f.id,
-                      child: Row(
-                        children: [
-                          Icon(
-                            gridTypeIcon(f.type),
-                            size: 15,
-                            color: c.textMuted,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              f.name,
-                              overflow: TextOverflow.ellipsis,
+              AppField(
+                'Field',
+                child: AppSelect<int>(
+                  key: const ValueKey('grid-change-field'),
+                  value: f.id,
+                  isExpanded: true,
+                  menuMaxHeight: 420,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final f in widget.fields)
+                      DropdownMenuItem(
+                        value: f.id,
+                        child: Row(
+                          children: [
+                            Icon(
+                              gridTypeIcon(f.type),
+                              size: 15,
+                              color: c.textMuted,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                f.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-                onChanged: (id) {
-                  final to = widget.fields.where((f) => f.id == id).firstOrNull;
-                  if (to != null && to.id != f.id) _to(to);
-                },
+                  ],
+                  onChanged: (id) {
+                    final to = widget.fields
+                        .where((f) => f.id == id)
+                        .firstOrNull;
+                    if (to != null && to.id != f.id) _to(to);
+                  },
+                ),
               ),
               const SizedBox(height: 14),
               // Another field: a box of its own.

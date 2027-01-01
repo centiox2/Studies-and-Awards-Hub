@@ -64,6 +64,7 @@ import '../tables/grid_find.dart' show showGridFind;
 import '../tools/costs_view.dart' show workOutCostsFor;
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../widgets/parts/fields.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -1004,22 +1005,28 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       ];
       return SizedBox(
         width: 200,
-        child: AppSelect<String?>(
-          key: ValueKey(key),
-          value: value,
-          isExpanded: true,
-          isDense: true,
-          style: theme.textTheme.bodyMedium,
-          decoration: InputDecoration(labelText: label, isDense: true),
-          items: [
-            const DropdownMenuItem<String?>(value: null, child: TrText('All')),
-            for (final (v, l) in all)
-              DropdownMenuItem<String?>(
-                value: v,
-                child: Text(l, overflow: TextOverflow.ellipsis),
+        child: AppField(
+          label,
+          child: AppSelect<String?>(
+            key: ValueKey(key),
+            value: value,
+            isExpanded: true,
+            isDense: true,
+            style: theme.textTheme.bodyMedium,
+            decoration: InputDecoration(isDense: true),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: TrText('All'),
               ),
-          ],
-          onChanged: (v) => setState(() => onChanged(v)),
+              for (final (v, l) in all)
+                DropdownMenuItem<String?>(
+                  value: v,
+                  child: Text(l, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => setState(() => onChanged(v)),
+          ),
         ),
       );
     }
@@ -1315,7 +1322,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final filters = Wrap(
       spacing: 10,
       runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
         SizedBox(width: 260, child: search),
         filter('students-status', 'Status', _status, [
@@ -1330,22 +1337,24 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           ], (v) => _contact = v),
         SizedBox(
           width: 230,
-          child: AppSelect<_Sort>(
-            key: const ValueKey('students-sort'),
-            value: _sort,
-            isExpanded: true,
-            isDense: true,
-            style: theme.textTheme.bodyMedium,
-            decoration: const InputDecoration(
-              labelText: 'Sort by',
+          child: AppField(
+            'Sort by',
+            child: AppSelect<_Sort>(
+              key: const ValueKey('students-sort'),
+              value: _sort,
+              isExpanded: true,
               isDense: true,
-              prefixIcon: Icon(Icons.sort, size: 18),
+              style: theme.textTheme.bodyMedium,
+              decoration: const InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.sort, size: 18),
+              ),
+              items: [
+                for (final s in _Sort.values)
+                  DropdownMenuItem(value: s, child: Text(s.label)),
+              ],
+              onChanged: (v) => setState(() => _sort = v ?? _Sort.status),
             ),
-            items: [
-              for (final s in _Sort.values)
-                DropdownMenuItem(value: s, child: Text(s.label)),
-            ],
-            onChanged: (v) => setState(() => _sort = v ?? _Sort.status),
           ),
         ),
         FilterChip(
@@ -2612,19 +2621,21 @@ class _ViewNameDialogState extends State<_ViewNameDialog> {
                 ?.copyWith(color: context.clarity.textMuted),
           ),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('students-view-name'),
-            controller: _name,
-            autofocus: true,
-            maxLength: 40,
-            textCapitalization: TextCapitalization.sentences,
-            spellCheckConfiguration: AppSpellCheck.configuration,
-            contextMenuBuilder: spellCheckMenu,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _save(),
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Visa stage, no update',
+          AppField(
+            'Name',
+            child: TextField(
+              key: const ValueKey('students-view-name'),
+              controller: _name,
+              autofocus: true,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.sentences,
+              spellCheckConfiguration: AppSpellCheck.configuration,
+              contextMenuBuilder: spellCheckMenu,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+              decoration: const InputDecoration(
+                hintText: 'Visa stage, no update',
+              ),
             ),
           ),
         ],

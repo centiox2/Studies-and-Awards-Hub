@@ -3008,7 +3008,9 @@ class _TableViewState extends ConsumerState<_TableView> {
             key: const ValueKey('grid-side-find'),
             controller: _findView,
             onChanged: (_) => setState(() {}),
-            style: theme.textTheme.bodySmall?.copyWith(fontSize: AppText.cell.fontSize),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: AppText.cell.fontSize,
+            ),
             hint: 'Find a view',
           ),
           const SizedBox(height: 8),
