@@ -703,12 +703,17 @@ void main() {
       await tester.tap(find.text('Madaraka Day').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('holiday-save')));
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       final before = container.read(leaveVersionProvider);
       Navigator.of(
         tester.element(find.byKey(const ValueKey('holidays-window'))),
       ).pop();
-      await tester.pump(const Duration(seconds: 1));
+      // (It keeps turning while it waits, so nothing settles.)
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       expect(find.byKey(const ValueKey('holidays-window')), findsNothing);
       cloud.slow!.complete();
       await tester.pumpAndSettle();
