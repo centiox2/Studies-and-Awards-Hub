@@ -560,6 +560,8 @@ void main() {
       await tap(tester, 'cost-sheet-90');
       final w = container.read(costWorkProvider)!;
       expect((w.rate, w.bankToo, w.typed['living']), (80, true, 30000));
+      // (Nor is there, so an update of the app isn't held back.)
+      expect(w.changed, isFalse);
       await tap(tester, 'cost-back');
       expect(key('cost-list'), findsOne);
     });

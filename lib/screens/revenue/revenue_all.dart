@@ -98,7 +98,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
 
     final List<RevenueEntry> entries;
     if (searching) {
-      entries = repo.search(_query.text, limit: 500);
+      entries = repo.search(_query.text);
     } else {
       final last = DateTime(_month.year, _month.month + 1, 0);
       entries = repo.entriesBetween(_month, last).reversed.toList();
@@ -349,8 +349,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
     final title = searching ? 'Found' : 'Transactions';
     final trailing = entries.isEmpty
         ? null
-        : '${entries.length} · ${formatMoney(total, currency)}'
-              '${searching && entries.length == 500 ? ' (first 500)' : ''}';
+        : '${entries.length} · ${formatMoney(total, currency)}';
 
     return CustomScrollView(
       slivers: [

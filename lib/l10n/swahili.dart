@@ -782,6 +782,8 @@ const swahili = <String, String>{
       'Orodha haikuweza kusomwa. Angalia intaneti kisha uifungue tena.',
   'The client’s copy': 'Nakala ya mteja',
   'The client’s Drive folder': 'Folda ya Drive ya mteja',
+  'The computer went off while settings were being saved, so they start afresh. Drafts that weren’t sent are gone.': 'Kompyuta ilizima mipangilio ilipokuwa ikihifadhiwa, kwa hivyo inaanza upya. Rasimu ambazo hazikutumwa zimepotea.',
+  'The computer went off while settings were being saved. They’re back from the copy.': 'Kompyuta ilizima mipangilio ilipokuwa ikihifadhiwa. Imerudishwa kutoka kwenye nakala.',
   'The conversation shows when you’re online.':
       'Mazungumzo yanaonekana ukiwa mtandaoni.',
   'The daily target, currency, payment purposes and receipts.':

@@ -113,7 +113,7 @@ Future<bool> showReportDetails(
             talk: talk,
           ),
         ),
-        transitionBuilder: (_, animation, _, child) => FadeTransition(
+        transitionBuilder: (_, animation, _, child) => LightFadeTransition(
           opacity: animation,
           child: ScaleTransition(
             scale: Tween(begin: .97, end: 1.0).animate(

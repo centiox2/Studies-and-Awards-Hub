@@ -552,6 +552,12 @@ void main() {
     expect(repo.search('45,000').single.id, a);
     expect(repo.search('consultation').single.note, 'Cash');
     expect(repo.search('nobody'), isEmpty);
+    // All of them, however many: their total is the whole of it.
+    for (var i = 0; i < 510; i++) {
+      repo.add(day, 100, note: 'Photocopies');
+    }
+    expect(repo.search('photocopies'), hasLength(510));
+    expect(repo.search('photocopies', limit: 40), hasLength(40));
   });
 
   testWidgets('a batch from photos can be undone in one tap', (tester) async {

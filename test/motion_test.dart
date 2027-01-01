@@ -2,25 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/widgets/motion.dart';
 
-/// Changing page fades the old one out. It must keep the old page as it is
-/// while it fades: version 1.3.0 threw it away and built it again from
-/// scratch (with every editor on the weekly tracker), which made every
-/// page change slow.
+/// Changing view: each is built once, the old one is gone at once, and only
+/// small things are ever see-through.
 void main() {
   testWidgets('the page that is leaving is not built again', (tester) async {
     final starts = <String, int>{};
     Widget page(String name) =>
         KeyedSubtree(key: ValueKey(name), child: _Page(name, starts));
     Widget app(String name) =>
-        MaterialApp(home: FadeThroughSwitcher(child: page(name)));
+        MaterialApp(home: RiseSwitcher(child: page(name)));
 
     await tester.pumpWidget(app('tracker'));
     expect(starts, {'tracker': 1});
 
     await tester.pumpWidget(app('revenue'));
     await tester.pump(const Duration(milliseconds: 50));
-    // Both are on screen mid-change; the tracker is the same one as before.
-    expect(find.text('tracker'), findsOneWidget);
+    // One page at a time: two over each other, see-through, take far more
+    // memory than either.
+    expect(find.text('tracker'), findsNothing);
     expect(find.text('revenue'), findsOneWidget);
     expect(starts, {'tracker': 1, 'revenue': 1});
 
@@ -29,11 +28,51 @@ void main() {
     expect(starts, {'tracker': 1, 'revenue': 1});
   });
 
+  testWidgets('a card fades; something big is simply there, and gone early', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    Future<RenderLightFade> at(double opacity, Size size) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: LightFade(
+              opacity: opacity,
+              child: SizedBox.fromSize(
+                size: size,
+                child: const ColoredBox(color: Color(0xFF123456)),
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.renderObject(find.byType(LightFade));
+    }
+
+    final colour = paints..rect(color: const Color(0xFF123456));
+    const card = Size(300, 100), panel = Size(350, 280);
+    expect((await at(.4, card)).fades, isTrue);
+    expect((await at(1, card)).fades, isFalse);
+    // Coming in: there from the start.
+    await at(0, panel);
+    var big = await at(.4, panel);
+    expect(big.fades, isFalse);
+    expect(big, colour);
+    // On its way out: still there at first, then gone.
+    expect(await at(.9, panel), colour);
+    expect(await at(.7, panel), colour);
+    big = await at(.3, panel);
+    expect(big, isNot(colour));
+    expect(await at(0, card), isNot(colour));
+  });
+
   testWidgets('only the new page takes clicks', (tester) async {
     var oldTaps = 0;
     var newTaps = 0;
     Widget app(bool second) => MaterialApp(
-      home: FadeThroughSwitcher(
+      home: RiseSwitcher(
         child: KeyedSubtree(
           key: ValueKey(second),
           child: SizedBox.expand(

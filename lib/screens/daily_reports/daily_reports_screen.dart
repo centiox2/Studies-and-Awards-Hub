@@ -217,15 +217,6 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
     ref.listen(reportFocusProvider, (_, f) {
       if (f != null) setState(() => _onFocusRequest(f));
     });
-    // Something saved offline was refused when sent: say why, once.
-    ref.listen(reportOutboxProvider, (_, _) {
-      final outbox = ref.read(reportOutboxProvider.notifier);
-      final why = outbox.refused;
-      if (why != null) {
-        outbox.refused = null;
-        _snack(context, 'Something saved offline couldn’t be sent: $why');
-      }
-    });
     final start = ref.watch(reportViewProvider);
     final badge = ref.watch(reportBadgeProvider) ?? start?.badge;
     if (start == null) {

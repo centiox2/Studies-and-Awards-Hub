@@ -182,7 +182,7 @@ class _DetailPaneRoute<T> extends PopupRoute<T> {
         begin: const Offset(.08, 0),
         end: Offset.zero,
       ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-      child: FadeTransition(opacity: animation, child: child),
+      child: LightFadeTransition(opacity: animation, child: child),
     );
   }
 }

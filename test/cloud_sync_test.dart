@@ -6442,6 +6442,8 @@ void main() {
     await settle(tester);
     final outbox = container.read(reportOutboxProvider.notifier);
 
+    container.read(navTabProvider.notifier).set(AppTab.start);
+    await settle(tester);
     cloud.offline = true;
     // One the server will refuse (no title), one it takes.
     await tester.runAsync(
@@ -6462,6 +6464,14 @@ void main() {
     expect(left, hasLength(1), reason: 'the refused one is kept');
     expect(left.single.error, isNotNull);
     expect(outbox.refusals.values.single, isNotEmpty);
+    // Said on any page, not only on Tasks.
+    expect(container.read(navTabProvider), isNot(AppTab.dailyReports));
+    expect(
+      find.textContaining('Something saved offline couldn’t be sent'),
+      findsOneWidget,
+    );
+    expect(outbox.refused, isNull);
+    expect(find.byKey(const ValueKey('refused-open')), findsOneWidget);
     final made = cloud.reports.values.where(
       (r) => r['description'] == 'Ring the bank',
     );

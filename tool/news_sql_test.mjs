@@ -485,4 +485,17 @@ assert.deepEqual(
 );
 assert.ok(highlights.length <= 8);
 
+// An effective date can be set, left alone and taken off again.
+await db.exec(
+  readFileSync("supabase/migrations/20270210090000_news_date_leave_told.sql", "utf8").split("create or replace function public.leave_cancel")[0],
+);
+const dated = async (d) => {
+  await one("select public.news_article_update('admin', $1, null, null, null, null, null, $2::date)", [capsId, d]);
+  return one("select effective_date::text from private.news_articles where id = $1", [capsId]);
+};
+assert.equal(await dated("2027-03-01"), "2027-03-01");
+assert.equal(await dated(null), "2027-03-01");
+assert.equal(await dated("-infinity"), null);
+await fails("select public.news_article_update('team', $1, null, null, null, null, null, '-infinity')", [capsId], "admin_required");
+
 console.log("news_sql_test: all checks passed");

@@ -309,8 +309,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
             : _ErrorLine(_error!, onRetry: _load),
       );
     } else {
-      body = AnimatedSwitcher(
-        duration: Motion.fast,
+      body = RiseSwitcher(
         child: KeyedSubtree(
           key: ValueKey(tab),
           child: switch (tab) {

@@ -134,6 +134,32 @@ jobs:
           [Win]::ShowWindow($w, 9) | Out-Null
           Start-Sleep -Milliseconds 500; Shot 'bar-back'
           Stop-Process $app
+      # As after a power cut: switched off without closing, the settings file
+      # full of zeros, and Windows and someone both opening the app.
+      - name: Starting again after a power cut, twice at once
+        shell: pwsh
+        run: |
+          $exe = (Get-Item build/windows/x64/runner/Debug/*.exe)
+          $settings = Get-ChildItem $env:APPDATA -Recurse -Filter shared_preferences.json | Select-Object -First 1
+          if (-not $settings) { throw 'No settings file' }
+          $path = $settings.FullName
+          if (-not (Test-Path "$path.safe")) { throw 'The settings have no copy' }
+          function Kinds($file) { (Get-Content $file -Raw | ConvertFrom-Json -AsHashtable).Keys.Count }
+          $had = Kinds "$path.safe"
+          foreach ($round in 1..3) {
+            [IO.File]::WriteAllBytes($path, [byte[]]::new(5000))
+            $first = Start-Process $exe -ArgumentList '--background' -PassThru
+            $second = Start-Process $exe -PassThru
+            Start-Sleep 12
+            $open = @(Get-Process $exe.BaseName -ErrorAction SilentlyContinue)
+            Write-Host "round ${round}: $($open.Count) open, settings $(Kinds $path) of $had, damaged kept: $(Test-Path "$path.damaged")"
+            if ($open.Count -ne 1) { throw "$($open.Count) copies are open, not one" }
+            if (-not $open[0].Responding) { throw 'It does not answer' }
+            if ((Kinds $path) -lt $had) { throw 'The settings did not come back' }
+            if ((Get-Content $path -Raw) -match 'startupError') { throw 'It could not start' }
+            Stop-Process $open -Force
+            Start-Sleep 1
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

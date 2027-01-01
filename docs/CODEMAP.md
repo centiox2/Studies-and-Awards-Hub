@@ -554,7 +554,7 @@ Reading and writing the device database.
 | --- | --- | --- |
 | [cost_slip.dart](../lib/screens/tools/cost_slip.dart) | What the client gets: the costs that are on, under their headings, and the total. Always in light colours and at its own size, however the app looks, because it's sent as a picture. | CostSlip, slipPicture(), slipPdf(), slipName() |
 | [cost_windows.dart](../lib/screens/tools/cost_windows.dart) | Writes a new cost, or changes [now]. [money]: what the course is paid in. | showCostLine(), showCostSave(), showCostFigures() |
-| [costs_view.dart](../lib/screens/tools/costs_view.dart) | Tools › Costs: what a course costs a client. A course is chosen, its costs are put on, taken off or changed, and the client gets a clean copy. | costsChanged(), openCosts(), workOutCostsFor(), CostsView |
+| [costs_view.dart](../lib/screens/tools/costs_view.dart) | Tools › Costs: what a course costs a client. A course is chosen, its costs are put on, taken off or changed, and the client gets a clean copy. | openCosts(), workOutCostsFor(), CostsView |
 | [form_editor.dart](../lib/screens/tools/form_editor.dart) | Adds a form, or changes [now]. [topic]: the group to begin in. | showFormEditor() |
 | [forms_view.dart](../lib/screens/tools/forms_view.dart) | Tools › Forms: the forms the office sends to clients, looked at here and sent on WhatsApp. | FormsView |
 | [templates_view.dart](../lib/screens/tools/templates_view.dart) | Tools › Templates: the messages the office sends to clients again and again, in groups. Copied with one press, or filled in first. | TemplatesView |
@@ -653,7 +653,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxStorageProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, inboxDraftsProvider, InboxDrafts, openChatProvider, OpenChat, ChatRequest +5 more |
 | [kept_notify_settings.dart](../lib/services/kept_notify_settings.dart) | A person's notification settings as last seen on this device: for quiet hours and what may pop up while there's no internet (null: never seen). | keptNotifySettings(), keepNotifySettings() |
 | [leave_service.dart](../lib/services/leave_service.dart) | Leave, read and changed online as the signed-in person. The online database checks who may see and decide what. | LeaveService, leaveServiceProvider, leaveAvailableProvider, leaveVersionProvider, LeaveVersion, weekLeaveProvider, upcomingLeaveProvider, teamAwayProvider, leaveStaffByDay(), describeLeaveError() |
-| [memory_saver.dart](../lib/services/memory_saver.dart) | The drawing engine keeps textures it may draw again. By default it may keep twelve screens' worth; on a 3000×2000 screen that's about 290 MB, which on a laptop's shared graphics memory comes out of the RAM. | dormantProvider, Dormancy, GraphicsCache |
+| [memory_saver.dart](../lib/services/memory_saver.dart) | Notes in the device log (Settings › Problems) when the app's memory has climbed, written to the disk at once: after a computer has frozen and been switched off, it shows whether the app was growing, and on which page. | dormantProvider, Dormancy, MemoryNotes, GraphicsCache |
 | [message_templates.dart](../lib/services/message_templates.dart) | Words kept to send again, to a client or in a chat. What's in square brackets is filled in: by the app ([templateFills]) or by whoever sends it. | MessageTemplate, MessageTemplates, topicsOf(), NewTemplate, splitTemplates(), MessageTemplatesService, messageTemplatesServiceProvider, messageTemplatesProvider, MessageTemplatesNotifier, describeTemplateError(), TemplateFill, firstNameOf(), templateFills(), clientPhones() +1 more |
 | [news_digest.dart](../lib/services/news_digest.dart) | The day's news brief. | NewsImpact, NewsTopic, DigestItem, NewsDigest, NewsToday, newsAiErrorMessage(), newsTodayProvider, newsDigestDayProvider, NewsDigestDayNotifier, newsAiSettingsProvider |
 | [news_reader.dart](../lib/services/news_reader.dart) | The in-app reader: the official page is downloaded when someone opens it, and only its readable part (headings, paragraphs, lists, pictures) is shown. Nothing is stored or sent anywhere; | ReaderBlockKind, ReaderBlock, ReaderPage, ReaderException, downloadNewsPage(), extractArticle() |
@@ -682,6 +682,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [search_text.dart](../lib/services/search_text.dart) | A prepared search: [matches] says whether some text has every word of the query in it (in any order). Words also match across a space or a mark in the text ("obrien" finds "O. Brien"). | searchKey(), searchWords(), TextSearch |
 | [services.dart](../lib/services/services.dart) | Exports backup_service.dart, export_service.dart, statistics_service.dart. |  |
 | [session_secrets.dart](../lib/services/session_secrets.dart) | Online session tokens, kept in the platform credential vault (Windows Credential Manager, Android Keystore, iOS Keychain) and never in the SQLite database or plain preferences. | SessionSecrets |
+| [settings_keeper.dart](../lib/services/settings_keeper.dart) | Looks after the settings file on Windows. It holds more than settings (drafts, work waiting to be sent), and Windows writes it in place: | SettingsFound, SettingsKeeper, WatchedSettings |
 | [share_receiver.dart](../lib/services/share_receiver.dart) | Photos, papers or text shared into the app from another app (e.g. WhatsApp's or Messages' Share → S&A Hub). Android only; elsewhere nothing arrives. |  |
 | [share_receiver_io.dart](../lib/services/share_receiver_io.dart) | Calls [onShared] for what was shared when the app was opened that way, and for anything shared while it runs. (Android: MainActivity.kt.) | listenForShares(), deleteSharedCopies(), sharedSize(), readShared() |
 | [share_receiver_stub.dart](../lib/services/share_receiver_stub.dart) | Calls [onShared] for what was shared when the app was opened that way, and for anything shared while it runs. | listenForShares(), deleteSharedCopies(), sharedSize(), readShared() |
@@ -873,7 +874,7 @@ Shared widgets used across pages.
 | [launch_or_copy.dart](../lib/widgets/launch_or_copy.dart) | Opens [uri] in the app for it. No such app here (a computer without a phone app): [text] is copied instead, and it says so ([what] in place of a long text). True: it opened. | openOrCopy() |
 | [mentions.dart](../lib/widgets/mentions.dart) | Text with its @mentions highlighted, anywhere in the app. | mentionStyle(), mentionSpans(), MentionText, MentionController, mentionMatches(), insertMention(), MentionAutocomplete, selectableMentions() |
 | [menu_row.dart](../lib/widgets/menu_row.dart) | A menu row in the desktop-app style: a muted 16px icon, the label, and the keyboard shortcut (if any) in a quiet key cap at the end. | MenuRow, KeyCap |
-| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, FadeThroughSwitcher, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton, AnimatedHighlight |
+| [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute, LiftedDrag, Skeleton +1 more |
 | [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
@@ -1102,7 +1103,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `leave_allowances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [activity_log.dart](../lib/screens/settings/activity_log.dart), [account_services.dart](../lib/services/account_services.dart), [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_allowances_save` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_balances` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
-| `leave_cancel` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
+| `leave_cancel` | [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_decide` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_list` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `leave_request` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [notification_kind.dart](../lib/models/notification_kind.dart), [leave_service.dart](../lib/services/leave_service.dart) |
@@ -1115,7 +1116,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `my_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `news_ai_claim` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |  |
 | `news_ai_settings` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
-| `news_article_update` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
+| `news_article_update` | [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_highlights` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
 | `news_store` | [20261130190000_news_breaking_no_usa.sql](../supabase/migrations/20261130190000_news_breaking_no_usa.sql) |  |  |
 | `news_today` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  | [news_service.dart](../lib/services/news_service.dart) |
@@ -1885,6 +1886,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270208090000_file_store.sql](../supabase/migrations/20270208090000_file_store.sql): Files kept outside the database, in a private bucket: photos, voice messages, files on tasks and forms. The database is small (500 MB); pictures would fill it. Sending a file works as before:
 - [20270209090000_grid_move_added_once.sql](../supabase/migrations/20270209090000_grid_move_added_once.sql): A record made here is added to Airtable once, also when the run that added it is stopped half way. A run is one transaction.
 - [20270209100000_cost_sheet_extras.sql](../supabase/migrations/20270209100000_cost_sheet_extras.sql): Costs kept for a client come back as they were left: the exchange rate agreed with them, how long the course is, the bank figures typed in, and whether their copy shows those. A course for everyone keeps only its length:
+- [20270210090000_news_date_leave_told.sql](../supabase/migrations/20270210090000_news_date_leave_told.sql): Two small gaps. * An article's effective date can be taken off again: '-infinity' says so. (Nothing still leaves it as it is, as older apps send.) * A leave request taken back before anyone answered it:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -1915,7 +1917,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [airtable_sync_test.dart](../test/airtable_sync_test.dart) | Tests: reads the online status and results; plain messages for sync problems; Sync now and the status go to the online functions |
 | [airtable_timeout_guard_test.dart](../test/airtable_timeout_guard_test.dart) | Sync now reads Airtable page by page and needs more than the database's 3-second limit for app requests; 20270102090000 gave it 80 seconds with ALTER FUNCTION. |
 | [alerts_test.dart](../test/alerts_test.dart) | What's new is said once, in the right place, with one sound. |
-| [app_diagnostic_log_test.dart](../test/app_diagnostic_log_test.dart) | Tests: keeps recent events and errors and preserves safe request metadata; a type mismatch keeps its types, where it happened and its ; an error inside Flutter names what it was notifying and where |
+| [app_diagnostic_log_test.dart](../test/app_diagnostic_log_test.dart) | Tests: keeps recent events and errors and preserves safe request metadata; a type mismatch keeps its types, where it happened and its ; a database error says which, and nothing that was being saved |
 | [app_lock_test.dart](../test/app_lock_test.dart) | Settings › Your account › Ask who it is: what covers the app, and when. |
 | [app_select_test.dart](../test/app_select_test.dart) | Choices open the app's own menu (as on every other menu), not Flutter's older dropdown list. |
 | [app_smoke_test.dart](../test/app_smoke_test.dart) | Tests: dashboard shows week stats and staff count on first launch; wide overview retains only requested areas without clipping; Refresh reloads data added since the screen was opened |
@@ -1966,7 +1968,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [daily_sweep_fixes_test.dart](../test/daily_sweep_fixes_test.dart) | What the Daily reports bug sweep found (every button pressed on every view): |
 | [dashboard_qol_test.dart](../test/dashboard_qol_test.dart) | Quick search, week picker, start-week banner and "vs last week" deltas. |
 | [data_directory_test.dart](../test/data_directory_test.dart) | Tests: resolvePlatformDataDirectory; moves the old folder with everything in it; a new install uses the new folder |
-| [database_encryption_test.dart](../test/database_encryption_test.dart) | Tests: a database from before encryption is encrypted in place; rolling copies of an encrypted database are encrypted too; a locked database can be set aside, keeping the file |
+| [database_encryption_test.dart](../test/database_encryption_test.dart) | Tests: a database from before encryption is encrypted in place; opening waits while another copy has the ; rolling copies of an encrypted database are encrypted too |
 | [design_system_test.dart](../test/design_system_test.dart) | The design system: readable colours, the agreed sizes, and what the shared parts do. The gallery (Settings › Help) shows them all. |
 | [desktop_tray_test.dart](../test/desktop_tray_test.dart) | Windows: the tray (keep running with the window closed, start with Windows). The window's side is windows/runner/flutter_window.cpp. |
 | [diagnostic_trail_test.dart](../test/diagnostic_trail_test.dart) | The more detailed diagnostic log: routine checks summed up instead of filling the log, what was tapped and opened, errors people were shown, and problem reports that come with what led to them. |
@@ -1999,7 +2001,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [menu_test.dart](../test/menu_test.dart) | The menu: which pages it has for whom, the tabs that hold what used to be |
 | [message_templates_test.dart](../test/message_templates_test.dart) | Message templates: filled in for a client. |
 | [mobile_navigation_test.dart](../test/mobile_navigation_test.dart) | Tests: each role is offered its own four pages; first sign-in on a phone: choose the bottom bar, once; desktop never asks about the bottom bar |
-| [motion_test.dart](../test/motion_test.dart) | Changing page fades the old one out. It must keep the old page as it is while it fades: |
+| [motion_test.dart](../test/motion_test.dart) | Changing view: each is built once, the old one is gone at once, and only small things are ever see-through. |
 | [news_reader_test.dart](../test/news_reader_test.dart) | Shaped like a GOV.UK news page (the layout USCIS and WordPress pages share in spirit): navigation, a header, the article, related links and a footer. |
 | [news_test.dart](../test/news_test.dart) | A small PNG (a two-colour gradient), so pictures can be shown without the network. |
 | [news_today_test.dart](../test/news_today_test.dart) | The online functions the Today tab and News AI settings use. |
@@ -2036,6 +2038,8 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |
 | [security_sweep_test.dart](../test/security_sweep_test.dart) | Tests: programs and scripts are never attached or opened; PowerShell is started by its full path; the server’s own refusals keep their words |
+| [see_through_test.dart](../test/see_through_test.dart) | What is see-through (or has a shader over it) is drawn into a picture of its own first, as big as it is. On a 3000×2000 screen a few of them at once took half a gigabyte for a moment. So: |
+| [settings_keeper_test.dart](../test/settings_keeper_test.dart) | The settings file after a power cut (Windows leaves it full of zeros). |
 | [share_in_test.dart](../test/share_in_test.dart) | Tests: what Android hands over is read, also with nothing usable in it; only places it can go, and that are theirs, are offered; text becomes a title and details |
 | [shell_review_fixes_test.dart](../test/shell_review_fixes_test.dart) | Tests: to-do page; keys typed in a text box are text, not page shortcuts; closing the pane keeps what was typed in it |
 | [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |
@@ -2069,6 +2073,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | File | What it covers |
 | --- | --- |
 | [memory_test.dart](../integration_test/memory_test.dart) | What memory the real app (profile build) takes with a big office's worth |
+| [peaks_test.dart](../integration_test/peaks_test.dart) | How high the real app's memory (profile build) jumps for a moment as pages |
 | [perf_test.dart](../integration_test/perf_test.dart) | The real app (profile build) timed with a big office's worth of pretend |
 
 ### `tool/`

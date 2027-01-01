@@ -44,6 +44,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       ::CreateMutexW(nullptr, TRUE, L"Local\\StudiesAndAwards.SAHub");
   if (single != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND running = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kTitle);
+    // No window: the other copy is only starting (Windows signing in opens
+    // it too), or just closing. Wait for its window, or for it to be gone;
+    // two at once would get in each other's way.
+    for (int i = 0; running == nullptr && i < 150; ++i) {
+      const DWORD gone = ::WaitForSingleObject(single, 100);
+      if (gone == WAIT_OBJECT_0 || gone == WAIT_ABANDONED) {
+        break;  // This is the one copy now.
+      }
+      running = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kTitle);
+    }
     if (running != nullptr) {
       if (!background) {
         DWORD process = 0;

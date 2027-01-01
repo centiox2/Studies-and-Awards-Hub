@@ -51,7 +51,7 @@ class ToolsScreen extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: FadeThroughSwitcher(
+          child: RiseSwitcher(
             child: KeyedSubtree(
               key: ValueKey(open),
               child: switch (open) {

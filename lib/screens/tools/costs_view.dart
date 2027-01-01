@@ -22,27 +22,6 @@ import 'cost_windows.dart';
 import 'tools_view.dart';
 import '../../state/cost_work.dart';
 
-/// What would be kept with [w] now, besides its lines.
-CostExtra _extraOf(CostWork w) =>
-    CostExtra(rate: w.rate, years: w.years, bankToo: w.bankToo, typed: w.typed);
-
-/// Changed since it was opened or saved. (What a saved one had of its own,
-/// its rate say, isn't a change.)
-bool costsChanged(CostWork w) {
-  final CostWork(:sheet, :from) = w;
-  final now = _extraOf(w);
-  return !listEquals(sheet.lines, from.lines) ||
-      sheet.client != from.client ||
-      sheet.money != from.money ||
-      sheet.name != from.name ||
-      sheet.place != from.place ||
-      now.rate != from.extra.rate ||
-      !mapEquals(now.typed, from.extra.typed) ||
-      // (Looking at another length of a new or an office course isn't
-      // work to lose; on a client's own it is.)
-      (from.id != null && !from.office && now != from.extra);
-}
-
 /// Opens [sheet] with everything that was kept with it.
 void openCosts(CostWorkNotifier work, CostSheet sheet) {
   work.open(sheet);
@@ -58,7 +37,7 @@ Future<void> workOutCostsFor(
 ) async {
   final work = ref.read(costWorkProvider.notifier);
   final w = ref.read(costWorkProvider);
-  if (w != null && costsChanged(w)) {
+  if (w != null && w.changed) {
     final who = w.sheet.client.isEmpty ? w.sheet.name : w.sheet.client;
     final sure = await askToDelete(
       context,
@@ -95,7 +74,7 @@ class CostsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(costWorkProvider.select((w) => w != null));
-    return FadeThroughSwitcher(
+    return RiseSwitcher(
       child: open
           ? const _Working(key: ValueKey('cost-working'))
           : const _Courses(key: ValueKey('cost-courses')),
@@ -451,7 +430,7 @@ class _WorkingState extends ConsumerState<_Working> {
           ?.showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _back(CostWork w) async {
-    if (costsChanged(w)) {
+    if (w.changed) {
       final sure = await askToDelete(
         context,
         title: 'Leave without saving?',
@@ -477,7 +456,7 @@ class _WorkingState extends ConsumerState<_Working> {
   Future<void> _save(CostWork w, bool mayShare) async {
     final kept = await showCostSave(
       context,
-      w.sheet.withExtra(_extraOf(w)),
+      w.sheet.withExtra(w.extra),
       mayShare: mayShare,
     );
     if (kept == null || !mounted) return;
@@ -559,7 +538,7 @@ class _WorkingState extends ConsumerState<_Working> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (costsChanged(w) && w.from.lines.isNotEmpty) ...[
+                    if (w.changed && w.from.lines.isNotEmpty) ...[
                       AppIconButton(
                         AppIcons.undo,
                         key: const ValueKey('cost-again'),

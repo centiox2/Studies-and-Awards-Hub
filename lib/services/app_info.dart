@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.52.0';
+  static const version = '3.52.1';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,14 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.52.1', 'January 2027', [
+      'Much less of the computer’s memory is used for a moment when a page, a tool or a window opens, most of all on sharp screens. Big parts slide in without fading.',
+      'Windows: after the computer goes off suddenly, the app opens again and your settings and drafts are kept. Opening it twice at once no longer shows an error.',
+      'Leave: when someone takes back a request nobody has answered yet, those who were asked are told.',
+      'Work saved offline that couldn’t be sent says so on every page, not only on Tasks. A to-do whose task was discarded is an ordinary to-do again.',
+      'Revenue: a search counts every payment it finds, however many, and a press beside the Edit transaction window no longer closes it.',
+      'News: admins can take the effective date off an article again.',
+    ]),
     Release('3.52.0', 'January 2027', [
       'A new look for signing in, choosing who you are and the lock screen. Every password box can show what you typed, and says when Caps Lock is on.',
       'Search (Ctrl K) finds colleagues, groups and settings too, marks the letters you typed, and says so when nothing matches.',

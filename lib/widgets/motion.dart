@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../design/app_theme.dart';
 import 'app_dialog.dart';
@@ -55,44 +56,154 @@ class SmoothSize extends StatelessWidget {
         );
 }
 
-/// Cross-fades (with a slight rise) between pages or views. Give each child
-/// a distinct key.
-class FadeThroughSwitcher extends StatelessWidget {
-  const FadeThroughSwitcher({super.key, required this.child});
+/// Shows [child] in place of the one before (told apart by their keys): the
+/// new one rises a few pixels into place, as pages do. No fade: see
+/// [LightFade].
+class RiseSwitcher extends StatefulWidget {
+  const RiseSwitcher({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.of(context, Motion.medium),
-    // A true fade-through: the old page is gone within the first third,
-    // then the new one comes in. The two never show over each other.
-    switchInCurve: const Interval(0.3, 1, curve: Motion.curve),
-    switchOutCurve: const Interval(0.7, 1, curve: Curves.easeIn),
-    // The old page fades out under the new one and takes no clicks. Both
-    // are wrapped the same way and keyed by their page, so the page that's
-    // leaving keeps its place in the tree. (Wrapping only the old one
-    // made Flutter throw it away and build it again from scratch just to
-    // fade it out — the main cost of every page change.)
-    layoutBuilder: (current, previous) => Stack(
-      alignment: Alignment.topCenter,
-      children: [
-        for (final p in previous)
-          IgnorePointer(key: p.key, ignoring: true, child: p),
-        if (current != null)
-          IgnorePointer(key: current.key, ignoring: false, child: current),
-      ],
-    ),
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(
-        scale: Tween(begin: 0.985, end: 1.0).animate(animation),
-        alignment: Alignment.topCenter,
-        child: RepaintBoundary(child: child),
-      ),
-    ),
-    child: child,
+  State<RiseSwitcher> createState() => _RiseSwitcherState();
+}
+
+class _RiseSwitcherState extends State<RiseSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rise = AnimationController(
+    vsync: this,
+    value: 1,
   );
+  late final CurvedAnimation _eased = CurvedAnimation(
+    parent: _rise,
+    curve: Motion.curve,
+  );
+
+  @override
+  void didUpdateWidget(RiseSwitcher old) {
+    super.didUpdateWidget(old);
+    if (Widget.canUpdate(old.child, widget.child)) return;
+    _rise
+      ..duration = Motion.of(context, Motion.medium)
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _eased.dispose();
+    _rise.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _eased,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, 8 * (1 - _eased.value)),
+      child: child,
+    ),
+    child: Stack(
+      alignment: Alignment.topCenter,
+      children: [RepaintBoundary(key: widget.child.key, child: widget.child)],
+    ),
+  );
+}
+
+/// [child], see-through by [opacity], when it's small enough; something big
+/// is simply there (or, on its way out, gone).
+///
+/// What is see-through is drawn into a picture of its own first. On a
+/// 3000×2000 screen one as big as the page takes a hundred megabytes or more
+/// of the computer's memory, and a page with several of them took half a
+/// gigabyte for a moment: on a full computer that is enough to stall it.
+class LightFade extends SingleChildRenderObjectWidget {
+  const LightFade({super.key, required this.opacity, super.child});
+
+  final double opacity;
+
+  /// The most it may cover and still fade, in dots of the screen: a card,
+  /// not a panel.
+  static const most = 300000.0;
+
+  @override
+  RenderLightFade createRenderObject(BuildContext context) => RenderLightFade(
+    opacity: opacity,
+    ratio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
+  );
+
+  @override
+  void updateRenderObject(BuildContext context, RenderLightFade renderObject) =>
+      renderObject
+        ..ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1
+        ..opacity = opacity;
+}
+
+/// [LightFade] following an animation, in place of a [FadeTransition].
+class LightFadeTransition extends AnimatedWidget {
+  const LightFadeTransition({
+    super.key,
+    required Animation<double> opacity,
+    required this.child,
+  }) : super(listenable: opacity);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      LightFade(opacity: (listenable as Animation<double>).value, child: child);
+}
+
+class RenderLightFade extends RenderProxyBox {
+  RenderLightFade({required this._opacity, required this._ratio});
+
+  double _ratio;
+  set ratio(double v) {
+    if (v == _ratio) return;
+    _ratio = v;
+    markNeedsPaint();
+  }
+
+  double _opacity;
+  bool _leaving = false;
+  set opacity(double v) {
+    if (v == _opacity) return;
+    final had = alwaysNeedsCompositing;
+    _leaving = v < _opacity;
+    _opacity = v;
+    if (had != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  /// Whether it's see-through now, in a picture of its own.
+  bool get fades =>
+      hasSize &&
+      _opacity > 0 &&
+      _opacity < 1 &&
+      size.width * size.height * _ratio * _ratio <= LightFade.most;
+
+  @override
+  bool get alwaysNeedsCompositing =>
+      child != null && _opacity > 0 && _opacity < 1;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final gone = _opacity <= 0 || _leaving && !fades && _opacity < .6;
+    if (child == null || gone) {
+      layer = null;
+      return;
+    }
+    if (!fades) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    layer = context.pushOpacity(
+      offset,
+      (_opacity * 255).round(),
+      super.paint,
+      oldLayer: layer as OpacityLayer?,
+    );
+  }
 }
 
 /// Fades and rises into place the first time it's built — panels and tiles
@@ -113,7 +224,7 @@ class FadeSlideIn extends StatelessWidget {
       duration: duration,
       curve: Interval(delay / (1 + delay), 1, curve: Motion.curve),
       child: child,
-      builder: (context, t, child) => Opacity(
+      builder: (context, t, child) => LightFade(
         opacity: t,
         child: Transform.translate(
           offset: Offset(0, 10 * (1 - t)),
@@ -520,7 +631,7 @@ class PhonePageRoute<T> extends PageRoute<T> {
         begin: const Offset(0, .06),
         end: Offset.zero,
       ).animate(curved),
-      child: FadeTransition(opacity: curved, child: child),
+      child: LightFadeTransition(opacity: curved, child: child),
     );
   }
 }
@@ -632,56 +743,86 @@ class _SkeletonState extends State<Skeleton>
     final c = context.clarity;
     final base = c.track;
     final shine = c.borderSubtle;
-    Widget bar(double widthFactor, double height) => FractionallySizedBox(
-      alignment: Alignment.centerLeft,
-      widthFactor: widthFactor,
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(height > 20 ? 8 : 4),
-        ),
-      ),
-    );
-    const widths = [0.92, 0.7, 0.84, 0.55, 0.76, 0.64];
-    final shapes = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < widget.cards; i++) ...[
-          bar(1, 88),
-          const SizedBox(height: 12),
-        ],
-        for (var i = 0; i < widget.lines; i++) ...[
-          bar(widths[i % widths.length], 12),
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
     return Semantics(
       label: 'Loading',
-      child: ExcludeSemantics(
-        child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: _sweep,
-            child: shapes,
-            builder: (context, child) => ShaderMask(
-              blendMode: BlendMode.srcIn,
-              shaderCallback: (rect) {
-                final x = -1.0 + 3.0 * _sweep.value;
-                return LinearGradient(
-                  begin: Alignment(x - 1, 0),
-                  end: Alignment(x + 1, 0),
-                  colors: [base, shine, base],
-                  stops: const [0.25, 0.5, 0.75],
-                ).createShader(rect);
-              },
-              child: child,
-            ),
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size(
+            double.infinity,
+            widget.cards * (_SkeletonPainter.card + _SkeletonPainter.gap) +
+                widget.lines * (_SkeletonPainter.line + _SkeletonPainter.gap),
+          ),
+          painter: _SkeletonPainter(
+            sweep: _sweep,
+            base: base,
+            shine: shine,
+            cards: widget.cards,
+            lines: widget.lines,
           ),
         ),
       ),
     );
   }
+}
+
+/// The shapes with the light on them, drawn as they are (a mask over them
+/// would need a picture of its own, for every frame: [LightFade]).
+class _SkeletonPainter extends CustomPainter {
+  _SkeletonPainter({
+    required this.sweep,
+    required this.base,
+    required this.shine,
+    required this.cards,
+    required this.lines,
+  }) : super(repaint: sweep);
+
+  final Animation<double> sweep;
+  final Color base;
+  final Color shine;
+  final int cards;
+  final int lines;
+
+  static const card = 88.0;
+  static const line = 12.0;
+  static const gap = 12.0;
+  static const _widths = [0.92, 0.7, 0.84, 0.55, 0.76, 0.64];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = -1.0 + 3.0 * sweep.value;
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment(x - 1, 0),
+        end: Alignment(x + 1, 0),
+        colors: [base, shine, base],
+        stops: const [0.25, 0.5, 0.75],
+      ).createShader(Offset.zero & size);
+    var y = 0.0;
+    void bar(double width, double height) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, y, size.width * width, height),
+          Radius.circular(height > 20 ? 8 : 4),
+        ),
+        paint,
+      );
+      y += height + gap;
+    }
+
+    for (var i = 0; i < cards; i++) {
+      bar(1, card);
+    }
+    for (var i = 0; i < lines; i++) {
+      bar(_widths[i % _widths.length], line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SkeletonPainter old) =>
+      old.base != base ||
+      old.shine != shine ||
+      old.cards != cards ||
+      old.lines != lines;
 }
 
 /// A selected row's fill (sidebar pages, settings categories) that fades

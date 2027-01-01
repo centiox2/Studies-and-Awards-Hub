@@ -15,6 +15,7 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/motion.dart';
 
 /// The bell: the number of unread notifications. Opens the list.
 ///
@@ -154,7 +155,7 @@ Future<ReportNotification?> _pickNotification(BuildContext context) {
       ),
     ),
     transitionBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
+        LightFadeTransition(opacity: animation, child: child),
   );
 }
 

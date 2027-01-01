@@ -15,6 +15,8 @@ import 'screens/ai_summary/ai_summary_screen.dart';
 import 'screens/daily_reports/daily_reports_screen.dart';
 import 'screens/daily_reports/notifications_sheet.dart';
 import 'screens/daily_reports/open_notification.dart';
+import 'screens/daily_reports/report_editor.dart' show reportSnack;
+import 'services/settings_keeper.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
 import 'services/inbox_service.dart'
@@ -322,6 +324,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           if (mounted) maybeShowWelcome(context, ref);
         });
       });
+      // The settings were damaged when the computer went off: say so once.
+      final settings = SettingsKeeper.found;
+      SettingsKeeper.found = SettingsFound.fine;
+      if (settings != SettingsFound.fine) {
+        reportSnack(
+          ScaffoldMessenger.of(context),
+          settings == SettingsFound.restored
+              ? 'The computer went off while settings were being saved. They’re back from the copy.'
+              : 'The computer went off while settings were being saved, so they start afresh. Drafts that weren’t sent are gone.',
+        );
+      }
       // Share → S&A Hub (phones): photos, papers or text.
       listenForShares(_onShared);
       // sahub:// links (another app, a chat, the home-screen widget).
@@ -1134,6 +1147,27 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // A new notification: say so, wherever the person is.
     ref.listen(appAlertProvider, (_, alert) {
       if (alert != null) _announce(alert);
+    });
+    // Work saved offline was refused when sent: say why, once, wherever the
+    // person is.
+    ref.listen(reportOutboxProvider, (_, _) {
+      final outbox = ref.read(reportOutboxProvider.notifier);
+      final why = outbox.refused;
+      if (why == null) return;
+      outbox.refused = null;
+      final there = ref.read(navTabProvider) == AppTab.dailyReports;
+      reportSnack(
+        ScaffoldMessenger.of(context),
+        'Something saved offline couldn’t be sent: $why',
+        action: there || !allowed.contains(AppTab.dailyReports)
+            ? null
+            : SnackBarAction(
+                key: const ValueKey('refused-open'),
+                label: 'Open Tasks',
+                onPressed: () =>
+                    ref.read(navTabProvider.notifier).set(AppTab.dailyReports),
+              ),
+      );
     });
     // Never render a page this profile may not see, whatever the nav state.
     final tab = _visibleTab(requested, allowed);

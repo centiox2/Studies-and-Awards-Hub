@@ -536,14 +536,11 @@ class RevenueRepository {
       ),
   ];
 
-  /// Transactions on any date whose note, purpose or amount matches
-  /// [query] (all words must match), newest first. A number also matches
-  /// the amount ("45740" or "45,740").
   /// Payments whose note or purpose holds every word of [query] (in any
   /// order; case, accents and punctuation ignored: "Mary," finds "MARY
   /// WANJIKU"), or whose amount is a number typed. An M-Pesa "O" typed for
-  /// a zero still matches a code. Newest first.
-  List<RevenueEntry> search(String query, {int limit = 200}) {
+  /// a zero still matches a code. Newest first; all of them, or [limit].
+  List<RevenueEntry> search(String query, {int? limit}) {
     final raw = query.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
     final words = <(String, int?)>[
       for (final w in raw)
@@ -578,7 +575,7 @@ class RevenueRepository {
       }
       if (all) {
         out.add(e);
-        if (out.length >= limit) break;
+        if (out.length == limit) break;
       }
     }
     return out;

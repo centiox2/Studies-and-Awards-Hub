@@ -1,3 +1,5 @@
+import 'dart:io' show File;
+
 import 'widgets/motion.dart';
 
 import 'package:flutter/foundation.dart'
@@ -29,6 +31,7 @@ import 'services/desktop_alerts.dart';
 import 'services/undo_handlers.dart';
 import 'services/desktop_shell.dart';
 import 'services/memory_saver.dart';
+import 'services/settings_keeper.dart';
 import 'services/home_widget.dart';
 import 'services/phone_alerts.dart';
 import 'services/error_reporter.dart';
@@ -49,6 +52,8 @@ Future<void> main() async {
   // Sync with the online database (Supabase) when this build was given its
   // details. Tests leave this off.
   CloudConfig.active = CloudConfig.configured;
+  // Before anything reads the settings: put right if they were damaged.
+  await _keepSettings();
   // Unexpected errors go online (Settings › Problems); "What's new" after
   // an update.
   await AppDiagnosticLog.initialize();
@@ -91,6 +96,7 @@ Future<void> main() async {
   // background makes its sound.)
   ReportBadgeNotifier.checkWhileHidden = windows || kIsWeb;
   GraphicsCache.enabled = windows;
+  if (windows) MemoryNotes(write: AppDiagnosticLog.flush).start();
   // Pictures no longer on the screen: half of what's usual (100 MB) is
   // plenty for avatars, news photos and files.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
@@ -108,6 +114,20 @@ Future<void> main() async {
         };
 
   await _start();
+}
+
+/// Windows: see [SettingsKeeper].
+Future<void> _keepSettings() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+  try {
+    final folder = await getApplicationSupportDirectory();
+    SettingsKeeper(File(p.join(folder.path, 'shared_preferences.json')))
+      ..restore()
+      ..watch();
+  } catch (e, stack) {
+    // The app opens all the same.
+    AppDiagnosticLog.noteHandled('settings_keeper', e, stack);
+  }
 }
 
 /// Opens the database and runs the app (again after a locked database is
@@ -205,10 +225,25 @@ class _DiagnosticLifecycle extends WidgetsBindingObserver {
 
 /// Shown if the database cannot be opened at all. Points the user at the
 /// backups instead of crashing silently.
-class _StartupErrorApp extends StatelessWidget {
+class _StartupErrorApp extends StatefulWidget {
   const _StartupErrorApp({required this.error});
 
   final Object error;
+
+  @override
+  State<_StartupErrorApp> createState() => _StartupErrorAppState();
+}
+
+class _StartupErrorAppState extends State<_StartupErrorApp> {
+  bool _busy = false;
+
+  Future<void> _again() async {
+    setState(() => _busy = true);
+    // (Another app takes this one's place, or this one again with what's
+    // wrong now.)
+    await _start();
+    if (mounted) setState(() => _busy = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +279,7 @@ class _StartupErrorApp extends StatelessWidget {
                 ),
                 const SizedBox(height: Dt.s8),
                 Text(
-                  '$error\n\n'
+                  '${widget.error}\n\n'
                   '${web ? 'Try reloading the page. Your data is stored in this '
                             'browser (IndexedDB); do not clear site data.' : 'Your data folder contains rolling backups '
                             '(client_tracker.db.bak1 … bak5) and automatic JSON '
@@ -254,8 +289,15 @@ class _StartupErrorApp extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: Dt.textMuted(Theme.of(context))),
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
+                const SizedBox(height: Dt.s16),
+                FilledButton.icon(
+                  key: const ValueKey('startup-again'),
+                  label: Text(_busy ? 'Opening…' : 'Try again'),
+                  icon: const Icon(Icons.refresh),
+                  onPressed: _busy ? null : _again,
+                ),
+                const SizedBox(height: Dt.s8),
+                TextButton.icon(
                   label: const Text('Copy diagnostics'),
                   icon: const Icon(Icons.copy),
                   onPressed: () => Clipboard.setData(

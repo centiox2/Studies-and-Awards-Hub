@@ -1086,18 +1086,40 @@ void main() {
           );
       container.read(dataVersionProvider.notifier).bump();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('students-expiring')));
+      final soon = find.byKey(const ValueKey('students-expiring'));
+      await tester.ensureVisible(soon);
+      await tester.pumpAndSettle();
+      await tester.tap(soon);
       await tester.pumpAndSettle();
       await shot('expiring');
       await open(tester, 'recAAA');
+      // (In larger letters what's further down isn't built yet.)
+      final page = find
+          .ancestor(
+            of: find.byKey(const ValueKey('student-view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final top = tester.state<ScrollableState>(page);
+      Future<void> down(Finder to) async {
+        for (var i = 0; i < 40 && to.evaluate().isEmpty; i++) {
+          top.position.jumpTo(top.position.pixels + 200);
+          await tester.pump();
+        }
+        await tester.ensureVisible(to);
+      }
+
       final docs = find.byKey(const ValueKey('student-documents'));
-      await tester.ensureVisible(docs);
+      await down(docs);
       await tester.pumpAndSettle();
       await shot('documents');
       await tester.tap(find.byKey(const ValueKey('student-document-1')));
       await tester.pumpAndSettle();
       await shot('document-editor');
-      await tester.tap(find.text('Cancel'));
+      // (On a phone it's a page, with an arrow back.)
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      top.position.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('student-view')));
       await tester.pumpAndSettle();
@@ -1108,7 +1130,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('student-drive')));
+      await down(find.byKey(const ValueKey('student-drive')));
       await tester.pumpAndSettle();
       tester
           .widget<DropTarget>(find.byKey(const ValueKey('drive-drop')))
