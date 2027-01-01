@@ -163,17 +163,7 @@ class ClientTrackerApp extends ConsumerWidget {
         final app = isTouchDevice
             ? Theme(data: _forTouch(Theme.of(context)), child: notices)
             : notices;
-        if (scale == 1.0 && !lighter) return app;
-        final mq = MediaQuery.of(context);
-        return MediaQuery(
-          data: mq.copyWith(
-            textScaler: scale == 1.0
-                ? null
-                : TextScaler.linear(mq.textScaler.scale(1) * scale),
-            disableAnimations: lighter || mq.disableAnimations,
-          ),
-          child: app,
-        );
+        return _DeviceMedia(scale: scale, lighter: lighter, child: app);
       },
       // First sign in (personal accounts) or pick a profile (no online
       // database); then the app as that role allows. Keyed so switching
@@ -185,6 +175,35 @@ class ClientTrackerApp extends ConsumerWidget {
           HomeShell(key: ValueKey((role, ref.watch(currentUserProvider)?.id))),
         ),
       },
+    );
+  }
+}
+
+/// The text size and [Lighter] on top of what the device says. Always there,
+/// also when neither is used: coming and going it would start the pages
+/// under it over. By itself, as [_WindowMedia] is.
+class _DeviceMedia extends StatelessWidget {
+  const _DeviceMedia({
+    required this.scale,
+    required this.lighter,
+    required this.child,
+  });
+
+  final double scale;
+  final bool lighter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(
+        textScaler: scale == 1.0
+            ? null
+            : TextScaler.linear(mq.textScaler.scale(1) * scale),
+        disableAnimations: lighter || mq.disableAnimations,
+      ),
+      child: child,
     );
   }
 }

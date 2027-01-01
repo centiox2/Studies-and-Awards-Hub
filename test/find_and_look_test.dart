@@ -193,9 +193,10 @@ void main() {
     expect(before, greaterThan(2));
 
     await tester.ensureVisible(key('lighter-switch'));
+    final context = tester.element(key('lighter-switch'));
     await tester.tap(key('lighter-switch'));
     await tester.pumpAndSettle();
-    final context = tester.element(key('lighter-switch'));
+    expect(context.mounted, isTrue, reason: 'the page didn’t start over');
     expect(Motion.of(context, Motion.slow), Duration.zero);
     expect(Lighter.on, isTrue);
     expect(container.read(uiPrefProvider).get('lighter'), '1');
@@ -203,6 +204,7 @@ void main() {
 
     await tester.tap(key('lighter-switch'));
     await tester.pumpAndSettle();
+    expect(context.mounted, isTrue, reason: 'the page didn’t start over');
     expect(Motion.of(context, Motion.slow), Motion.slow);
     expect(Lighter.on, isFalse);
   });

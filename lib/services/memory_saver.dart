@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show ProcessInfo;
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
