@@ -2006,6 +2006,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [grid_tables_test.dart](../test/grid_tables_test.dart) | The Tables tab (docs/tables.md, T3): searching, filtering, sorting and grouping records, saved views, a record with its history, and how the copy from Airtable is doing. |
 | [grid_tabs_test.dart](../test/grid_tabs_test.dart) | The strip of tables over a table (docs/tables.md): scrolling it, tables left out of it, their order, what each is for, and the menus. |
 | [home_page_test.dart](../test/home_page_test.dart) | Home, the page the app opens on: what it says needs the person and in |
+| [home_rest_test.dart](../test/home_rest_test.dart) | Home is open all day on small computers: once everything is on it, and |
 | [home_widget_test.dart](../test/home_widget_test.dart) | Android's My day widget: what the app hands it, and when. |
 | [improvements_test.dart](../test/improvements_test.dart) | The batch of fixes and features: staff joining open weeks, browsing that doesn't create weeks, shortcuts while typing, +1, saved indicator, open on today, copying time off, notes, targets, report files and backups. |
 | [inbox_test.dart](../test/inbox_test.dart) | Tests: the list: kept at the top, put away, and by kind; a chat opens beside the list, is read, and answered; why the Inbox can’t be read is said in its own words |
