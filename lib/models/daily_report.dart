@@ -1877,6 +1877,8 @@ class ReportNotification {
       NotificationKind.message => '$who sent you a message',
       NotificationKind.newDevice =>
         'Your account was signed in on a new device',
+      NotificationKind.appError => 'A problem in the app',
+      NotificationKind.appNote => '$who wrote what could be better',
       NotificationKind.other => 'New in S&A Hub',
     };
   }

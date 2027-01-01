@@ -88,6 +88,12 @@ const pageHowTos = <AppTab, List<String>>{
     'Forms: look at a form and send it on WhatsApp. On a computer it’s copied: open the client’s chat and press Ctrl+V.',
     'Currencies: one amount in another currency, and how the rate has moved.',
   ],
+  AppTab.appInsights: [
+    'For admins: which pages and buttons are used, the ways people take through the app, forms that are opened but not saved, and what goes wrong.',
+    'It counts only once you switch it on. It shows roles, never names, and never what anyone typed.',
+    'Errors: each problem once, with how many people met it. Mark it as fixed, and you’re told if it comes back in a newer version.',
+    'Visits: a visit step by step, to see where people get stuck. Steps are deleted after 30 days.',
+  ],
   AppTab.settings: [
     'Your account, notifications, text size and theme, the bottom bar on phones, backups and help.',
     'Search Settings with the box at the top.',

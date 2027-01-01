@@ -11,6 +11,7 @@ import '../../widgets/parts/choices.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../services/usage/usage.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
 /// what's left after. Returns the request sent, or null.
@@ -19,11 +20,14 @@ Future<LeaveRequest?> showLeaveRequestDialog(
   LeaveBalances? balances,
   List<LeaveRequest> mine = const [],
   DateTimeRange? days,
-}) => showAppDialog<LeaveRequest>(
-  page: true,
-  context: context,
-  builder: (_) =>
-      LeaveRequestDialog(balances: balances, mine: mine, initialDays: days),
+}) => Usage.form(
+  'leave',
+  () => showAppDialog<LeaveRequest>(
+    page: true,
+    context: context,
+    builder: (_) =>
+        LeaveRequestDialog(balances: balances, mine: mine, initialDays: days),
+  ),
 );
 
 class LeaveRequestDialog extends ConsumerStatefulWidget {

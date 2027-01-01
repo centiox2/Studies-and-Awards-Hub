@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
 import '../../l10n/words.dart';
+import '../../services/usage/usage.dart';
 
 /// "Tuesday 12 January", with the year when it isn't this one.
 String followUpDay(DateTime day, DateTime today) =>
@@ -184,10 +185,13 @@ Future<({DateTime? day, String note})?> showFollowUpWindow(
   BuildContext context, {
   required String name,
   FollowUp? now,
-}) => showAppWindow<({DateTime? day, String note})>(
-  context: context,
-  width: WindowWidth.small,
-  builder: (_) => _FollowUpWindow(name: name, now: now),
+}) => Usage.form(
+  'follow-up',
+  () => showAppWindow<({DateTime? day, String note})>(
+    context: context,
+    width: WindowWidth.small,
+    builder: (_) => _FollowUpWindow(name: name, now: now),
+  ),
 );
 
 class _FollowUpWindow extends StatefulWidget {

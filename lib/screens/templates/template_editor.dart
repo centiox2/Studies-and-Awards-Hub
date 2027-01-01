@@ -6,6 +6,7 @@ import '../../l10n/words.dart';
 import '../../services/message_templates.dart';
 import '../../widgets/parts/parts.dart';
 import '../tools/tool_library.dart' show TopicField;
+import '../../services/usage/usage.dart';
 import 'fill_text.dart';
 
 /// Makes a message template, or changes [now]. [like]: one to begin from;
@@ -15,10 +16,13 @@ Future<void> showTemplateEditor(
   MessageTemplate? now,
   MessageTemplate? like,
   String? topic,
-}) => showAppWindow<void>(
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => _TemplateEditor(now: now, like: like, topic: topic),
+}) => Usage.form(
+  'template',
+  () => showAppWindow<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _TemplateEditor(now: now, like: like, topic: topic),
+  ),
 );
 
 /// Whether they're sure [t] can go.
@@ -93,6 +97,7 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
     });
     try {
       await run(ref.read(messageTemplatesProvider.notifier));
+      Usage.saved('template');
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {

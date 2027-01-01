@@ -23,6 +23,7 @@ import 'grid_manage.dart' show gridTypeName;
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../services/usage/usage.dart';
 
 /// Makes a new table and returns its id, with something to say about it.
 /// Null when none was made. [from]: what it starts from, which can still be
@@ -30,12 +31,15 @@ import '../../widgets/parts/fields.dart';
 Future<({int table, String said})?> showGridMake(
   BuildContext context, {
   GridMakeFrom from = GridMakeFrom.blank,
-}) => showAppDialog<({int table, String said})>(
-  page: true,
-  context: context,
-  // A slip outside it doesn't lose what was filled in.
-  barrierDismissible: false,
-  builder: (_) => _MakeDialog(from),
+}) => Usage.form(
+  'table',
+  () => showAppDialog<({int table, String said})>(
+    page: true,
+    context: context,
+    // A slip outside it doesn't lose what was filled in.
+    barrierDismissible: false,
+    builder: (_) => _MakeDialog(from),
+  ),
 );
 
 /// What a new table starts from: nothing, rows pasted or read from a file,

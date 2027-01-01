@@ -39,6 +39,7 @@ import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../services/usage/usage.dart';
 
 final _dayFormat = DateFormat('EEE d MMM');
 final _dayYearFormat = DateFormat('EEE d MMM y');
@@ -346,24 +347,27 @@ Future<ActivityReport?> showReportEditor(
   String? details,
   DateTime? due,
   List<TaskRecordRef> records = const [],
-}) => showAppDialog<ActivityReport>(
-  page: true,
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => ReportTheme(
-    child: _ReportEditor(
-      host: context,
-      meta: meta,
-      existing: existing,
-      template: template,
-      assign: assign,
-      assignTo: assignTo,
-      mode: mode,
-      draft: draft,
-      title: title,
-      details: details,
-      due: due,
-      records: records,
+}) => Usage.form(
+  'task',
+  () => showAppDialog<ActivityReport>(
+    page: true,
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => ReportTheme(
+      child: _ReportEditor(
+        host: context,
+        meta: meta,
+        existing: existing,
+        template: template,
+        assign: assign,
+        assignTo: assignTo,
+        mode: mode,
+        draft: draft,
+        title: title,
+        details: details,
+        due: due,
+        records: records,
+      ),
     ),
   ),
 );
@@ -2832,12 +2836,15 @@ Future<SaveOutcome?> showSubmitDialog(
   BuildContext context, {
   required ReportsMeta meta,
   required ActivityReport task,
-}) => showAppDialog<SaveOutcome>(
-  page: true,
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => ReportTheme(
-    child: _SubmitDialog(meta: meta, task: task),
+}) => Usage.form(
+  'send-for-review',
+  () => showAppDialog<SaveOutcome>(
+    page: true,
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => ReportTheme(
+      child: _SubmitDialog(meta: meta, task: task),
+    ),
   ),
 );
 

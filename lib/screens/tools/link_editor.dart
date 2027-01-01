@@ -6,6 +6,7 @@ import '../../l10n/words.dart';
 import '../../services/message_templates.dart' show topicMost;
 import '../../services/office_links.dart';
 import '../../widgets/parts/parts.dart';
+import '../../services/usage/usage.dart';
 import 'tool_library.dart' show TopicField;
 
 /// Adds a link, or changes [now]. [topic]: the group to begin in.
@@ -13,10 +14,13 @@ Future<void> showLinkEditor(
   BuildContext context, {
   OfficeLink? now,
   String? topic,
-}) => showAppWindow<void>(
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => _LinkEditor(now: now, topic: topic),
+}) => Usage.form(
+  'link',
+  () => showAppWindow<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _LinkEditor(now: now, topic: topic),
+  ),
 );
 
 class _LinkEditor extends ConsumerStatefulWidget {
@@ -90,6 +94,7 @@ class _LinkEditorState extends ConsumerState<_LinkEditor> {
               link: link,
             ),
           );
+      Usage.saved('link');
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {

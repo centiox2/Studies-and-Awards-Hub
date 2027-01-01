@@ -575,15 +575,23 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
   /// Sends an unexpected error to the online database (Settings › Problems),
   /// with whoever is signed in. Never throws.
-  Future<void> reportError(Map<String, Object?> report) async {
+  /// False when it wasn't taken: nobody is signed in, or no connection.
+  Future<bool> reportError(Map<String, Object?> report) async {
     final api = _api;
-    if (api == null) return;
+    final token = _userToken ?? _readToken;
+    if (api == null || token == null) return false;
     try {
       await api.callFunction('report_error', {
-        'p_token': _userToken ?? _readToken,
+        'p_token': token,
         'p_report': report,
       });
-    } catch (_) {}
+      return true;
+    } on CloudException catch (e) {
+      // (The server didn't want it: the same again won't help.)
+      return !const {'slow', 'busy', 'not_signed_in'}.contains(e.code);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// No internet: opens the app as [user], who signed in on this device
