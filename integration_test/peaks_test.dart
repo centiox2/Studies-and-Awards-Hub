@@ -145,12 +145,42 @@ void main() {
       return double.tryParse('${said.stdout}'.trim()) ?? 0;
     }
 
-    Future<int> busy() async {
+    var frames = 0;
+    binding.addPersistentFrameCallback((_) => frames++);
+    // What is still moving, by name: that is what costs.
+    String moving() {
+      final found = <String>{};
+      void look(Element e) {
+        final w = e.widget;
+        if (w is AnimatedWidget &&
+            w.listenable is Animation &&
+            (w.listenable as Animation<Object?>).isAnimating &&
+            TickerMode.valuesOf(e).enabled) {
+          final over = <String>[];
+          e.visitAncestorElements((a) {
+            final name = '${a.widget.runtimeType}';
+            if (!name.startsWith('_') || over.isEmpty) over.add(name);
+            return over.length < 14;
+          });
+          found.add('${w.runtimeType} in ${over.join(' < ')}');
+        }
+        e.visitChildren(look);
+      }
+
+      look(binding.rootElement!);
+      return found.isEmpty ? 'nothing' : found.take(6).join('; ');
+    }
+
+    Future<String> busy() async {
+      final drawn = frames;
       final from = await used();
       final clock = Stopwatch()..start();
       await Future<void>.delayed(const Duration(seconds: 8));
       final to = await used();
-      return ((to - from) / clock.elapsedMilliseconds * 100).round();
+      final share = (to - from) / clock.elapsedMilliseconds * 100;
+      return '${share.round()}% of one processor core, '
+          '${((frames - drawn) * 1000 / clock.elapsedMilliseconds).round()} '
+          'frames a second, moving: ${moving()}';
     }
 
     nav.set(AppTab.todo);
@@ -164,10 +194,7 @@ void main() {
       ..add('')
       ..add('Jumps added up: $jumps MB. Highest: $most MB.')
       ..add('')
-      ..add(
-        'Home left open: $opened% of one processor core at first, $rested% '
-        'once at rest.',
-      );
+      ..add('Home left open, at first: $opened. Once at rest: $rested.');
     (binding.reportData ??= {})['memory'] = lines;
     watch.stop();
     await tester.pumpWidget(const SizedBox());
