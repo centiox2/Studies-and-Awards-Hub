@@ -98,10 +98,12 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
   bool _own = false;
 
   /// After a change: this page, and what else shows leave.
-  Future<void> _changed() async {
-    _own = true;
-    ref.read(leaveVersionProvider.notifier).bump();
+  Future<void> _changed(LeaveVersion version) async {
+    _own = mounted;
+    version.bump();
     _own = false;
+    // (The page was left meanwhile: only the rest needed to know.)
+    if (!mounted) return;
     await _load();
   }
 
@@ -131,17 +133,18 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
     );
     if (sent == null || !mounted) return;
     setState(() => _tab = LeaveTab.mine);
-    await _changed();
+    await _changed(ref.read(leaveVersionProvider.notifier));
   }
 
   Future<void> _run(int id, Future<void> Function() job) async {
+    final version = ref.read(leaveVersionProvider.notifier);
     setState(() {
       _busy.add(id);
       _error = null;
     });
     try {
       await job();
-      await _changed();
+      await _changed(version);
     } catch (e) {
       if (mounted) setState(() => _error = describeLeaveError(e));
     } finally {

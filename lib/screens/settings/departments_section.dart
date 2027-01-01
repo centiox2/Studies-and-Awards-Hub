@@ -86,11 +86,12 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
   /// Runs [change], then reloads and tells Users.
   Future<bool> _run(Future<void> Function() change, String done) async {
     setState(() => _busy = true);
+    final changed = ref.read(orgChangedProvider.notifier);
     try {
       await change();
+      changed.bump();
       if (!mounted) return true;
       _snack(done);
-      ref.read(orgChangedProvider.notifier).bump();
       await _load();
       return true;
     } catch (e) {
@@ -240,11 +241,12 @@ class _DepartmentsSectionState extends ConsumerState<DepartmentsSection> {
     );
     if (yes != true || !mounted) return;
     setState(() => _busy = true);
+    final changed = ref.read(orgChangedProvider.notifier);
     try {
       await ref.read(dailyReportsProvider).deleteDepartment(d.id);
+      changed.bump();
       if (!mounted) return;
       _snack('${d.name} deleted');
-      ref.read(orgChangedProvider.notifier).bump();
       await _load();
     } on Object catch (e) {
       if (!mounted) return;

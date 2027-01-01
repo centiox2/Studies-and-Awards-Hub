@@ -472,7 +472,11 @@ class _WorkingState extends ConsumerState<_Working> {
     Future<void> Function(Uint8List png, String name) what,
   ) async {
     if (_busy) return;
-    if (rate <= 0) return _say('Write the exchange rate first.');
+    // (All in shillings needs none.)
+    if (rate <= 0 &&
+        (w.bankToo || w.sheet.lines.any((l) => l.on && l.money != Money.kes))) {
+      return _say('Write the exchange rate first.');
+    }
     if (!w.sheet.lines.any((l) => l.on)) return _say('Add a cost first.');
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);

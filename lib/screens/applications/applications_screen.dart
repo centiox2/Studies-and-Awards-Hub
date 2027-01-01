@@ -200,10 +200,12 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   /// with them, or the app would go back to matching by name.
   Future<void> _moveLinks(Map<String, String> renamed) async {
     if (renamed.isEmpty) return;
-    final notifier = ref.read(studentLinksProvider.notifier);
+    // (Also when this page is left meanwhile.)
+    final container = ProviderScope.containerOf(context, listen: false);
+    final notifier = container.read(studentLinksProvider.notifier);
     try {
       await notifier.ensure();
-      final links = ref.read(studentLinksProvider);
+      final links = container.read(studentLinksProvider);
       if (links == null) return;
       for (final MapEntry(key: old, value: next) in renamed.entries) {
         if (!links.containsKey(old) || links.containsKey(next)) continue;
