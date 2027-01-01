@@ -853,11 +853,15 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
           viewSwitch,
           // The list has its own line for these.
           if (_view == _View.quick || apps.isEmpty)
-            Row(
-              children: [
-                Expanded(child: updated ?? const SizedBox()),
-                _phoneMenu(apps),
-              ],
+            // (As high with the menu as without it.)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: Dt.s40),
+              child: Row(
+                children: [
+                  Expanded(child: updated ?? const SizedBox()),
+                  _phoneMenu(apps),
+                ],
+              ),
             )
           else if (updated != null && warn) ...[
             const SizedBox(height: 12),

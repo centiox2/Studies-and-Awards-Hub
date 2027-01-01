@@ -766,6 +766,16 @@ void main() {
     });
   });
 
+  testWidgets('only an admin is asked for a backup', (tester) async {
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(key('backup-notice'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, user: _user(UserRole.team), scope: ReportScope.own);
+    await tester.pumpAndSettle();
+    expect(key('backup-notice'), findsNothing);
+  });
+
   // UI_REVIEW_CAPTURE=1: pictures of the menu and of every tab.
   for (final (mode, size, text, ratio, dark) in [
     ('desktop', const Size(1440, 900), 1.0, 1.0, false),

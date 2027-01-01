@@ -251,7 +251,7 @@ final _wholeMonth = DateFormat('MMMM y');
 /// Matches a week summary against a search query.
 ///
 /// Weeks are searchable by their month-name label ("September") AND by any
-/// date written as DD/MM/YYYY, D/M/YYYY or DD/MM (year inferred) — matching
+/// date written as DD/MM/YYYY, D/M/YYYY or DD/MM (any year) — matching
 /// the format shown in the app and promised by the search field's hint.
 bool weekMatchesQuery(WeekSummary summary, String rawQuery) {
   final query = rawQuery.trim().toLowerCase();
@@ -266,24 +266,22 @@ bool weekMatchesQuery(WeekSummary summary, String rawQuery) {
     return true;
   }
 
-  // Date search: accept DD/MM/YYYY, D/M/YYYY or DD/MM (current year).
+  // Date search: accept DD/MM/YYYY, D/M/YYYY or DD/MM. Without a year it's that day of
+  // any year: in January nobody means the one that has only begun.
   final datePart = query.split(RegExp(r'\s+')).last;
   final m = RegExp(r'^(\d{1,2})/(\d{1,2})(?:/(\d{4}))?$').firstMatch(datePart);
   if (m != null) {
     final day = int.parse(m.group(1)!);
     final month = int.parse(m.group(2)!);
-    final year = m.group(3) != null
-        ? int.parse(m.group(3)!)
-        : DateTime.now().year;
+    final year = m.group(3) != null ? int.parse(m.group(3)!) : null;
     if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
       final start = summary.week.startDate;
       final end = summary.week.endDate;
       // Iterate the actual dates so a week crossing New Year matches searches
       // for both calendar years instead of requiring every date to share the
       // week's start year.
-      final searchYear = m.group(3) == null ? DateTime.now().year : year;
       for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
-        if (d.day == day && d.month == month && d.year == searchYear) {
+        if (d.day == day && d.month == month && (year ?? d.year) == d.year) {
           return true;
         }
       }
