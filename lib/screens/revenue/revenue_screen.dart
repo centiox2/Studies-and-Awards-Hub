@@ -159,8 +159,9 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
       firstDate: revenueEarliestDate,
       lastDate: _today(),
     );
-    if (picked != null && mounted)
+    if (picked != null && mounted) {
       ref.read(revenueDateProvider.notifier).set(picked);
+    }
   }
 
   /// The "N" shortcut: back to today's entry form, cursor in the amount.

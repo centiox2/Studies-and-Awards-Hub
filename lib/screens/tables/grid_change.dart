@@ -267,8 +267,6 @@ class _ChangeDialogState extends State<_ChangeDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Room for the label on the box's edge.
-              const SizedBox(height: 6),
               AppField(
                 'Field',
                 child: AppSelect<int>(

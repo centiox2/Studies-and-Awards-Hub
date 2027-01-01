@@ -737,8 +737,6 @@ class _SortDialogState extends State<_SortDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Room for the label on the box's edge.
-          const SizedBox(height: 6),
           for (var i = 0; i <= _sorts.length && i < _most; i++) row(i),
           if (_sorts.isNotEmpty)
             Align(
@@ -798,8 +796,6 @@ class _GroupDialogState extends State<_GroupDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Room for the label on the box's edge.
-          const SizedBox(height: 6),
           AppField(
             'Group by',
             child: AppSelect<int?>(

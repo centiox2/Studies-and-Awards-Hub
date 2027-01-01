@@ -766,8 +766,6 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Room for the label on the box's edge.
-        const SizedBox(height: 6),
         if (_airtable)
           Text(
             '${f?.name ?? ''} · ${gridTypeName(_type)}',
@@ -995,7 +993,7 @@ class _FieldDialogState extends ConsumerState<_FieldDialog> {
             ? math.min(
                 height * .62,
                 // A phone's lines wrap: the switch at the end stays in view.
-                MediaQuery.textScalerOf(context).scale(phone ? 390 : 265) +
+                MediaQuery.textScalerOf(context).scale(phone ? 430 : 310) +
                     _options.length * 48,
               )
             : null,

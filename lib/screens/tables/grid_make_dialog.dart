@@ -1155,7 +1155,6 @@ class _NameDialogState extends ConsumerState<_NameDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 6),
           AppField(
             widget.describe ? 'Description' : 'Name',
             child: TextField(

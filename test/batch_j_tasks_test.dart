@@ -925,7 +925,12 @@ void main() {
       await tester.pumpAndSettle();
       await shot('month');
       if (phone) {
-        await tester.tap(find.byKey(const ValueKey('layout-switch')));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('layout-switch')),
+            matching: find.byIcon(Icons.expand_more),
+          ),
+        );
         await tester.pumpAndSettle();
       }
       await tester.tap(find.byKey(const ValueKey('layout-board')));

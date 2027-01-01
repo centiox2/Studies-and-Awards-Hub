@@ -367,6 +367,7 @@ void main() {
       await shot('tablet-applications');
       await tester.tap(find.text('All applications').hitTestable().first);
       await tester.pumpAndSettle();
+      await shot('tablet-applications-list');
       await tester.ensureVisible(find.text('Ben Otieno').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ben Otieno').first);
