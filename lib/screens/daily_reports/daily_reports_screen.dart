@@ -228,8 +228,7 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             icon: Icons.cloud_off_outlined,
             title: 'Tasks aren’t available right now',
             message: describeReportError(error),
-            actionLabel: 'Try again',
-            onAction: () => ref.read(reportStartProvider.notifier).refresh(),
+            onRetry: () => ref.read(reportStartProvider.notifier).refresh(),
           ),
         );
       }
@@ -261,24 +260,30 @@ class _DailyReportsScreenState extends ConsumerState<DailyReportsScreen> {
             tab == SectionTab.mine &&
             ref.watch(myWeekLayoutProvider) == MyWeekLayout.board;
         final showSearch = _searchOpen || _query.isNotEmpty;
-        final searchField = TextField(
-          key: const ValueKey('task-search'),
-          controller: _search,
-          focusNode: _searchFocus,
-          onChanged: _onSearch,
-          textInputAction: TextInputAction.search,
-          onTapOutside: (_) {
-            if (_search.text.isEmpty && _searchOpen) _closeSearch();
+        final searchField = OnEscape(
+          () {
+            _closeSearch();
+            return true;
           },
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: const Icon(Icons.search, size: 18),
-            hintText: 'Search tasks: words, a name or #123',
-            suffixIcon: IconButton(
-              key: const ValueKey('search-close'),
-              tooltip: 'Close search',
-              onPressed: _closeSearch,
-              icon: const Icon(Icons.close, size: 16),
+          child: TextField(
+            key: const ValueKey('task-search'),
+            controller: _search,
+            focusNode: _searchFocus,
+            onChanged: _onSearch,
+            textInputAction: TextInputAction.search,
+            onTapOutside: (_) {
+              if (_search.text.isEmpty && _searchOpen) _closeSearch();
+            },
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search, size: 18),
+              hintText: 'Search tasks: words, a name or #123',
+              suffixIcon: IconButton(
+                key: const ValueKey('search-close'),
+                tooltip: 'Close search',
+                onPressed: _closeSearch,
+                icon: const Icon(Icons.close, size: 16),
+              ),
             ),
           ),
         );
@@ -1532,7 +1537,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
       children: [
         if (chosen != null || !byWeek || widget.phone || note != null)
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 160),
+            duration: Motion.fast,
             child: chosen == null
                 ? bar
                 : BulkBar(
@@ -2473,8 +2478,8 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
       if (!mounted || top == null) return;
       Scrollable.ensureVisible(
         top,
-        duration: Motion.of(context, const Duration(milliseconds: 300)),
-        curve: Curves.easeOutCubic,
+        duration: Motion.of(context, Motion.slow),
+        curve: Motion.curve,
       );
     });
   }
@@ -3087,7 +3092,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
         const SizedBox(height: 12),
         if (columns != null)
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 160),
+            duration: Motion.fast,
             child: _chosen == null
                 ? const SizedBox.shrink()
                 : BulkBar(

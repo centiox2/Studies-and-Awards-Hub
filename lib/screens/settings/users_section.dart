@@ -605,15 +605,11 @@ class _UsersSectionState extends ConsumerState<UsersSection> {
               ),
               const SizedBox(height: 10),
               if (users.length > 6) ...[
-                TextField(
+                SearchField(
                   key: const ValueKey('users-search'),
                   controller: _search,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search, size: 18),
-                    hintText: 'Search name, username, role or department',
-                  ),
+                  hint: 'Search name, username, role or department',
                 ),
                 const SizedBox(height: 8),
               ],

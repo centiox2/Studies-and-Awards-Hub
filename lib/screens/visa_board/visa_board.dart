@@ -19,6 +19,7 @@ import '../daily_reports/visa_assign.dart' show visaCountryName;
 import 'visa_board_data.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Opens the visa board: every open visa task the person may see, with
 /// how far each checklist has got.
@@ -119,8 +120,7 @@ class _VisaBoardState extends ConsumerState<VisaBoard> {
         icon: Icons.cloud_off_outlined,
         title: 'Couldn’t load the visa tasks',
         message: 'Check the connection and try again.',
-        actionLabel: 'Try again',
-        onAction: () => ref.invalidate(visaBoardProvider),
+        onRetry: () => ref.refresh(visaBoardProvider.future),
       ),
       data: (_) => all.isEmpty
           ? const PanelEmpty(
@@ -424,29 +424,13 @@ class _Filters extends StatelessWidget {
       onChanged: (v) => onPick(v as T),
     );
 
-    final field = TextField(
+    final field = SearchField(
       key: const ValueKey('visa-board-search'),
       controller: search,
       onChanged: (q) => onChanged(view.copyWith(query: q)),
-      decoration: InputDecoration(
-        isDense: true,
-        prefixIcon: const Icon(Icons.search, size: 18),
-        // As tall as the menus beside it.
-        prefixIconConstraints: const BoxConstraints(minWidth: 40),
-        hintText: 'Client, document, person…',
-        suffixIconConstraints: const BoxConstraints(minWidth: 40),
-        suffixIcon: search.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () {
-                  search.clear();
-                  onChanged(view.copyWith(query: ''));
-                },
-              ),
-      ),
+      hint: 'Client, document, person…',
+      // As tall as the menus beside it.
+      iconBox: const BoxConstraints(minWidth: 40),
     );
     final country = select<String?>(
       const ValueKey('visa-board-country'),

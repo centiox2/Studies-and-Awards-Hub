@@ -9,10 +9,10 @@ import '../../design/app_theme.dart';
 import '../../services/news_reader.dart';
 import '../../services/news_service.dart';
 import '../../widgets/clarity.dart';
+import '../../widgets/parts/messages.dart';
 import 'news_pictures.dart';
 import 'news_share.dart';
 import 'news_screen.dart' show newsLinkOpenerProvider;
-import '../../l10n/words.dart';
 
 /// Downloads an official page. A provider so tests can serve pages.
 final newsPageLoaderProvider = Provider<Future<String> Function(Uri url)>(
@@ -203,7 +203,8 @@ class NewsReaderScreen extends ConsumerWidget {
                           ? e.message
                           : 'The page couldn’t be shown.',
                       onOpen: a.safeLink ? openSite : null,
-                      onRetry: () => ref.invalidate(newsReaderProvider(args)),
+                      onRetry: () =>
+                          ref.refresh(newsReaderProvider(args).future),
                     ),
                     data: (p) => Column(
                       key: const ValueKey('news-reader-body'),
@@ -260,7 +261,7 @@ class _Unavailable extends StatelessWidget {
   const _Unavailable({required this.message, this.onOpen, this.onRetry});
   final String message;
   final VoidCallback? onOpen;
-  final VoidCallback? onRetry;
+  final Future<void> Function()? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -283,12 +284,8 @@ class _Unavailable extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (onRetry != null)
-                OutlinedButton(
-                  key: const ValueKey('news-reader-retry'),
-                  onPressed: onRetry,
-                  child: const TrText('Try again'),
-                ),
+              if (onRetry case final retry?)
+                TryAgainButton(retry, key: const ValueKey('news-reader-retry')),
               FilledButton.icon(
                 onPressed: onOpen,
                 icon: const Icon(Icons.open_in_new, size: 18),

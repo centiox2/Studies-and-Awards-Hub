@@ -101,14 +101,14 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
 
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 240),
+    duration: Motion.medium,
     value: 1,
   );
 
   /// The page coming in: rises a few pixels into place.
   late final Animation<double> _enter = CurvedAnimation(
     parent: _fade,
-    curve: Curves.easeOutCubic,
+    curve: Motion.curve,
   );
 
   @override
@@ -136,7 +136,7 @@ class _KeptPagesState<T extends Object> extends State<KeptPages<T>>
       if (widget.together?.call(old.current, widget.current) ?? false) {
         _fade.value = 1;
       } else {
-        _fade.duration = Motion.of(context, const Duration(milliseconds: 240));
+        _fade.duration = Motion.of(context, Motion.medium);
         _fade.forward(from: 0);
       }
     }

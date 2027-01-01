@@ -33,8 +33,7 @@ class NewsTodayView extends ConsumerWidget {
             icon: Icons.cloud_off_outlined,
             title: 'The news brief isn’t available right now',
             message: newsErrorMessage(error),
-            actionLabel: 'Try again',
-            onAction: () => ref.invalidate(newsTodayProvider),
+            onRetry: () => ref.refresh(newsTodayProvider.future),
           ),
           data: (today) => _Brief(today: today, admin: admin),
         );

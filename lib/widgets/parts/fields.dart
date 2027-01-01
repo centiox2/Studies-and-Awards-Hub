@@ -46,7 +46,7 @@ class AppField extends StatelessWidget {
               children: [
                 if (optional)
                   TextSpan(
-                    text: ' (optional)',
+                    text: ' (${tr('optional')})',
                     style: TextStyle(
                       color: c.textMuted,
                       fontWeight: FontWeight.w400,

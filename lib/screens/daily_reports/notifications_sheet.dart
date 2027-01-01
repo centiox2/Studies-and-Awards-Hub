@@ -138,7 +138,7 @@ Future<ReportNotification?> _pickNotification(BuildContext context) {
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: context.clarity.scrim,
-    transitionDuration: const Duration(milliseconds: 140),
+    transitionDuration: Motion.fast,
     pageBuilder: (_, _, _) => SafeArea(
       child: Align(
         alignment: Alignment.topRight,

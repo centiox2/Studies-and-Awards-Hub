@@ -8,6 +8,7 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import 'task_slip.dart';
 import '../../l10n/words.dart';
+import '../../widgets/motion.dart';
 
 final _dayNum = DateFormat('EEE d');
 final _weekday = DateFormat('EEE');
@@ -606,7 +607,7 @@ class _DayColumn extends StatelessWidget {
           ],
         );
         final box = AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: Motion.fast,
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           decoration: BoxDecoration(
             color: muted

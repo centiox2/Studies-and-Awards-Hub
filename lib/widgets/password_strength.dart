@@ -44,10 +44,7 @@ class PasswordStrengthLine extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(right: Dt.s4),
                     child: AnimatedContainer(
-                      duration: Motion.of(
-                        context,
-                        const Duration(milliseconds: 150),
-                      ),
+                      duration: Motion.of(context, Motion.fast),
                       height: 4,
                       decoration: BoxDecoration(
                         color: step.index <= strength.index

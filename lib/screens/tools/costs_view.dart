@@ -170,22 +170,12 @@ class _CoursesState extends ConsumerState<_Courses> {
       for (final s in found)
         if (s.office) s,
     ];
-    final field = TextField(
+    final field = SearchField(
       key: const ValueKey('cost-search'),
       controller: _query,
       onChanged: (_) => setState(() {}),
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        prefixIcon: Icon(AppIcons.search, size: context.sizes.icon),
-        hintText: tr('Find a course, a college or a client'),
-        suffixIcon: _query.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: Icon(AppIcons.close, size: context.sizes.icon),
-                onPressed: () => setState(_query.clear),
-              ),
-      ),
+      hint: 'Find a course, a college or a client',
+      dense: false,
     );
     final buttons = [
       if (all?.mayShare ?? false)

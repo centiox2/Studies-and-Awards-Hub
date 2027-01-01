@@ -752,15 +752,11 @@ class _MembersDialogState extends State<_MembersDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('members-search'),
               controller: _search,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Find a person',
-              ),
+              hint: 'Find a person',
             ),
             const SizedBox(height: 8),
             Expanded(

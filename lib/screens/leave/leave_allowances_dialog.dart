@@ -252,14 +252,10 @@ class _LeaveAllowancesDialogState extends ConsumerState<LeaveAllowancesDialog> {
               ),
               const SizedBox(height: 16),
               if (saved.people.length > 8) ...[
-                TextField(
+                SearchField(
                   controller: _search,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search, size: 18),
-                    hintText: 'Find someone',
-                  ),
+                  hint: 'Find someone',
                 ),
                 const SizedBox(height: 10),
               ],

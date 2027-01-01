@@ -11,6 +11,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
+import '../../widgets/parts/search_field.dart';
 import 'grid_cells.dart';
 import 'grid_editing.dart' show GridEditing, GridKeepPicks, gridTouch;
 
@@ -356,20 +357,13 @@ class _LinksDialogState extends ConsumerState<_LinksDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('grid-links-find'),
               controller: _find,
               // On a phone the keyboard would cover the records.
               autofocus: !gridTouch,
-              selectAllOnFocus: false,
               onChanged: (_) => setState(() => _error = null),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: table == null
-                    ? 'Find a record'
-                    : 'Find in ${table.name}',
-                prefixIcon: const Icon(Icons.search, size: 18),
-              ),
+              hint: table == null ? 'Find a record' : 'Find in ${table.name}',
             ),
             const SizedBox(height: 8),
             Expanded(child: body),

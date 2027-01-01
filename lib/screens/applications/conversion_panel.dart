@@ -10,6 +10,7 @@ import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 import 'application_parts.dart' show studentsForApplication;
 import '../../widgets/parts/parts.dart';
+import '../../widgets/motion.dart';
 
 /// How applications made in a time turned out: offer letters, COEs and,
 /// through Student tracker, visas granted.
@@ -209,8 +210,8 @@ class _ConversionPanelState extends ConsumerState<ConversionPanel> {
                         ),
                       ),
                       AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
+                        duration: Motion.slow,
+                        curve: Motion.curve,
                         height: 22,
                         width: all.applied == 0
                             ? 0

@@ -21,6 +21,7 @@ import '../../services/leave_service.dart' show upcomingLeaveProvider;
 import 'person_avatar.dart';
 import 'profile_photo.dart';
 import 'welcome_checklist.dart';
+import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 
@@ -147,9 +148,9 @@ class PersonProfileDialog extends ConsumerWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
-            TextButton(
-              onPressed: () => ref.invalidate(staffProfileProvider(userId)),
-              child: const TrText('Try again'),
+            TryAgainButton(
+              () => ref.refresh(staffProfileProvider(userId).future),
+              kind: ButtonKind.quiet,
             ),
           ],
         ),
@@ -970,9 +971,9 @@ class MyProfileCard extends ConsumerWidget {
           Expanded(
             child: Text(describeProfileError(async.error!), style: muted),
           ),
-          TextButton(
-            onPressed: () => ref.invalidate(staffProfileProvider(me.id)),
-            child: const TrText('Try again'),
+          TryAgainButton(
+            () => ref.refresh(staffProfileProvider(me.id).future),
+            kind: ButtonKind.quiet,
           ),
         ],
       );

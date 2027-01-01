@@ -11,6 +11,7 @@ import '../state/cloud_sync.dart';
 import 'backup_service.dart';
 import 'file_delivery.dart';
 import 'app_diagnostic_log.dart';
+import 'plain_error.dart';
 
 /// Saves [bytes] as [fileName] (save dialog on desktop, download on the
 /// web) and reports the outcome in a snackbar. True when it was saved.
@@ -36,9 +37,11 @@ Future<bool> deliverFile(
     return true;
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Couldn’t save the file: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Couldn’t save it. ${plainError('export', error)}'),
+        ),
+      );
     }
     return false;
   }

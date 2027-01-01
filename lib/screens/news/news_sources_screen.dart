@@ -148,8 +148,7 @@ class NewsSourcesScreen extends ConsumerWidget {
           icon: Icons.cloud_off_outlined,
           title: 'Sources couldn’t be loaded',
           message: newsErrorMessage(e),
-          actionLabel: 'Try again',
-          onAction: () => ref.invalidate(newsSourcesProvider),
+          onRetry: () => ref.refresh(newsSourcesProvider.future),
         ),
         data: (value) {
           final (sources, runs) = value;

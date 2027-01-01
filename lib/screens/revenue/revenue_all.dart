@@ -22,6 +22,7 @@ import 'revenue_screen.dart'
         studentOpener;
 import 'scan_payments.dart' show revenueEarliestDate;
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Every transaction, a month at a time (newest first, grouped by day), or
 /// everything matching a search on any date. Tap one to change its amount,
@@ -175,24 +176,13 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
       ],
     );
 
-    final search = TextField(
+    final search = SearchField(
       key: const ValueKey('all-revenue-search'),
       controller: _query,
       onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: MediaQuery.sizeOf(context).width < 900
-            ? 'Name, M-Pesa code, amount…'
-            : 'Search any date: name, M-Pesa code, amount, purpose…',
-        isDense: true,
-        suffixIcon: searching
-            ? IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => setState(_query.clear),
-              )
-            : null,
-      ),
+      hint: MediaQuery.sizeOf(context).width < 900
+          ? 'Name, M-Pesa code, amount…'
+          : 'Search any date: name, M-Pesa code, amount, purpose…',
     );
 
     String dayLabel(DateTime d) =>

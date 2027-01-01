@@ -29,6 +29,7 @@ import '../../services/app_links.dart';
 import '../open_link.dart' show openAppLink;
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -2054,23 +2055,12 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
+            SearchField(
               key: const ValueKey('revenue-search-field'),
               controller: _query,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search, size: 18),
-                hintText: 'Name, M-Pesa code, amount, purpose…',
-                isDense: true,
-                suffixIcon: _query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        icon: const Icon(Icons.close, size: 16),
-                        onPressed: () => setState(_query.clear),
-                      ),
-              ),
+              hint: 'Name, M-Pesa code, amount, purpose…',
             ),
             const SizedBox(height: 10),
             if (_query.text.trim().isNotEmpty)

@@ -1223,7 +1223,7 @@ class _TabRowState extends State<_TabRow> {
           box,
           alignment: .5,
           duration: Motion.of(context, duration),
-          curve: Curves.easeOut,
+          curve: Motion.curve,
         );
       });
 

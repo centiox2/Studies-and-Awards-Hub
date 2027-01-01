@@ -548,23 +548,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     final query = TextSearch(_query.text);
 
-    final search = TextField(
+    final search = SearchField(
       key: const ValueKey('settings-search'),
       controller: _query,
       onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        isDense: true,
-        prefixIcon: const Icon(Icons.search, size: 18),
-        hintText: tr('Search settings'),
-        suffixIcon: _query.text.isEmpty
-            ? null
-            : IconButton(
-                key: const ValueKey('settings-search-clear'),
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => setState(_query.clear),
-              ),
-      ),
+      hint: 'Search settings',
+      clearKey: const ValueKey('settings-search-clear'),
     );
 
     Widget results() {
@@ -1240,7 +1229,7 @@ class _OnlineSyncSection extends ConsumerWidget {
                               ? 'This device’s data is replaced with the '
                                     'online data.'
                               : 'The online data is used instead of the '
-                                    '${s.pending} change(s) on this device '
+                                    '${s.pending} ${s.pending == 1 ? 'change' : 'changes'} on this device '
                                     'that haven’t been sent. They are kept '
                                     'as a copy you can save from Backup & '
                                     'restore.',

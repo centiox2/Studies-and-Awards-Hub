@@ -1,5 +1,8 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../design/app_theme.dart';
 import 'app_dialog.dart';
@@ -26,6 +29,12 @@ abstract final class Motion {
   /// [d], or zero when the user has asked for less motion.
   static Duration of(BuildContext context, Duration d) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false ? Duration.zero : d;
+}
+
+/// A small tap felt when something was ticked, voted or swiped far enough,
+/// on what's used with a finger.
+void tickFelt(BuildContext context) {
+  if (context.sizes.isTouch) unawaited(HapticFeedback.selectionClick());
 }
 
 /// Grows or shrinks with what's in it. With less motion asked for it's only

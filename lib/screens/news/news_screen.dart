@@ -24,6 +24,7 @@ import 'news_today.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -159,20 +160,19 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           ),
         );
 
-    final searchField = TextField(
+    final searchField = SearchField(
       key: const ValueKey('news-search'),
       controller: _search,
       onChanged: _onSearch,
-      textInputAction: TextInputAction.search,
       onSubmitted: (t) {
         _debounce?.cancel();
         _setQuery(query.copyWith(text: t.trim()));
       },
-      decoration: const InputDecoration(
-        isDense: true,
-        prefixIcon: Icon(Icons.search, size: 18),
-        hintText: 'Search news',
-      ),
+      onClear: () {
+        _debounce?.cancel();
+        _setQuery(ref.read(newsQueryProvider).copyWith(text: ''));
+      },
+      hint: 'Search news',
     );
     final countryMenu = PopupMenuButton<String>(
       key: const ValueKey('news-country'),
@@ -334,8 +334,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
         icon: Icons.cloud_off_outlined,
         title: 'News isn’t available right now',
         message: newsErrorMessage(error),
-        actionLabel: 'Try again',
-        onAction: () => ref.invalidate(newsFeedProvider),
+        onRetry: () => ref.refresh(newsFeedProvider.future),
       ),
       data: (state) {
         if (state.items.isEmpty) {

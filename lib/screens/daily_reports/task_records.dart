@@ -20,6 +20,7 @@ import '../tables/grid_record.dart';
 import '../tables/grid_undo.dart';
 import 'report_editor.dart' show reportSnack;
 import '../../l10n/words.dart';
+import '../../widgets/motion.dart';
 
 /// As the task window's other links ("Attach a file").
 ButtonStyle _linkStyle(BuildContext context) => TextButton.styleFrom(
@@ -406,7 +407,7 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                         ],
                       ),
                       AnimatedRotation(
-                        duration: const Duration(milliseconds: 140),
+                        duration: Motion.fast,
                         turns: _open ? .5 : 0,
                         child: Icon(
                           Icons.keyboard_arrow_down_rounded,

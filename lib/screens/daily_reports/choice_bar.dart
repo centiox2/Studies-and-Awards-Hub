@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../design/app_theme.dart';
+import '../../widgets/motion.dart';
 
 /// One of a few, side by side on a grey track with the chosen one raised.
 /// They share the width evenly when they fit, by their words when only that
@@ -69,8 +70,8 @@ class ChoiceBar<T> extends StatelessWidget {
         inMutuallyExclusiveGroup: true,
         button: true,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
+          duration: Motion.fast,
+          curve: Motion.curve,
           decoration: BoxDecoration(
             color: on ? raised : raised.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(Dt.rSm),

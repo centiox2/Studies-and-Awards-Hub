@@ -85,6 +85,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
   }
 
   void _tick(TodoItem t) {
+    tickFelt(context);
     final list = _list;
     list.setDone([t.key], true);
     reportSnack(

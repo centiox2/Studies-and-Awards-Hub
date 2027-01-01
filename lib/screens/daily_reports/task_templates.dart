@@ -14,6 +14,7 @@ import 'week_view.dart' show clockText;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
+import '../../widgets/parts/search_field.dart';
 
 /// Task templates: pick one to fill in the task form ("Use a template"),
 /// keep a filled form as one ("Save as template"), and rename, change,
@@ -300,16 +301,12 @@ class _TemplatePickerState extends ConsumerState<_TemplatePicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (list != null && list.templates.length > 4)
-              TextField(
+              SearchField(
                 key: const ValueKey('templates-search'),
                 controller: _search,
                 autofocus: !phone,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search, size: 18),
-                  hintText: 'Search templates',
-                ),
+                hint: 'Search templates',
               ),
             if (_error != null && list != null)
               Padding(
