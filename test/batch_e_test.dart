@@ -368,7 +368,17 @@ void main() {
       await tester.tap(find.text('All applications').hitTestable().first);
       await tester.pumpAndSettle();
       await shot('tablet-applications-list');
-      await tester.ensureVisible(find.text('Ben Otieno').first);
+      // The list is lazy, and the filters with their labels come first.
+      await tester.scrollUntilVisible(
+        find.text('Ben Otieno'),
+        200,
+        scrollable: find
+            .ancestor(
+              of: find.byKey(const ValueKey('applications-filters')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ben Otieno').first);
       await tester.pumpAndSettle();
