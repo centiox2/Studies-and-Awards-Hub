@@ -65,8 +65,10 @@ Type: files; Name: "{autoprograms}\Client Tracker.lnk"
 Type: files; Name: "{autodesktop}\Client Tracker.lnk"
 
 [Icons]
-Name: "{autoprograms}\S&A Hub"; Filename: "{app}\client_tracker.exe"
-Name: "{autodesktop}\S&A Hub"; Filename: "{app}\client_tracker.exe"; Tasks: desktopicon
+; The comment is what Windows shows when the mouse rests on the shortcut;
+; without one it shows where the program is, under its old name.
+Name: "{autoprograms}\S&A Hub"; Filename: "{app}\client_tracker.exe"; Comment: "S&A Hub, by Studies and Awards"
+Name: "{autodesktop}\S&A Hub"; Filename: "{app}\client_tracker.exe"; Comment: "S&A Hub, by Studies and Awards"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\client_tracker.exe"; Description: "Open S&A Hub"; Flags: nowait postinstall skipifsilent

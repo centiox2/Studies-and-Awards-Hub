@@ -135,6 +135,8 @@ jobs:
             Need 'in the same folder' ((App)[0].Path -eq $exe)
             Need 'one copy of the app' (@(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Where-Object { $_.GetValue('DisplayName') -eq 'S&A Hub' }).Count -eq 1)
             Need 'one Start menu entry' (@(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'S&A Hub*.lnk').Count -eq $links)
+            $tip = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\S&A Hub.lnk").Description
+            Need 'the shortcut names the app' ($tip -like 'S&A Hub*')
             Start-Sleep -Seconds 8
             Need 'the new version stays open' ((App).Count -eq 1)
 
