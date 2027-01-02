@@ -292,7 +292,7 @@ class _BarPreview extends StatelessWidget {
             context: context,
             removeBottom: true,
             child: PhoneBar(
-              selected: 0,
+              selected: tabs.isEmpty ? -1 : 0,
               items: [
                 for (final t in tabs)
                   PhoneBarItem(icon: Icon(t.icon), label: tr(t.shortLabel)),

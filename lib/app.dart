@@ -1463,6 +1463,7 @@ class _EntryBadge extends ConsumerWidget {
           : Badge.count(
               key: const ValueKey('inbox-count'),
               count: chats,
+              maxCount: 99,
               child: icon,
             );
     }
@@ -1473,6 +1474,7 @@ class _EntryBadge extends ConsumerWidget {
       return Badge.count(
         key: ValueKey(reports > 0 ? 'report-count' : 'todo-new-count'),
         count: reports + given,
+        maxCount: 99,
         child: icon,
       );
     }

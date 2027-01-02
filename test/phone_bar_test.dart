@@ -5,7 +5,7 @@ import 'package:client_tracker/widgets/parts/phone_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'grid_fake.dart' show captureShots;
+import 'grid_fake.dart' show captureShots, loadShotFonts;
 
 Widget page({
   required int selected,
@@ -19,7 +19,7 @@ Widget page({
         key: ValueKey('bar-$i'),
         icon: count == 0
             ? Icon(icon)
-            : Badge.count(count: count, child: Icon(icon)),
+            : Badge.count(count: count, maxCount: 99, child: Icon(icon)),
         label: label,
         onTap: () => onTap?.call(i),
         onHold: () => onHold?.call(i),
@@ -51,6 +51,8 @@ Widget page({
 }
 
 void main() {
+  setUpAll(loadShotFonts);
+
   Future<void> phone(WidgetTester tester, [Size size = const Size(375, 812)]) {
     addTearDown(tester.view.reset);
     tester.view.devicePixelRatio = 1;
