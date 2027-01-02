@@ -1,7 +1,6 @@
 -- A tighter database (docs/database-safety.md):
 --   every table has row level security on, also those no one can reach
 --   (a second lock, should the first ever be left open);
---   the shared passwords of before the personal accounts are gone;
 --   the activity log is sealed every hour, so a change to it shows.
 
 -- ---- The second lock -----------------------------------------------------------
@@ -17,28 +16,6 @@ begin
     execute format('alter table %s enable row level security', t.name);
   end loop;
 end $$;
-
--- ---- The shared passwords ------------------------------------------------------
--- Personal accounts replaced them in November; the functions have refused
--- since. Their scrambled passwords go too. What an old app still asks at its
--- start keeps its answer.
-drop function if exists public.admin_claim(text);
-drop function if exists public.admin_login(text);
-drop function if exists public.admin_recover(text, text);
-drop function if exists public.admin_set_password(text, text);
-drop function if exists public.admin_set_profile_password(text, text, text);
-drop function if exists public.admin_create_recovery_code(text);
-drop function if exists public.admin_has_recovery(text);
-drop function if exists public.profile_login(text, text);
-create or replace function public.admin_status()
-returns text language sql security definer set search_path = '' as $$ select 'claimed'::text $$;
-create or replace function public.profile_status()
-returns jsonb language sql security definer set search_path = '' as $$ select '{}'::jsonb $$;
-create or replace function public.profile_versions()
-returns jsonb language sql security definer set search_path = '' as $$ select '{}'::jsonb $$;
-drop table if exists private.admin_secret;
-drop table if exists private.profile_secret;
-delete from private.admin_tokens where user_id is null;
 
 -- ---- The activity log's seals --------------------------------------------------
 -- Each seal is a fingerprint of the rows since the one before, and of that

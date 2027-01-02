@@ -23,6 +23,13 @@ database would today protect nothing that isn't readable in Airtable, where
 the same cells still are, and the copying both ways would stop working for
 them. It belongs to the day a table moves off Airtable.
 
+## Kept for now: the shared passwords of before the accounts
+
+Personal accounts replaced them in November 2026, and signing in with one is
+refused as long as there are accounts. Their scrambled copies and the
+functions that go with them are still there, by the owner's choice
+(2 January 2027). Removing them is for good, so it needs its own yes.
+
 ## For the owner of the Supabase project
 
 These can't be done from the app, and need your sign-in to Supabase:

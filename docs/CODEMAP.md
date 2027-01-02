@@ -1022,7 +1022,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_sign_in_rules` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_sign_in_rules_save` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_sign_out_user` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
-| `admin_status` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `admin_status` | [schema.sql](../supabase/schema.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_user_sessions` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `agent_enroll` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  | [windows_notifier.dart](../lib/services/windows_notifier.dart) |
 | `agent_news` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  |  |
@@ -1226,8 +1226,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `opened_list` | [20270217090000_insights_and_security.sql](../supabase/migrations/20270217090000_insights_and_security.sql) |  | [security_insights.dart](../lib/services/security_insights.dart) |
 | `opened_note` | [20270217090000_insights_and_security.sql](../supabase/migrations/20270217090000_insights_and_security.sql) |  | [usage_state.dart](../lib/state/usage_state.dart) |
 | `profile_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `profile_status` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `profile_versions` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `profile_status` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `profile_versions` | [20261104110000_profile_versions.sql](../supabase/migrations/20261104110000_profile_versions.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `push_claim` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |  |
 | `push_register` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) |
 | `push_report` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  |  |
