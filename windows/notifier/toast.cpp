@@ -142,11 +142,32 @@ void Show(const std::vector<online::Toast>& toasts,
   }
 }
 
-void Clear() {
-  try {
-    ToastNotificationManager::History().Clear(notifier::kAppId);
-  } catch (const winrt::hresult_error&) {
-    // They stay until dismissed.
+void KeepOnly(const std::wstring& tag) {
+  // Windows takes it in by itself, a little later: not there yet when this
+  // program ends, it may never be.
+  for (int tries = 0; tries < 30; ++tries) {
+    bool there = false;
+    try {
+      const auto history = ToastNotificationManager::History();
+      for (const auto& one : history.GetHistory(notifier::kAppId)) {
+        if (one.Tag() == tag) {
+          there = true;
+          continue;
+        }
+        try {
+          history.Remove(one.Tag(), one.Group(), notifier::kAppId);
+        } catch (const winrt::hresult_error&) {
+          // (One without a name can't be taken away by itself.)
+        }
+      }
+    } catch (const winrt::hresult_error&) {
+      // They stay until dismissed.
+      return;
+    }
+    if (there) {
+      return;
+    }
+    ::Sleep(100);
   }
 }
 

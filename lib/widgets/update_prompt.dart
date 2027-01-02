@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../design/app_theme.dart';
 import '../services/app_info.dart';
@@ -13,6 +12,7 @@ import 'motion.dart';
 import 'parts/windows.dart';
 import 'typed_text.dart';
 import '../l10n/words.dart';
+import '../services/open_outside.dart';
 
 /// "Restart" (on Android "Update now", or "Install" where the phone asks):
 /// installs the version that's ready. Asks
@@ -120,7 +120,7 @@ void downloadUpdate(WidgetRef ref) {
   if (s.size != null) {
     ref.read(updateCheckProvider.notifier).download();
   } else if (s.download case final url?) {
-    launchUrl(url, mode: LaunchMode.externalApplication);
+    openOutside(url);
   }
 }
 

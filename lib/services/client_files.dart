@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'client_files_none.dart' if (dart.library.io) 'client_files_io.dart';
 import 'converter/converter_files.dart' show shareConverted, sharesFiles;
 import 'converter/converter_jobs.dart' show ConvertedFile;
+import 'open_outside.dart';
 
 /// Puts a file or a picture on its way to a client. Tests give their own.
 class ClientFiles {
@@ -28,10 +28,7 @@ class ClientFiles {
   /// WhatsApp, where they choose who it's for.
   Future<bool> openWhatsApp() async {
     try {
-      return await launchUrl(
-        Uri.parse('https://wa.me/'),
-        mode: LaunchMode.externalApplication,
-      );
+      return await openOutside(Uri.parse('https://wa.me/'));
     } catch (_) {
       return false;
     }

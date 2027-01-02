@@ -685,6 +685,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [news_service.dart](../lib/services/news_service.dart) | The countries the News Centre follows, in display order. | NewsCountry, NewsCategory, SourceKind, NewsHighlight, ChangeStatus, NewsArticle, newsPictureUrl(), NewsQuery, NewsView, NewsPage, NewsSource, NewsRun, newsErrorMessage(), sourceErrorLabel() +12 more |
 | [office_forms.dart](../lib/services/office_forms.dart) | A form the office sends to clients: a file, or a page they fill in. | OfficeForm, OfficeForms, formLink(), OfficeFormsService, officeFormsServiceProvider, officeFormsProvider, OfficeFormsNotifier, describeFormError() |
 | [office_links.dart](../lib/services/office_links.dart) | A page online the office needs again and again: a visa portal, where biometrics are booked. | OfficeLink, OfficeLinks, officeLink(), OfficeLinksService, officeLinksServiceProvider, officeLinksProvider, OfficeLinksNotifier, describeLinkError() |
+| [open_outside.dart](../lib/services/open_outside.dart) | What the app opens outside itself: web pages, and an e-mail, call or WhatsApp message to someone. An address comes from messages, news, tables and Drive, so nothing else ever is: | mayOpenOutside(), openOutside() |
 | [os_version.dart](../lib/services/os_version.dart) | Exports os_version_stub.dart. |  |
 | [os_version_io.dart](../lib/services/os_version_io.dart) | The system's name and version, e.g. "Windows 11 Pro 10.0 (Build 26300)", shortened. | osVersion() |
 | [os_version_stub.dart](../lib/services/os_version_stub.dart) | The system's name and version (none in a browser). | osVersion() |
@@ -929,6 +930,7 @@ Shared widgets used across pages.
 | [section_tabs.dart](../lib/widgets/section_tabs.dart) | The tabs along the top of a page of the menu, the same row in the same place whichever of its views is open: going from Tasks' My week to To-do only changes what's under it. Nothing for someone with a single part. | SectionTabs, WithSectionTabs |
 | [sliding_mark.dart](../lib/widgets/sliding_mark.dart) | Draws the mark of the chosen one of several things side by side (the line under a tab, the raised part of a switch) behind [child], and slides it to the next one when another is chosen, so the eye follows it there. | SlidingMark |
 | [star_button.dart](../lib/widgets/star_button.dart) | The star that keeps a client, an application (or a page) first, as on To-do's rows: filled and amber when starred. Nothing shows when stars can't be kept (nobody signed in with a personal account). | StarButton, toggleStar() |
+| [steady_keyboard.dart](../lib/widgets/steady_keyboard.dart) | A phone's keyboard comes up in some twenty steps, and the page used to be laid out again at each of them, with the text box jumping along. Under this, the page hears of it once: | SteadyKeyboard, KeyboardRoom, RidesKeyboard |
 | [suggest_box.dart](../lib/widgets/suggest_box.dart) | Wraps a text field: what's being typed lists what it could be, by the field. ↑ ↓ pick, Enter or Tab puts it in, Esc closes; a click works too. | SuggestBox |
 | [sync_status.dart](../lib/widgets/sync_status.dart) | "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance, in the top bar. Hidden when sync is off. | SyncStatusBadge |
 | [table_columns.dart](../lib/widgets/table_columns.dart) | Which columns of a table show and in what order, as someone arranged them (Columns). Empty: the table's own order, everything shown. Columns are named by their heading. | ColumnLayout, columnLayoutProvider, ColumnLayoutNotifier, ColumnsButton, showColumnChooser(), TableOrder |
@@ -1004,7 +1006,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_sign_in_rules` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_sign_in_rules_save` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_sign_out_user` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
-| `admin_status` | [schema.sql](../supabase/schema.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `admin_status` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_user_sessions` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `agent_enroll` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  | [windows_notifier.dart](../lib/services/windows_notifier.dart) |
 | `agent_news` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  |  |
@@ -1192,8 +1194,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `onboarding_mark` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `onboarding_status` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  | [profile_service.dart](../lib/services/profile_service.dart) |
 | `profile_login` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `profile_status` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `profile_versions` | [20261104110000_profile_versions.sql](../supabase/migrations/20261104110000_profile_versions.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `profile_status` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `profile_versions` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `push_claim` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |  |
 | `push_register` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) |
 | `push_report` | [20261214090000_push_devices.sql](../supabase/migrations/20261214090000_push_devices.sql) |  |  |
@@ -1345,8 +1347,12 @@ first (`p_token`) and checks access with `private.` helpers.
 | `applications_next_id` | [20261110120000_airtable_sync.sql](../supabase/migrations/20261110120000_airtable_sync.sql) |  |
 | `applications_note` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `apply_role` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
+| `audit_check` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  |
+| `audit_check_run` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  |
 | `audit_clean` | [20261125064349_security_audit_hardening.sql](../supabase/migrations/20261125064349_security_audit_hardening.sql) |  |
+| `audit_print` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  |
 | `audit_row` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |
+| `audit_seal` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |  |
 | `backup_check` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  |
 | `backup_done` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  |
 | `base32` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
@@ -1705,7 +1711,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `usage_today` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
 | `user_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
-| `version_number` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `version_number` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
+| `version_rank` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `visa_found` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_list_json` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_words` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
@@ -1731,6 +1738,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.app_users` | [schema.sql](../supabase/schema.sql) |
 | `private.application_status_audit` | [schema.sql](../supabase/schema.sql) |
 | `private.audit_log` | [schema.sql](../supabase/schema.sql) |
+| `private.audit_seals` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |
 | `private.backup_runs` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |
 | `private.chat_got` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |
 | `private.client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
@@ -2010,6 +2018,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql): App insights (3.55, docs/app-insights.md): which pages and parts of the app are used, how people move through it, the steps of a visit, and errors that are complete, grouped and can be marked as fixed. Safe to run again.
 - [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql): Notifications on Windows with the app closed (docs/windows-agent.md): a small program on the computer asks for what is new for its person. This is the online half. Safe to run again. * The program has a key of its own.
 - [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql): Safer sign-in (docs/safer-sign-in.md). Safe to run again. Everything that could keep someone out starts switched off (private.sign_in_rules). * A sign-in belongs to the device it was made on:
+- [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql): A tighter database (docs/database-safety.md): every table has row level security on, also those no one can reach (a second lock, should the first ever be left open);
 
 ## Edge functions (`supabase/functions/`)
 
@@ -2135,6 +2144,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [numeric_field_test.dart](../test/numeric_field_test.dart) | A tracker cell is given a focus node that lives longer than the cell. |
 | [offline_queue_test.dart](../test/offline_queue_test.dart) | 45: quick edits made offline (comments, steps, snoozes, pins, student changes) wait on the device and are sent, in order, when the connection is back. |
 | [offline_signin_limits_test.dart](../test/offline_signin_limits_test.dart) | Signing in without internet: a limit on wrong passwords, and no offline |
+| [open_outside_test.dart](../test/open_outside_test.dart) | What may be opened outside the app. |
 | [overview_cards_test.dart](../test/overview_cards_test.dart) | Tests: ranking helpers; rankCounts sorts by count then name and folds the rest; destinations map to flags only when the country is known |
 | [overview_week_picker_test.dart](../test/overview_week_picker_test.dart) | Picking a week in the Overview's header moves every dated card to it, not only the week's own card. |
 | [panel_walk_test.dart](../test/panel_walk_test.dart) | The task panel through a working day, as the staff use it: a task they were given, one that came back, one with the reviewer, one they help with, one they review, and a new one; |
@@ -2173,6 +2183,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
 | [stale_applications_test.dart](../test/stale_applications_test.dart) | "No change in 14+ days" on Applications: anything the team did counts as work, so an application someone is working on is never flagged. |
+| [steady_keyboard_test.dart](../test/steady_keyboard_test.dart) | The phone's keyboard sliding in: the page is laid out once, the box being |
 | [stored_file_test.dart](../test/stored_file_test.dart) | Opening a file kept in the file storage (docs/file-storage.md). |
 | [students_test.dart](../test/students_test.dart) | The whole notes, as students_notes sends them. |
 | [style_check_test.dart](../test/style_check_test.dart) | The check that keeps pages in the design system (tool/style_check.dart). |
@@ -2223,6 +2234,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
+| [every_function_sql_test.mjs](../tool/every_function_sql_test.mjs) | Every function the app can call, on the office's whole database made from |
 | [favourites_sql_test.mjs](../tool/favourites_sql_test.mjs) | Favourites on their own: the accounts table and the token check are |
 | [file_store_sql_test.mjs](../tool/file_store_sql_test.mjs) | Files outside the database (20270208090000_file_store.sql): the links it |
 | [follow_ups_hand_over_sql_test.mjs](../tool/follow_ups_hand_over_sql_test.mjs) | 3.48's 20270204090000_follow_ups_hand_over.sql: when to call a client |
@@ -2290,6 +2302,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [daily-reports-design-feedback-1.md](../docs/daily-reports-design-feedback-1.md): Daily reports design: changes, round 1
 - [daily-reports-review-2026-12.md](../docs/daily-reports-review-2026-12.md): Daily reports: review for staff and managers (December 2026)
 - [daily-reports.md](../docs/daily-reports.md): Daily reports
+- [database-safety.md](../docs/database-safety.md): How the database is kept safe
 - [design-system.md](../docs/design-system.md): The design system in short
 - [file-storage.md](../docs/file-storage.md): Where files are kept
 - [inbox.md](../docs/inbox.md): Inbox

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
+
+import '../services/open_outside.dart';
 
 /// Opens [uri] in the app for it. No such app here (a computer without a
 /// phone app): [text] is copied instead, and it says so ([what] in place
@@ -15,7 +17,7 @@ Future<bool> openOrCopy(
   final messenger = ScaffoldMessenger.maybeOf(context);
   var opened = false;
   try {
-    opened = await launchUrl(uri, mode: mode);
+    opened = await openOutside(uri, mode: mode);
   } catch (_) {
     opened = false;
   }

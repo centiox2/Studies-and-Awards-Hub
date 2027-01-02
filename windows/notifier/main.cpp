@@ -302,11 +302,11 @@ class Notifier {
     }
     store::Forget();
     Status(L"signed_out");
-    toast::Clear();
     toast::Show({{L"signed-out", L"Notifications have stopped",
                   L"Open S&A Hub and sign in to get them again.",
                   L"sahub://page/start"}},
                 L"off");
+    toast::KeepOnly(L"signed-out");
   }
 
   HANDLE stop_;

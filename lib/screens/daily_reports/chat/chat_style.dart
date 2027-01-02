@@ -1,10 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../design/app_theme.dart';
 import '../../../models/inbox.dart';
 import '../../../widgets/mentions.dart' show mentionPattern;
+import '../../../services/open_outside.dart';
 
 /// The conversation's own colours: a warm paper, your messages in the
 /// office's navy with its gold, others' on white.
@@ -169,7 +169,7 @@ class BubblePainter extends CustomPainter {
 /// Opens [page] in the browser (a task's own link: in this app).
 Future<void> openWebPage(Uri page) async {
   try {
-    await launchUrl(page, mode: LaunchMode.externalApplication);
+    await openOutside(page);
   } catch (_) {
     // Nothing on this device opens it.
   }

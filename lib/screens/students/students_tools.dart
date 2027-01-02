@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
@@ -11,12 +10,13 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
 import '../open_link.dart';
 import '../../l10n/words.dart';
+import '../../services/open_outside.dart';
 
 /// Opens a student's record in Airtable. A provider so tests can see what
 /// would be opened.
 final studentLinkOpenerProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
-      (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+      (uri) => openOutside(uri),
 );
 
 /// Opens [s]'s record in the app's own table; in Airtable when the online

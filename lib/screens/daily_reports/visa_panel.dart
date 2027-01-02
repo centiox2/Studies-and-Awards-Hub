@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
@@ -16,6 +15,7 @@ import 'visa_assign.dart' show visaCountryName;
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../services/open_outside.dart';
 
 final _checkedTime = DateFormat('HH:mm');
 final _checkedDay = DateFormat('EEE d MMM, HH:mm');
@@ -95,10 +95,7 @@ class _VisaPanelState extends ConsumerState<VisaPanel> {
   Future<void> _openFolder() async {
     var opened = false;
     try {
-      opened = await launchUrl(
-        _visa.folderUrl!,
-        mode: LaunchMode.externalApplication,
-      );
+      opened = await openOutside(_visa.folderUrl!);
     } catch (_) {
       // Said below.
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design/app_theme.dart';
 import 'app_layout.dart';
+import 'steady_keyboard.dart';
 import '../l10n/words.dart';
 
 /// Told by what's on a phone page that it draws the top bar itself, with
@@ -158,9 +159,14 @@ class PhonePageFrame extends StatelessWidget {
               backgroundColor: c.bg,
               bottomNavigationBar: buttons == null
                   ? null
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      child: buttons,
+                  : RidesKeyboard(
+                      child: ColoredBox(
+                        color: c.bg,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: buttons,
+                        ),
+                      ),
                     ),
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

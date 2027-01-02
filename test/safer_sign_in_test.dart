@@ -1,8 +1,6 @@
 // Safer sign-in: the code after the password, a device waiting for an
 // admin, the cover over the app, and the rules in Settings.
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/models/app_user.dart';
-import 'package:client_tracker/models/user_role.dart';
 import 'package:client_tracker/repositories/auth_repository.dart'
     show PreparedHash;
 import 'package:client_tracker/screens/auth/authenticator_setup.dart';

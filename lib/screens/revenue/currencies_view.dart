@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
@@ -18,6 +17,7 @@ import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../news/country_flag.dart';
 import 'rate_chart.dart';
+import '../../services/open_outside.dart';
 
 /// How long the graph goes back.
 enum RateSpan {
@@ -334,10 +334,7 @@ class _CurrenciesViewState extends ConsumerState<CurrenciesView> {
                     'Where they’re from',
                     kind: ButtonKind.quiet,
                     size: ButtonSize.small,
-                    onPressed: () => launchUrl(
-                      ratesSource,
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () => openOutside(ratesSource),
                   ),
                 ],
               ),

@@ -14,8 +14,9 @@ namespace toast {
 // keep quiet.
 void Show(const std::vector<online::Toast>& toasts, const std::wstring& sound);
 
-// Takes the app's notifications out of the Action Centre.
-void Clear();
+// Takes the app's notifications out of the Action Centre, but for the one
+// called [tag]; waits until that one is there.
+void KeepOnly(const std::wstring& tag);
 
 }  // namespace toast
 

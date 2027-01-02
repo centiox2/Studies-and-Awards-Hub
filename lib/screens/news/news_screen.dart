@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/news_service.dart';
@@ -27,12 +26,13 @@ import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../services/open_outside.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
 final newsLinkOpenerProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
-      (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+      (uri) => openOutside(uri),
 );
 
 /// The Immigration News Centre: official announcements from the

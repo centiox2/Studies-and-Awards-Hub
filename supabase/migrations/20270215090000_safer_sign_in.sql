@@ -102,7 +102,7 @@ returns text language sql stable set search_path = '' as $$
 $$;
 
 -- 3.9.1 is older than 3.10.0. Something that isn't a version is the oldest.
-create or replace function private.version_number(p text)
+create or replace function private.version_rank(p text)
 returns bigint language sql immutable set search_path = '' as $$
   select case when p ~ '^\d{1,3}\.\d{1,3}\.\d{1,3}$'
     then split_part(p, '.', 1)::bigint * 1000000
@@ -279,8 +279,8 @@ begin
   end if;
   select * into r from private.sign_in_rules where id = 1;
   if r.min_version <> '' and not v_server
-     and private.version_number(private.request_header('x-sahub-version'))
-         < private.version_number(r.min_version) then
+     and private.version_rank(private.request_header('x-sahub-version'))
+         < private.version_rank(r.min_version) then
     return 'update_needed';
   end if;
   select u.role, c.on_at is not null into v_role, v_code
@@ -544,8 +544,8 @@ begin
     raise exception 'bad_request' using errcode = '22023';
   end if;
   select * into r from private.sign_in_rules where id = 1;
-  if private.version_number(private.request_header('x-sahub-version'))
-     < private.version_number(r.min_version) then
+  if private.version_rank(private.request_header('x-sahub-version'))
+     < private.version_rank(r.min_version) then
     return jsonb_build_object('error', 'update_needed', 'version', r.min_version);
   end if;
   v := private.check_sign_in(p_username, p_password);
@@ -902,8 +902,8 @@ begin
      or n.admins_need_code is null or n.approve_devices is null then
     raise exception 'bad_request' using errcode = '22023';
   end if;
-  if private.version_number(n.min_version)
-     > private.version_number(private.request_header('x-sahub-version')) then
+  if private.version_rank(n.min_version)
+     > private.version_rank(private.request_header('x-sahub-version')) then
     raise exception 'version_too_new' using errcode = '22023';
   end if;
   if (n.admins_need_code and not o.admins_need_code or n.approve_devices and not o.approve_devices)

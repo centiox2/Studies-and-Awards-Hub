@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import '../../design/app_theme.dart';
 import '../../models/account_role.dart';
 import '../../models/staff.dart';
+import '../../services/account_services.dart' show notConfirmedText;
 import '../../services/cloud/cloud_api.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/hand_over.dart';

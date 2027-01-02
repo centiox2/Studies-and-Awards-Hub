@@ -10,7 +10,6 @@ import 'report_style.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
@@ -30,6 +29,7 @@ import 'file_preview.dart';
 import 'report_editor.dart' show reportSnack;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
+import '../../services/open_outside.dart';
 
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
@@ -212,8 +212,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
   Future<void> _openInDrive(ReportFile f) async {
     final url = f.driveUrl;
     if (url == null) return;
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
-        mounted) {
+    if (!await openOutside(url) && mounted) {
       setState(() => _error = 'Couldn’t open the browser for ${f.name}.');
     }
   }

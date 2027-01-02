@@ -208,6 +208,12 @@ try {
   Need 'switched off in Windows, it keeps its place' (Until 10 { (Last) -eq 11 })
   Need 'and keeps running' ((Running).Count -eq 1)
   Remove-Item $own -Recurse
+  Need 'switched on again, a new one is shown' (Until 30 {
+    $script:next = 1 + [Math]::Max(11, [int]$script:next)
+    Add-Note $script:next
+    Tell @{ ring = 1 }
+    Until 5 { (Tags) -match "n$($script:next)" }
+  })
 
   # The app opens again: one of them, not both.
   $app = New-Object Threading.Mutex($true, "Local\$appId")
@@ -219,7 +225,7 @@ try {
   # The sign-in ran out, or was ended from another device.
   Tell @{ ok = $false; ring = 1 }
   Need 'the sign-in ended: it says so and ends' (Until 15 { (Running).Count -eq 0 })
-  Need 'once, and the old ones are gone' ((Tags) -eq 'signed-out')
+  Need 'once, and the old ones are gone' (Until 5 { (Tags) -eq 'signed-out' })
   Need 'its key is forgotten' (-not [Sys]::Kept($target))
   Need 'the app can tell' ((Status) -eq 'signed_out')
 

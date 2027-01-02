@@ -307,7 +307,6 @@ begin
      and (rid is null or before.status <> 'done') then
     raise exception 'needs_review' using errcode = '42501';
   end if;
-  -- Nobody to send it to: sending it just finishes it.
   if v_submit and v_reviewer is null then v_submit := false; end if;
   v_checklist := case when p_report ? 'checklist'
     then private.clean_checklist(p_report->'checklist')

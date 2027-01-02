@@ -65,6 +65,7 @@ import '../tools/costs_view.dart' show workOutCostsFor;
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/fields.dart';
+import '../../widgets/steady_keyboard.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -2953,15 +2954,10 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheet) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.viewInsetsOf(sheet).bottom,
-      ),
+    builder: (sheet) => KeyboardRoom(
       child: SafeArea(
         top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: StudentNoteComposer(
           writer: writer,
           autofocus: true,

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
 import '../../services/sign_in_safety.dart';
-import '../../widgets/app_dialog.dart';
 import '../../widgets/parts/parts.dart';
 
 Future<bool>? _open;

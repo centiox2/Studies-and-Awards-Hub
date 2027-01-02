@@ -83,6 +83,7 @@ import 'screens/people/welcome_checklist.dart' show maybeShowWelcome;
 import 'state/cloud_sync.dart';
 import 'state/unfinished.dart';
 import 'widgets/motion.dart';
+import 'widgets/steady_keyboard.dart';
 import 'widgets/notification_card.dart';
 import 'widgets/kept_pages.dart';
 import 'widgets/parts/lists.dart' show AppListRow;
@@ -178,7 +179,9 @@ class ClientTrackerApp extends ConsumerWidget {
         final app = isTouchDevice
             ? Theme(data: _forTouch(Theme.of(context)), child: notices)
             : notices;
-        return _DeviceMedia(scale: scale, lighter: lighter, child: app);
+        return SteadyKeyboard(
+          child: _DeviceMedia(scale: scale, lighter: lighter, child: app),
+        );
       },
       // First sign in (personal accounts) or pick a profile (no online
       // database); then the app as that role allows. Keyed so switching

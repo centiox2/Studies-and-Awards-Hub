@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/drive_service.dart';
@@ -10,6 +9,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../drive/drive_files.dart' show DriveList, DriveRow;
+import '../../services/open_outside.dart';
 
 /// Settings › Connections › Google Drive (admins): connect the office
 /// Google account once, then choose the folder that holds the destination
@@ -58,7 +58,7 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
         _copied = false;
       });
     }
-    final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+    final opened = await openOutside(url);
     if (!opened) throw Exception('browser');
     if (mounted) setState(() => _waiting = true);
   });
