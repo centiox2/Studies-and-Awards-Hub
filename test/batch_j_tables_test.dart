@@ -1038,7 +1038,8 @@ void main() {
       await tap(tester, 'choice-On hold');
       await shot('bulk-confirm');
       await tap(tester, 'bulk-confirm-go');
-      if (star.evaluate().isEmpty) return;
+      final only = find.byKey(const ValueKey('students-starred'));
+      if (only.evaluate().isEmpty) return;
       await tap(tester, 'students-starred');
       await shot('starred-filter');
     });

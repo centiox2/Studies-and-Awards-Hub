@@ -251,6 +251,50 @@ void main() {
     expect(find.text('Half a w'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('a table opens a few records at a time, and misses none', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: make(),
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: const Scaffold(body: TablesScreen()),
+        ),
+      ),
+    );
+    Finder row(int r) =>
+        find.byKey(ValueKey('grid-row-rec${'$r'.padLeft(14, '0')}'));
+    int made() => [
+      for (var r = 0; r < 60; r++)
+        if (row(r).evaluate().isNotEmpty) r,
+    ].length;
+    final steps = <int>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = made();
+      if (now > 0 && (steps.isEmpty || steps.last != now)) steps.add(now);
+    }
+    expect(steps.first, 10);
+    for (var i = 1; i < steps.length; i++) {
+      expect(steps[i] - steps[i - 1], inInclusiveRange(1, 10));
+    }
+    await tester.pumpAndSettle();
+    expect(made(), steps.last);
+    // The page is full of them, from the first.
+    final page = tester.getRect(find.byKey(const ValueKey('grid-rows')));
+    for (var r = 0; r < steps.last; r++) {
+      expect(row(r), findsOneWidget);
+    }
+    expect(
+      tester.getRect(row(steps.last - 1)).bottom,
+      greaterThanOrEqualTo(page.bottom),
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('picking a cell redraws the records it touches, not the page', (
     tester,
   ) async {

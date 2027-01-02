@@ -331,6 +331,26 @@ class _GridSheetState extends State<GridSheet> {
     return now;
   }
 
+  /// Opening, this many records are made in every picture drawn, and the rest
+  /// stay empty until the next: a full page of them would hold up the click.
+  static const _madeAtOnce = 10;
+  bool _opening = true;
+  int _madeNow = 0;
+
+  /// Whether it is a later picture's turn to make [item].
+  bool _later(Object item) {
+    if (!_opening || _drawn.containsKey(item)) return false;
+    if (_madeNow == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final more = _madeNow > _madeAtOnce;
+        _madeNow = 0;
+        if (!mounted) return;
+        more ? setState(() {}) : _opening = false;
+      });
+    }
+    return ++_madeNow > _madeAtOnce;
+  }
+
   void _lookAcross() {
     final now = _inSight();
     if (now == _seen) return;
@@ -2722,34 +2742,43 @@ class _GridSheetState extends State<GridSheet> {
                                               : 0,
                                         ),
                                         itemCount: items.length,
-                                        itemBuilder: (context, i) => _keep(
-                                          items[i],
-                                          switch (items[i]) {
-                                            final GridRow r => stateOf(r),
-                                            _ => null,
-                                          },
-                                          // Its lines end with the columns.
-                                          () => Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: SizedBox(
-                                              width: width,
-                                              height: double.infinity,
-                                              child: switch (items[i]) {
-                                                final GridGroup g => group(g),
-                                                final GridRow r => record(r),
-                                                final _Add a => addRow(a),
-                                                _ => Container(
-                                                  decoration: BoxDecoration(
-                                                    color: groupColour,
-                                                    border: Border(
-                                                      bottom: line,
-                                                    ),
+                                        itemBuilder: (context, i) =>
+                                            _later(items[i])
+                                            ? const SizedBox.expand()
+                                            : _keep(
+                                                items[i],
+                                                switch (items[i]) {
+                                                  final GridRow r => stateOf(r),
+                                                  _ => null,
+                                                },
+                                                // Its lines end with the columns.
+                                                () => Align(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  child: SizedBox(
+                                                    width: width,
+                                                    height: double.infinity,
+                                                    child: switch (items[i]) {
+                                                      final GridGroup g =>
+                                                        group(g),
+                                                      final GridRow r => record(
+                                                        r,
+                                                      ),
+                                                      final _Add a => addRow(a),
+                                                      _ => Container(
+                                                        decoration:
+                                                            BoxDecoration(
+                                                              color:
+                                                                  groupColour,
+                                                              border: Border(
+                                                                bottom: line,
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    },
                                                   ),
                                                 ),
-                                              },
-                                            ),
-                                          ),
-                                        ),
+                                              ),
                                       ),
                                     ),
                                   ),
