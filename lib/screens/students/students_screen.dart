@@ -799,6 +799,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     return [
       header,
       SizedBox(height: phone ? 4 : 14),
+      if (choosing == null) const _SamePersonBar(),
       if (choosing != null) ...[
         AnimatedSwitcher(
           duration: Motion.of(context, Motion.fast),

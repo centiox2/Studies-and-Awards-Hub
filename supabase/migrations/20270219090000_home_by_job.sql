@@ -117,22 +117,29 @@ language sql stable security definer set search_path = '' as $$
           where f.id is null or (f.sensitive and l.level < 3)) $$;
 
 create or replace function public.home_work(p_token text)
-returns jsonb language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('key', x.key, 'title', x.title, 'n', x.n) order by x.pos), '[]')
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+-- (Asked for first: with nothing to read, it wouldn't be asked at all.)
+declare me bigint := private.token_user(p_token);
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('key', x.key, 'title', x.title, 'n', x.n) order by x.pos), '[]')
     from (select j.key, j.title, j.pos, count(g.id) as n
-            from private.home_jobs_of(private.token_user(p_token)) j
+            from private.home_jobs_of(me) j
             left join private.grid_rows g on g.table_id = j.table_id and g.deleted_at is null
                  and private.home_job_fits(g.cells, j.needs, (now() at time zone 'Africa/Nairobi')::date)
-           group by 1, 2, 3) x $$;
+           group by 1, 2, 3) x);
+end $$;
 
 -- The records behind one of them, the first 100.
 create or replace function public.home_work_list(p_token text, p_key text)
-returns jsonb language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('t', x.table_id, 'table', x.name, 'rec', x.rec,
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+-- (Asked for first: with nothing to read, it wouldn't be asked at all.)
+declare me bigint := private.token_user(p_token);
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('t', x.table_id, 'table', x.name, 'rec', x.rec,
            'name', (private.client_says(x.table_id, x.cells)).name, 'cells', coalesce(c.cells, '[]'))
            order by x.tp, x.table_id, x.gp), '[]')
     from (select j.table_id, j.needs, t.name, t.position as tp, g.rec, g.cells, g.position as gp
-            from private.home_jobs_of(private.token_user(p_token)) j
+            from private.home_jobs_of(me) j
             join private.grid_tables t on t.id = j.table_id
             join private.grid_rows g on g.table_id = j.table_id and g.deleted_at is null
            where j.key = p_key
@@ -142,7 +149,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       select jsonb_agg(jsonb_build_array(f.name, f.type, left(private.client_cell(f, x.cells), 120)) order by f.position) as cells
         from private.grid_fields f
        where f.table_id = x.table_id and f.id in (select (n->>'f')::bigint from jsonb_array_elements(x.needs) n)
-         and private.client_cell(f, x.cells) <> '') c on true $$;
+         and private.client_cell(f, x.cells) <> '') c on true);
+end $$;
 
 -- ---- Clients by step -------------------------------------------------------------------------
 

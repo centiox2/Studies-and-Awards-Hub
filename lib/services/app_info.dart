@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.55.1';
+  static const version = '4.0.0';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,20 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('4.0.0', 'January 2027', [
+      'Clients: everything about someone on one page. Their path from enquiry to visa is on top, with the day of each step, and below it what every table says about them.',
+      'Names spelt in two ways are found by themselves. Where it isn’t certain, whoever looks after the client is asked once, and an answer can be taken back.',
+      'Home follows your job: what waits in your department’s tables, and how many of your clients are at each step.',
+      'The Inbox and the conversations on tasks are drawn anew in the app’s own design: the list and the chat side by side, with Unread, People, Groups and Tasks above them.',
+      'Windows: notifications keep coming after you quit the app, from a tiny program of its own. Switch it on or off in Settings › Notifications.',
+      'A message on a task pops up on phones and computers, each task shows how many are new, and the number goes when you read them.',
+      'Phones: the keyboard comes up smoothly, without the page jumping.',
+      'Signing in is safer: each sign-in works only on its own device, and what can’t be undone asks for your password again.',
+      'Admins: a code from your phone when you sign in, rules for new devices, office hours and the oldest version allowed, all in Settings.',
+      'Admins: App insights is now Insights and security, with charts of how the app is used, the devices it runs on, a safety check-up, unusual activity, who opened what, and a step by step for someone who leaves.',
+      'Settings › You › Theme has “Lighter on this device” for slow computers and phones.',
+      'The drawings behind the sign-in page also float on Home, Updates and a new task, and come to rest by themselves.',
+    ]),
     Release('3.55.1', 'January 2027', [
       'Updates come from a new address of their own. Nothing else changes: the app still finds and installs them by itself.',
     ]),

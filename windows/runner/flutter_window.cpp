@@ -416,6 +416,7 @@ void FlutterWindow::OnDestroy() {
     spell_ = nullptr;
     unlock_ = nullptr;
     notifier_ = nullptr;
+    device_ = nullptr;
     flutter_controller_ = nullptr;
   }
 

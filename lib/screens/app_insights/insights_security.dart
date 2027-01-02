@@ -116,7 +116,7 @@ part of 'app_insights_screen.dart';
       text: good
           ? 'It is sealed every hour and checked each night.'
           : 'Someone with the database’s own password changed or deleted '
-                'lines. Change that password today (docs/database-safety.md).',
+                'lines. Change that password today.',
       action: null,
       setting: null,
     ),

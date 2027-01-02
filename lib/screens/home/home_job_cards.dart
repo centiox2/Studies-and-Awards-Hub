@@ -200,6 +200,7 @@ class HomeWorkCard extends ConsumerWidget {
                 key: ValueKey('home-work-${j.key}'),
                 icon: _icons[j.key] ?? Icons.table_chart_outlined,
                 title: j.title,
+                titleLines: 2,
                 trailing: Padding(
                   padding: const EdgeInsets.only(right: Dt.s8),
                   child: Text(

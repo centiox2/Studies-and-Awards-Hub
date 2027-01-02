@@ -110,41 +110,50 @@ class _AppSegmentsState<T> extends State<AppSegments<T>> {
     }
 
     // Its parts stay side by side: past this size their words would be cut.
+    // Without room for them all of it gets smaller, so its words stay alike.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.5,
-      child: Container(
-        padding: EdgeInsets.all(inset),
-        decoration: BoxDecoration(
-          color: c.neutralBg,
-          borderRadius: BorderRadius.circular(sizes.radius),
-        ),
-        child: SlidingMark(
-          keys: keys,
-          selected: options.indexWhere((o) => o.$1 == selected),
-          paint: (canvas, at) {
-            final shape = RRect.fromRectAndRadius(at, corner);
-            for (final shadow in c.shadowCard) {
-              canvas.drawRRect(
-                shape.shift(shadow.offset).inflate(shadow.spreadRadius),
-                shadow.toPaint(),
-              );
-            }
-            canvas.drawRRect(shape, Paint()..color = raised);
-          },
-          child: Row(
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            children: [
-              for (final i in Iterable<int>.generate(options.length))
-                if (expand)
-                  Expanded(child: option(i))
-                else
-                  Flexible(child: option(i)),
-            ],
+      child: _fitted(
+        expand,
+        Container(
+          padding: EdgeInsets.all(inset),
+          decoration: BoxDecoration(
+            color: c.neutralBg,
+            borderRadius: BorderRadius.circular(sizes.radius),
+          ),
+          child: SlidingMark(
+            keys: keys,
+            selected: options.indexWhere((o) => o.$1 == selected),
+            paint: (canvas, at) {
+              final shape = RRect.fromRectAndRadius(at, corner);
+              for (final shadow in c.shadowCard) {
+                canvas.drawRRect(
+                  shape.shift(shadow.offset).inflate(shadow.spreadRadius),
+                  shadow.toPaint(),
+                );
+              }
+              canvas.drawRRect(shape, Paint()..color = raised);
+            },
+            child: Row(
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                for (final i in Iterable<int>.generate(options.length))
+                  if (expand) Expanded(child: option(i)) else option(i),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static Widget _fitted(bool expand, Widget child) => expand
+      ? child
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: child,
+        );
 }
 
 /// A quick filter above a list; pressing it applies it at once. The chosen
