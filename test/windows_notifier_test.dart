@@ -309,6 +309,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      if (reviewCapture) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+            '../tool/shots/review/notifier-tile-${brightness.name}.png',
+          ),
+        );
+      }
     }
     Finder state() => find.byKey(const ValueKey('notify-background-state'));
     expect(

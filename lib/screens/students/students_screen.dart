@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/buttons.dart'
-    show AppButton, AppIconButton, ButtonSize, WorkingWords;
+    show AppButton, AppIconButton, WorkingWords;
 import '../../widgets/parts/choices.dart' show AppChip, AppSegments;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';

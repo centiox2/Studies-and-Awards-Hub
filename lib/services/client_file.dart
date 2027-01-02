@@ -32,13 +32,13 @@ enum ClientStep {
   final String done;
 }
 
-enum StepState { done, now, next }
+enum PathState { done, now, next }
 
 class PathStep {
   const PathStep(this.step, this.state, {this.on, this.from = const []});
 
   final ClientStep step;
-  final StepState state;
+  final PathState state;
 
   /// Null for one that is done without a date in any table.
   final DateTime? on;
@@ -82,12 +82,12 @@ class ClientPath {
   ClientAttempt get now => attempts.last;
 
   PathStep? get next =>
-      now.steps.where((s) => s.state == StepState.now).firstOrNull;
+      now.steps.where((s) => s.state == PathState.now).firstOrNull;
 
   /// Where they are, in a few words.
   String get headline {
     if (now.refused) return 'Visa refused';
-    final last = now.steps.where((s) => s.state == StepState.done).lastOrNull;
+    final last = now.steps.where((s) => s.state == PathState.done).lastOrNull;
     if (last == null) return 'To be lodged again';
     if (last.step == ClientStep.decision && now.granted) return 'Visa granted';
     return last.step.done;
@@ -110,7 +110,7 @@ class ClientPath {
             if (ClientStep.values.asNameMap()[s['step']] case final step?)
               PathStep(
                 step,
-                StepState.values.asNameMap()[s['state']] ?? StepState.next,
+                PathState.values.asNameMap()[s['state']] ?? PathState.next,
                 on: _day(s['on']),
                 from: [
                   for (final f in _maps(s['from']))

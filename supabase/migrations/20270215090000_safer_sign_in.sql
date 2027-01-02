@@ -972,7 +972,7 @@ declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'private' and p.proname = any (array['request_header', 'request_device',
-              'version_number', 'week_began', 'in_sign_in_hours', 'codes_key', 'code_at_step', 'code_step',
+              'version_rank', 'week_began', 'in_sign_in_hours', 'codes_key', 'code_at_step', 'code_step',
               'base32', 'new_recovery_codes', 'take_code', 'sign_in_changed', 'sign_in_gate', 'pass_gate',
               'token_user', 'token_role', 'token_user_any', 'check_sign_in', 'signed_in', 'tie_to_device',
               'code_owner', 'need_admin', 'login_tries_reset']) loop

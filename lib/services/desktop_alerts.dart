@@ -9,7 +9,6 @@ import 'app_links.dart';
 import 'kept_notify_settings.dart';
 import 'toaster.dart';
 import '../state/app_state.dart';
-import '../state/mobile_navigation.dart';
 import 'daily_reports_service.dart';
 import 'desktop_shell.dart';
 import 'inbox_service.dart' show openChatProvider, openTaskTalkProvider;

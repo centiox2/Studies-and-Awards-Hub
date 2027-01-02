@@ -40,11 +40,11 @@ class _ClientPathCardState extends State<ClientPathCard> {
         .where((s) => s.step == ClientStep.lodged)
         .firstOrNull
         ?.on;
-    final differ = [
+    final differ = {
       for (final a in p.attempts)
         for (final s in a.steps)
           if (s.differs) s.step.label,
-    ].toSet();
+    };
     final facts = [
       if (p.country.isNotEmpty) p.country,
       if (p.others.isNotEmpty) 'also ${p.others.join(', ')}',
@@ -165,7 +165,7 @@ class _ClientPathCardState extends State<ClientPathCard> {
                                 ),
                               ),
                             for (final s in a.steps)
-                              if (s.state == StepState.done)
+                              if (s.state == PathState.done)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: Dt.s4,
@@ -243,20 +243,20 @@ class _Steps extends StatelessWidget {
           Expanded(
             child: Semantics(
               label: switch (s.state) {
-                StepState.done => 'done',
-                StepState.now => 'next',
-                StepState.next => 'later',
+                PathState.done => 'done',
+                PathState.now => 'next',
+                PathState.next => 'later',
               },
               child: Column(
                 children: [
                   Row(
                     children: [
-                      if (i == 0) none else line(s.state == StepState.done),
+                      if (i == 0) none else line(s.state == PathState.done),
                       _Mark(s, refused: attempt.refused),
                       if (i == steps.length - 1)
                         none
                       else
-                        line(steps[i + 1].state == StepState.done),
+                        line(steps[i + 1].state == PathState.done),
                     ],
                   ),
                   const SizedBox(height: Dt.s6),
@@ -267,13 +267,13 @@ class _Steps extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style: letters.labelSmall?.copyWith(
-                        color: s.state == StepState.next
+                        color: s.state == PathState.next
                             ? look.muted
                             : look.text,
                       ),
                     ),
                   ),
-                  if (s.state == StepState.done && s.on != null)
+                  if (s.state == PathState.done && s.on != null)
                     Text(
                       _day(s.on!),
                       textAlign: TextAlign.center,
@@ -300,7 +300,7 @@ class _Mark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = NavyPanel.of(context);
-    final done = s.state == StepState.done;
+    final done = s.state == PathState.done;
     final bad = done && refused && s.step == ClientStep.decision;
     return Container(
       width: 20,
@@ -315,7 +315,7 @@ class _Mark extends StatelessWidget {
         border: Border.all(
           color: bad
               ? look.text
-              : s.state == StepState.next
+              : s.state == PathState.next
               ? look.soft
               : look.gold,
           width: 2,
@@ -337,7 +337,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = NavyPanel.of(context);
-    final done = attempt.steps.where((s) => s.state == StepState.done).length;
+    final done = attempt.steps.where((s) => s.state == PathState.done).length;
     return Semantics(
       label: '$done of ${attempt.steps.length} steps done',
       child: Row(
@@ -348,8 +348,8 @@ class _Bar extends StatelessWidget {
               child: Container(
                 height: 6,
                 decoration: BoxDecoration(
-                  color: s.state == StepState.done ? look.gold : look.soft,
-                  border: s.state == StepState.now
+                  color: s.state == PathState.done ? look.gold : look.soft,
+                  border: s.state == PathState.now
                       ? Border.all(color: look.gold)
                       : null,
                   borderRadius: BorderRadius.circular(Dt.rMark),

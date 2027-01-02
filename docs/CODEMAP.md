@@ -638,7 +638,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [camera_photo_stub.dart](../lib/services/camera_photo_stub.dart) | No files to delete here. | deletePhotoFile() |
 | [change_history.dart](../lib/services/change_history.dart) | The part of the app a change was made in (for the icon and the filter in Recent changes). | ChangeArea, UndoOutcome, UndoHandler, RecentChange, changeHistoryProvider, ChangeHistory, undoMessage() |
 | [chat_book.dart](../lib/services/chat_book.dart) | The conversations read so far, by their id: a task's, or a chat of the Inbox. Answers can come back in another order than they were asked for; it keeps the newest. | ChatBook |
-| [client_file.dart](../lib/services/client_file.dart) | From enquiry to departure, in order. | ClientStep, StepState, PathStep, ClientAttempt, ClientPath, ClientRecord, ClientAsk, ClientFile, SamePerson, ClientFiles, MeaningTable, clientFilesProvider, clientFileProvider, clientQuestionsProvider |
+| [client_file.dart](../lib/services/client_file.dart) | From enquiry to departure, in order. | ClientStep, PathState, PathStep, ClientAttempt, ClientPath, ClientRecord, ClientAsk, ClientFile, SamePerson, ClientFiles, MeaningTable, clientFilesProvider, clientFileProvider, clientQuestionsProvider |
 | [client_files.dart](../lib/services/client_files.dart) | Puts a file or a picture on its way to a client. Tests give their own. | ClientFiles, sendToClient() |
 | [client_files_io.dart](../lib/services/client_files_io.dart) | Copies a file, as File Explorer does: pasting it in a chat attaches it. (The clipboard keeps where it is, so the copy stays until the next one.) | copyFileOut(), copyPictureOut() |
 | [client_files_none.dart](../lib/services/client_files_none.dart) | The browser can't put files on the clipboard. | copyFileOut(), copyPictureOut() |
@@ -2403,6 +2403,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [file-storage.md](../docs/file-storage.md): Where files are kept
 - [inbox.md](../docs/inbox.md): Inbox
 - [languages.md](../docs/languages.md): Languages
+- [office-email.md](../docs/office-email.md): Keeping others from sending e-mail as the office
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [safer-sign-in.md](../docs/safer-sign-in.md): Safer sign-in
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
