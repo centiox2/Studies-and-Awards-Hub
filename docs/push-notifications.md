@@ -2,10 +2,11 @@
 
 ## What works without any setup
 
-- **Windows**: closing the window leaves S&A Hub in the tray (by the clock),
-  so notifications keep coming. It can start with Windows, hidden. Both are
-  switches in Settings › Notifications, on by default. Right-click the tray
-  icon to quit.
+- **Windows**: notifications keep coming with S&A Hub closed, from a small
+  program beside it ([windows-agent.md](windows-agent.md)). It needs "Remember
+  me" at sign-in. Without it, closing the window leaves the app in the tray (by
+  the clock). Both start with Windows; the switches are in Settings ›
+  Notifications. Right-click the tray icon to quit.
 - **Android**: with the app closed, a background check runs about every
   15 minutes (Android decides exactly when) for the account kept signed in
   ("Remember me"). To-dos with a time are handed to Android, which shows

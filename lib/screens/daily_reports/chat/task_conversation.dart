@@ -244,7 +244,7 @@ class _Chip extends _Item {
 }
 
 /// Something somebody said: several within a few minutes go together.
-abstract class _Spoken extends _Item {
+sealed class _Spoken extends _Item {
   _Spoken(this.who, this.at);
   final int who;
   final DateTime at;
@@ -535,7 +535,6 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       edit.error == null ? ChatTick.waiting : ChatTick.failed,
     _Leaving(:final out) =>
       out.problem == null ? ChatTick.waiting : ChatTick.failed,
-    _ => ChatTick.none,
   };
 
   String _seenText(ReportComment m) {

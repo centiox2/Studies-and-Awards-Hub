@@ -2313,3 +2313,4 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [safer-sign-in.md](../docs/safer-sign-in.md): Safer sign-in
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
 - [tools.md](../docs/tools.md): Tools
+- [windows-agent.md](../docs/windows-agent.md): The Windows notifier

@@ -9,6 +9,7 @@ on:
     paths:
       - installer/**
       - windows/runner/**
+      - windows/notifier/**
       - lib/services/update_*.dart
       - lib/services/desktop_shell.dart
       - tool/update_check_app.dart
@@ -146,11 +147,49 @@ jobs:
             $kept = (Get-FileHash $data[0].FullName).Hash
             Start-Process check\old.exe -ArgumentList $quiet -Wait
             Need 'installing leaves the database as it was' ((Get-FileHash $data[0].FullName).Hash -eq $kept)
+
+            # 4. The notifier beside it (docs/windows-agent.md), against a
+            # made-up online database.
+            . .\tool\notifier\key.ps1
+            $target = 'StudiesAndAwards.SAHub.Notifier'
+            $small = Join-Path $folder 'sahub_notifier.exe'
+            function Small { @(Get-Process sahub_notifier -ErrorAction SilentlyContinue) }
+            function State { (Get-ItemProperty 'HKCU:\Software\StudiesAndAwards\SAHub\Notifier' -ErrorAction SilentlyContinue).Status }
+            function Keep { [Sys]::Keep($target, '{"url":"http://127.0.0.1:8787","apikey":"public","key":"key-1","sound":"system"}') }
+            Need 'the notifier is installed with it' (Test-Path $small)
+            $server = Start-Process node -ArgumentList 'tool\notifier\server.mjs 8787' -PassThru -WindowStyle Hidden
+            Keep
+            Start-Process $small
+            Need 'it runs' (Until 20 { (State) -eq 'live' })
+            $was = (Small)[0].Id
+            Start-Process check\new.exe -ArgumentList $quiet -Wait
+            Need 'installing stops it and starts it again' (Until 20 { (Small).Count -eq 1 -and (Small)[0].Id -ne $was })
+            Need 'from the same folder' ((Small)[0].Path -eq $small)
+            Need 'with its key' ((Until 20 { (State) -eq 'live' }) -and [Sys]::Kept($target))
+            Need 'and the app stays closed' ((App).Count -eq 0)
+
+            # What a click on a notification asks Windows for.
+            Start-Process 'sahub://notification/5'
+            Need 'its link opens the app' (Until 40 { (App).Count -eq 1 })
+            Need 'from where it is installed' ((App)[0].Path -eq $exe)
+            Need 'nobody is signed in here: the app takes its key away' (Until 60 { (Small).Count -eq 0 -and -not [Sys]::Kept($target) })
+            Stop-Process -Name client_tracker -Force
+            Start-Sleep -Seconds 1
+
+            # 5. Uninstalled: nothing of it stays behind.
+            Keep
+            Start-Process $small
+            Need 'it runs once more' (Until 20 { (State) -eq 'live' })
+            Start-Process (Join-Path $folder 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+            Need 'uninstalling ends it' (Until 30 { (Small).Count -eq 0 })
+            Need 'and forgets its key' (-not [Sys]::Kept($target))
+            Need 'and takes its file away' (Until 30 { -not (Test-Path $small) })
           } catch {
             Write-Host "$_"
             Get-Content "$cache\report.txt" -ErrorAction SilentlyContinue
             Get-Content "$cache\updates\install.log" -Tail 150 -ErrorAction SilentlyContinue
             exit 1
           } finally {
-            Stop-Process -Name client_tracker -Force -ErrorAction SilentlyContinue
+            Stop-Process -Name client_tracker, sahub_notifier -Force -ErrorAction SilentlyContinue
+            if ($server) { Stop-Process $server -Force -ErrorAction SilentlyContinue }
           }
