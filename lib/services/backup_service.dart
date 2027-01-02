@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
-import '../database/database.dart';
+import '../database/database_bootstrap.dart';
 import 'backup_crypto.dart';
 
 /// Result of a backup operation.
@@ -38,6 +38,14 @@ class BackupService {
   final AppDatabase _db;
   final Uint8List? _deviceKey;
 
+  /// Reading all the data, encrypting and opening it happen on a background
+  /// thread: on the one that draws, the app stood still meanwhile. Off in
+  /// tests (they run on a simulated clock).
+  static bool offScreen = true;
+
+  static Future<R> _apart<A, R>(Future<R> Function(A) work, A args) =>
+      offScreen ? compute(work, args) : work(args);
+
   /// Where the backup key pair (public key and password-locked private
   /// key) is kept: a synced setting, so every device seals backups for the
   /// same password.
@@ -69,7 +77,7 @@ class BackupService {
   /// key it locks. Backups made before keep needing the password they were
   /// made with.
   Future<void> setPassword(String password) async {
-    final lock = await BackupCrypto.createLock(password);
+    final lock = await _apart(BackupCrypto.createLock, password);
     _writeLock(lock.encode());
   }
 
@@ -78,7 +86,7 @@ class BackupService {
     final current = lock;
     if (current == null) return false;
     try {
-      final key = await BackupCrypto.unlock(current, password);
+      final key = await _apart(_unlock, (current, password));
       key.fillRange(0, key.length, 0);
       return true;
     } on BackupCryptoException {
@@ -103,11 +111,46 @@ class BackupService {
 
   /// [json] encrypted for a backup file.
   Future<String> seal(String json) async {
-    final current = lock;
-    if (current != null) return BackupCrypto.sealWithLock(json, current);
-    final device = _deviceKey;
+    final how = (lock, _deviceKey);
+    return how == (null, null) ? json : _apart(_seal, (json, how));
+  }
+
+  static Future<String> _seal((String, (BackupLock?, Uint8List?)) a) async {
+    final (json, (lock, device)) = a;
+    if (lock != null) return BackupCrypto.sealWithLock(json, lock);
     if (device != null) return BackupCrypto.sealForDevice(json, device);
     return json;
+  }
+
+  static Future<Uint8List> _unlock((BackupLock, String) a) =>
+      BackupCrypto.unlock(a.$1, a.$2);
+
+  static Future<String> _openWithPassword((SealedBackup, String) a) =>
+      BackupCrypto.openWithPassword(a.$1, a.$2);
+
+  static Future<String> _openForDevice((SealedBackup, Uint8List) a) =>
+      BackupCrypto.openForDevice(a.$1, a.$2);
+
+  /// All the data as it is now, encrypted. From a file it's read on the
+  /// background thread too, over its own connection.
+  Future<String> _sealedNow() async {
+    final device = _deviceKey;
+    if (offScreen && !kIsWeb && !p.equals(_db.file, ':memory:')) {
+      try {
+        return await compute(_sealFile, (_db.file, (lock, device)));
+      } catch (_) {
+        // Not with this key, or the file is busy: as it always was.
+      }
+    }
+    return seal(plainJson());
+  }
+
+  static Future<String> _sealFile((String, (BackupLock?, Uint8List?)) a) async {
+    final (file, how) = a;
+    final key = how.$2
+        ?.map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return _seal((readForBackup(file, key: key), how));
   }
 
   /// A backup's file name. Millisecond precision: two backups in the same
@@ -119,7 +162,7 @@ class BackupService {
   Future<BackupResult> backup() async {
     final now = DateTime.now();
     return BackupResult(
-      json: await seal(plainJson()),
+      json: await _sealedNow(),
       suggestedName: fileName(now),
       createdAt: now,
     );
@@ -140,16 +183,16 @@ class BackupService {
       if (password == null) {
         throw const BackupCryptoException('password_needed');
       }
-      return BackupCrypto.openWithPassword(sealed, password);
+      return _apart(_openWithPassword, (sealed, password));
     }
     final device = _deviceKey;
     if (device == null) throw const BackupCryptoException('other_device');
-    return BackupCrypto.openForDevice(sealed, device);
+    return _apart(_openForDevice, (sealed, device));
   }
 
   /// The current data, encrypted: the safety copy the web saves itself
   /// (there is no folder to write it to there).
-  Future<String> currentSealed() => seal(plainJson());
+  Future<String> currentSealed() => _sealedNow();
 
   /// Restores [json] (an opened backup), replacing all current data. On io
   /// platforms the current data is first saved, encrypted, as
@@ -237,7 +280,7 @@ class BackupService {
       }
       final tmp = File('${file.path}.tmp');
       tmp.writeAsStringSync(
-        await BackupCrypto.sealWithLock(deviceKeyHex, current),
+        await _apart(_seal, (deviceKeyHex, (current, null))),
         flush: true,
       );
       tmp.renameSync(file.path);
@@ -260,7 +303,7 @@ class BackupService {
         ? BackupCrypto.parse(file.readAsStringSync())
         : null;
     if (sealed == null) throw const BackupCryptoException('damaged');
-    final key = await BackupCrypto.openWithPassword(sealed, password);
+    final key = await _apart(_openWithPassword, (sealed, password));
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
       throw const BackupCryptoException('damaged');
     }

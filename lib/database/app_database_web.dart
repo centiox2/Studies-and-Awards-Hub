@@ -46,3 +46,7 @@ void setAsideLockedDatabase(String path) {}
 
 /// Nothing to copy on this platform.
 Future<void> startRollingBackup(String dbPath, {String? key}) async {}
+
+/// Not on this platform: the open database is read instead.
+String readForBackup(String dbPath, {String? key}) =>
+    throw UnsupportedError('No database file to read.');

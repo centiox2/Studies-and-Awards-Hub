@@ -97,17 +97,31 @@ class _FolderStore extends AutoBackupStore {
     Directory(folder).createSync(recursive: true);
     // Written beside it first, then renamed into place: a crash mid-write
     // never leaves a cut-off file that counts as today's backup.
+    final before = DateTime.now().subtract(const Duration(hours: 1));
+    for (final left in Directory(folder).listSync().whereType<File>()) {
+      // (One the app was closed in the middle of.)
+      final name = p.basename(left.path);
+      if (name.startsWith(_prefix) &&
+          name.endsWith('.json.tmp') &&
+          left.lastModifiedSync().isBefore(before)) {
+        _forget(left);
+      }
+    }
     final target = File(p.join(folder, name));
     final tmp = File('${target.path}.tmp');
-    tmp.writeAsStringSync(json, flush: true);
-    tmp.renameSync(target.path);
+    await tmp.writeAsString(json, flush: true);
+    await tmp.rename(target.path);
     final all = await list();
     for (final old in all.skip(keep)) {
-      try {
-        File(old.id).deleteSync();
-      } catch (e, s) {
-        AppDiagnosticLog.noteHandled('Old backup not deleted', e, s);
-      }
+      _forget(File(old.id));
+    }
+  }
+
+  static void _forget(File old) {
+    try {
+      old.deleteSync();
+    } catch (e, s) {
+      AppDiagnosticLog.noteHandled('Old backup not deleted', e, s);
     }
   }
 

@@ -169,6 +169,18 @@ class DesktopShell {
     }
   }
 
+  /// Out of sight at once, while the app ends.
+  static Future<void> hide() async {
+    if (!enabled) return;
+    try {
+      await channel.invokeMethod<void>('hide');
+    } on MissingPluginException {
+      // An older window: it goes when the app has ended.
+    } on PlatformException {
+      // The same.
+    }
+  }
+
   /// Brings the window up (from the tray, or a notification).
   static Future<void> show() async {
     if (!enabled) return;

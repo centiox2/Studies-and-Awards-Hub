@@ -1,4 +1,4 @@
-import 'dart:io' show File;
+import 'dart:io' show Directory, File;
 import 'dart:ui' show AppExitResponse;
 
 import 'widgets/motion.dart';
@@ -41,6 +41,7 @@ import 'services/error_reporter.dart';
 import 'services/run_watch.dart';
 import 'services/session_secrets.dart';
 import 'services/update_check.dart';
+import 'services/closing.dart';
 import 'state/providers.dart';
 import 'widgets/detail_pane.dart';
 import 'widgets/typed_text.dart';
@@ -62,6 +63,11 @@ Future<void> main() async {
   // Sync with the online database (Supabase) when this build was given its
   // details. Tests leave this off.
   CloudConfig.active = CloudConfig.configured;
+  // What's in the system's secure storage takes a while on some devices:
+  // asked for now, needed once the settings are read.
+  final keys = kIsWeb ? null : DatabaseKeyStore();
+  keys?.read().ignore();
+  final secrets = SessionSecrets.load();
   // Before anything reads the settings: put right if they were damaged.
   await _keepSettings();
   _done('settings');
@@ -129,7 +135,7 @@ Future<void> main() async {
           TargetPlatform.fuchsia => 'This device',
         };
 
-  await _start();
+  await _start(keys, secrets);
 }
 
 /// Windows: see [SettingsKeeper].
@@ -161,25 +167,33 @@ Future<void> _watchRun() async {
 
 /// Opens the database and runs the app (again after a locked database is
 /// unlocked or set aside).
-Future<void> _start() async {
+Future<void> _start([
+  DatabaseKeyStore? keys,
+  Future<SessionSecrets>? asked,
+]) async {
   // path_provider has no web implementation; the browser backend stores its
   // database in IndexedDB and ignores the directory entirely.
   AppDatabase db;
   var storageMs = 0;
   // Device builds encrypt the database with a key kept in secure storage.
-  final keys = kIsWeb ? null : DatabaseKeyStore();
+  if (!kIsWeb) keys ??= DatabaseKeyStore();
   String? dbKey;
   try {
     var dataDir = '/client_tracker';
     if (!kIsWeb) {
-      final legacy = p.join(
-        (await getApplicationDocumentsDirectory()).path,
-        'ClientTracker',
+      dataDir = platformDataDirectory(
+        (await getApplicationSupportDirectory()).path,
       );
-      dataDir = resolvePlatformDataDirectory(
-        legacy,
-        platformDataDirectory((await getApplicationSupportDirectory()).path),
-      );
+      if (!Directory(dataDir).existsSync()) {
+        // Where versions before 1.9.12 had it.
+        dataDir = resolvePlatformDataDirectory(
+          p.join(
+            (await getApplicationDocumentsDirectory()).path,
+            'ClientTracker',
+          ),
+          dataDir,
+        );
+      }
     }
     // The rolling copy waits until the window is up (below).
     db = await openAppDatabase(dataDir, keys: keys, rollingBackup: false);
@@ -197,7 +211,7 @@ Future<void> _start() async {
     return;
   }
 
-  final secrets = await SessionSecrets.load();
+  final secrets = await (asked ?? SessionSecrets.load());
   try {
     await SessionSecrets.removeLegacyProfileTokens(
       await SharedPreferences.getInstance(),
@@ -208,11 +222,6 @@ Future<void> _start() async {
   }
 
   // Automatic backups run daily from the app itself (autoBackupProvider).
-  // A copy of the database key, sealed for the backup password, stays next
-  // to the database in case the key is ever lost.
-  if (dbKey != null) {
-    BackupService(db, deviceKey: dbKey).saveKeyRecovery(dbKey);
-  }
   // This launch's rolling copy, on a background thread once the app is up.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     DeviceFacts.startMs ??= _launch.elapsedMilliseconds;
@@ -222,19 +231,27 @@ Future<void> _start() async {
     );
     AppDiagnosticLog.record(DiagnosticEvent.startupTimed, _steps.join('.'));
     startRollingBackup(db.file, key: dbKey);
+    // A copy of the database key, sealed for the backup password, stays next
+    // to the database in case the key is ever lost.
+    if (dbKey != null) {
+      BackupService(db, deviceKey: dbKey).saveKeyRecovery(dbKey);
+    }
   });
 
   _done('secrets');
   registerUndoHandlers();
+  final app = ProviderContainer(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      databaseKeyProvider.overrideWithValue(dbKey),
+      authRepositoryProvider.overrideWithValue(AuthRepository(db, secrets)),
+    ],
+  );
+  // Closing the app: everything stops (timers, the live connection, what
+  // listens), then the database is closed, its journal put away in it.
+  Closing.steps = [DesktopShell.hide, app.dispose, db.close];
   runApp(
-    ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        databaseKeyProvider.overrideWithValue(dbKey),
-        authRepositoryProvider.overrideWithValue(AuthRepository(db, secrets)),
-      ],
-      child: const ClientTrackerApp(),
-    ),
+    UncontrolledProviderScope(container: app, child: const ClientTrackerApp()),
   );
 }
 
@@ -257,7 +274,10 @@ class _DiagnosticLifecycle extends WidgetsBindingObserver {
   @override
   Future<AppExitResponse> didRequestAppExit() async {
     RunWatch.active?.closed();
-    if (await DesktopShell.finishSending()) return AppExitResponse.exit;
+    if (await DesktopShell.finishSending()) {
+      await Closing.run();
+      return AppExitResponse.exit;
+    }
     RunWatch.active?.open();
     return AppExitResponse.cancel;
   }

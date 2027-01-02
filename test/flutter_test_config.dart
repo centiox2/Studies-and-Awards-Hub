@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/screens/revenue/scan_payments.dart';
+import 'package:client_tracker/services/backup_service.dart';
 import 'package:client_tracker/services/exchange_rates.dart';
 
 /// Runs before every test file. Nothing here answers the clipboard plugin,
@@ -13,6 +14,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   clipboardPhotos = const EmptyClipboard();
   // A background worker never finishes on the tests' simulated clock.
   AuthRepository.hashOffScreen = false;
+  BackupService.offScreen = false;
   // No network in tests; the rates are made up.
   RatesNotifier.keepsFresh = false;
   fetchRates = (reach) async => testRates(reach);

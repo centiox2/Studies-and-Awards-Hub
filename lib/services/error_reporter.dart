@@ -9,6 +9,7 @@ import 'cloud/cloud_api.dart' show CloudException;
 
 import 'app_diagnostic_log.dart';
 import 'app_info.dart';
+import 'closing.dart';
 import 'usage/usage.dart';
 
 /// Catches unexpected errors anywhere in the app and sends them online
@@ -60,6 +61,7 @@ abstract final class ErrorReporter {
     DiagnosticEvent source = DiagnosticEvent.unhandledError,
     String? where,
   }) {
+    if (Closing.begun) return;
     final detail = AppDiagnosticLog.describeError(error, stack, where: where);
     AppDiagnosticLog.recordError(source, detail);
     final key = '${detail.message}|${detail.stack}';

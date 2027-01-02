@@ -15,8 +15,15 @@ class DatabaseKeyStore {
   static const _name = 'sa_hub_database_key_v1';
   static final _valid = RegExp(r'^[0-9a-f]{64}$');
 
-  /// The saved key, or null when there is none.
-  Future<String?> read() async {
+  String? _kept;
+  Future<String?>? _asking;
+
+  /// The saved key, or null when there is none. Asked of the system once:
+  /// that takes a while on some phones, and the app opens only after it.
+  Future<String?> read() async =>
+      _kept ??= await (_asking ??= _ask().whenComplete(() => _asking = null));
+
+  Future<String?> _ask() async {
     final saved = await _storage.read(key: _name);
     return saved != null && _valid.hasMatch(saved) ? saved : null;
   }
@@ -40,5 +47,6 @@ class DatabaseKeyStore {
     if (await _storage.read(key: _name) != key) {
       throw StateError('The database key could not be kept in secure storage.');
     }
+    _kept = key;
   }
 }

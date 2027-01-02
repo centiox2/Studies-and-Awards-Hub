@@ -273,6 +273,23 @@ void _wipe(String path) {
   }
 }
 
+/// All the data in the file at [dbPath] as a backup has it, read over a
+/// connection of its own (so it can be done on a background thread while the
+/// app goes on). A file that isn't encrypted is read as it is.
+String readForBackup(String dbPath, {String? key}) {
+  final raw = key == null || isPlainDatabase(dbPath)
+      ? _open(dbPath)
+      : openKeyed(dbPath, key);
+  try {
+    raw.execute('PRAGMA busy_timeout = 5000;');
+    // One moment of it, whatever is being saved meanwhile.
+    raw.execute('BEGIN;');
+    return AppDatabase.internal(dbPath, raw).exportToJson();
+  } finally {
+    raw.close();
+  }
+}
+
 /// This launch's rolling copy, made on a background thread (its own
 /// connection reads a consistent snapshot while the app keeps working).
 Future<void> startRollingBackup(String dbPath, {String? key}) async {

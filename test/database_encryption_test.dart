@@ -125,6 +125,34 @@ void main() {
     fresh.close();
   });
 
+  for (final offScreen in [true, false]) {
+    test('the day’s backup holds all there is, on a background thread: '
+        '$offScreen', () async {
+      BackupService.offScreen = offScreen;
+      addTearDown(() => BackupService.offScreen = false);
+      final db = openPlatformDatabase(dir.path, key: key);
+      final service = BackupService(db, deviceKey: key);
+      // Saved only now, so still in the journal beside the file.
+      addStaff(db, 'Ophelia Backupname');
+      final plain = await service.open((await service.backup()).json);
+      Object? tables(String json) => (jsonDecode(json) as Map)['tables'];
+      expect(tables(plain), tables(db.exportToJson()));
+      await service.setPassword('a long backup password');
+      expect(await service.checkPassword('a long backup password'), isTrue);
+      expect(await service.checkPassword('not it at all'), isFalse);
+      final sealed = (await service.backup()).json;
+      await expectLater(
+        service.open(sealed, password: 'wrong password!!'),
+        throwsA(isA<BackupCryptoException>()),
+      );
+      expect(
+        await service.open(sealed, password: 'a long backup password'),
+        contains('Ophelia Backupname'),
+      );
+      db.close();
+    });
+  }
+
   test('backups are sealed for this device until a password is set', () async {
     final db = openPlatformDatabase(dir.path, key: key);
     addStaff(db, 'Ophelia Backupname');
