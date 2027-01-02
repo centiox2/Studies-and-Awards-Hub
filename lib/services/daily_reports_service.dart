@@ -914,7 +914,6 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     if (me == null) return null;
     _timer = Timer.periodic(every, (_) {
       if (ref.read(appVisibleProvider)) {
-        _hiddenTicks = 0;
         refresh();
       } else if (checkWhileHidden) {
         final rings = ref.read(cloudSyncProvider.notifier).rings;
@@ -924,7 +923,9 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
       }
     });
     ref.listen(appVisibleProvider, (before, visible) {
-      if (visible && before == false) refresh();
+      if (!visible || before != false) return;
+      _hiddenTicks = 0;
+      refresh();
     });
     // A message came, or one was read: counted once they stop for a moment.
     ref.listen(inboxChangedProvider, (_, _) {
