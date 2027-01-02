@@ -306,5 +306,24 @@ void main() {
     await tester.tap(find.byKey(ValueKey('grid-number-${rec(4)}')));
     await tester.pump();
     expect(redrawn(was), {1, 4});
+
+    // Scrolled across, and back: still only those.
+    final across = tester
+        .widget<SingleChildScrollView>(
+          find.byKey(const ValueKey('grid-across')),
+        )
+        .controller!;
+    across.jumpTo(1500);
+    await tester.pump();
+    expect(cell(6, 12), findsNothing);
+    was = rows();
+    await tap(6, 22);
+    expect(redrawn(was), {6});
+    across.jumpTo(0);
+    await tester.pump();
+    expect(cell(6, 12), findsOneWidget);
+    was = rows();
+    await tap(7, 12);
+    expect(redrawn(was), {6, 7});
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

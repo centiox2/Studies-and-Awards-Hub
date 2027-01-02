@@ -1713,7 +1713,10 @@ class _GridSheetState extends State<GridSheet> {
     _pinnedWidth = pinnedWidth;
     _numbers = numbers;
     _room = room;
-    _seen = _inSight();
+    final sight = _inSight();
+    // (Scrolling tells the records by itself; this is a change it didn't.)
+    final otherColumns = sight != _seen;
+    _seen = sight;
     // A narrower sheet may have moved back by itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _lookAcross();
@@ -1752,9 +1755,9 @@ class _GridSheetState extends State<GridSheet> {
     final fillTo = _fillTo;
     final drawnFor = (
       (widget, theme, scaler, room, touch),
-      (_dragging, _seen, _rowAt),
+      (_dragging, _rowAt),
     );
-    if (_drawnFor != drawnFor) {
+    if (otherColumns || _drawnFor != drawnFor) {
       _drawnFor = drawnFor;
       _drawn.clear();
     }
