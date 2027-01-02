@@ -12,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../config/cloud_config.dart';
 import 'alert_sound.dart';
 import 'app_links.dart';
+import 'cloud/supabase_cloud_api.dart' show SupabaseCloudApi;
 import 'phone_alerts.dart';
 import 'session_secrets.dart';
 import 'todo_model.dart';
@@ -315,16 +316,23 @@ Future<bool> _endSignIns() async {
   }
 }
 
-Future<http.Response> _post(String name, String token) => http
-    .post(
-      Uri.parse('${CloudConfig.url}/rest/v1/rpc/$name'),
-      headers: {
-        'apikey': CloudConfig.publishableKey,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'p_token': token}),
-    )
-    .timeout(const Duration(seconds: 30));
+Future<http.Response> _post(String name, String token) async {
+  // A sign-in works only on its own device: this one's key goes with it.
+  final device = await const FlutterSecureStorage().read(
+    key: SessionSecrets.storageKey(SessionSecrets.deviceKeyName),
+  );
+  return http
+      .post(
+        Uri.parse('${CloudConfig.url}/rest/v1/rpc/$name'),
+        headers: {
+          'apikey': CloudConfig.publishableKey,
+          'Content-Type': 'application/json',
+          if (device != null) ...SupabaseCloudApi.deviceHeaders(device),
+        },
+        body: jsonEncode({'p_token': token}),
+      )
+      .timeout(const Duration(seconds: 30));
+}
 
 Future<Object?> _rpc(String name, String token) async {
   final reply = await _post(name, token);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -46,6 +47,24 @@ class SessionSecrets {
   }
 
   String? get(String key) => _values['$_prefix$key'];
+
+  /// Where this device's own key is kept: see [deviceKey].
+  static const deviceKeyName = 'device_key';
+
+  /// This device's own key, made the first time it's asked for. It goes
+  /// with every question to the online database, so a sign-in copied from
+  /// here doesn't work anywhere else (docs/safer-sign-in.md).
+  String get deviceKey {
+    final kept = get(deviceKeyName);
+    if (kept != null && kept.length == 64) return kept;
+    final dice = Random.secure();
+    final made = [
+      for (var i = 0; i < 32; i++)
+        dice.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    set(deviceKeyName, made);
+    return made;
+  }
 
   /// Where [key] is kept in secure storage (the phone's background check
   /// reads the signed-in account from there).

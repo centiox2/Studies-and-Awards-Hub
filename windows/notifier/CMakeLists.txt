@@ -22,7 +22,7 @@ add_executable(sahub_notifier WIN32
   "../runner/runner.exe.manifest"
 )
 
-target_compile_features(sahub_notifier PUBLIC cxx_std_17)
+target_compile_features(sahub_notifier PUBLIC cxx_std_20)
 target_compile_options(sahub_notifier PRIVATE /W4 /WX /wd4100 /EHsc /permissive-)
 target_compile_definitions(sahub_notifier PRIVATE
   NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00

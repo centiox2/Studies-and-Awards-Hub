@@ -8,6 +8,7 @@
 // Needs the GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET secrets (an OAuth
 // "Web application" client whose redirect URI is this function's
 // /callback), set in the Supabase dashboard.
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   authUrl,
   cleanName,
@@ -64,7 +65,16 @@ const passOn = new Set([
   "table_read_only",
   "file_missing",
   "airtable_unreachable",
+  "code_needed",
+  "code_setup_needed",
+  "outside_hours",
+  "confirm_needed",
 ]);
+
+// Which device asks: a sign-in works only on its own (docs/safer-sign-in.md).
+// The database checks it; "none" for an app that doesn't say.
+const device = new AsyncLocalStorage<string>();
+const deviceOf = (req: Request) => req.headers.get("x-sahub-device") || "none";
 
 async function rpc(
   name: string,
@@ -77,6 +87,7 @@ async function rpc(
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       "Content-Type": "application/json",
+      ...(device.getStore() ? { "x-sahub-device": device.getStore()! } : {}),
     },
     body: JSON.stringify(params),
     signal: AbortSignal.timeout(timeout),
@@ -603,7 +614,7 @@ async function visaJob(): Promise<Response> {
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-sahub-device, x-sahub-version",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
 };
 
@@ -1568,7 +1579,7 @@ Deno.serve(async (req: Request) => {
       }
       return await (body.action === "visa_job" ? visaJob() : filesJob());
     }
-    return await handle(body);
+    return await device.run(deviceOf(req), () => handle(body));
   } catch (e) {
     if (e instanceof Refusal) return json({ error: e.code }, e.status);
     console.error("google-drive", e instanceof Error ? e.message : e);

@@ -220,10 +220,14 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [authenticator_setup.dart](../lib/screens/auth/authenticator_setup.dart) | Setting up an authenticator: the password (if it wasn't given just now), the square to scan, its first code, and the recovery codes to keep. Used in a window (Settings) and at the gate (the office needs one). | AuthenticatorSetup, ScanSquare, RecoveryCodes |
+| [code_form.dart](../lib/screens/auth/code_form.dart) | Asks for the six digits an authenticator app shows, or (the phone is lost) one of the recovery codes. Six digits are sent by themselves. [onCode] says what's wrong with it, or null when it was right. | CodeForm |
+| [confirm_password.dart](../lib/screens/auth/confirm_password.dart) | Before something that can't easily be undone: asks for the password again. True once it was right; then not again for ten minutes. (Two things asking at once share one window.) | askPasswordAgain() |
 | [front_door.dart](../lib/screens/auth/front_door.dart) | What everyone meets first, whoever they are: the office's navy with its logo being drawn, and beside it (under it on a phone) what opens the app. | FrontDoor |
 | [lock_screen.dart](../lib/screens/auth/lock_screen.dart) | Covers the whole app, windows and menus too, while it's locked. What's under it stays as it was, out of sight and out of reach. | AppLockCover, AppLockSwitch |
-| [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
+| [login_screen.dart](../lib/screens/auth/login_screen.dart) | The first screen when nobody is signed in: username, password and "Remember me". A brand-new online database (no accounts yet) asks for the first admin account instead; | LoginScreen, signInProblem(), newPasswordProblem(), weakPasswordProblem(), showChangeOwnPassword() |
 | [profile_picker.dart](../lib/screens/auth/profile_picker.dart) | The first screen at every launch: who is using the app. Admin opens the admin portal (its password); the other profiles open straight away, or with the password the admin gave them. | ProfilePickerScreen |
+| [sign_in_gate_cover.dart](../lib/screens/auth/sign_in_gate_cover.dart) | Covers the whole app while the sign-in on this device waits: for the week's code, an authenticator, an update, or the office's hours (docs/safer-sign-in.md). What's under it stays as it was. | SignInGateCover |
 | [sign_in_screen.dart](../lib/screens/auth/sign_in_screen.dart) | Admin sign-in for the workspace. The first time (no admin password yet) it asks you to create one instead. | showAdminSignIn(), SignInScreen |
 
 ### `lib/screens/converter/`
@@ -469,6 +473,7 @@ Reading and writing the device database.
 | [security_section.dart](../lib/screens/settings/security_section.dart) | Settings › People › Security (admins): sign-ins that went wrong, new devices, and accounts to tidy up. A press shows that account's sign-ins, where it can be signed out everywhere. | SecuritySection |
 | [settings_index.dart](../lib/screens/settings/settings_index.dart) | Who has a setting (and, without accounts, that it's for them alone). | SettingFor, SettingPlace, findSettings() |
 | [settings_screen.dart](../lib/screens/settings/settings_screen.dart) | The online database: status, waiting changes, sync now, and the way out when something can't be sent. | SettingsScreen |
+| [sign_in_rules_section.dart](../lib/screens/settings/sign_in_rules_section.dart) | Settings › People (admins): the office's rules for signing in, devices waiting to be let in, and admins without an authenticator. | AuthenticatorPanel, SignInRulesSection |
 | [table_access_section.dart](../lib/screens/settings/table_access_section.dart) | Settings › People › Tables staff can use (admins only): every table with who has it. Tick some to give them all to the same people at once, or open one to change just that one. | TableAccessSection |
 | [tour_dialog.dart](../lib/screens/settings/tour_dialog.dart) | One page of the 3.0 tour. | TourPage, showTour() |
 | [updates_section.dart](../lib/screens/settings/updates_section.dart) | Settings › Updates: the version on the logo's own colours, what's new in it, who makes the app, and every version before. | UpdatesSection, showWhatsNew(), UpdatesPanel, releaseGroups(), ReleaseNews |
@@ -709,6 +714,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [share_receiver_io.dart](../lib/services/share_receiver_io.dart) | Calls [onShared] for what was shared when the app was opened that way, and for anything shared while it runs. (Android: MainActivity.kt.) | listenForShares(), deleteSharedCopies(), sharedSize(), readShared() |
 | [share_receiver_stub.dart](../lib/services/share_receiver_stub.dart) | Calls [onShared] for what was shared when the app was opened that way, and for anything shared while it runs. | listenForShares(), deleteSharedCopies(), sharedSize(), readShared() |
 | [shared_items.dart](../lib/services/shared_items.dart) | What another app shared into this one: files, or text. | SharedFile, SharedItems |
+| [sign_in_safety.dart](../lib/services/sign_in_safety.dart) | The signed-in person's authenticator. | CodeState, SignInDevice, SignInRules, SignInSafety, signInSafetyProvider, codeStateProvider, signInRulesProvider, signInSafetyProblem() |
 | [small_photo.dart](../lib/services/small_photo.dart) | Photos under this many bytes are sent as they are. | smallerPhoto() |
 | [spell_check.dart](../lib/services/spell_check.dart) | Spelling in the app's writing fields (task titles and details, comments, notes): misspelled words get a red wavy underline, and a right-click (or long press) on one offers corrections. Windows: | AppSpellCheck, WindowsSpellCheckService, spellCheckMenu() |
 | [spreadsheet_text.dart](../lib/services/spreadsheet_text.dart) |  | spreadsheetText() |
@@ -876,6 +882,7 @@ App-wide Riverpod providers.
 | [page_subline.dart](../lib/state/page_subline.dart) | What stands under a page's title: one short fact about the page itself, from what's already on this device (nothing is asked for it). Without one, the day; so the line is always there and the tabs never move. | pageSublineProvider, tasksSubline() |
 | [providers.dart](../lib/state/providers.dart) | Initializes the database once at startup. Overridable in tests. | databaseProvider, databaseKeyProvider, staffRepositoryProvider, weekRepositoryProvider, clientCountRepositoryProvider, timeOffRepositoryProvider, authRepositoryProvider, dayNotesRepositoryProvider, appSettingsRepositoryProvider, applicationRepositoryProvider, revenueRepositoryProvider, reportRepositoryProvider, statisticsServiceProvider, exportServiceProvider +4 more |
 | [sidebar_state.dart](../lib/state/sidebar_state.dart) | The open sidebar's width, dragged at its edge. | sidebarWidthProvider, SidebarWidth, foldedGroupsProvider, FoldedGroups, menuRecentProvider, MenuRecent, starOrderProvider, StarOrder, sidebarMovingProvider, SidebarMoving, sidebarDraggedProvider |
+| [sign_in_gate.dart](../lib/state/sign_in_gate.dart) | Why the sign-in on this device waits (one of gateCodes in cloud_api.dart: the week's code, an update, the office's hours), or null. Then SignInGateCover lies over the app. | signInGateProvider, SignInGate |
 | [unfinished.dart](../lib/state/unfinished.dart) | Whether closing the app now would lose something, or somebody's place in it: | unfinishedProvider |
 | [usage_state.dart](../lib/state/usage_state.dart) | Whether it counts; null while the server hasn't said. | usageWatchProvider, UsageWatch |
 
@@ -965,10 +972,12 @@ first (`p_token`) and checks access with `private.` helpers.
 | --- | --- | --- | --- |
 | `admin_backup` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart), [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_claim` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `admin_code_reset` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_create_recovery_code` | [20261103170000_revenue_v9_and_recovery.sql](../supabase/migrations/20261103170000_revenue_v9_and_recovery.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_delete_department` | [20261206090000_departments_manage.sql](../supabase/migrations/20261206090000_departments_manage.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `admin_delete_role` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_delete_user` | [20261109160000_delete_users.sql](../supabase/migrations/20261109160000_delete_users.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
+| `admin_device_decide` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_diagnostics` | [20261125130925_app_diagnostics.sql](../supabase/migrations/20261125130925_app_diagnostics.sql) |  | [diagnostics_section.dart](../lib/screens/settings/diagnostics_section.dart) |
 | `admin_has_recovery` | [20261103170000_revenue_v9_and_recovery.sql](../supabase/migrations/20261103170000_revenue_v9_and_recovery.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_list_roles` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
@@ -992,6 +1001,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_set_user_pages` | [20261207120000_overview_cards.sql](../supabase/migrations/20261207120000_overview_cards.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_role` | [20261227090000_account_roles.sql](../supabase/migrations/20261227090000_account_roles.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `admin_set_user_transactions` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
+| `admin_sign_in_rules` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `admin_sign_in_rules_save` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `admin_sign_out_user` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `admin_status` | [schema.sql](../supabase/schema.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_user_sessions` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
@@ -1018,6 +1029,12 @@ first (`p_token`) and checks access with `private.` helpers.
 | `backup_status` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `client_follow_up_set` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
+| `code_give` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `code_new_recovery` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `code_off` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `code_setup_finish` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `code_setup_start` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `code_state` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `cost_figures_save` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
 | `cost_sheet_delete` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
 | `cost_sheet_save` | [20270209100000_cost_sheet_extras.sql](../supabase/migrations/20270209100000_cost_sheet_extras.sql) |  | [cost_sheets.dart](../lib/services/cost_sheets.dart) |
@@ -1273,15 +1290,17 @@ first (`p_token`) and checks access with `private.` helpers.
 | `usage_visit` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  | [insights_service.dart](../lib/services/insights_service.dart) |
 | `usage_visits` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  | [insights_service.dart](../lib/services/insights_service.dart) |
 | `user_change_password` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `user_login` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `user_confirm` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
+| `user_login` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_logout` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart), [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) |
 | `user_notify_prefs` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  | [account_services.dart](../lib/services/account_services.dart), [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [phone_alerts_io.dart](../lib/services/phone_alerts_io.dart) |
 | `user_notify_prefs_set` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `user_notify_settings_set` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
-| `user_session` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
-| `user_session_touch` | [20270127090000_security_overview.sql](../supabase/migrations/20270127090000_security_overview.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
+| `user_session` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `user_session_touch` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [cloud_sync.dart](../lib/state/cloud_sync.dart) |
 | `user_sessions` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `user_setup` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
+| `user_sign_in` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `user_sign_out_sessions` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `users_status` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `visa_board` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |  | [visa_board_data.dart](../lib/screens/visa_board/visa_board_data.dart) |
@@ -1330,6 +1349,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `audit_row` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |
 | `backup_check` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  |
 | `backup_done` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  |
+| `base32` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `bump_ping` | [20261104130000_secure_reads_step1.sql](../supabase/migrations/20261104130000_secure_reads_step1.sql) |  |
 | `can_assign` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `can_change_report` | [20261109170000_team_features.sql](../supabase/migrations/20261109170000_team_features.sql) |  |
@@ -1347,6 +1367,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `chat_tick` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |  |
 | `check_password` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `check_reviewer` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
+| `check_sign_in` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `check_steps` | [20261223090000_daily_reports_roles.sql](../supabase/migrations/20261223090000_daily_reports_roles.sql) |  |
 | `check_token` | [20261104090000_profiles.sql](../supabase/migrations/20261104090000_profiles.sql) |  |
 | `clean_actions` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
@@ -1364,6 +1385,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `clean_visa_items` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `client_follow_ups_json` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `clock_text` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
+| `code_at_step` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `code_owner` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `code_step` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `codes_key` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `comment_reactions_json` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |  |
 | `comment_words` | [20270130090000_task_cards.sql](../supabase/migrations/20270130090000_task_cards.sql) |  |
 | `cost_extra` | [20270209100000_cost_sheet_extras.sql](../supabase/migrations/20270209100000_cost_sheet_extras.sql) |  |
@@ -1491,6 +1516,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `holidays_of` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `housekeeping` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
+| `in_sign_in_hours` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `inbox_add` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
 | `inbox_card` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
 | `inbox_card_word` | [20270128090000_inbox_polish.sql](../supabase/migrations/20270128090000_inbox_polish.sql) |  |
@@ -1549,12 +1575,14 @@ first (`p_token`) and checks access with `private.` helpers.
 | `leave_type_name` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `leave_working_days` | [20270106100000_leave_calendar.sql](../supabase/migrations/20270106100000_leave_calendar.sql) |  |
 | `login_address` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
-| `login_tries_reset` | [20270104090000_review_server_fixes.sql](../supabase/migrations/20270104090000_review_server_fixes.sql) |  |
+| `login_tries_reset` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `make_reminders` | [20261218090000_daily_reports_due_pins.sql](../supabase/migrations/20261218090000_daily_reports_due_pins.sql) |  |
 | `may_see_student` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
 | `may_sync` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `message_template_held` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `message_templates_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
+| `need_admin` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `new_recovery_codes` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `new_token` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `new_user_token` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `news_ai_scheduled` | [20261202150000_news_ai_openrouter.sql](../supabase/migrations/20261202150000_news_ai_openrouter.sql) |  |
@@ -1575,6 +1603,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `office_forms_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `office_links_json` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |  |
 | `on_leave` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
+| `pass_gate` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `patch_function` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |  |
 | `push_wake` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
 | `remap` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
@@ -1583,6 +1612,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `report_file_json` | [20270105090000_drive_task_links.sql](../supabase/migrations/20270105090000_drive_task_links.sql) |  |
 | `report_json` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `report_scope` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
+| `request_device` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `request_header` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `require_action` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `risky_file_name` | [20270113090300_file_types.sql](../supabase/migrations/20270113090300_file_types.sql) |  |
 | `role_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
@@ -1590,6 +1621,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `safe_date` | [20261220090000_students_write_back.sql](../supabase/migrations/20261220090000_students_write_back.sql) |  |
 | `search_hit` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
 | `search_key` | [20261112160000_search_ignores_punctuation.sql](../supabase/migrations/20261112160000_search_ignores_punctuation.sql) |  |
+| `sign_in_changed` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `sign_in_gate` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `signed_in` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `staff_editor` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `staff_is_admin` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
 | `staff_onboarding_begin` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |  |
@@ -1625,6 +1659,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `students_version` | [20261206200000_student_tracker_fast.sql](../supabase/migrations/20261206200000_student_tracker_fast.sql) |  |
 | `sync_group_tables` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  |
 | `table_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `take_code` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `task_chat_people` | [20270205090000_ticks_online.sql](../supabase/migrations/20270205090000_ticks_online.sql) |  |
 | `task_finished` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `task_people` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
@@ -1642,14 +1677,15 @@ first (`p_token`) and checks access with `private.` helpers.
 | `throttle_fail` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `throttle_ok` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `tidy_line` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
+| `tie_to_device` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `today` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
 | `todo_due` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  |
 | `todo_extra` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `token_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
-| `token_role` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `token_role` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `token_sees_money` | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
-| `token_user` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
-| `token_user_any` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
+| `token_user` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
+| `token_user_any` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `tracker_basics` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `tracker_columns` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
 | `tracker_field` | [20270131090000_trackers_from_tables.sql](../supabase/migrations/20270131090000_trackers_from_tables.sql) |  |
@@ -1669,10 +1705,11 @@ first (`p_token`) and checks access with `private.` helpers.
 | `usage_today` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
 | `user_json` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  |
 | `user_sees_all_students` | [20270102100000_security_sweep.sql](../supabase/migrations/20270102100000_security_sweep.sql) |  |
-| `version_number` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
+| `version_number` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `visa_found` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_list_json` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `visa_words` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `week_began` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 
 ### Tables
 
@@ -1697,6 +1734,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.backup_runs` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |
 | `private.chat_got` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |
 | `private.client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
+| `private.confirm_actions` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |
 | `private.cost_figures` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.cost_sheets` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.drive_account` | [20261231130000_google_drive.sql](../supabase/migrations/20261231130000_google_drive.sql) |
@@ -1768,6 +1806,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.receipt_counter` | [20270105110000_visa_board_receipts.sql](../supabase/migrations/20270105110000_visa_board_receipts.sql) |
 | `private.report_comment_reactions` | [20270107090000_task_templates_comments.sql](../supabase/migrations/20270107090000_task_templates_comments.sql) |
 | `private.sign_in_log` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |
+| `private.sign_in_rules` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |
 | `private.staff_onboarding` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
 | `private.staff_photos` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
 | `private.staff_profiles` | [20270106110000_staff_profiles.sql](../supabase/migrations/20270106110000_staff_profiles.sql) |
@@ -1788,6 +1827,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.usage_notes` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |
 | `private.usage_sessions` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |
 | `private.usage_settings` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |
+| `private.user_codes` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |
+| `private.user_devices` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |
 | `private.visa_lists` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |
 | `public.activity_changes` | [schema.sql](../supabase/schema.sql) |
 | `public.activity_collaborators` | [20261226090000_daily_reports_fixes.sql](../supabase/migrations/20261226090000_daily_reports_fixes.sql) |
@@ -1968,6 +2009,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270212090000_task_message_alerts.sql](../supabase/migrations/20270212090000_task_message_alerts.sql): Messages on a task reach people, as a chat of the Inbox does: * They pop up on phones and computers (they only waited under the bell). Each person can switch that off (Settings › Notifications).
 - [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql): App insights (3.55, docs/app-insights.md): which pages and parts of the app are used, how people move through it, the steps of a visit, and errors that are complete, grouped and can be marked as fixed. Safe to run again.
 - [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql): Notifications on Windows with the app closed (docs/windows-agent.md): a small program on the computer asks for what is new for its person. This is the online half. Safe to run again. * The program has a key of its own.
+- [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql): Safer sign-in (docs/safer-sign-in.md). Safe to run again. Everything that could keep someone out starts switched off (private.sign_in_rules). * A sign-in belongs to the device it was made on:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -2119,6 +2161,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [round_348_fixes_test.dart](../test/round_348_fixes_test.dart) | What the two bug hunts for 3.48 found. |
 | [round_348_money_test.dart](../test/round_348_money_test.dart) | Revenue in 3.48: the student a payment is for, and Insights compared like for like. |
 | [round_348_work_test.dart](../test/round_348_work_test.dart) | 3.48: the day to call a client again, tasks copied and started after another, and someone's work handed over. |
+| [safer_sign_in_test.dart](../test/safer_sign_in_test.dart) | Safer sign-in: the code after the password, a device waiting for an |
 | [search_field_test.dart](../test/search_field_test.dart) | The search box every page shares (a cross and Escape empty it), and "Try again" showing that it's trying. |
 | [search_test.dart](../test/search_test.dart) | Search ignores punctuation, and quick search finds a client from any page and opens their card. |
 | [security_section_test.dart](../test/security_section_test.dart) | Settings › People › Security: what an admin sees about the accounts. |
@@ -2208,6 +2251,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [office_links_sql_test.mjs](../tool/office_links_sql_test.mjs) | 20270211100000_office_links.sql: who adds and changes the office's links, |
 | [payment_students_sql_test.mjs](../tool/payment_students_sql_test.mjs) | The student on a payment, and rows from an app that doesn't know of the |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
+| [safer_sign_in_sql_test.mjs](../tool/safer_sign_in_sql_test.mjs) | Safer sign-in (20270215090000_safer_sign_in): a sign-in tied to its |
 | [security_audit_sql_test.mjs](../tool/security_audit_sql_test.mjs) | Real upsert path: a fast device cannot pin subsequent edits or rewrite history. |
 | [security_overview_sql_test.mjs](../tool/security_overview_sql_test.mjs) | A sign-in on a device that is new for someone, and the admins' look at |
 | [staff_profiles_sql_test.mjs](../tool/staff_profiles_sql_test.mjs) | Staff profiles and the welcome checklist on their own: the tables and |
@@ -2251,5 +2295,6 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [inbox.md](../docs/inbox.md): Inbox
 - [languages.md](../docs/languages.md): Languages
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
+- [safer-sign-in.md](../docs/safer-sign-in.md): Safer sign-in
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
 - [tools.md](../docs/tools.md): Tools

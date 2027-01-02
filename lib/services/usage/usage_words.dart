@@ -5,6 +5,7 @@
 /// to no memory.
 const usageWords = r'''
 
+abcd-efgh-ijkl-mnop
 about-counted
 about-save
 about-section
@@ -140,6 +141,19 @@ attention
 attention-action
 attention-dismiss
 attention-more
+authenticator-codes
+authenticator-leave
+authenticator-move
+authenticator-off
+authenticator-on
+authenticator-password
+authenticator-password-send
+authenticator-scanned
+authenticator-secret
+authenticator-section
+authenticator-set-up
+authenticator-switch-off
+authenticator-window
 auto-backup
 away-line
 away-note
@@ -347,6 +361,10 @@ client-tracker
 client-tracker-backup
 client-trend
 close-unsaved
+code-field
+code-leave
+code-recovery
+code-send
 coe-by-month
 columns-apply
 columns-check
@@ -376,6 +394,9 @@ confirm-delete-role
 confirm-delete-task
 confirm-delete-user
 confirm-delete-with-reports
+confirm-password
+confirm-password-field
+confirm-password-send
 confirm-remove-applications
 confirm-reset
 confirm-role-change
@@ -653,6 +674,9 @@ detail-title
 detail-title-text
 detail-urgency
 detail-visa
+device
+device-waiting
+device-waiting-back
 diagnostic-search
 diagnostic-summary
 discard-queued
@@ -822,6 +846,10 @@ gallery-message
 gallery-mouse
 gallery-window
 gallery-work
+gate-again
+gate-out
+gate-update
+gate-update-status
 gem-c-contextual-sidebar
 gem-c-print-link
 gem-c-share-links
@@ -1307,6 +1335,9 @@ home-todo
 home-todo-add
 home-todo-input
 home-write-report
+hours-day
+hours-from
+hours-to
 how-tos
 import-error
 inbox-all-read
@@ -1982,11 +2013,16 @@ recent-note
 recent-undo
 recovery-code
 recovery-code-field
+recovery-codes
+recovery-copy
 recovery-discard
+recovery-done
+recovery-kept
 recovery-new-password
 recovery-new-password2
 recovery-note
 recovery-save
+recovery-window
 refresh-ai-reports
 refused-open
 remind
@@ -2062,6 +2098,7 @@ reports-total
 reports-waiting
 reports-waiting-all
 reset-card-order
+reset-code
 return
 return-report
 revenue-add
@@ -2113,6 +2150,10 @@ role-save
 roles-done
 row
 row-height
+rule-admins
+rule-devices
+rule-hours
+rule-version
 sahub-report-check
 sahub-sign-out
 sans-serif
@@ -2186,6 +2227,9 @@ sign-edit
 sign-editor
 sign-everywhere
 sign-in
+sign-in-gate
+sign-in-rules
+sign-in-rules-refresh
 sign-ins
 sign-mark
 sign-new
@@ -2742,6 +2786,9 @@ users-staff-links
 users-staff-links-review
 users-waiting
 version
+version-field
+version-save
+version-window
 visa-board
 visa-board-close
 visa-board-country
@@ -2869,6 +2916,8 @@ wrap-error
 wrap-submit
 wrap-up
 write-report
+x-sahub-device
+x-sahub-version
 you-open-record
 you-section
 you-tag

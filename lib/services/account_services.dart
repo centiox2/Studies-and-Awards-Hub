@@ -654,12 +654,16 @@ final errorsServiceProvider = Provider<ErrorsService>(
   (ref) => ErrorsService(ref.read(cloudSyncProvider.notifier).callAsUser),
 );
 
+/// The password was asked for again, and the window closed without it.
+const notConfirmedText = 'Nothing was changed: it needs your password.';
+
 /// A short message for these online calls.
 String describeAccountError(Object e) {
   ErrorReporter.shown('accounts', e);
   if (e is CloudException) {
     return switch (e.code) {
       'not_allowed' => 'Only an admin can see this.',
+      'not_confirmed' => notConfirmedText,
       'not_signed_in' => 'Your sign-in has ended. Sign out and in again.',
       'needs_update' =>
         'The online database needs an update for this. Ask the admin to '

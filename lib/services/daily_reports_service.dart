@@ -1501,7 +1501,13 @@ class ReportOutboxNotifier extends Notifier<List<QueuedTask>> {
 
   /// Refusals that are about the connection or the sign-in, not the task:
   /// everything waits and is sent again later.
-  static const _tryLater = {'not_signed_in', 'needs_update', 'busy', 'slow'};
+  static const _tryLater = {
+    'not_signed_in',
+    'needs_update',
+    'busy',
+    'slow',
+    ...gateCodes,
+  };
 
   /// Sends what is waiting, oldest first. It stops (keeping everything)
   /// when the connection, the sign-in or the online database isn't ready;

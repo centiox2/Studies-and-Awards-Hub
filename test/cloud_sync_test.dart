@@ -471,7 +471,12 @@ class FakeCloud implements CloudApi {
   Completer<void>? loginGate;
 
   @override
-  Future<UserSignIn> userLogin(String username, String p, bool remember) async {
+  Future<UserSignIn> userLogin(
+    String username,
+    String p,
+    bool remember, {
+    String? code,
+  }) async {
     _online();
     if (loginGate case final gate? when !gate.isCompleted) await gate.future;
     if (failNextLogin case final code?) {

@@ -1665,6 +1665,7 @@ String describeAccountError(Object e) {
     'role_name_taken' => 'There’s already a role called that.',
     'bad_role_name' => 'Give the role a name of up to 40 characters.',
     'unknown_role' => 'That role no longer exists.',
+    'not_confirmed' => notConfirmedText,
     // A role function the online database doesn't have yet.
     'PGRST202' => 'Roles aren’t set up online yet.',
     'not_signed_in' =>

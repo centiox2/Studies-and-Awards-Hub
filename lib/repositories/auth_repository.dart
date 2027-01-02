@@ -26,6 +26,9 @@ class AuthRepository {
   static const _accountTokenKey = 'account';
 
   String? profileToken(String key) => _secrets.get(key);
+
+  /// See [SessionSecrets.deviceKey].
+  String get deviceKey => _secrets.deviceKey;
   void setProfileToken(String key, String? token) => _secrets.set(key, token);
 
   final AppDatabase _db;

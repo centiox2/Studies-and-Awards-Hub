@@ -10,9 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/tone.dart';
 import '../../repositories/auth_repository.dart';
 import '../../services/cloud/cloud_api.dart';
 import '../../services/password_check.dart';
+import '../../services/sign_in_safety.dart';
 import '../../state/app_state.dart';
 import '../../state/cloud_sync.dart';
 import '../../services/app_diagnostic_log.dart';
@@ -21,6 +23,7 @@ import '../../widgets/parts/messages.dart';
 import '../../widgets/password_strength.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/password_field.dart';
+import 'code_form.dart';
 import 'front_door.dart';
 import '../../widgets/parts/fields.dart';
 
@@ -35,7 +38,7 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-enum _Stage { checking, signIn, setup, newPassword }
+enum _Stage { checking, signIn, setup, newPassword, code, waiting }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   var _stage = _Stage.checking;
@@ -44,6 +47,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   UserSignIn? _temporary;
   String _temporaryPassword = '';
   bool _remember = false;
+
+  /// The password was right, and something more is needed: a code, or an
+  /// admin to let this device in.
+  ({String username, String password, bool remember})? _half;
 
   @override
   void initState() {
@@ -64,7 +71,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       const Duration(seconds: 10),
       onTimeout: () => null,
     );
-    if (!mounted || _stage == _Stage.newPassword) return;
+    if (!mounted || _stage != _Stage.checking && _stage != _Stage.signIn) {
+      return;
+    }
     setState(() => _stage = status == 'empty' ? _Stage.setup : _Stage.signIn);
   }
 
@@ -77,6 +86,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  void _needsMore(
+    String why,
+    String username,
+    String password,
+    bool remember,
+  ) => setState(() {
+    _half = (username: username, password: password, remember: remember);
+    _stage = why == 'code_needed' ? _Stage.code : _Stage.waiting;
+  });
+
+  void _startOver() => setState(() {
+    _half = null;
+    _stage = _Stage.signIn;
+  });
+
+  /// Signs in with what was typed before (and [code]). Null when that
+  /// opened the app or the next page, else what's wrong.
+  Future<String?> _goOn([String? code]) async {
+    final half = _half;
+    if (half == null) return null;
+    final sync = ref.read(cloudSyncProvider.notifier);
+    try {
+      final signIn = await sync
+          .checkSignIn(
+            half.username,
+            half.password,
+            remember: half.remember,
+            code: code,
+          )
+          .timeout(const Duration(seconds: 15));
+      if (!mounted || !identical(_half, half)) {
+        unawaited(sync.discardSignIn(signIn));
+        return null;
+      }
+      if (signIn.user.mustChange) {
+        _needsNewPassword(signIn, half.password, half.remember);
+      } else {
+        sync.completeSignIn(signIn, half.password, remember: half.remember);
+      }
+      return null;
+    } on CloudException catch (e) {
+      if (!mounted || !identical(_half, half)) return null;
+      switch (e.code) {
+        case 'approval_needed':
+          if (_stage != _Stage.waiting) {
+            setState(() => _stage = _Stage.waiting);
+          }
+          return null;
+        case 'code_needed':
+          if (_stage != _Stage.code) setState(() => _stage = _Stage.code);
+          return null;
+      }
+      return signInProblem(e.code);
+    } catch (_) {
+      return 'Couldn’t reach the online database. Check the connection.';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final notice = ref.watch(signInNoticeProvider);
@@ -84,7 +151,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (notice != null && _stage != _Stage.newPassword) ...[
+          if (notice != null && _stage == _Stage.signIn) ...[
             _Notice(notice),
             const SizedBox(height: Dt.s12),
           ],
@@ -95,8 +162,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             _Stage.signIn => _SignInForm(
               onTemporaryPassword: _needsNewPassword,
+              onMore: _needsMore,
             ),
             _Stage.setup => const _SetupForm(),
+            _Stage.code => CodeForm(
+              title: 'Your code',
+              text:
+                  'Open the authenticator app on your phone and type the six '
+                  'digits for S&A Hub.',
+              onCode: _goOn,
+              leave: 'Back',
+              onLeave: _startOver,
+            ),
+            _Stage.waiting => _WaitingForm(onAsk: _goOn, onBack: _startOver),
             _Stage.newPassword => _NewPasswordForm(
               signIn: _temporary!,
               temporary: _temporaryPassword,
@@ -169,7 +247,16 @@ final _usernameFormatter = TextInputFormatter.withFunction(
 );
 
 class _SignInForm extends ConsumerStatefulWidget {
-  const _SignInForm({required this.onTemporaryPassword});
+  const _SignInForm({required this.onTemporaryPassword, required this.onMore});
+
+  /// The password was right; [why] says what else is needed.
+  final void Function(
+    String why,
+    String username,
+    String password,
+    bool remember,
+  )
+  onMore;
 
   final void Function(UserSignIn signIn, String temporary, bool remember)
   onTemporaryPassword;
@@ -278,22 +365,14 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
       );
       return;
     } on CloudException catch (e) {
-      error = switch (e.code) {
-        'wrong_password' => 'Username or password is incorrect.',
-        'locked' =>
-          'Too many wrong passwords. Try again in 15 minutes, or ask an '
-              'admin to reset your password.',
-        'address_locked' =>
-          'Too many wrong passwords from this network. Wait 15 minutes, '
-              'then try again.',
-        'deactivated' =>
-          'This account has been switched off. Ask an admin if you need '
-              'it again.',
-        'needs_update' =>
-          'The online database hasn’t been set up for personal accounts '
-              'yet. Ask the admin to apply the update.',
-        _ => 'Couldn’t sign in (${e.code}). Try again.',
-      };
+      if (e.code == 'code_needed' || e.code == 'approval_needed') {
+        if (!mounted) return;
+        TextInput.finishAutofillContext();
+        unawaited(_rememberUsername(username));
+        widget.onMore(e.code, username, password, _remember);
+        return;
+      }
+      error = signInProblem(e.code);
       if (e.code == 'deactivated') {
         ref.read(authRepositoryProvider).forgetUser(username);
       }
@@ -410,6 +489,102 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
           'Forgot your password? Ask an admin to reset it.',
           textAlign: TextAlign.center,
           style: muted,
+        ),
+      ],
+    );
+  }
+}
+
+/// Why signing in didn't work, in words.
+String signInProblem(String code) => switch (code) {
+  'wrong_password' => 'Username or password is incorrect.',
+  'locked' =>
+    'Too many wrong passwords. Try again in 15 minutes, or ask an admin to '
+        'reset your password.',
+  'address_locked' =>
+    'Too many wrong passwords from this network. Wait 15 minutes, then try '
+        'again.',
+  'deactivated' =>
+    'This account has been switched off. Ask an admin if you need it again.',
+  'update_needed' =>
+    'This version is too old to sign in. Update ${Dt.appName}, then try '
+        'again.',
+  'outside_hours' =>
+    'The office has set hours for ${Dt.appName}, and it’s outside them now.',
+  'device_refused' =>
+    'An admin didn’t let this device in. Ask them if that’s wrong.',
+  'wrong_code' || 'code_locked' => signInSafetyProblem(code),
+  'needs_update' =>
+    'The online database hasn’t been set up for personal accounts yet. Ask '
+        'the admin to apply the update.',
+  _ => 'Couldn’t sign in ($code). Try again.',
+};
+
+/// A new device, where the office lets those in itself: asks again every
+/// ten seconds until an admin has said yes (or no).
+class _WaitingForm extends StatefulWidget {
+  const _WaitingForm({required this.onAsk, required this.onBack});
+
+  final Future<String?> Function() onAsk;
+  final VoidCallback onBack;
+
+  @override
+  State<_WaitingForm> createState() => _WaitingFormState();
+}
+
+class _WaitingFormState extends State<_WaitingForm> {
+  Timer? _timer;
+  bool _asking = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _ask());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _ask() async {
+    if (_asking) return;
+    _asking = true;
+    final error = await widget.onAsk();
+    _asking = false;
+    if (!mounted) return;
+    setState(() => _error = error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.clarity;
+    return Column(
+      key: const ValueKey('device-waiting'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TrText('Waiting for an admin', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: Dt.s4),
+        TrText(
+          'You haven’t used ${Dt.appName} on this device before. An admin '
+          'has been asked to let it in, and it opens by itself when they do.',
+          style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
+        ),
+        const SizedBox(height: Dt.s24),
+        if (_error case final error?)
+          AppNote(title: 'Not yet', text: error, tone: Tone.amber)
+        else
+          const AppLoading(what: 'Waiting for an admin'),
+        const SizedBox(height: Dt.s24),
+        AppButton(
+          'Back',
+          key: const ValueKey('device-waiting-back'),
+          kind: ButtonKind.quiet,
+          wide: true,
+          onPressed: widget.onBack,
         ),
       ],
     );

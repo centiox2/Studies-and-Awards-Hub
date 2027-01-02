@@ -43,8 +43,10 @@ import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
 import 'screens/app_insights/app_insights_screen.dart';
 import 'screens/app_insights/note_window.dart';
+import 'screens/auth/confirm_password.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/profile_picker.dart';
+import 'screens/auth/sign_in_gate_cover.dart';
 import 'screens/auth/sign_in_screen.dart';
 import 'screens/reports/reports_screen.dart';
 import 'screens/revenue/revenue_screen.dart';
@@ -108,6 +110,11 @@ void _closeOpenRoutes(WidgetRef ref) {
   });
 }
 
+Future<bool> _askPasswordAgain() async {
+  final context = rootNavigator.currentContext;
+  return context != null && await askPasswordAgain(context);
+}
+
 class ClientTrackerApp extends ConsumerWidget {
   const ClientTrackerApp({super.key});
 
@@ -129,6 +136,8 @@ class ClientTrackerApp extends ConsumerWidget {
     ref.listen(currentUserProvider.select((u) => u?.id), (before, after) {
       if (before != null && after != before) _closeOpenRoutes(ref);
     });
+    // Something that needs the password again asks over whatever is open.
+    CloudSyncController.askPasswordAgain = _askPasswordAgain;
     // On every list and report taken out of the app (the person's own name,
     // also while they preview a role).
     ExportMark.by =
@@ -162,7 +171,9 @@ class ClientTrackerApp extends ConsumerWidget {
         // An admin previewing a role: the banner with the way back.
         // Locked (Settings › Your account): nothing of it shows.
         final notices = AppLockCover(
-          child: AppToastMessenger(child: RolePreviewBanner(child: child!)),
+          child: SignInGateCover(
+            child: AppToastMessenger(child: RolePreviewBanner(child: child!)),
+          ),
         );
         final app = isTouchDevice
             ? Theme(data: _forTouch(Theme.of(context)), child: notices)

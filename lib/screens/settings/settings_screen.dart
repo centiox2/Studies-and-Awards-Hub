@@ -53,6 +53,7 @@ import 'diagnostics_section.dart';
 import '../auth/lock_screen.dart' show AppLockSwitch;
 import '../people/profile_sheet.dart' show MyProfileCard;
 import 'security_section.dart';
+import 'sign_in_rules_section.dart';
 import 'settings_index.dart';
 import 'table_access_section.dart';
 import 'updates_section.dart';
@@ -413,6 +414,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const _Entry('users', UsersSection()),
         const _Entry('departments', DepartmentsSection()),
         const _Entry('security', SecuritySection()),
+        const _Entry('sign-in-rules', SignInRulesSection()),
         const _Entry('table-access', TableAccessSection()),
       ] else ...[
         const _Entry('profiles', _ProfilesSection()),
@@ -448,6 +450,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           [
             _Entry('profile', MyProfileCard()),
             _Entry('account', _YouSection()),
+            _Entry('authenticator', _OwnAuthenticator()),
             _Entry('notifications', NotificationsSection()),
           ],
         ),
@@ -1729,6 +1732,17 @@ class _YouSection extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Only for admins with a personal account.
+class _OwnAuthenticator extends ConsumerWidget {
+  const _OwnAuthenticator();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(currentUserProvider.select((u) => u?.role == UserRole.admin))
+      ? const AuthenticatorPanel()
+      : const SizedBox.shrink();
 }
 
 /// One settings section: a panel with a short explanation and its control.

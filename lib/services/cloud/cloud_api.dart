@@ -76,12 +76,19 @@ abstract class CloudApi {
   );
 
   /// Signs in. Throws [CloudException] wrong_password (also for an unknown
-  /// username), locked or deactivated.
-  Future<UserSignIn> userLogin(String username, String password, bool remember);
+  /// username), or why not yet: code_needed (again with [code]: of their
+  /// authenticator app, or a recovery code), approval_needed (an admin has to
+  /// let this device in), update_needed, outside_hours, device_refused.
+  Future<UserSignIn> userLogin(
+    String username,
+    String password,
+    bool remember, {
+    String? code,
+  });
 
   /// The signed-in user's latest details; also keeps the sign-in going
   /// (another 30 days, or a day without "Remember me"). Throws
-  /// not_signed_in when it has ended.
+  /// not_signed_in when it has ended, or one of [gateCodes].
   Future<AppUser> userSession(String token);
 
   Future<void> userLogout(String token);
@@ -126,6 +133,16 @@ abstract class CloudApi {
 
   void dispose();
 }
+
+/// A good sign-in that has to do something first (docs/safer-sign-in.md):
+/// give the week's code, set up an authenticator, update the app, or wait
+/// for the office's hours. Changes waiting to be sent wait with it.
+const gateCodes = {
+  'code_needed',
+  'code_setup_needed',
+  'update_needed',
+  'outside_hours',
+};
 
 /// A successful sign-in: the token the app reads (and writes) with, and
 /// who signed in.

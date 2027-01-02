@@ -6,13 +6,26 @@ import 'package:supabase/supabase.dart';
 import '../../config/cloud_config.dart';
 import '../../models/app_user.dart';
 import '../app_diagnostic_log.dart';
+import '../app_info.dart';
 import 'cloud_api.dart';
 
 /// [CloudApi] on Supabase: database functions for reading, pushing and the
 /// admin password, and Realtime for live changes.
 class SupabaseCloudApi implements CloudApi {
-  SupabaseCloudApi()
-    : _client = SupabaseClient(CloudConfig.url, CloudConfig.publishableKey);
+  /// [deviceKey]: this device's own ([SessionSecrets.deviceKey]).
+  SupabaseCloudApi({required String deviceKey})
+    : _client = SupabaseClient(
+        CloudConfig.url,
+        CloudConfig.publishableKey,
+        headers: deviceHeaders(deviceKey),
+      );
+
+  /// What goes with every question: which device asks (a sign-in works only
+  /// on its own), and the version of the app on it.
+  static Map<String, String> deviceHeaders(String deviceKey) => {
+    'x-sahub-device': deviceKey,
+    'x-sahub-version': AppInfo.version,
+  };
 
   final SupabaseClient _client;
   RealtimeChannel? _channel;
@@ -31,6 +44,12 @@ class SupabaseCloudApi implements CloudApi {
     'locked',
     'address_locked',
     'deactivated',
+    // Safer sign-in (docs/safer-sign-in.md).
+    ...gateCodes,
+    'confirm_needed',
+    'need_own_code',
+    'version_too_new',
+    'code_in_use',
     'bad_username',
     'bad_name',
     'username_taken',
@@ -568,20 +587,38 @@ class SupabaseCloudApi implements CloudApi {
   Future<UserSignIn> userLogin(
     String username,
     String password,
-    bool remember,
-  ) async => _signIn(
-    await _call<Map<String, dynamic>>('user_login', {
+    bool remember, {
+    String? code,
+  }) async {
+    final who = {
       'p_username': username,
       'p_password': password,
       'p_remember': remember,
-    }),
-  );
+    };
+    Map<String, dynamic> reply;
+    try {
+      reply = await _call<Map<String, dynamic>>('user_sign_in', {
+        ...who,
+        'p_device': AppInfo.device,
+        'p_code': code,
+      });
+    } on CloudException catch (e) {
+      // An online database from before safer sign-in.
+      if (e.code != 'needs_update') rethrow;
+      reply = await _call<Map<String, dynamic>>('user_login', who);
+    }
+    if (reply['need'] case final String what) {
+      throw CloudException('${what}_needed');
+    }
+    return _signIn(reply);
+  }
 
   @override
   Future<AppUser> userSession(String token) async {
     final data = await _call<Map<String, dynamic>>('user_session', {
       'p_token': token,
     });
+    if (data['gate'] case final String why) throw CloudException(why);
     return _shape(
       'user_session',
       () => AppUser.fromJson(Map<String, Object?>.from(data)),

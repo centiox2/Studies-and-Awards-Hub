@@ -13,6 +13,7 @@ import '../services/cloud/sync_engine.dart';
 import '../services/phone_alerts.dart' show PhoneAlerts;
 import '../services/session_secrets.dart' show SessionSecrets;
 import 'app_state.dart';
+import 'sign_in_gate.dart';
 import 'app_visibility.dart';
 
 enum SyncPhase {
@@ -85,7 +86,9 @@ class CloudSyncState {
 /// without it). Overridable in tests with a fake.
 final cloudApiFactoryProvider = Provider<CloudApi? Function()>(
   (ref) =>
-      () => CloudConfig.active ? SupabaseCloudApi() : null,
+      () => CloudConfig.active
+      ? SupabaseCloudApi(deviceKey: ref.read(authRepositoryProvider).deviceKey)
+      : null,
 );
 
 final cloudSyncProvider = NotifierProvider<CloudSyncController, CloudSyncState>(
@@ -428,6 +431,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void _refused(CloudException e, {String? token}) {
     AppDiagnosticLog.record(DiagnosticEvent.syncFailed, e.code);
     if (!ref.mounted) return;
+    if (gateCodes.contains(e.code)) {
+      if (token != null && token != _userToken) return;
+      ref.read(signInGateProvider.notifier).set(e.code);
+      state = state.copyWith(
+        phase: SyncPhase.offline,
+        pending: _engine?.pending,
+      );
+      return;
+    }
     if (_accounts && e.code == 'not_signed_in') {
       // The answer to a question asked with a sign-in from before this one.
       if (token != null && token != _userToken) return;
@@ -492,10 +504,16 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     String username,
     String password, {
     required bool remember,
+    String? code,
   }) {
     final api = _api;
     if (api == null) throw StateError('Online sync is off');
-    return api.userLogin(username.trim().toLowerCase(), password, remember);
+    return api.userLogin(
+      username.trim().toLowerCase(),
+      password,
+      remember,
+      code: code,
+    );
   }
 
   /// A brand-new online database: the first account, an admin.
@@ -662,6 +680,16 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       return true;
     } on CloudException catch (e) {
       if (stale()) return ref.mounted;
+      // It needs more than a password, or an admin's yes: that's done on the
+      // sign-in page.
+      if (const {
+        'code_needed',
+        'approval_needed',
+        'device_refused',
+      }.contains(e.code)) {
+        await signOutUser(notice: 'You’re online again. Please sign in.');
+        return false;
+      }
       // Anything else (a server hiccup, an update not applied yet): stay
       // signed in here and try again on the next connection.
       if (!const {'wrong_password', 'locked', 'deactivated'}.contains(e.code)) {
@@ -697,10 +725,16 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final user = await api.userSession(token);
       if (!ref.mounted || _userToken != token) return;
       _touchSession(token);
+      ref.read(signInGateProvider.notifier).set(null);
       ref.read(authRepositoryProvider).updateUser(user);
       ref.read(currentUserProvider.notifier).update(user);
     } on CloudException catch (e) {
-      if (e.code == 'not_signed_in' && ref.mounted && _userToken == token) {
+      if (!ref.mounted || _userToken != token) return;
+      if (gateCodes.contains(e.code)) {
+        // (It says which device it is on, also while it waits.)
+        _touchSession(token);
+        ref.read(signInGateProvider.notifier).set(e.code);
+      } else if (e.code == 'not_signed_in') {
         await signOutUser(
           notice: 'Your sign-in has ended. Please sign in again.',
         );
@@ -727,6 +761,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     _userToken = null;
     _pendingLogin = null;
     _remember = false;
+    ref.read(signInGateProvider.notifier).set(null);
     state = state.copyWith(
       adminLinked: false,
       clearMessage: true,
@@ -792,8 +827,50 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
   /// Calls an online function as the signed-in person (their token added
   /// as p_token). Daily reports are read and written this way.
+  /// What can't easily be undone asks for the password again (the server
+  /// says which): then it is asked for, and the call made once more.
   Future<Object?> callAsUser(String name, [Map<String, Object?>? params]) =>
-      _needApi().callFunction(name, {'p_token': _needToken(), ...?params});
+      _confirmed(() => callAsUserOnce(name, params));
+
+  static Future<T> _confirmed<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on CloudException catch (e) {
+      final ask = askPasswordAgain;
+      if (e.code != 'confirm_needed' || ask == null) rethrow;
+      if (!await ask()) throw CloudException('not_confirmed');
+      return call();
+    }
+  }
+
+  /// [callAsUser], where the page asks for the password itself.
+  Future<Object?> callAsUserOnce(
+    String name, [
+    Map<String, Object?>? params,
+  ]) async {
+    final token = _needToken();
+    try {
+      return await _needApi().callFunction(name, {
+        'p_token': token,
+        ...?params,
+      });
+    } on CloudException catch (e) {
+      if (gateCodes.contains(e.code) && ref.mounted && _userToken == token) {
+        ref.read(signInGateProvider.notifier).set(e.code);
+      }
+      rethrow;
+    }
+  }
+
+  /// Asks for the password in a window of its own (the app sets it: see
+  /// confirm_password.dart). True once it was right.
+  static Future<bool> Function()? askPasswordAgain;
+
+  /// Through the gate (the code was given, say): everything goes on.
+  Future<void> passedGate() async {
+    await checkSession();
+    if (ref.mounted && ref.read(signInGateProvider) == null) await _connect();
+  }
 
   /// Calls server function [name] (e.g. google-drive) as the signed-in
   /// person: their token goes with [body].
@@ -853,16 +930,18 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     int? departmentId,
     ReportAccess reportAccess = ReportAccess.employee,
   }) async {
-    final saved = await _needApi().adminSaveUser(_needToken(), {
-      'id': ?id,
-      'username': username.trim().toLowerCase(),
-      'full_name': fullName.trim(),
-      'role': role.serverName,
-      'staff_id': staffId,
-      'active': active,
-      'department_id': departmentId,
-      'report_access': reportAccess.code,
-    }, password: password);
+    final saved = await _confirmed(
+      () => _needApi().adminSaveUser(_needToken(), {
+        'id': ?id,
+        'username': username.trim().toLowerCase(),
+        'full_name': fullName.trim(),
+        'role': role.serverName,
+        'staff_id': staffId,
+        'active': active,
+        'department_id': departmentId,
+        'report_access': reportAccess.code,
+      }, password: password),
+    );
     ref.read(currentUserProvider.notifier).update(saved);
     return saved;
   }
@@ -1000,8 +1079,9 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       );
 
   /// Admin: a temporary password for someone who forgot theirs.
-  Future<void> resetUserPassword(int userId, String password) =>
-      _needApi().adminResetPassword(_needToken(), userId, password);
+  Future<void> resetUserPassword(int userId, String password) => _confirmed(
+    () => _needApi().adminResetPassword(_needToken(), userId, password),
+  );
 
   /// Signs this device in online with the admin [password]: the first time
   /// anywhere it becomes the online password. Then sends waiting changes.

@@ -43,6 +43,8 @@ dependencies:
   # Packs and unpacks PDF and Word files where dart:io can't (the browser).
   archive: ^3.6.1
   pdf: ^3.12.0
+  # The square an authenticator app reads (already in the app: pdf uses it).
+  qr: ^3.0.2
   pasteboard: ^0.6.0
   flutter_secure_storage: ^10.3.4
   url_launcher: ^6.3.3

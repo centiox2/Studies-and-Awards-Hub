@@ -2,6 +2,7 @@
 // title and picture show under the message. The app never visits the site.
 // Each request carries the person's own sign-in token; the database checks
 // it and names the address: only one really sent, to someone who may see it.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { preview } from "./preview.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -10,7 +11,7 @@ const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-sahub-device, x-sahub-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -24,6 +25,11 @@ const passOn = new Set(["not_signed_in", "not_allowed", "unknown_comment", "not_
 
 class Refusal extends Error {}
 
+// Which device asks: a sign-in works only on its own (docs/safer-sign-in.md).
+// The database checks it; "none" for an app that doesn't say.
+const device = new AsyncLocalStorage<string>();
+const deviceOf = (req: Request) => req.headers.get("x-sahub-device") || "none";
+
 async function rpc(name: string, params: Record<string, unknown>) {
   const reply = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
@@ -31,6 +37,7 @@ async function rpc(name: string, params: Record<string, unknown>) {
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       "Content-Type": "application/json",
+      ...(device.getStore() ? { "x-sahub-device": device.getStore()! } : {}),
     },
     body: JSON.stringify(params),
     signal: AbortSignal.timeout(20000),
@@ -47,9 +54,13 @@ async function rpc(name: string, params: Record<string, unknown>) {
   return text ? JSON.parse(text) : null;
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve((req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ error: "bad_request" }, 405);
+  return device.run(deviceOf(req), () => answer(req));
+});
+
+async function answer(req: Request): Promise<Response> {
   try {
     const body = await req.json().catch(() => null);
     if (typeof body?.token !== "string" ||
@@ -79,4 +90,4 @@ Deno.serve(async (req: Request) => {
     console.error("link-preview", e instanceof Error ? e.message : e);
     return json({ error: "preview_failed" }, 500);
   }
-});
+}

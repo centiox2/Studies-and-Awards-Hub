@@ -233,7 +233,12 @@ class SyncEngine {
 
   /// Refusals about the sign-in or the app's version, not one change: the
   /// whole queue waits for those.
-  static const _waitCodes = {'not_signed_in', 'needs_update', 'busy'};
+  static const _waitCodes = {
+    'not_signed_in',
+    'needs_update',
+    'busy',
+    ...gateCodes,
+  };
 
   Future<int> _flush(String token) async {
     final entries = _db.raw.select(

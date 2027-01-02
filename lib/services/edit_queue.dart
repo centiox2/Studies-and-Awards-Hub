@@ -441,7 +441,7 @@ class EditQueueNotifier extends Notifier<List<QueuedEdit>> {
 
   /// Refusals about the connection or the sign-in, not the edit:
   /// everything waits and is sent again later.
-  static const _tryLater = {'not_signed_in', 'needs_update'};
+  static const _tryLater = {'not_signed_in', 'needs_update', ...gateCodes};
 
   /// Trouble of the one area: its edits wait, the others go on.
   static const _areaLater = {
