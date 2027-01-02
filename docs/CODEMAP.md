@@ -2324,6 +2324,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | --- | --- |
 | [cpu_test.dart](../integration_test/cpu_test.dart) | What keeps the processor busy in the real app (profile build), with a big |
 | [data_test.dart](../integration_test/data_test.dart) | How fast the data is read and written in the real app (profile build), on |
+| [frames_test.dart](../integration_test/frames_test.dart) | How smoothly the real app (profile build) draws with thousands of records: |
 | [memory_test.dart](../integration_test/memory_test.dart) | What memory the real app (profile build) takes with a big office's worth |
 | [peaks_test.dart](../integration_test/peaks_test.dart) | How high the real app's memory (profile build) jumps for a moment as pages |
 | [perf_test.dart](../integration_test/perf_test.dart) | The real app (profile build) timed with a big office's worth of pretend |
@@ -2417,6 +2418,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [daily-reports-design-feedback-1.md](../docs/daily-reports-design-feedback-1.md): Daily reports design: changes, round 1
 - [daily-reports-review-2026-12.md](../docs/daily-reports-review-2026-12.md): Daily reports: review for staff and managers (December 2026)
 - [daily-reports.md](../docs/daily-reports.md): Daily reports
+- [data.md](../docs/data.md): Data: how it is read, kept and kept in step
 - [database-safety.md](../docs/database-safety.md): How the database is kept safe
 - [design-system.md](../docs/design-system.md): The design system in short
 - [file-storage.md](../docs/file-storage.md): Where files are kept

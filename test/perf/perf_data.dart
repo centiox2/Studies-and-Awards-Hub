@@ -28,7 +28,11 @@ const _months = [
   'August', 'September', 'October', 'November', 'December',
 ];
 
-void seedBigOffice(AppDatabase db) {
+void seedBigOffice(
+  AppDatabase db, {
+  int applications = 1500,
+  int payments = 2000,
+}) {
   final today = DateUtils.dateOnly(DateTime.now());
   final weeks = WeekRepository(db);
   final counts = ClientCountRepository(db);
@@ -58,7 +62,7 @@ void seedBigOffice(AppDatabase db) {
   ];
   String date(DateTime d) => '"${_months[d.month - 1]} ${d.day}, ${d.year}"';
   final rows = StringBuffer(_header)..writeln();
-  for (var i = 0; i < 1500; i++) {
+  for (var i = 0; i < applications; i++) {
     final doc = today.subtract(Duration(days: i % 300 + 20));
     final app = doc.add(const Duration(days: 7));
     final offer = i % 3 == 0 ? date(app.add(const Duration(days: 14))) : '';
@@ -72,7 +76,7 @@ void seedBigOffice(AppDatabase db) {
   }
   ApplicationRepository(db).importCsv(rows.toString());
   final revenue = RevenueRepository(db);
-  for (var i = 0; i < 2000; i++) {
+  for (var i = 0; i < payments; i++) {
     revenue.add(
       today.subtract(Duration(days: i % 365)),
       50000 + (i * 997) % 400000,
@@ -86,8 +90,8 @@ String _plain(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/'
     '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
-/// Daily reports with 150 more tasks on your board.
-ReportsStart bigReportsStart() {
+/// Daily reports with 150 more tasks on your board (or [tasks]).
+ReportsStart bigReportsStart({int tasks = 150}) {
   final base = sampleReportsStart();
   final today = base.meta.today;
   return ReportsStart(
@@ -95,7 +99,7 @@ ReportsStart bigReportsStart() {
     badge: base.badge,
     tasks: [
       ...base.tasks,
-      for (var i = 0; i < 150; i++)
+      for (var i = 0; i < tasks; i++)
         ActivityReport(
           id: 1000 + i,
           userId: 1,
@@ -113,7 +117,15 @@ ReportsStart bigReportsStart() {
 /// A big table (T1 of the Tables tab): 800 records with 32 columns of all
 /// kinds, as `grid_list` and `grid_read` answer. Asked again, there is
 /// nothing new.
-Future<Object?> bigTableCalls(String name, [Map<String, Object?>? p]) async {
+Future<Object?> bigTableCalls(String name, [Map<String, Object?>? p]) =>
+    tableCalls(800, name, p);
+
+/// The same with [records] of them.
+Future<Object?> tableCalls(
+  int records,
+  String name, [
+  Map<String, Object?>? p,
+]) async {
   const kinds = [
     'text',
     'choice',
@@ -164,7 +176,7 @@ Future<Object?> bigTableCalls(String name, [Map<String, Object?>? p]) async {
       'views': <Object?>[],
       'rows': [
         if (!again)
-          for (var r = 0; r < 800; r++)
+          for (var r = 0; r < records; r++)
             {
               'rec': 'rec${'$r'.padLeft(14, '0')}',
               'v': 5,
@@ -179,7 +191,10 @@ Future<Object?> bigTableCalls(String name, [Map<String, Object?>? p]) async {
 }
 
 /// 800 students, a third with their visa.
-StudentsData manyStudents() => StudentsData.fromJson({
+StudentsData manyStudents() => StudentsData.fromJson(studentsAnswer(800));
+
+/// [count] of them, as `students_read` answers.
+Map<String, Object?> studentsAnswer(int count) => {
   'version': 'v1',
   'columns': [
     {'name': 'Student Name', 'type': 'singleLineText'},
@@ -189,7 +204,7 @@ StudentsData manyStudents() => StudentsData.fromJson({
   'sees_all': true,
   'manages': true,
   'students': [
-    for (var i = 0; i < 800; i++)
+    for (var i = 0; i < count; i++)
       {
         'id': 'rec$i',
         'n': 'Client ${String.fromCharCodes([97 + i % 26, 97 + i ~/ 26])}',
@@ -198,7 +213,7 @@ StudentsData manyStudents() => StudentsData.fromJson({
         'c': 'Admin',
       },
   ],
-});
+};
 
 /// Who is signed in while the app is timed and weighed. Without an account
 /// there is no Inbox, and Tables shows nothing.
