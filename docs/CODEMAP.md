@@ -771,7 +771,7 @@ The connection to Supabase and the sync engine.
 
 | File | What it is | Declares |
 | --- | --- | --- |
-| [cloud_api.dart](../lib/services/cloud/cloud_api.dart) | What the app needs from the online database. The real one talks to Supabase ([SupabaseCloudApi]); tests use an in-memory fake. | CloudApi, UserSignIn, CloudChange, CloudException, SnapshotAnswer |
+| [cloud_api.dart](../lib/services/cloud/cloud_api.dart) | What the app needs from the online database. The real one talks to Supabase ([SupabaseCloudApi]); tests use an in-memory fake. | CloudApi, UserSignIn, CloudChange, CloudException, SnapshotAnswer, RowsAnswer |
 | [connection_error.dart](../lib/services/cloud/connection_error.dart) | Whether [e] means "couldn't reach the server" (no internet, timed out, connection dropped) rather than a fault worth showing. Read by type name and message so it works the same on every platform, web included. | isConnectionError() |
 | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) | [CloudApi] on Supabase: database functions for reading, pushing and the admin password, and Realtime for live changes. | SupabaseCloudApi |
 | [sync_engine.dart](../lib/services/cloud/sync_engine.dart) | Keeps the local database and the online one in step. The local database stays the one the screens read (instant, and it works offline). This class: | SyncEngine, HeldBackChange |
@@ -1306,6 +1306,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `sync_read` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_changed` | [20270103090000_sync_read_changed.sql](../supabase/migrations/20270103090000_sync_read_changed.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_read_if_changed` | [20261213090000_sync_read_if_changed.sql](../supabase/migrations/20261213090000_sync_read_if_changed.sql) | [20261231110000_staff_transactions_links.sql](../supabase/migrations/20261231110000_staff_transactions_links.sql) |  |
+| `sync_read_rows` | [20270220090000_sync_read_rows.sql](../supabase/migrations/20270220090000_sync_read_rows.sql) |  | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `sync_snapshot` | [20261112150000_security_pages_backup.sql](../supabase/migrations/20261112150000_security_pages_backup.sql) |  |  |
 | `task_chat` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) | [20270212090000_task_message_alerts.sql](../supabase/migrations/20270212090000_task_message_alerts.sql) | [app_diagnostic_log.dart](../lib/services/app_diagnostic_log.dart), [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
 | `task_chat_delete` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) |
@@ -2116,6 +2117,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270217090000_insights_and_security.sql](../supabase/migrations/20270217090000_insights_and_security.sql): Insights and security (4.0, docs/app-insights.md): who opened what, alerts on anything unusual, the devices the app runs on, a check-up of how safe things are, someone leaving, and a summary every Monday.
 - [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql): One client file (4.0, docs/client-file.md): who is who across the tables, and how far each client is on the way from enquiry to departure. * A client is one person.
 - [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql): Home by job (4.0, docs/client-file.md, part D): how far the clients one looks after are, and what waits in the tables for one's department.
+- [20270220090000_sync_read_rows.sql](../supabase/migrations/20270220090000_sync_read_rows.sql): Downloads only the rows that changed. Since sync_read_changed a device gets only the groups of tables that changed, but each of those whole:
 
 ## Edge functions (`supabase/functions/`)
 
@@ -2319,6 +2321,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | File | What it covers |
 | --- | --- |
 | [cpu_test.dart](../integration_test/cpu_test.dart) | What keeps the processor busy in the real app (profile build), with a big |
+| [data_test.dart](../integration_test/data_test.dart) | How fast the data is read and written in the real app (profile build), on |
 | [memory_test.dart](../integration_test/memory_test.dart) | What memory the real app (profile build) takes with a big office's worth |
 | [peaks_test.dart](../integration_test/peaks_test.dart) | How high the real app's memory (profile build) jumps for a moment as pages |
 | [perf_test.dart](../integration_test/perf_test.dart) | The real app (profile build) timed with a big office's worth of pretend |
@@ -2376,6 +2379,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [security_overview_sql_test.mjs](../tool/security_overview_sql_test.mjs) | A sign-in on a device that is new for someone, and the admins' look at |
 | [staff_profiles_sql_test.mjs](../tool/staff_profiles_sql_test.mjs) | Staff profiles and the welcome checklist on their own: the tables and |
 | [sync_groups_sql_test.mjs](../tool/sync_groups_sql_test.mjs) | sync_read_changed on its own: sync_read and the sign-in checks are |
+| [sync_rows_sql_test.mjs](../tool/sync_rows_sql_test.mjs) | sync_read_rows, on the office's whole database made from nothing: a device |
 | [task_chat_sql_test.mjs](../tool/task_chat_sql_test.mjs) | A task's conversation on its own: files and voice messages, answers, |
 | [task_records_sql_test.mjs](../tool/task_records_sql_test.mjs) | Records of the Tables page linked to tasks (20270123090000_task_records.sql): |
 | [task_templates_sql_test.mjs](../tool/task_templates_sql_test.mjs) | Task templates, and reactions and replies on comments, on their own: the |
@@ -2421,6 +2425,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [processor.md](../docs/processor.md): Processor: what the app works on, and how hard
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [safer-sign-in.md](../docs/safer-sign-in.md): Safer sign-in
+- [start-and-quit.md](../docs/start-and-quit.md): Starting and quitting: how long, and what happens when
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
 - [tools.md](../docs/tools.md): Tools
 - [windows-agent.md](../docs/windows-agent.md): The Windows notifier

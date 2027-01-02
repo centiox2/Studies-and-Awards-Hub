@@ -19,6 +19,16 @@ abstract class CloudApi {
     Map<String, String> have,
   );
 
+  /// The same, row by row: a table's rows are in blocks by their key, and
+  /// only the blocks that aren't as in [have] come. [have] is what this
+  /// device holds, as [RowsAnswer.tables] said it (`n` and `h` of each
+  /// table; empty for everything).
+  Future<RowsAnswer> snapshotRows(
+    String token,
+    String? mark,
+    Map<String, Object?> have,
+  );
+
   /// Applies one batch of local changes (needs an admin token):
   /// `{"deletes": {table: [keys]}, "upserts": {table: [rows]}}`.
   Future<void> push(String token, Map<String, Object?> payload);
@@ -202,4 +212,16 @@ typedef SnapshotAnswer = ({
   String? mark,
   Map<String, String> groups,
   bool empty,
+});
+
+/// What [CloudApi.snapshotRows] answers. `unchanged`: nothing did, since
+/// the mark sent. Otherwise `tables` has each table that isn't as the device
+/// holds it: `n`, how many blocks its rows are in (a row's block is its key
+/// modulo `n`; a text key's is 0); `h`, the print of every block that has
+/// rows; and `rows`, those of the blocks whose print is new to the device.
+typedef RowsAnswer = ({
+  bool unchanged,
+  String? mark,
+  bool empty,
+  Map<String, Map<String, Object?>> tables,
 });

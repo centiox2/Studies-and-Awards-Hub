@@ -30,6 +30,7 @@ import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/repositories/client_count_repository.dart';
 import 'package:client_tracker/repositories/revenue_repository.dart';
 import 'package:client_tracker/repositories/staff_repository.dart';
+import 'package:client_tracker/repositories/time_off_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/cloud/supabase_cloud_api.dart';
@@ -38,6 +39,7 @@ import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
 
 import 'print_fonts_files.dart';
+import 'rows_fake.dart';
 import 'test_helpers.dart';
 
 import 'package:client_tracker/models/dates.dart';
@@ -170,6 +172,44 @@ class FakeCloud implements CloudApi {
 
   /// The groups each download left out (held unchanged on the device).
   final skippedGroups = <List<String>>[];
+
+  /// An online database from before sync_read_rows.
+  bool older = false;
+
+  /// How many rows each download by the row brought, newest last.
+  final rowsSent = <int>[];
+
+  @override
+  Future<RowsAnswer> snapshotRows(
+    String token,
+    String? mark,
+    Map<String, Object?> have,
+  ) async {
+    _online();
+    if (older) throw CloudException('needs_update');
+    if (markNow != null && mark == markNow) {
+      calls.add('unchanged');
+      return (
+        unchanged: true,
+        mark: markNow,
+        empty: false,
+        tables: const <String, Map<String, Object?>>{},
+      );
+    }
+    final all = await snapshot(token);
+    final changed = (jsonDecode(
+      jsonEncode(changedRows(all, AppDatabase.syncedTables, have)),
+    ) as Map).cast<String, Map<String, Object?>>();
+    rowsSent.add(
+      changed.values.fold(0, (n, t) => n + (t['rows']! as List).length),
+    );
+    return (
+      unchanged: false,
+      mark: markNow,
+      empty: all.values.every((rows) => rows.isEmpty),
+      tables: changed,
+    );
+  }
 
   @override
   Future<SnapshotAnswer> snapshotChanged(
@@ -2080,7 +2120,132 @@ void main() {
     );
   });
 
-  test('downloads only the groups of tables that changed online', () async {
+  group('by the row:', () {
+    late String token, read;
+    late SyncEngine a, b;
+
+    /// The boss's device has what is online, row for row.
+    void same() {
+      for (final MapEntry(key: t, value: pk)
+          in AppDatabase.syncedTables.entries) {
+        final here = {
+          for (final r in boss.raw.select('SELECT * FROM $t;'))
+            '${r[pk]}': {for (final k in r.keys) k: r[k]},
+        };
+        expect(here, cloud.tables[t], reason: t);
+      }
+    }
+
+    var mark = 0;
+    Future<bool> pull() {
+      cloud.markNow = 'm${++mark}';
+      return b.pull(readToken: read);
+    }
+
+    setUp(() async {
+      token = await cloud.claim('pass1234');
+      WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
+      ApplicationRepository(admin).importCsv(
+        File('test/fixtures/applications_sample.csv').readAsStringSync(),
+      );
+      a = SyncEngine(admin, cloud);
+      b = SyncEngine(boss, cloud);
+      await a.pull(token: token, readToken: token); // seeds the cloud
+      read = await cloud.profileLogin('director', '');
+      expect(await pull(), isTrue);
+      same();
+    });
+
+    test('only the rows that changed come', () async {
+      final all = cloud.rowsSent.last;
+      admin.raw.execute(
+        "UPDATE applications SET status = 'Offer letter' WHERE id = "
+        '(SELECT MIN(id) FROM applications);',
+      );
+      final week = WeekRepository(admin).createWeekFor(DateTime(2026, 10, 19));
+      await a.pull(token: token, readToken: token);
+      expect(await pull(), isTrue);
+      expect(cloud.rowsSent.last, inExclusiveRange(0, all ~/ 2));
+      same();
+
+      WeekRepository(admin).deleteWeek(week.id);
+      await a.pull(token: token, readToken: token);
+      expect(await pull(), isTrue);
+      same();
+      expect(b.pending, 0, reason: 'nothing of it goes up');
+
+      // A new mark, and nothing behind it: nothing is redrawn for it.
+      expect(await pull(), isFalse);
+      expect(cloud.rowsSent.last, 0);
+    });
+
+    test('the whole download writes nothing that is the same', () async {
+      boss.raw.execute("DELETE FROM sync_state WHERE k = 'read_full_at';");
+      expect(await pull(), isFalse);
+      expect(cloud.rowsSent.last, cloud.rowsSent.first);
+      // And puts right what went wrong here.
+      boss.applyingRemote(() {
+        boss.raw.execute("UPDATE applications SET status = 'odd';");
+        boss.raw.execute('DELETE FROM application_changes;');
+      });
+      boss.raw.execute("DELETE FROM sync_state WHERE k = 'read_full_at';");
+      expect(await pull(), isTrue);
+      same();
+    });
+
+    test('two that trade places come in all the same', () async {
+      final staff = cloud.tables['staff']!.values.take(2).toList();
+      final apps = cloud.tables['applications']!.values.take(2).toList();
+      for (final (rows, name) in [(staff, 'name'), (apps, 'app_key')]) {
+        final was = rows.first[name];
+        rows.first[name] = rows.last[name];
+        rows.last[name] = was;
+      }
+      expect(await pull(), isTrue);
+      same();
+      // In the middle of a whole download too.
+      final was = apps.first['app_key'];
+      apps.first['app_key'] = apps.last['app_key'];
+      apps.last['app_key'] = was;
+      boss.raw.execute("DELETE FROM sync_state WHERE k = 'read_full_at';");
+      expect(await pull(), isTrue);
+      same();
+    });
+
+    test('an edit undone by someone else is undone here', () async {
+      final day = WeekRepository(admin).getAllWeeks().single;
+      final first = WeekRepository(admin).getDays(day.id).first.id;
+      final who = staffId(admin, 'Devon');
+      TimeOffRepository(admin).setDay(dayId: first, staffId: who, off: true);
+      await a.flush(token);
+      expect(cloud.tables['staff_day_off'], hasLength(1));
+      // (Before this device has looked again.)
+      cloud.tables['staff_day_off']!.clear();
+      await a.pull(token: token, readToken: token);
+      expect(TimeOffRepository(admin).offStaffIds(first), isEmpty);
+    });
+
+    test('an online database that loses it is asked the other way', () async {
+      cloud.older = true;
+      admin.raw.execute("UPDATE applications SET status = 'On hold';");
+      await a.pull(token: token, readToken: token);
+      final again = SyncEngine(boss, cloud);
+      cloud.markNow = 'older';
+      expect(await again.pull(readToken: read), isTrue);
+      same();
+      expect(cloud.skippedGroups.last, isEmpty);
+      // And back: what the other way left behind isn't believed.
+      cloud.older = false;
+      admin.raw.execute("UPDATE applications SET status = 'Stopped';");
+      await a.pull(token: token, readToken: token);
+      b = SyncEngine(boss, cloud);
+      expect(await pull(), isTrue);
+      same();
+    });
+  });
+
+  test('an older online database: only the groups that changed', () async {
+    cloud.older = true;
     final token = await cloud.claim('pass1234');
     WeekRepository(admin).createWeekFor(DateTime(2026, 10, 12));
     ApplicationRepository(admin).importCsv(
@@ -2135,7 +2300,7 @@ void main() {
     // (A view-only device has nothing to send: the restore's notes go.)
     boss.raw.execute('DELETE FROM sync_outbox;');
     cloud.markNow = 'm4';
-    expect(await b.pull(readToken: read), isTrue);
+    expect(await b.pull(readToken: read), isFalse, reason: 'all as it was');
     expect(cloud.skippedGroups.last, isEmpty);
     expect(ApplicationRepository(boss).all(), hasLength(apps));
 
@@ -2149,7 +2314,7 @@ void main() {
     boss.raw.execute("UPDATE sync_state SET v = ? WHERE k = 'read_full_at';", [
       old.toIso8601String(),
     ]);
-    expect(await b.pull(readToken: read), isTrue);
+    expect(await b.pull(readToken: read), isFalse, reason: 'all as it was');
     expect(cloud.skippedGroups.last, isEmpty);
   });
 

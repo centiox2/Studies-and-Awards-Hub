@@ -45,6 +45,15 @@ class SyncEngine {
   /// groups that changed online since are downloaded again.
   static const _groupsKey = 'read_groups';
 
+  /// The same by the row ([CloudApi.snapshotRows]): of each table, in how
+  /// many blocks its rows are and the print of each block. One or the other
+  /// is kept, whichever way the last download went.
+  static const _rowsKey = 'read_rows';
+
+  /// The online database has no answer by the row (it is older than this
+  /// app): asked by the group until the app starts again.
+  bool _byGroup = false;
+
   /// When every group was last downloaded whole: the [fullEvery] safety
   /// net counts from this (a quick "nothing new" doesn't reset it).
   static const _fullAtKey = 'read_full_at';
@@ -68,22 +77,51 @@ class SyncEngine {
   /// (everything) for the first download, after [fullEvery], and for a
   /// group with set-aside changes (put back to what's online).
   Map<String, String> _groupsHeld() {
+    final aside = _groupsSetAside();
+    return {
+      for (final MapEntry(:key, :value) in _held<String>(_groupsKey).entries)
+        if (!aside.contains(key)) key: value,
+    };
+  }
+
+  /// [_groupsHeld], by the row: what is sent as `have`.
+  Map<String, Map<String, Object?>> _rowsHeld() {
+    final aside = _groupsSetAside();
+    final whole = {
+      for (final MapEntry(:key, :value) in AppDatabase.syncGroups.entries)
+        if (aside.contains(key)) ...value,
+    };
+    return {
+      for (final MapEntry(:key, :value) in _held<Map<String, Object?>>(
+        _rowsKey,
+      ).entries)
+        if (!whole.contains(key)) key: value,
+    };
+  }
+
+  /// What was kept as [key] at the last download; nothing when it is time
+  /// for a whole one.
+  Map<String, T> _held<T>(String key) {
     final at = DateTime.tryParse(_state(_fullAtKey) ?? '');
-    final raw = _state(_groupsKey);
+    final raw = _state(key);
     if (raw == null || at == null || !connected) return const {};
     final age = DateTime.now().difference(at);
     if (age.isNegative || age > fullEvery) return const {};
-    final Map<String, String> held;
     try {
-      held = (jsonDecode(raw) as Map).cast<String, String>();
+      return {
+        for (final MapEntry(:key, :value) in (jsonDecode(raw) as Map).entries)
+          key as String: value as T,
+      };
     } catch (_) {
       return const {};
     }
-    final setAside = {for (final h in heldBack) h.table};
+  }
+
+  Set<String> _groupsSetAside() {
+    final tables = {for (final h in heldBack) h.table};
     return {
-      for (final MapEntry(:key, :value) in held.entries)
-        if (!(AppDatabase.syncGroups[key] ?? const []).any(setAside.contains))
-          key: value,
+      for (final MapEntry(:key, :value) in AppDatabase.syncGroups.entries)
+        if (value.any(tables.contains)) key,
     };
   }
 
@@ -180,16 +218,13 @@ class SyncEngine {
     }
     final seqBefore = _lastSeq();
     final sent = _markToSend();
-    final held = _groupsHeld();
-    final answer = await _api.snapshotChanged(readToken, sent, held);
+    final down = await _download(readToken, sent);
     // Edited while downloading: those edits go up first (the next pull
     // brings everything), rather than being overwritten here.
     if (_lastSeq() != seqBefore || (connected && pending > 0)) return false;
-    final snap = answer.data;
     // Nothing new online since the last download.
-    if (snap == null) return false;
-    final remoteEmpty = answer.empty;
-    if (remoteEmpty && !connected) {
+    if (down == null) return false;
+    if (down.empty && !connected) {
       // A device may seed a new workspace only on its first connection.
       if (token != null && !_localIsEmpty()) {
         await _uploadAll(token);
@@ -197,13 +232,13 @@ class SyncEngine {
       }
       return false;
     }
-    if (snap.isEmpty) {
+    if (down.tables.isEmpty) {
       // Something changed online, but nothing this device holds (another
       // sign-in's tables, say): just the new mark.
-      _keepMark(answer);
+      _db.transaction(() => _keepMark(down));
       return false;
     }
-    if (remoteEmpty && !_localIsEmpty()) {
+    if (down.empty && !_localIsEmpty()) {
       // The workspace was cleared online: follow it, but keep a recovery
       // copy so an accidental reset can't silently wipe every device.
       _saveRecovery();
@@ -212,20 +247,94 @@ class SyncEngine {
       // cloud's data is the team's, but this device's work is kept.
       _keepRecovery();
     }
-    _replaceLocal(snap);
-    _setState(_connectedKey, '1');
-    _keepMark(answer);
-    if (held.isEmpty) {
-      _setState(_fullAtKey, DateTime.now().toIso8601String());
+    final joining = !connected;
+    try {
+      // All in one: a download is written to disk once.
+      return _db.transaction(() {
+        final changed = _putLocal(down.tables);
+        _setState(_connectedKey, '1');
+        _keepMark(down);
+        if (down.whole) {
+          _setState(_fullAtKey, DateTime.now().toIso8601String());
+        }
+        return changed || joining;
+      });
+    } catch (_) {
+      if (down.whole) rethrow;
+      // Some rows were in each other's way: everything, then.
+      _forget();
+      return _pull(token: token, readToken: readToken);
     }
-    return true;
   }
 
-  void _keepMark(SnapshotAnswer answer) {
-    final mark = answer.mark;
+  /// What is new online, by the row when the online database can, else by
+  /// the group of tables. Null: nothing since [mark].
+  Future<_Download?> _download(String readToken, String? mark) async {
+    if (!_byGroup) {
+      try {
+        final held = _rowsHeld();
+        final answer = await _api.snapshotRows(readToken, mark, held);
+        if (answer.unchanged) return null;
+        return _Download.byRow(answer, held);
+      } on CloudException catch (e) {
+        if (e.code != 'needs_update') rethrow;
+        _byGroup = true;
+      }
+    }
+    final held = _groupsHeld();
+    final answer = await _api.snapshotChanged(readToken, mark, held);
+    return answer.data == null ? null : _Download.byGroup(answer, held);
+  }
+
+  /// Remembers what was downloaded (one way; what the other way left
+  /// behind is out of date with it).
+  void _keepMark(_Download down) {
+    final mark = down.mark;
     if (mark == null) return;
     _setState(markKey, mark);
-    _setState(_groupsKey, jsonEncode(answer.groups));
+    _setState(down.byRow ? _rowsKey : _groupsKey, jsonEncode(down.holds));
+    _db.raw.execute('DELETE FROM sync_state WHERE k = ?;', [
+      down.byRow ? _groupsKey : _rowsKey,
+    ]);
+  }
+
+  /// What is held is no longer what the last download said: the next one
+  /// brings everything.
+  void _forget() => _db.raw.execute(
+    'DELETE FROM sync_state WHERE k IN (?, ?, ?);',
+    [markKey, _groupsKey, _rowsKey],
+  );
+
+  /// [changes] were made here since the last download, so what it said of
+  /// those rows no longer holds: they are read again with the next. (Put
+  /// back online by someone else meanwhile, they would pass for unchanged.)
+  void _forgetRows(List<_Change> changes) {
+    _db.raw.execute('DELETE FROM sync_state WHERE k = ?;', [markKey]);
+    final rows = _state(_rowsKey), groups = _state(_groupsKey);
+    try {
+      if (rows != null) {
+        final held = jsonDecode(rows) as Map;
+        for (final c in changes) {
+          final table = held[c.table] as Map?;
+          if (table == null) continue;
+          (table['h'] as Map).remove(
+            AppDatabase.syncBlock(_key(c.pkCol, c.pk), table['n'] as int),
+          );
+        }
+        _setState(_rowsKey, jsonEncode(held));
+      }
+      if (groups != null) {
+        final held = jsonDecode(groups) as Map;
+        for (final c in changes) {
+          held.removeWhere(
+            (g, _) => AppDatabase.syncGroups[g]?.contains(c.table) ?? true,
+          );
+        }
+        _setState(_groupsKey, jsonEncode(held));
+      }
+    } catch (_) {
+      _forget();
+    }
   }
 
   /// Sends waiting local changes. Returns how many rows went up.
@@ -264,6 +373,7 @@ class SyncEngine {
       }
     }
     changes.addAll(deletes.reversed);
+    _db.transaction(() => _forgetRows(changes));
     try {
       await _api.push(token, _payload(changes));
     } on CloudException catch (e) {
@@ -416,6 +526,7 @@ class SyncEngine {
     if (snap.values.every((rows) => rows.isEmpty)) return false;
     _keepRecovery();
     _replaceLocal(snap);
+    _forget();
     _setState(_connectedKey, '1');
     return true;
   });
@@ -436,17 +547,47 @@ class SyncEngine {
     _db.raw.execute('DELETE FROM sync_outbox WHERE seq <= ?;', [maxSeq]);
   }
 
-  /// Puts what was downloaded in place. Only the tables that came are
-  /// replaced: the groups that didn't change online, and tables an older
-  /// online database doesn't have, keep their rows.
-  void _replaceLocal(Map<String, List<Map<String, Object?>>> snap) {
-    _db.applyingRemote(
-      () => _db.replaceSyncedTables({
-        for (final table in AppDatabase.syncedTables.keys)
-          if (snap.containsKey(table)) table: snap[table]!,
-      }),
-    );
+  /// Puts what was downloaded in place, writing only what differs. Only
+  /// the tables that came are touched: the groups that didn't change
+  /// online, and tables an older online database doesn't have, keep their
+  /// rows. True when anything here changed.
+  bool _putLocal(Map<String, _Rows> tables) => _db.transaction(() {
+    final known = {
+      for (final table in AppDatabase.syncedTables.keys) table: ?tables[table],
+    };
+    final changed = _db.applyingRemote(() {
+      try {
+        return _db.putSyncedRows(known);
+      } catch (_) {
+        // Two rows in each other's way (they traded names, say). With every
+        // row of these tables here, they are put in from nothing instead.
+        final all =
+            known.values.every((t) => t.same.isEmpty) &&
+            AppDatabase.syncGroups.values.every(
+              (g) => g.every(known.containsKey) || !g.any(known.containsKey),
+            );
+        if (!all) rethrow;
+        _db.replaceSyncedTables({
+          for (final MapEntry(:key, :value) in known.entries) key: value.rows,
+        });
+        return true;
+      }
+    });
     _db.raw.execute('DELETE FROM sync_outbox;');
+    return changed;
+  });
+
+  /// [_putLocal] with every row of its tables, whatever is here.
+  void _replaceLocal(Map<String, List<Map<String, Object?>>> snap) {
+    _db.transaction(() {
+      _db.applyingRemote(
+        () => _db.replaceSyncedTables({
+          for (final table in AppDatabase.syncedTables.keys)
+            table: ?snap[table],
+        }),
+      );
+      _db.raw.execute('DELETE FROM sync_outbox;');
+    });
   }
 
   int _lastSeq() =>
@@ -490,6 +631,85 @@ class SyncEngine {
     'ON CONFLICT(k) DO UPDATE SET v = excluded.v;',
     [key, value],
   );
+}
+
+/// The rows that came for one table ([AppDatabase.putSyncedRows]).
+typedef _Rows = ({
+  List<Map<String, Object?>> rows,
+  int blocks,
+  Set<String> same,
+});
+
+/// What came down, whichever way it was asked for.
+class _Download {
+  const _Download._({
+    required this.byRow,
+    required this.mark,
+    required this.empty,
+    required this.whole,
+    required this.holds,
+    required this.tables,
+  });
+
+  factory _Download.byGroup(SnapshotAnswer answer, Map<String, String> held) =>
+      _Download._(
+        byRow: false,
+        mark: answer.mark,
+        empty: answer.empty,
+        whole: held.isEmpty,
+        holds: answer.groups,
+        tables: {
+          for (final MapEntry(:key, :value) in answer.data!.entries)
+            key: (rows: value, blocks: 1, same: const {}),
+        },
+      );
+
+  factory _Download.byRow(
+    RowsAnswer answer,
+    Map<String, Map<String, Object?>> held,
+  ) {
+    final tables = <String, _Rows>{};
+    final holds = <String, Object?>{...held};
+    for (final MapEntry(key: table, :value) in answer.tables.entries) {
+      final blocks = value['n']! as int;
+      final prints = value['h']! as Map;
+      final was = held[table];
+      final had = was?['n'] == blocks ? was!['h']! as Map : const {};
+      tables[table] = (
+        rows: [
+          for (final r in value['rows']! as List)
+            Map<String, Object?>.from(r as Map),
+        ],
+        blocks: blocks,
+        same: {
+          for (final MapEntry(:key, :value) in prints.entries)
+            if (had[key] == value) key as String,
+        },
+      );
+      holds[table] = {'n': blocks, 'h': prints};
+    }
+    return _Download._(
+      byRow: true,
+      mark: answer.mark,
+      empty: answer.empty,
+      whole: held.isEmpty,
+      holds: holds,
+      tables: tables,
+    );
+  }
+
+  final bool byRow;
+  final String? mark;
+
+  /// There are no rows online at all.
+  final bool empty;
+
+  /// Everything was asked for.
+  final bool whole;
+
+  /// What this device holds after it, to send with the next.
+  final Map<String, Object?> holds;
+  final Map<String, _Rows> tables;
 }
 
 class _Change {

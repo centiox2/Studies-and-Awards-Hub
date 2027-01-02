@@ -50,13 +50,13 @@ class _Asked extends FakeCloud {
   }
 
   @override
-  Future<SnapshotAnswer> snapshotChanged(
+  Future<RowsAnswer> snapshotRows(
     String token,
     String? mark,
-    Map<String, String> have,
+    Map<String, Object?> have,
   ) {
-    asked.add('sync_read_changed');
-    return super.snapshotChanged(token, mark, have);
+    asked.add('sync_read_rows');
+    return super.snapshotRows(token, mark, have);
   }
 }
 
@@ -118,7 +118,7 @@ void main() {
     for (final a in asked) {
       times[a] = (times[a] ?? 0) + 1;
     }
-    expect(asked, contains('sync_read_changed'));
+    expect(asked, contains('sync_read_rows'));
     expect({
       for (final e in times.entries)
         if (e.value > 1) e.key: e.value,

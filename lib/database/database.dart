@@ -520,6 +520,98 @@ class AppDatabase {
     });
   }
 
+  /// Brings the tables given in line with the rows downloaded for them, and
+  /// writes only what differs. In each table `rows` are all there is online
+  /// except in the blocks in `same` (of `blocks`, by the key), which are as
+  /// they are here. True when anything was different.
+  ///
+  /// Throws when the rows can't be put in one by one (two that trade a name,
+  /// say, each in the other's way); nothing is changed then, and
+  /// [replaceSyncedTables] does it whole.
+  bool putSyncedRows(
+    Map<
+      String,
+      ({List<Map<String, Object?>> rows, int blocks, Set<String> same})
+    >
+    tables,
+  ) {
+    int written() =>
+        _db.select('SELECT total_changes() AS n;').first['n']! as int;
+    final before = written();
+    final order = [
+      for (final group in syncGroups.values)
+        for (final t in group)
+          if (tables.containsKey(t)) t,
+    ];
+    transaction(() {
+      // Gone online. Rows that others refer to go last.
+      for (final t in order.reversed) {
+        final (:rows, :blocks, :same) = tables[t]!;
+        final pk = syncedTables[t]!;
+        final there = {for (final r in rows) r[pk]};
+        final gone = [
+          for (final r in _db.select('SELECT $pk AS k FROM $t;'))
+            if (!there.contains(r['k']) &&
+                !same.contains(syncBlock(r['k'], blocks)))
+              r['k'],
+        ];
+        if (gone.isEmpty) continue;
+        final statement = _db.prepare('DELETE FROM $t WHERE $pk = ?;');
+        try {
+          for (final k in gone) {
+            statement.execute([k]);
+          }
+        } finally {
+          statement.close();
+        }
+      }
+      for (final t in order) {
+        final pk = syncedTables[t]!;
+        final allowed = _restorableColumns[t]!;
+        final statements = <String, common.CommonPreparedStatement>{};
+        try {
+          for (final row in tables[t]!.rows) {
+            final cols = [
+              for (final c in row.keys)
+                if (allowed.contains(c)) c,
+            ];
+            if (!cols.contains(pk)) {
+              throw DatabaseExceptionApp('Row for "$t" has no key.');
+            }
+            final statement = statements.putIfAbsent(cols.join(','), () {
+              final others = [
+                for (final c in cols)
+                  if (c != pk) c,
+              ];
+              final update = others.isEmpty
+                  ? 'NOTHING'
+                  : 'UPDATE SET '
+                        '${[for (final c in others) '$c = excluded.$c'].join(', ')}'
+                        ' WHERE '
+                        '${[for (final c in others) '$t.$c IS NOT excluded.$c'].join(' OR ')}';
+              return _db.prepare(
+                'INSERT INTO $t (${cols.join(', ')}) VALUES '
+                '(${List.filled(cols.length, '?').join(', ')}) '
+                'ON CONFLICT($pk) DO $update;',
+              );
+            });
+            statement.execute([for (final c in cols) row[c]]);
+          }
+        } finally {
+          for (final statement in statements.values) {
+            statement.close();
+          }
+        }
+      }
+    });
+    return written() != before;
+  }
+
+  /// The block a row is in, of [blocks], by its key: as the online database
+  /// has it (`sync_read_rows`).
+  static String syncBlock(Object? key, int blocks) =>
+      key is int ? '${key % blocks}' : '0';
+
   /// v7: every change to a synced row is noted in `sync_outbox` by a
   /// trigger, so nothing can be missed, whichever screen made it. Changes
   /// arriving *from* the cloud are applied with `sync_state.applying = 1`,
@@ -779,7 +871,8 @@ class AppDatabase {
       // The next download is a full one, whatever changed online.
       _db.execute(
         'DELETE FROM sync_state WHERE k IN '
-        "('read_mark', 'read_mark_at', 'read_groups', 'read_full_at');",
+        "('read_mark', 'read_mark_at', 'read_groups', 'read_rows', "
+        "'read_full_at');",
       );
       // Older backups (before v8) carry no revenue — keep what's here.
       if (tables['revenue_entries'] is List) {

@@ -57,7 +57,7 @@ Warm, on the slower machine, from the app's own clock:
 6. Four seconds later, on background threads: the safety copy of the database, the day's
    backup, the copy of the key.
 
-Opening the app asks the server 24 things, each once (`test/start_calls_test.dart` fails if
+Opening the app asks the server 25 things, each once (`test/start_calls_test.dart` fails if
 one is asked twice).
 
 ## What changed, and why

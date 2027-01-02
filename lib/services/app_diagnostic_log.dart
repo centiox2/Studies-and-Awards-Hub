@@ -205,6 +205,7 @@ abstract final class AppDiagnosticLog {
     'users_status',
     'ai_summary_access',
     'sync_read_changed',
+    'sync_read_rows',
     'report_notifications',
     'user_notify_prefs',
   };

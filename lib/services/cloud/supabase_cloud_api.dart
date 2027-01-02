@@ -251,6 +251,7 @@ class SupabaseCloudApi implements CloudApi {
   static const _long = {
     'sync_read',
     'sync_read_changed',
+    'sync_read_rows',
     'sync_push',
     'admin_backup',
     'admin_restore_online',
@@ -389,6 +390,29 @@ class SupabaseCloudApi implements CloudApi {
         empty: answer['empty'] == true,
       );
     });
+  }
+
+  @override
+  Future<RowsAnswer> snapshotRows(
+    String token,
+    String? mark,
+    Map<String, Object?> have,
+  ) async {
+    final answer = await _call<Map<String, dynamic>>('sync_read_rows', {
+      'p_token': token,
+      'p_mark': mark,
+      'p_have': have,
+    });
+    return _shape(
+      'sync_read_rows',
+      () => (
+        unchanged: answer['unchanged'] == true,
+        mark: answer['mark'] as String?,
+        empty: answer['empty'] == true,
+        tables: (answer['tables'] as Map? ?? const {})
+            .cast<String, Map<String, Object?>>(),
+      ),
+    );
   }
 
   @override

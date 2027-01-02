@@ -32,6 +32,7 @@ import 'package:vm_service/vm_service_io.dart';
 
 import '../test/app_fixtures.dart';
 import '../test/perf/perf_data.dart';
+import '../test/rows_fake.dart';
 import '../test/test_helpers.dart';
 
 /// The processor's time the whole program has used so far, in ms.
@@ -66,7 +67,8 @@ final double Function() _used = () {
 }();
 
 /// The online database, where one application was just changed: the
-/// applications come down whole, as they do.
+/// applications come down whole for a version of the app that asks so, and
+/// only the rows round the one that changed for a newer one.
 class _Online implements CloudApi {
   _Online(this.rows);
   final Map<String, List<Map<String, Object?>>> rows;
@@ -85,6 +87,30 @@ class _Online implements CloudApi {
       mark: '$_n',
       empty: false,
       groups: {'applications': '$_n'},
+    );
+  }
+
+  // (Not in the versions before it, which this also times.)
+  // ignore: annotate_overrides
+  Future<
+    ({
+      bool unchanged,
+      String? mark,
+      bool empty,
+      Map<String, Map<String, Object?>> tables,
+    })
+  >
+  snapshotRows(String token, String? was, Map<String, Object?> have) async {
+    rows['applications']!.last['todo'] = 'Call back ${++_n}';
+    return (
+      unchanged: false,
+      mark: '$_n',
+      empty: false,
+      tables: changedRows(
+        rows,
+        AppDatabase.syncedTables,
+        have,
+      ).cast<String, Map<String, Object?>>(),
     );
   }
 
