@@ -12,7 +12,6 @@ import 'motion.dart';
 import 'sliding_mark.dart';
 import 'parts/buttons.dart';
 import 'parts/messages.dart';
-import 'parts/people.dart' show personLetters;
 import 'parts/tags.dart';
 
 /// Clarity building blocks (see the design kit): page header, KPI cards,
