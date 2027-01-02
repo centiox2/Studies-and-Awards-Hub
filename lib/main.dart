@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'dart:io' show Directory, File;
 import 'dart:ui' show AppExitResponse;
 
@@ -91,6 +92,7 @@ Future<void> main() async {
     CloudConfig.active ? 'configured' : 'offline_build',
   );
   AppInfo.showWhatsNew = true;
+  HomeShell.settles = const Duration(seconds: 4);
   DeviceFacts.enabled = true;
   OpenedNotes.enabled = true;
   DriftingDrawings.moves = true;
@@ -230,12 +232,15 @@ Future<void> _start([
       'storage_${storageMs}ms.screen_${_launch.elapsedMilliseconds}ms',
     );
     AppDiagnosticLog.record(DiagnosticEvent.startupTimed, _steps.join('.'));
-    startRollingBackup(db.file, key: dbKey);
-    // A copy of the database key, sealed for the backup password, stays next
-    // to the database in case the key is ever lost.
-    if (dbKey != null) {
-      BackupService(db, deviceKey: dbKey).saveKeyRecovery(dbKey);
-    }
+    Timer(HomeShell.settles, () {
+      if (Closing.begun) return;
+      startRollingBackup(db.file, key: dbKey);
+      // A copy of the database key, sealed for the backup password, stays
+      // next to the database in case the key is ever lost.
+      if (dbKey != null) {
+        BackupService(db, deviceKey: dbKey).saveKeyRecovery(dbKey);
+      }
+    });
   });
 
   _done('secrets');

@@ -266,6 +266,11 @@ class _PageMedia extends StatelessWidget {
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
+  /// What nobody waits for (the day's backup) starts this long after the
+  /// first screen, so the first clicks have the computer to themselves. Set
+  /// by main(); at once in tests.
+  static Duration settles = Duration.zero;
+
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
@@ -292,6 +297,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// today column, the start-week banner) moves on even if the app is left
   /// open overnight. A refresh is cheap; once a minute is plenty.
   Timer? _clock;
+  Timer? _settled;
   DateTime _today = _dateOnly(DateTime.now());
 
   static DateTime _dateOnly(DateTime d) => midnightOf(d);
@@ -350,7 +356,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       GraphicsCache.inUse();
       _focusNode.requestFocus();
       // Today's automatic backup, if there isn't one yet.
-      ref.read(autoBackupProvider.notifier).ensureToday();
+      void backup() => ref.read(autoBackupProvider.notifier).ensureToday();
+      if (HomeShell.settles == Duration.zero) {
+        backup();
+      } else {
+        _settled = Timer(HomeShell.settles, backup);
+      }
       // Online sync: download the latest, then live updates.
       ref.read(cloudSyncProvider.notifier).start();
       // Unexpected errors go online from now on (Settings › Problems).
@@ -497,6 +508,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void dispose() {
     _clock?.cancel();
+    _settled?.cancel();
     _todoReminder.stop();
     _focusNode.dispose();
     super.dispose();

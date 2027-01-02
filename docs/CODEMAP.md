@@ -2286,6 +2286,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [staff_profiles_test.dart](../test/staff_profiles_test.dart) | Staff profiles (work basics, a photo, an activity summary) and the welcome checklist for new people. |
 | [staff_transactions_test.dart](../test/staff_transactions_test.dart) | Staff the admin allows see Revenue › All transactions (read only) and link transactions to tasks, from either side. |
 | [stale_applications_test.dart](../test/stale_applications_test.dart) | "No change in 14+ days" on Applications: anything the team did counts as work, so an application someone is working on is never flagged. |
+| [start_calls_test.dart](../test/start_calls_test.dart) | What opening the app asks the online database, for someone kept signed |
 | [steady_keyboard_test.dart](../test/steady_keyboard_test.dart) | The phone's keyboard sliding in: the page is laid out once, the box being |
 | [stored_file_test.dart](../test/stored_file_test.dart) | Opening a file kept in the file storage (docs/file-storage.md). |
 | [students_test.dart](../test/students_test.dart) | The whole notes, as students_notes sends them. |
@@ -2417,6 +2418,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [languages.md](../docs/languages.md): Languages
 - [memory.md](../docs/memory.md): Memory: what the app takes, and why
 - [office-email.md](../docs/office-email.md): Keeping others from sending e-mail as the office
+- [processor.md](../docs/processor.md): Processor: what the app works on, and how hard
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [safer-sign-in.md](../docs/safer-sign-in.md): Safer sign-in
 - [tables.md](../docs/tables.md): Tables in the app (replacing Airtable)
