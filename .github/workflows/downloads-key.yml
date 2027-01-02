@@ -1,0 +1,29 @@
+name: Downloads key check
+
+# The key that publishes the installers runs out one day. Asked every Monday,
+# so that's known before a release needs it (GitHub emails a failed run).
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  push:
+    branches-ignore: [main]
+    paths:
+      - tool/downloads_key.sh
+      - .github/workflows/downloads-key.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: The key can publish
+        env:
+          GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
+        run: bash tool/downloads_key.sh

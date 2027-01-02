@@ -86,7 +86,7 @@ void main() {
       expect(update.version, '99.0.0');
       expect(
         update.download.toString(),
-        'https://github.com/centiox2/Studies-and-Awards-Hub/releases/download/'
+        'https://github.com/centiox2/sa-hub-downloads/releases/download/'
         'android-latest/SAHub.apk',
       );
       bool offered() => container.read(updateCheckProvider).offered;

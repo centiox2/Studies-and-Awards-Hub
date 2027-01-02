@@ -133,7 +133,7 @@ void main() {
       expect(p.sha256, _sha);
       expect(
         '${p.url}',
-        'https://github.com/centiox2/Studies-and-Awards-Hub/releases/'
+        'https://github.com/centiox2/sa-hub-downloads/releases/'
             'download/installer-latest/SAHubSetup.exe',
         reason: 'never the address in the answer',
       );
