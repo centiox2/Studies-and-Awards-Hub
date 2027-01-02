@@ -3455,6 +3455,13 @@ void main() {
         ],
         'sensitive': true,
       });
+      // Past the others: there once it comes in sight.
+      await tester.drag(
+        find.byKey(const ValueKey('grid-across')),
+        const Offset(-3000, 0),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Intake'), findsWidgets);
       debugDefaultTargetPlatformOverride = null;
     });

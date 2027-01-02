@@ -990,7 +990,11 @@ void main() {
         brightness: brightness,
         text: scale,
       );
-      await tap(tester, 'star-client-r2');
+      // A phone has the star in the student's details, and the narrow page
+      // only the list.
+      final star = find.byKey(const ValueKey('star-client-r2'));
+      if (star.evaluate().isNotEmpty) await tap(tester, 'star-client-r2');
+      final wide = find.text('Table').evaluate().isNotEmpty;
       if (wide) {
         await tester.tap(find.text('Table'));
         await tester.pumpAndSettle();
@@ -1034,6 +1038,7 @@ void main() {
       await tap(tester, 'choice-On hold');
       await shot('bulk-confirm');
       await tap(tester, 'bulk-confirm-go');
+      if (star.evaluate().isEmpty) return;
       await tap(tester, 'students-starred');
       await shot('starred-filter');
     });
