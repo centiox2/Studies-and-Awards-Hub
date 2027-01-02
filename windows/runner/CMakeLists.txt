@@ -12,7 +12,6 @@ add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
   "notifier_link.cpp"
-  "read_ahead.cpp"
   "spell_check.cpp"
   "splash.cpp"
   "taskbar_badge.cpp"

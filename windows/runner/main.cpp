@@ -5,7 +5,6 @@
 #include <algorithm>
 
 #include "flutter_window.h"
-#include "read_ahead.h"
 #include "splash.h"
 #include "utils.h"
 
@@ -93,7 +92,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Splash splash;
   if (!background) {
     splash.Show();
-    ReadAppAhead();
   }
 
   FlutterWindow window(project, background, link);
