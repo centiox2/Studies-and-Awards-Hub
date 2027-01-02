@@ -129,7 +129,7 @@ class PhoneSheetRow extends StatelessWidget {
                           if (detail case final detail?)
                             Text(
                               detail,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: text.bodySmall?.copyWith(
                                 color: c.textMuted,

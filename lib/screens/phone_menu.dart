@@ -6,7 +6,6 @@ import '../l10n/words.dart';
 import '../services/inbox_service.dart' show inboxCountProvider;
 import '../state/app_state.dart';
 import '../state/menu_pages.dart';
-import '../state/mobile_navigation.dart';
 import '../widgets/motion.dart';
 import '../widgets/parts/parts.dart';
 import 'app_insights/note_window.dart';

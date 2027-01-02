@@ -703,8 +703,11 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('../tool/shots/review/$mode-sheet-$name.png'),
       );
-      tester.platformDispatcher.platformBrightnessTestValue = brightness;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      SharedPreferences.setMockInitialValues({
+        'themeMode':
+            (brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light)
+                .index,
+      });
       TouchScreen.enabled = true;
       addTearDown(() => TouchScreen.enabled = false);
       final container = await pump(

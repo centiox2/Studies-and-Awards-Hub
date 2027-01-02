@@ -43,7 +43,7 @@ class NavigationSection extends ConsumerWidget {
                 builder: (_) => const NavigationEditor(),
               ),
               icon: const Icon(Icons.dock_outlined),
-              label: const Text('Customize bottom bar'),
+              label: const Text('Change the bottom bar'),
             ),
           ],
         ),
@@ -128,7 +128,7 @@ class _NavigationEditorState extends ConsumerState<NavigationEditor> {
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
       actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       title: Text(
-        widget.firstTime ? 'Choose your bottom bar' : 'Customize bottom bar',
+        widget.firstTime ? 'Choose your bottom bar' : 'Change the bottom bar',
       ),
       insetPadding: phone
           ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)

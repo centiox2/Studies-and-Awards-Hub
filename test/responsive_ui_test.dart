@@ -115,7 +115,7 @@ void main() {
     (
       AppTab.settings,
       'navigation-editor',
-      ['Appearance', 'Customize bottom bar'],
+      ['Appearance', 'Change the bottom bar'],
     ),
     (AppTab.home, 'overview-empty', []),
   ];
@@ -328,7 +328,7 @@ void main() {
               ? (find.byKey(const ValueKey('sidebar-expand')).evaluate().isEmpty
                     ? find.text('More')
                     : find.byKey(const ValueKey('sidebar-expand')))
-              : label == 'Customize bottom bar'
+              : label == 'Change the bottom bar'
               ? find.byKey(const ValueKey('customize-navigation'))
               // A task's title, after its urgency bars.
               : name == 'daily-task-detail' || name == 'daily-task-returned'
