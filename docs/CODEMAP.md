@@ -345,6 +345,7 @@ Reading and writing the device database.
 | [home_data.dart](../lib/screens/home/home_data.dart) | Why something needs the person, in the order it shows. | homeNow(), homeClockProvider, HomeClock, homeGreeting(), homeGreetingProvider, HomeNeedKind, HomeNeed, homeNeeds(), homeSummary(), homeReviewsProvider, homeMentionsProvider, homeTodosProvider, HomeDay, homeDayProvider +2 more |
 | [home_day_card.dart](../lib/screens/home/home_day_card.dart) | "My day": today's report, the to-dos for today (ticked off and added here) and who's away. | HomeDayCard |
 | [home_hero.dart](../lib/screens/home/home_hero.dart) | The top of Home, in the office's navy and gold: hello, the day in a line, and what to start. One gold button for what matters most now, the next two beside it, the rest under More. | HomeHero |
+| [home_job_cards.dart](../lib/screens/home/home_job_cards.dart) | How many clients wait at each step, from enquiry to departure. A press shows who, the longest waiting first. | HomeClientsCard, HomeWorkCard |
 | [home_moved_note.dart](../lib/screens/home/home_moved_note.dart) | "The menu is shorter. Nothing was removed.": each page that moved and that this person has, with the way to it. | menuMovedProvider, MenuMovedNotifier, MenuMovedNote |
 | [home_needs_card.dart](../lib/screens/home/home_needs_card.dart) | "Needs you": everything waiting for the person in one list, the most pressing first, with what can be done about it on the spot. | HomeNeedsCard |
 | [home_pages_card.dart](../lib/screens/home/home_pages_card.dart) | Every page this person has, in the menu's order (starred ones first), each with a live line; then the other things they starred (a tab of a page, a table, a report). | homePageLineProvider, HomePagesCard |
@@ -501,7 +502,10 @@ Reading and writing the device database.
 
 | File | What it is | Declares |
 | --- | --- | --- |
+| [client_columns.dart](../lib/screens/students/client_columns.dart) | Which column of which table says what about a client (admins): a new or a renamed column is put right here, without a new version. | showClientColumns(), ClientColumnsWindow |
 | [client_follow_up.dart](../lib/screens/students/client_follow_up.dart) | "Call again" on a client's record: the day this person means to call, which shows on their Home that day, and anyone else's. | followUpDay(), ClientFollowUpSection, showFollowUpWindow() |
+| [client_path.dart](../lib/screens/students/client_path.dart) | How far a client is, from enquiry to departure, on the office's navy. A press shows every step with its day and the table that says so. | ClientPathCard |
+| [client_records.dart](../lib/screens/students/client_records.dart) | Everything in the tables that is about one client. | ClientRecordsSection, ClientAskCard, showClientQuestions() |
 | [client_timeline.dart](../lib/screens/students/client_timeline.dart) | A client's timeline: notes, steps, tasks, payments, Drive files, application changes and documents, newest first and by month; what's still to come above. Tapping a line opens what it's about. | TimelineKind, TimelineEntry, datedNotes(), byMonth(), ClientTimeline |
 | [steps_chart.dart](../lib/screens/students/steps_chart.dart) | Steps reached by month or quarter, split by step or by who looks after the students. Tap a bar for its numbers. | StepsPeriod, StepsSplit, StepsBucket, stepsBuckets(), stepsCounts(), StudentStepsChart |
 | [student_documents_section.dart](../lib/screens/students/student_documents_section.dart) | "Documents & expiry" on a client's record: their passport, visa, offer letter, COE (or others) and when each expires. Their contact person is reminded 30, 14 and 7 days before, and on the day. | expiryTone(), StudentDocumentsSection, showStudentDocumentEditor() |
@@ -634,6 +638,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [camera_photo_stub.dart](../lib/services/camera_photo_stub.dart) | No files to delete here. | deletePhotoFile() |
 | [change_history.dart](../lib/services/change_history.dart) | The part of the app a change was made in (for the icon and the filter in Recent changes). | ChangeArea, UndoOutcome, UndoHandler, RecentChange, changeHistoryProvider, ChangeHistory, undoMessage() |
 | [chat_book.dart](../lib/services/chat_book.dart) | The conversations read so far, by their id: a task's, or a chat of the Inbox. Answers can come back in another order than they were asked for; it keeps the newest. | ChatBook |
+| [client_file.dart](../lib/services/client_file.dart) | From enquiry to departure, in order. | ClientStep, StepState, PathStep, ClientAttempt, ClientPath, ClientRecord, ClientAsk, ClientFile, SamePerson, ClientFiles, MeaningTable, clientFilesProvider, clientFileProvider, clientQuestionsProvider |
 | [client_files.dart](../lib/services/client_files.dart) | Puts a file or a picture on its way to a client. Tests give their own. | ClientFiles, sendToClient() |
 | [client_files_io.dart](../lib/services/client_files_io.dart) | Copies a file, as File Explorer does: pasting it in a chat attaches it. (The clipboard keeps where it is, so the copy stays until the next one.) | copyFileOut(), copyPictureOut() |
 | [client_files_none.dart](../lib/services/client_files_none.dart) | The browser can't put files on the clipboard. | copyFileOut(), copyPictureOut() |
@@ -677,6 +682,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [hand_over.dart](../lib/services/hand_over.dart) | What someone leaves behind, and how a colleague is named as a client's contact person (null: they aren't one of the contact names). | HandOverClient, HandOver, HandOverPart, HandOverService, handOverProvider |
 | [handed_over.dart](../lib/services/handed_over.dart) | Words and files on their way into a message box (shared from another app): it takes them when it opens, or at once when it's open. Nothing is sent until the person presses Send. | HandedOver, handedOverProvider, HandOver |
 | [holidays_service.dart](../lib/services/holidays_service.dart) | The public holidays, "yyyy-mm-dd" to their name: at once from what this device kept, then as they are online. Watched by the app's frame, so [HolidayBook] is filled before a page counts days. | holidaysProvider, HolidaysNotifier |
+| [home_jobs.dart](../lib/services/home_jobs.dart) | Whose clients. | ClientScope, ClientSteps, WaitingClient, HomeJob, JobRecord, HomeJobs, homeJobsProvider, homeScopeProvider, HomeScope, homeClientsProvider, homeWorkProvider |
 | [home_widget.dart](../lib/services/home_widget.dart) | Android's "My day" home-screen widget (TodayWidget.kt): the app hands over your open tasks whenever they change, and nothing (signed out) once you sign out. The widget works out "today" and "overdue" itself. | HomeWidget, homeWidgetProvider |
 | [inbox_service.dart](../lib/services/inbox_service.dart) | The Inbox, read and written online as the signed-in person. Only the people in a chat get anything of it; the online database sees to that. | InboxService, inboxServiceProvider, inboxStorageProvider, inboxChangedProvider, InboxChanged, inboxListProvider, InboxListNotifier, inboxTypingProvider, InboxTyping, inboxDraftsProvider, InboxDrafts, openChatProvider, OpenChat, openTaskTalkProvider +6 more |
 | [insights_service.dart](../lib/services/insights_service.dart) | What is looked at: the last [days] days, everyone or one role, all devices or one kind. | InsightsFilter, UsageDay, UsageItem, UsageForm, UsageMove, UsageOverview, UsageVisit, StepKind, UsageStep, AppProblem, TeamNote, InsightsService, insightsServiceProvider, InsightsFilterNotifier +6 more |
@@ -1039,8 +1045,16 @@ first (`p_token`) and checks access with `private.` helpers.
 | `audit_list` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |  |
 | `audit_search` | [20270106090000_action_rights.sql](../supabase/migrations/20270106090000_action_rights.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `backup_status` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `client_answer` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
+| `client_apart` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
+| `client_column_set` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
+| `client_columns_list` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
+| `client_file` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |  |
 | `client_follow_up_set` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
 | `client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  | [follow_ups.dart](../lib/services/follow_ups.dart) |
+| `client_of_student` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
+| `client_questions` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
+| `client_undo` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  | [client_file.dart](../lib/services/client_file.dart) |
 | `code_give` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `code_new_recovery` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
 | `code_off` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  | [sign_in_safety.dart](../lib/services/sign_in_safety.dart) |
@@ -1135,6 +1149,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `holiday_remove` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `holiday_save` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [leave_service.dart](../lib/services/leave_service.dart) |
 | `holidays` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  | [holidays_service.dart](../lib/services/holidays_service.dart), [leave_service.dart](../lib/services/leave_service.dart) |
+| `home_clients` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  | [home_jobs.dart](../lib/services/home_jobs.dart) |
+| `home_clients_at` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  | [home_jobs.dart](../lib/services/home_jobs.dart) |
+| `home_work` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  | [home_jobs.dart](../lib/services/home_jobs.dart) |
+| `home_work_list` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  | [home_jobs.dart](../lib/services/home_jobs.dart) |
 | `inbox_chat` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_delete` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
 | `inbox_delete_many` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |  | [inbox_service.dart](../lib/services/inbox_service.dart) |
@@ -1408,7 +1426,28 @@ first (`p_token`) and checks access with `private.` helpers.
 | `clean_username` | [20261109090000_user_accounts.sql](../supabase/migrations/20261109090000_user_accounts.sql) |  |
 | `clean_visa` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
 | `clean_visa_items` | [20270101090000_visa_tasks.sql](../supabase/migrations/20270101090000_visa_tasks.sql) |  |
+| `client_ask` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_asks` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_cell` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_day` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_differs` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
 | `client_follow_ups_json` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
+| `client_letters` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_list` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_may` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_near` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_need` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_path` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_phones` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_place` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_refresh` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_says` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_status` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_step_keep` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_steps` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_theirs` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `client_words` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
+| `clients_run` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |  |
 | `clock_text` | [20270122090000_task_conversation.sql](../supabase/migrations/20270122090000_task_conversation.sql) |  |
 | `code_at_step` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `code_owner` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
@@ -1542,6 +1581,10 @@ first (`p_token`) and checks access with `private.` helpers.
 | `grid_with_new` | [20270125100000_grid_new_choices.sql](../supabase/migrations/20270125100000_grid_new_choices.sql) |  |
 | `holidays_json` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
 | `holidays_of` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
+| `home_clients_of` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
+| `home_job_fits` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
+| `home_jobs_of` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
+| `home_scopes` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
 | `housekeeping` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
 | `in_sign_in_hours` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
@@ -1630,6 +1673,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `notify_step_mentions` | [20261230090000_tasks_reviewers_takeback.sql](../supabase/migrations/20261230090000_tasks_reviewers_takeback.sql) |  |
 | `notify_talk_read` | [20270212090000_task_message_alerts.sql](../supabase/migrations/20270212090000_task_message_alerts.sql) |  |
 | `off_today` | [20261215090000_daily_reports_rules.sql](../supabase/migrations/20261215090000_daily_reports_rules.sql) |  |
+| `offers_wait_run` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
 | `office_forms_json` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `office_links_json` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |  |
 | `on_leave` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |  |
@@ -1772,7 +1816,13 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.audit_seals` | [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql) |
 | `private.backup_runs` | [20270202100000_backup_status.sql](../supabase/migrations/20270202100000_backup_status.sql) |
 | `private.chat_got` | [20270201090000_inbox_better.sql](../supabase/migrations/20270201090000_inbox_better.sql) |
+| `private.client_columns` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |
 | `private.client_follow_ups` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
+| `private.client_merges` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |
+| `private.client_pairs` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |
+| `private.client_records` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |
+| `private.client_tables` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |
+| `private.clients` | [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql) |
 | `private.confirm_actions` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |
 | `private.cost_figures` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.cost_sheets` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
@@ -1810,6 +1860,8 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.grid_versions` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.grid_views` | [20270108090000_grid_tables.sql](../supabase/migrations/20270108090000_grid_tables.sql) |
 | `private.holidays` | [20270202090000_holidays_half_days.sql](../supabase/migrations/20270202090000_holidays_half_days.sql) |
+| `private.home_job_tables` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |
+| `private.home_jobs` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |
 | `private.inbox_chats` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
 | `private.inbox_files` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |
 | `private.inbox_forwards` | [20270203090000_inbox_more.sql](../supabase/migrations/20270203090000_inbox_more.sql) |
@@ -2056,6 +2108,8 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql): Safer sign-in (docs/safer-sign-in.md). Safe to run again. Everything that could keep someone out starts switched off (private.sign_in_rules). * A sign-in belongs to the device it was made on:
 - [20270216090000_tighter_database.sql](../supabase/migrations/20270216090000_tighter_database.sql): A tighter database (docs/database-safety.md): every table has row level security on, also those no one can reach (a second lock, should the first ever be left open);
 - [20270217090000_insights_and_security.sql](../supabase/migrations/20270217090000_insights_and_security.sql): Insights and security (4.0, docs/app-insights.md): who opened what, alerts on anything unusual, the devices the app runs on, a check-up of how safe things are, someone leaving, and a summary every Monday.
+- [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql): One client file (4.0, docs/client-file.md): who is who across the tables, and how far each client is on the way from enquiry to departure. * A client is one person.
+- [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql): Home by job (4.0, docs/client-file.md, part D): how far the clients one looks after are, and what waits in the tables for one's department.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -2124,6 +2178,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [chat_motion_test.dart](../test/chat_motion_test.dart) | How the Inbox and conversations move: once, only when something happens, |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
+| [client_file_test.dart](../test/client_file_test.dart) | One client file and Home by job (docs/client-file.md), with made-up people: the path, all records, "Is this the same person?", what the columns mean, and the two cards on Home. |
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
 | [cloud_sync_test.dart](../test/cloud_sync_test.dart) | An in-memory stand-in for the Supabase functions (same rules: anyone reads, a token is needed to write, the first password claims). |
 | [converter_engine_test.dart](../test/converter_engine_test.dart) | The file converter's engine: reading and writing PDFs, putting pages |
@@ -2268,6 +2323,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [ai_summary_sql_test.mjs](../tool/ai_summary_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/ai_summary_sql_test.mjs |
 | [app_insights_sql_test.mjs](../tool/app_insights_sql_test.mjs) | App insights: usage is kept only when switched on, as codes and by role; |
 | [backup_status_sql_test.mjs](../tool/backup_status_sql_test.mjs) | Whether the nightly copy was made, and telling the admins when it wasn't. |
+| [client_file_sql_test.mjs](../tool/client_file_sql_test.mjs) | One client file (20270218090000), on the office's whole database made from |
 | [client_timeline_sql_test.mjs](../tool/client_timeline_sql_test.mjs) | Client timeline and document expiry on their own: the tables and |
 | [drive_links_sql_test.mjs](../tool/drive_links_sql_test.mjs) | Drive files linked to a task (nothing uploaded): the helpers they use |
 | [drive_task_rights_sql_test.mjs](../tool/drive_task_rights_sql_test.mjs) | What Drive knows of the person, and whose word the students on a task |
@@ -2290,6 +2346,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [grid_tables_sql_test.mjs](../tool/grid_tables_sql_test.mjs) | Tables in the app, on their own (the accounts, token check and activity |
 | [grid_write_back_sql_test.mjs](../tool/grid_write_back_sql_test.mjs) | Changing a table Airtable is in charge of: it goes to Airtable first, a |
 | [hardening_live_order_sql_test.mjs](../tool/hardening_live_order_sql_test.mjs) | The live project's order: everything before the security audit |
+| [home_by_job_sql_test.mjs](../tool/home_by_job_sql_test.mjs) | Home by job (20270219090000), on the office's whole database made from |
 | [inbox_sql_test.mjs](../tool/inbox_sql_test.mjs) | The Inbox (20270126090000_inbox.sql, 20270128090000_inbox_polish.sql): that only the people in a chat get |
 | [insights_security_sql_test.mjs](../tool/insights_security_sql_test.mjs) | Insights and security (20270217090000), on the office's whole database made |
 | [leave_calendar_sql_test.mjs](../tool/leave_calendar_sql_test.mjs) | The leave calendar on its own: the accounts, notifications and the |

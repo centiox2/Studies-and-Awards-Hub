@@ -605,7 +605,7 @@ void main() {
     expect(server.on, isTrue);
     expect(c.read(usageWatchProvider), isTrue);
     expect(Usage.on, isTrue);
-    expect(key('insights-people'), findsOneWidget);
+    expect(key('insights-by-people'), findsOneWidget);
     // And off again.
     await tap(tester, 'insights-switch');
     expect(server.on, isFalse);

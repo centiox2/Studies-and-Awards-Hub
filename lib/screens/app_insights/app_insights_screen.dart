@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
-import '../../models/app_user.dart';
 import '../../services/account_services.dart' show describeAccountError;
 import '../../services/app_info.dart';
 import '../../services/insights_service.dart';
@@ -241,9 +240,11 @@ class _Filters extends ConsumerWidget {
             children: [
               MeaningDot(context.clarity.tone(Tone.green).solid, size: 8),
               const SizedBox(width: Dt.s8),
-              Text(
-                '${many(now, 'person', 'people')} in the app now',
-                style: theme.textTheme.labelMedium,
+              Flexible(
+                child: Text(
+                  '${many(now, 'person', 'people')} in the app now',
+                  style: theme.textTheme.labelMedium,
+                ),
               ),
             ],
           ),

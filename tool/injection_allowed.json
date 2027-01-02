@@ -98,5 +98,13 @@
   "supabase/migrations/20270217090000_insights_and_security.sql | SQL made from words: format with %I and %L, or using": [
     3,
     "no outside words: the server's own function text with one fixed line added, and a fixed list of function names"
+  ],
+  "supabase/migrations/20270218090000_client_file.sql | SQL made from words: format with %I and %L, or using": [
+    2,
+    "a fixed list of function names"
+  ],
+  "supabase/migrations/20270219090000_home_by_job.sql | SQL made from words: format with %I and %L, or using": [
+    2,
+    "a fixed list of function names"
   ]
 }

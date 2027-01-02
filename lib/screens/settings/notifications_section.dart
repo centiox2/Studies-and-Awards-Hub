@@ -404,14 +404,14 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   ),
                   subtitle: Text(
                     PhoneAlerts.enabled
-                        ? 'The Tasks pop-ups chosen above, to-dos '
-                              'whose time has come and your overdue offer '
-                              'letters, also with the app closed while you '
-                              'stay signed in. On this phone.'
-                        : 'The Tasks pop-ups chosen above, to-dos '
-                              'whose time has come and your overdue offer '
-                              'letters, even while S&A Hub is minimised or in '
-                              'the tray. On this computer.',
+                        ? 'The Tasks pop-ups chosen above, and '
+                              'to-dos whose time has come, also with the app '
+                              'closed while you stay signed in. On this '
+                              'phone.'
+                        : 'The Tasks pop-ups chosen above, and '
+                              'to-dos whose time has come, even while S&A Hub '
+                              'is minimised or in the tray. On this '
+                              'computer.',
                     style: muted,
                   ),
                   value: desktopAlertsOn(prefs),

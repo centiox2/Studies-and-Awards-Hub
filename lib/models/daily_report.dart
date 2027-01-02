@@ -1895,6 +1895,7 @@ class ReportNotification {
             : '$who mentioned you in a comment',
       NotificationKind.followUp => 'Students to follow up',
       NotificationKind.docExpiry => 'A client’s document expires soon',
+      NotificationKind.offerWait => 'An offer letter is late',
       NotificationKind.digest => 'Your morning summary',
       NotificationKind.leaveRequest =>
         body.startsWith('Cancelled: ')

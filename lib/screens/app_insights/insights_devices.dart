@@ -57,7 +57,7 @@ class _DevicesState extends ConsumerState<_Devices> {
     final starts = [for (final d in known) ?d.startMs]..sort();
     final memory = [for (final d in known) ?d.appMb]..sort();
     String middle(List<int> of, String Function(int) says) =>
-        of.isEmpty ? '–' : says(of[of.length ~/ 2]);
+        of.isEmpty ? '–' : says(of[(of.length - 1) ~/ 2]);
     return LayoutBuilder(
       builder: (context, box) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,7 +112,7 @@ class _DevicesState extends ConsumerState<_Devices> {
                 ),
                 (
                   _DeviceFilter.old,
-                  'Older version (${old.length})',
+                  'Older (${old.length})',
                   const ValueKey('devices-old'),
                 ),
               ],
@@ -154,10 +154,10 @@ class _DevicesState extends ConsumerState<_Devices> {
                     ),
                     title: '${d.who} · ${_deviceName(d)}',
                     second: [
-                      if (d.model.isNotEmpty) d.model,
                       if (d.memoryMb != null) _memory(d.memoryMb!),
                       if (d.startMs != null) 'opens in ${_seconds(d.startMs!)}',
-                      if (d.factsAt == null) 'hasn’t said how it runs',
+                      if (d.factsAt == null) 'Hasn’t said how it runs',
+                      'seen ${_whenSeen(d.last)}',
                     ].join(' · '),
                     trailing: [
                       if (d.state == 'waiting')
@@ -172,10 +172,6 @@ class _DevicesState extends ConsumerState<_Devices> {
                               ? Tone.neutral
                               : Tone.amber,
                         ),
-                      Text(
-                        'Seen ${_whenSeen(d.last)}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
                     ],
                     onTap: () => showAppWindow<void>(
                       context: context,
@@ -231,7 +227,7 @@ class _DeviceWindow extends ConsumerWidget {
         ('First seen', DateFormat('d MMMM y').format(d.first!)),
       (
         'Last seen',
-        '${_whenSeen(d.last)}${d.signedIn ? '' : ', signed out since'}',
+        '${_capital(_whenSeen(d.last))}${d.signedIn ? '' : ', signed out since'}',
       ),
     ];
     final why = [

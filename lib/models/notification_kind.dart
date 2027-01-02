@@ -139,6 +139,19 @@ enum NotificationKind {
     popsUp: true,
   ),
 
+  /// A client waits longer than a week for their offer letter.
+  offerWait(
+    'offer_wait',
+    Icons.hourglass_bottom_outlined,
+    Tone.amber,
+    NotificationTopic.other,
+    label: 'An offer letter is late',
+    hint:
+        'Your clients who applied over 7 days ago: once, and a list on '
+        'Mondays',
+    popsUp: true,
+  ),
+
   /// The morning summary: what waits today, in one line.
   digest(
     'digest',

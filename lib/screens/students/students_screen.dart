@@ -8,7 +8,8 @@ import 'package:intl/intl.dart';
 
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
-import '../../widgets/parts/buttons.dart' show AppIconButton, WorkingWords;
+import '../../widgets/parts/buttons.dart'
+    show AppButton, AppIconButton, ButtonSize, WorkingWords;
 import '../../widgets/parts/choices.dart' show AppChip, AppSegments;
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/phone_bits.dart';
@@ -19,6 +20,7 @@ import '../../widgets/copy_link_button.dart';
 import '../../widgets/detail_pane.dart';
 import '../../services/edit_queue.dart';
 import '../../services/favourites_service.dart';
+import '../../services/client_file.dart';
 import '../../services/opened_notes.dart';
 import '../../services/table_copy.dart';
 import '../../widgets/bulk_progress.dart';
@@ -55,6 +57,8 @@ import '../revenue/payment_links.dart' show showPaymentDetails;
 import '../drive/drive_files.dart' show StudentDriveFiles, showDriveSearch;
 import '../../services/student_documents.dart';
 import '../../repositories/application_repository.dart' show Application;
+import 'client_path.dart';
+import 'client_records.dart';
 import 'client_timeline.dart';
 import 'client_follow_up.dart';
 import 'student_documents_section.dart';
@@ -601,6 +605,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       return [
         header,
         const SizedBox(height: 14),
+        const _SamePersonBar(),
         StudentsQuickView(
           data: data,
           students: students,
@@ -2672,6 +2677,37 @@ Future<void> showStudentDetails(
   );
 }
 
+/// "12 names may be the same person", for whoever says so.
+class _SamePersonBar extends ConsumerWidget {
+  const _SamePersonBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(clientQuestionsProvider).value?.length ?? 0;
+    if (n == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Dt.s16),
+      child: AppNote(
+        key: const ValueKey('students-same-person'),
+        icon: Icons.people_outline,
+        title: n == 1
+            ? 'Two names may be the same person'
+            : '${n >= 40 ? '40 or more' : n} pairs of names may be the same '
+                  'person',
+        text: 'Say so once, and everything about them is on one page.',
+        action: AppButton(
+          'Look',
+          key: const ValueKey('students-same-person-look'),
+          size: ButtonSize.small,
+          onPressed: () => showClientQuestions(context),
+        ),
+      ),
+    );
+  }
+}
+
+enum _Part { details, timeline, records }
+
 class _StudentDialog extends ConsumerStatefulWidget {
   const _StudentDialog({required this.student, required this.data});
   final Student student;
@@ -2698,8 +2734,9 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   List<StudentDocument>? _docs;
   String? _docsError;
 
-  /// Everything about them by date, instead of their details.
-  bool _timeline = false;
+  /// Their details, everything by date, or every record in the tables.
+  _Part _part = _Part.details;
+  bool get _timeline => _part == _Part.timeline;
 
   /// Every payment of theirs, not only the first ten.
   bool _allPayments = false;
@@ -3146,6 +3183,9 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
           ]..sort((a, b) => a.done == b.done ? 0 : (a.done ? 1 : -1)))
         : const <TodoItem>[];
 
+    // (Without it, offline say, the page is as it was.)
+    final file = s.full ? ref.watch(clientFileProvider(s.id)).value : null;
+
     return AppDialog(
       title: Row(
         children: [
@@ -3223,18 +3263,37 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // How far they are (docs/client-file.md).
+              if (file?.path case final path?) ...[
+                ClientPathCard(path, contact: file!.contact),
+                const SizedBox(height: Dt.s12),
+              ],
               // Details, or everything about them by date.
               if (s.full)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: UnderlineTabs<bool>(
+                  child: UnderlineTabs<_Part>(
                     key: const ValueKey('student-view'),
-                    tabs: const [(false, 'Details'), (true, 'Timeline')],
-                    selected: _timeline,
-                    onChanged: (v) => setState(() => _timeline = v),
+                    tabs: [
+                      const (_Part.details, 'Details'),
+                      const (_Part.timeline, 'Timeline'),
+                      if (file?.client != null)
+                        const (_Part.records, 'All records'),
+                    ],
+                    badges: {
+                      if (file != null && file.records.isNotEmpty)
+                        _Part.records: (
+                          '${file.records.length}',
+                          file.asks.isNotEmpty,
+                        ),
+                    },
+                    selected: _part,
+                    onChanged: (v) => setState(() => _part = v),
                   ),
                 ),
-              if (_timeline && s.full)
+              if (_part == _Part.records && s.full)
+                ClientRecordsSection(rec: s.id, name: s.name)
+              else if (_timeline && s.full)
                 ClientTimeline(
                   key: ValueKey('client-timeline-${s.id}'),
                   student: s,

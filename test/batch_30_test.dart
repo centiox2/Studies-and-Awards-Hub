@@ -1,6 +1,5 @@
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
-import 'package:client_tracker/repositories/application_repository.dart';
 import 'package:client_tracker/screens/settings/help_section.dart';
 import 'package:client_tracker/screens/settings/tour_dialog.dart';
 import 'package:client_tracker/services/desktop_alerts.dart';
@@ -14,7 +13,6 @@ import 'package:client_tracker/widgets/attention_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
@@ -255,32 +253,6 @@ void main() {
       notes = [note(2, 'assigned'), ...notes];
       await alerts.checkReports();
       expect(shown, isEmpty);
-    });
-
-    test('my overdue offer letters, once a day', () async {
-      final today = DateTime.now();
-      DesktopAlerts.clock = () =>
-          DateTime(today.year, today.month, today.day, 9);
-      addTearDown(() => DesktopAlerts.clock = DateTime.now);
-      final ago = DateFormat('MMMM d, y')
-          .format(DateTime.now().subtract(const Duration(days: 40)));
-      ApplicationRepository(db).importCsv(
-        'Student name,RTO name,Country,Doc submit date,App submitted date,'
-        'Offer letter received date,COE issue date,Status,Assignee,To do list\n'
-        'Alice Late,ECU,Australia,,"$ago",,,Awaiting offer letter,Ellis,\n'
-        'Ben Late,ECU,Australia,,"$ago",,,Awaiting offer letter,Ellis K,\n'
-        'Cara Late,ECU,Australia,,"$ago",,,Awaiting offer letter,Devon,\n',
-      );
-      final alerts = container.read(desktopAlertsProvider.notifier);
-      await alerts.checkOffers();
-      await alerts.checkOffers();
-      expect(shown, [
-        (
-          'Applications: 2 offer letters are overdue',
-          'Waiting more than ${ApplicationRepository.offerReminderDays} days. '
-              'Open Applications › My overdue offers.',
-        ),
-      ]);
     });
   });
 }

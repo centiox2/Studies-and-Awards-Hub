@@ -7,6 +7,7 @@ import '../../design/app_theme.dart';
 import '../../design/navy_panel.dart';
 import '../../services/daily_reports_service.dart' show reportsChangedProvider;
 import '../../services/follow_ups.dart';
+import '../../services/home_jobs.dart';
 import '../../services/inbox_service.dart' show inboxCountProvider;
 import '../../services/leave_service.dart'
     show leaveAvailableProvider, leaveVersionProvider;
@@ -31,6 +32,7 @@ import 'home_clocks.dart';
 import 'home_data.dart';
 import 'home_day_card.dart';
 import 'home_hero.dart';
+import 'home_job_cards.dart';
 import 'home_moved_note.dart';
 import 'home_needs_card.dart';
 import 'home_pages_card.dart';
@@ -88,6 +90,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (ref.read(availableAppTabsProvider).contains(AppTab.students)) {
       unawaited(ref.read(myFollowUpsProvider.notifier).refresh());
     }
+    ref
+      ..invalidate(homeClientsProvider)
+      ..invalidate(homeWorkProvider);
   }
 
   @override
@@ -120,6 +125,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final cards = <BoardCard>[
       if (accounts)
         const BoardCard('needs', HomeNeedsCard(), label: 'Needs you'),
+      // One's job (docs/client-file.md): only for who has something there.
+      if (ref.watch(
+        homeWorkProvider.select((w) => w.value?.isNotEmpty ?? false),
+      ))
+        const BoardCard('work', HomeWorkCard(), label: 'Waiting in the tables'),
+      if (ref.watch(
+        homeClientsProvider.select((s) => (s.value?.total ?? 0) > 0),
+      ))
+        const BoardCard('clients', HomeClientsCard(), label: 'Clients by step'),
       if (tabs.contains(AppTab.todo) ||
           tabs.contains(AppTab.dailyReports) ||
           ref.watch(leaveAvailableProvider))

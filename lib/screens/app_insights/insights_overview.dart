@@ -188,7 +188,7 @@ class _TrendsState extends State<_Trends> {
         child: InkWell(
           key: ValueKey('insights-by-${m.name}'),
           onTap: () => setState(() => _of = m),
-          child: Ink(
+          child: Container(
             decoration: BoxDecoration(
               border: Border(
                 // (Under the chosen one the chart begins.)
@@ -245,63 +245,72 @@ class _TrendsState extends State<_Trends> {
         DateFormat(form).format(d);
     return ClarityCard(
       padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, box) {
-              final row = box.maxWidth >= 640 ? 4 : 2;
-              return Column(
-                children: [
-                  for (var i = 0; i < _Measure.values.length; i += row)
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var j = i; j < i + row; j++) ...[
-                            if (j > i)
-                              ColoredBox(
-                                color: c.border,
-                                child: const SizedBox(width: 1),
-                              ),
-                            Expanded(child: tile(_Measure.values[j])),
+      // (For the press on a figure to show on the card.)
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, box) {
+                final row = box.maxWidth >= 640 ? 4 : 2;
+                return Column(
+                  children: [
+                    for (var i = 0; i < _Measure.values.length; i += row)
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var j = i; j < i + row; j++) ...[
+                              if (j > i)
+                                ColoredBox(
+                                  color: c.border,
+                                  child: const SizedBox(width: 1),
+                                ),
+                              Expanded(child: tile(_Measure.values[j])),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
+                  ],
+                );
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Dt.s20,
+                Dt.s24,
+                Dt.s20,
+                Dt.s16,
+              ),
+              child: TrendChart(
+                key: ValueKey('insights-days-${_of.name}'),
+                now: 'These ${u.days} days',
+                earlier: 'The ${u.days} days before',
+                said:
+                    '$unit: ${[for (final g in now)
+                      if (_value(g) > 0) '${day(g.first.day)} ${says(_value(g))}'].join(', ')}',
+                says: says,
+                axis: switch (_of) {
+                  _Measure.time => (v) => v == 0 ? '0' : spell(v.round()),
+                  _Measure.forms => (v) => '${v.round()}%',
+                  _ => (v) => count(v.round()),
+                },
+                points: [
+                  for (final (i, g) in now.indexed)
+                    (
+                      label: day(g.first.day),
+                      day:
+                          '${weeks ? 'Week from ' : ''}'
+                          '${day(g.first.day, 'EEE d MMM')}',
+                      value: _value(g),
+                      before: before == null ? null : _value(before[i]),
                     ),
                 ],
-              );
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Dt.s20, Dt.s24, Dt.s20, Dt.s16),
-            child: TrendChart(
-              key: ValueKey('insights-days-${_of.name}'),
-              now: 'These ${u.days} days',
-              earlier: 'The ${u.days} days before',
-              said:
-                  '$unit: ${[for (final g in now)
-                    if (_value(g) > 0) '${day(g.first.day)} ${says(_value(g))}'].join(', ')}',
-              says: says,
-              axis: switch (_of) {
-                _Measure.time => (v) => v == 0 ? '0' : spell(v.round()),
-                _Measure.forms => (v) => '${v.round()}%',
-                _ => (v) => count(v.round()),
-              },
-              points: [
-                for (final (i, g) in now.indexed)
-                  (
-                    label: day(g.first.day),
-                    day:
-                        '${weeks ? 'Week from ' : ''}'
-                        '${day(g.first.day, 'EEE d MMM')}',
-                    value: _value(g),
-                    before: before == null ? null : _value(before[i]),
-                  ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -322,8 +331,8 @@ List<ShareRow> _pageRows(Iterable<UsageItem> pages, {VoidCallback? onTap}) {
         figures: [spell(p.seconds), count(p.uses), count(p.people)],
         change: changeOf(p.uses, p.before),
         more:
-            'Opened ${many(p.uses, 'time')}'
-            '${p.people > 0 ? ' by ${many(p.people, 'person', 'people')}' : ''}',
+            '${many(p.uses, 'time')}'
+            '${p.people > 0 ? ' · ${many(p.people, 'person', 'people')}' : ''}',
         onTap: onTap,
       ),
   ];
@@ -452,8 +461,8 @@ class _WhoUsesItState extends State<_WhoUsesIt> {
             figures: [spell(s.seconds), count(s.opens), count(s.people)],
             change: null,
             more:
-                '${many(s.people, 'person', 'people')}, opened '
-                '${many(s.opens, 'time')}',
+                '${many(s.opens, 'time')} · '
+                '${many(s.people, 'person', 'people')}',
             onTap: null,
           ),
       ];

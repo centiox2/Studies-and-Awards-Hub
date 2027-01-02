@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../repositories/application_repository.dart';
 import '../screens/settings/notifications_section.dart';
 import 'account_services.dart';
 import 'alert_sound.dart';
@@ -83,7 +82,6 @@ class DesktopAlerts extends Notifier<int> {
 
   /// The last look failed (no internet): the shell's next minute looks again.
   bool _missed = false;
-  bool _checkingOffers = false;
 
   /// Since when the window or app has been in view.
   DateTime _visibleSince = DateTime.now();
@@ -115,9 +113,7 @@ class DesktopAlerts extends Notifier<int> {
         unawaited(PhoneAlerts.clearEverythingShown());
         unawaited(_clearToasts());
       }
-      unawaited(checkOffers());
     });
-    unawaited(checkOffers());
     return 0;
   }
 
@@ -315,77 +311,9 @@ class DesktopAlerts extends Notifier<int> {
     }
   }
 
-  /// Every minute, from the shell: what a failed look missed, and the
-  /// day's overdue offers once it's time.
+  /// Every minute, from the shell: what a failed look missed.
   void tick() {
     if (_missed) unawaited(checkReports());
-    unawaited(checkOffers());
-  }
-
-  /// Overdue offers wait until the working day has begun.
-  static const offersFromHour = 8;
-
-  /// Once a day, from 8 in the morning and not in quiet hours: the
-  /// signed-in person's applications waiting too long for an offer letter
-  /// (assignee matched by first name, as in Applications' "My overdue
-  /// offers"). Asked every minute by the shell.
-  Future<void> checkOffers() async {
-    final user = ref.read(currentUserProvider);
-    final me = user?.fullName.trim().split(RegExp(r'\s+')).first.toLowerCase();
-    if (user == null || me == null || me.isEmpty) return;
-    final now = clock();
-    if (now.hour < offersFromHour) return;
-    if (!ref.read(availableAppTabsProvider).contains(AppTab.applications)) {
-      return;
-    }
-    final stamp = '${now.year}-${now.month}-${now.day}';
-    final key = 'notify.desktop.offers.${user.id}';
-    final prefs = ref.read(uiPrefProvider);
-    // One check at a time (start-up and a sign-in can ask together).
-    if (prefs.get(key) == stamp || _checkingOffers) return;
-    if (keptNotifySettings(prefs, user.id)?.quietAt(now) ?? false) return;
-    _checkingOffers = true;
-    try {
-      await _offers(me, now, key, stamp);
-    } finally {
-      _checkingOffers = false;
-    }
-  }
-
-  Future<void> _offers(
-    String me,
-    DateTime now,
-    String key,
-    String stamp,
-  ) async {
-    final prefs = ref.read(uiPrefProvider);
-    final show = await _toaster();
-    if (show == null || !ref.mounted) return;
-    final mine = ref
-        .read(applicationRepositoryProvider)
-        .all()
-        .where(
-          (a) =>
-              a.assignee.trim().split(RegExp(r'\s+')).first.toLowerCase() ==
-                  me &&
-              a.offerOverdue(now),
-        )
-        .length;
-    prefs.set(key, stamp);
-    if (mine == 0) return;
-    await _show(
-      show,
-      900000 + now.day,
-      placed(
-        AppTab.applications.label,
-        mine == 1
-            ? '1 offer letter is overdue'
-            : '$mine offer letters are overdue',
-      ),
-      'Waiting more than ${ApplicationRepository.offerReminderDays} days. '
-      'Open Applications › My overdue offers.',
-      link: AppLink.page(AppTab.applications).url,
-    );
   }
 }
 

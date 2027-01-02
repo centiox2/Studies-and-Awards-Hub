@@ -574,10 +574,6 @@ class _OpenedState extends ConsumerState<_Opened> {
     final theme = Theme.of(context);
     final narrowed =
         _person != null || _kind != null || _search.text.trim().isNotEmpty;
-    final each = math.min(
-      180.0,
-      (MediaQuery.sizeOf(context).width - 2 * Dt.s16 - 2 * Dt.s20 - Dt.s12) / 2,
-    );
     return AppPanel(
       key: const ValueKey('security-opened'),
       title: 'Who opened what',
@@ -587,66 +583,74 @@ class _OpenedState extends ConsumerState<_Opened> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(Dt.s20, Dt.s12, Dt.s20, Dt.s12),
-            child: Wrap(
-              spacing: Dt.s12,
-              runSpacing: Dt.s8,
-              children: [
-                SizedBox(
-                  width: math.min(280, 2 * each + Dt.s12),
-                  child: SearchField(
-                    key: const ValueKey('opened-search'),
-                    controller: _search,
-                    hint: 'Search by name',
-                    onChanged: (_) {
-                      _typing?.cancel();
-                      _typing = Timer(const Duration(milliseconds: 350), _load);
-                    },
-                  ),
-                ),
-                SizedBox(
-                  width: each,
-                  child: AppSelect<int?>(
-                    key: const ValueKey('opened-person'),
-                    isDense: true,
-                    isExpanded: true,
-                    value: _person,
-                    items: [
-                      DropdownMenuItem(
-                        value: null,
-                        child: Text(tr('Everyone')),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final each = math.min(180.0, (box.maxWidth - Dt.s12) / 2);
+                return Wrap(
+                  spacing: Dt.s12,
+                  runSpacing: Dt.s8,
+                  children: [
+                    SizedBox(
+                      width: box.maxWidth < 660 ? box.maxWidth : 280,
+                      child: SearchField(
+                        key: const ValueKey('opened-search'),
+                        controller: _search,
+                        hint: 'Search by name',
+                        onChanged: (_) {
+                          _typing?.cancel();
+                          _typing = Timer(
+                            const Duration(milliseconds: 350),
+                            _load,
+                          );
+                        },
                       ),
-                      for (final (id, name) in _people)
-                        DropdownMenuItem(value: id, child: Text(name)),
-                    ],
-                    onChanged: (v) {
-                      _person = v;
-                      _load();
-                    },
-                  ),
-                ),
-                SizedBox(
-                  width: each,
-                  child: AppSelect<OpenedKind?>(
-                    key: const ValueKey('opened-kind'),
-                    isDense: true,
-                    isExpanded: true,
-                    value: _kind,
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('Everything'),
+                    ),
+                    SizedBox(
+                      width: each,
+                      child: AppSelect<int?>(
+                        key: const ValueKey('opened-person'),
+                        isDense: true,
+                        isExpanded: true,
+                        value: _person,
+                        items: [
+                          DropdownMenuItem(
+                            value: null,
+                            child: Text(tr('Everyone')),
+                          ),
+                          for (final (id, name) in _people)
+                            DropdownMenuItem(value: id, child: Text(name)),
+                        ],
+                        onChanged: (v) {
+                          _person = v;
+                          _load();
+                        },
                       ),
-                      for (final MapEntry(key: k, value: (name, _))
-                          in _kinds.entries)
-                        DropdownMenuItem(value: k, child: Text(name)),
-                    ],
-                    onChanged: (v) {
-                      _kind = v;
-                      _load();
-                    },
-                  ),
-                ),
-              ],
+                    ),
+                    SizedBox(
+                      width: each,
+                      child: AppSelect<OpenedKind?>(
+                        key: const ValueKey('opened-kind'),
+                        isDense: true,
+                        isExpanded: true,
+                        value: _kind,
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Everything'),
+                          ),
+                          for (final MapEntry(key: k, value: (name, _))
+                              in _kinds.entries)
+                            DropdownMenuItem(value: k, child: Text(name)),
+                        ],
+                        onChanged: (v) {
+                          _kind = v;
+                          _load();
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           if (_error != null)

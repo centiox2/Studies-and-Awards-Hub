@@ -7,10 +7,10 @@ branch `v4`. What's built is marked.
 |---|---|
 | Lighter on this device (Settings › Appearance) | built |
 | Moving drawings on Home's and Updates' banners | built |
-| A. Who is who | to do |
-| B. One path | to do |
-| C. The client page | to do |
-| D. Home by job | to do |
+| A. Who is who | built (20270218090000) |
+| B. One path | built (20270218090000) |
+| C. The client page | built: the student window with the path on top and All records |
+| D. Home by job | built (20270219090000), see what is not below |
 
 A client link (a page the client opens themself) is set aside for after 4.0.
 
@@ -85,6 +85,17 @@ hide and add cards (Customise), and what somebody already arranged stays.
 | Admin and finance | Payments without a client; refunds in progress |
 | Sacco and welfare | Statements maturing this month; funds to return |
 | Directors | Key figures; clients by step; visa results; departments |
+
+Built as two cards. **Clients by step** (mine, the department's, everyone's;
+a press shows who, the longest waiting first) is for everybody with Students.
+**Waiting in the tables** is for the departments in `private.home_jobs`:
+client relations, compliance, Sacco and welfare, admin and finance; admins see
+all of it. Calls for today and clients without news are in Needs you already.
+Not built: exams booked, applications by school (Applications has that) and
+payments without a client (Revenue has those).
+
+An offer letter that is late is said by the server on working mornings
+(`offers_wait_run`), so also with the app closed.
 
 Somebody who leads a department also gets what waits for their approval.
 
