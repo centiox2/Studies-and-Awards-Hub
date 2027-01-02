@@ -199,8 +199,9 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
           (
             name,
             (drive) async {
-              if (riskyFileName(name))
+              if (riskyFileName(name)) {
                 throw CloudException('blocked_file_type');
+              }
               final bytes = await read();
               if (bytes == null || bytes.length > _maxBytes) {
                 throw CloudException('file_too_big');
