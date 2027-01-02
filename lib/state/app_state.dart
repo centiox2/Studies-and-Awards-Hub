@@ -503,16 +503,6 @@ class CurrentWeekData {
 
   /// Day notes for this week, keyed by day id.
   final Map<int, String> notes;
-
-  DayWithCounts? dayFor(DateTime date) {
-    for (final d in days) {
-      if (_sameDay(d.day.date, date)) return d;
-    }
-    return null;
-  }
-
-  static bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
 /// Hydrated data for the week being worked with. Uses the explicitly
@@ -606,20 +596,6 @@ final previousWeekTotalsProvider = Provider<WeekTotals?>((ref) {
   );
 });
 
-/// The Monday of the week the user should be working in today (next week on
-/// Saturdays and Sundays) when that week hasn't been created yet; otherwise
-/// null. Drives the dashboard's one-click "Start week" banner.
-final suggestedWeekStartProvider = Provider<DateTime?>((ref) {
-  ref.watch(dataVersionProvider);
-  final today = DateTime.now();
-  final monday = today.weekday >= DateTime.saturday
-      ? WeekRepository.mondayOf(today.add(const Duration(days: 7)))
-      : WeekRepository.mondayOf(today);
-  final exists =
-      ref.read(weekRepositoryProvider).findByStartDate(monday) != null;
-  return exists ? null : monday;
-});
-
 /// Detailed report for a date range (Reports page). Refreshes whenever any
 /// data changes, so numbers entered in the tracker show up immediately.
 /// Auto-disposed: periods you browse past are dropped instead of being kept
@@ -699,12 +675,6 @@ class LastSavedNotifier extends Notifier<DateTime?> {
 
   void markNow() => state = DateTime.now();
 }
-
-/// Month-to-date totals (derived from day data, never stored).
-final monthTotalsProvider = Provider<MonthTotals>((ref) {
-  ref.watch(dataVersionProvider);
-  return ref.read(statisticsServiceProvider).monthTotals(DateTime.now());
-});
 
 /// All weeks for the History screen (newest first) with their totals.
 class WeekSummary {

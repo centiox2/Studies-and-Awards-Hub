@@ -672,14 +672,6 @@ class _PersonRow extends StatelessWidget {
 
 // ------------------------------------------------------- admins' progress --
 
-/// "2 of 4 done", "All done", or null for someone who never had the
-/// welcome checklist (or when it can't be read). For the Users list.
-String? onboardingProgressText(WidgetRef ref, int userId) {
-  final s = ref.watch(onboardingProgressProvider).value?[userId];
-  if (s == null || !s.started) return null;
-  return s.label;
-}
-
 /// Admins: a small pill with someone's welcome checklist progress ("2 of 4
 /// done"); nothing for people who never had it, or for non-admins.
 class OnboardingProgressChip extends ConsumerWidget {

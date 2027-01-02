@@ -202,8 +202,6 @@ class TodoItem {
   String get key => team ? 't$id' : 'p$id';
   bool get sent => sentId != null;
   double get order => pos ?? id.toDouble();
-  bool get hasDetails =>
-      notes.isNotEmpty || steps.isNotEmpty || outputs.isNotEmpty;
 
   /// The day it belongs to on the list (null: Later). Items without a day
   /// belong to the day they were added (new ids are the time they were

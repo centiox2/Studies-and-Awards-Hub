@@ -55,14 +55,6 @@ String taskDay(DateTime d, {DateTime? today}) {
 /// "Mon 16 Nov, 14:32".
 String taskStamp(DateTime d) => '${taskDay(d)}, ${_timeFormat.format(d)}';
 
-/// When it was submitted, in words: "Submitted Mon 16 Nov, 14:32".
-String submittedLabel(ActivityReport r) {
-  final at = r.submittedAt;
-  if (at != null) return 'Submitted ${taskStamp(at)}';
-  final day = r.date;
-  return day == null ? '' : 'Submitted ${taskDay(day)}';
-}
-
 Color statusColor(ReportStatus s, ThemeData theme) => switch (s) {
   ReportStatus.done => Dt.statusGreen(theme.brightness),
   ReportStatus.inProgress => Dt.existingBlue(theme.brightness),
@@ -70,20 +62,6 @@ Color statusColor(ReportStatus s, ThemeData theme) => switch (s) {
   ReportStatus.blocked => theme.colorScheme.error,
   ReportStatus.waiting => waitingTag(theme).fg,
 };
-
-Color reviewColor(ReviewState r, ThemeData theme) => switch (r) {
-  ReviewState.approved => Dt.statusGreen(theme.brightness),
-  ReviewState.submitted => Clarity.of(theme).warningFg,
-  ReviewState.returned => theme.colorScheme.error,
-  ReviewState.none => theme.colorScheme.onSurfaceVariant,
-};
-
-/// Whether [meta]'s person may approve or return [task]: its reviewer
-/// (the server checks again; see [TaskRights]).
-bool canReviewTask(ReportsMeta meta, ActivityReport task) =>
-    task.userId != meta.myId &&
-    (task.isReviewer(meta.myId) ||
-        (task.reviewerId == null && meta.scope == ReportScope.all));
 
 /// Whether [meta]'s person may delete [task] (their own) or cancel it
 /// (they gave it); the server checks again. [admin] is kept for callers.

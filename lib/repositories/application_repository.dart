@@ -455,16 +455,6 @@ class ApplicationRepository {
     return changes;
   }
 
-  /// The latest changes across uploads, newest first.
-  List<ApplicationChange> recentChanges({int limit = 200}) => [
-    for (final r in _db.raw.select(
-      'SELECT * FROM application_changes ORDER BY changed_at DESC, id DESC '
-      'LIMIT ?;',
-      [limit],
-    ))
-      ApplicationChange.fromRow(r),
-  ];
-
   /// The newest change to each application, by its key. Only real changes
   /// count: a field that changed, or the application being added.
   Map<String, ApplicationChange> lastChanges() => {

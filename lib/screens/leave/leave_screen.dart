@@ -685,6 +685,3 @@ class _DeclineDialogState extends State<_DeclineDialog> {
     );
   }
 }
-
-/// "Mon 21 Dec", for headings.
-String leaveDayHeading(DateTime d) => DateFormat('EEEE d MMMM').format(d);

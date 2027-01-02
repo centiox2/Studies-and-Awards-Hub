@@ -26,8 +26,6 @@ class RowSnapshot {
       ),
   ]);
 
-  int get rowCount => _rows.fold(0, (n, p) => n + p.$2.length);
-
   /// A row that is back already (re-made, or synced in meanwhile) is left
   /// as it is: REPLACE would delete it first, and with it, through
   /// ON DELETE CASCADE, its live child rows.

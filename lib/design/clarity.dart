@@ -176,7 +176,6 @@ class Clarity extends ThemeExtension<Clarity> {
   /// The words, edge and button of a notice: calm, on its tint.
   Color get noticeFg => textSecondary;
   Color get noticeBorder => noticeBg;
-  Color get noticeBtnBorder => borderStrong;
 
   /// The logo's gold.
   Color get brandGold => gold;

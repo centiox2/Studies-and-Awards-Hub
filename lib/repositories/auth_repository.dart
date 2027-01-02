@@ -387,15 +387,6 @@ class AuthRepository {
     );
   }
 
-  /// A new online token for the account kept signed in.
-  void updateToken(String username, String token) {
-    final kept = _db.raw.select(
-      'SELECT 1 FROM user_signins WHERE username = ? AND remembered = 1;',
-      [username],
-    );
-    if (kept.isNotEmpty) _secrets.set(_accountTokenKey, '$username\n$token');
-  }
-
   /// Nobody is kept signed in here any more.
   void forgetSignIn() {
     _db.raw.execute('UPDATE user_signins SET remembered = 0, token = NULL;');

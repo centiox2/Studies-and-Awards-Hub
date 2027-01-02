@@ -301,11 +301,6 @@ class NotifyPrefsService {
   /// The kinds switched off.
   Future<Set<String>> off() async => (await settings()).off;
 
-  Future<Set<String>> setOff(Set<String> kinds) async =>
-      NotifySettings.fromJson(
-        _map(await _call('user_notify_prefs_set', {'p_off': kinds.toList()})),
-      ).off;
-
   Future<NotifySettings> settings() async =>
       NotifySettings.fromJson(_map(await _call('user_notify_prefs')));
 

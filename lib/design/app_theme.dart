@@ -92,9 +92,6 @@ abstract final class Dt {
   /// Money: revenue bars and figures.
   static Color money(Brightness b) => Clarity.forBrightness(b).seriesThird;
 
-  /// Text and icons on [brand].
-  static Color onBrand(Brightness b) => Clarity.forBrightness(b).onAccent;
-
   // ---- Data colours ---------------------------------------------------------
 
   /// New clients (orange).

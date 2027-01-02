@@ -72,11 +72,6 @@ class DriveItem {
   /// Office Drive search results: the folder it's in ("Visa forms").
   final String where;
 
-  /// It in Google Drive, in the browser.
-  Uri get webUrl => folder
-      ? Uri.https('drive.google.com', '/drive/folders/$id')
-      : Uri.https('drive.google.com', '/file/d/$id/view');
-
   /// Docs, Sheets and Slides come as a PDF.
   bool get isGoogleDoc =>
       mime.startsWith('application/vnd.google-apps.') && !folder;

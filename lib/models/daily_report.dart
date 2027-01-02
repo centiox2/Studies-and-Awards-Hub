@@ -693,8 +693,6 @@ class ActivityReport {
       dueDate != null &&
       dueDate!.isBefore(today);
 
-  int get totalOutput => outputs.values.fold(0, (a, b) => a + b);
-
   factory ActivityReport.fromJson(Map<String, Object?> json) => ActivityReport(
     id: (json['id'] as num?)?.toInt(),
     userId: (json['user_id'] as num?)?.toInt(),

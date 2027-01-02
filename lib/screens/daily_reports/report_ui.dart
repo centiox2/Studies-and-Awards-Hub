@@ -20,8 +20,6 @@ typedef TagColors = ToneSet;
 
 TagColors negativeTag(ThemeData theme) => Clarity.of(theme).red;
 
-TagColors doingTag(ThemeData theme) => Clarity.of(theme).blue;
-
 /// Waiting on someone: a calm violet, apart from Blocked's red.
 TagColors waitingTag(ThemeData theme) => Clarity.of(theme).purple;
 
@@ -576,10 +574,6 @@ class FilterPills<T> extends StatelessWidget {
     ],
   );
 }
-
-/// An outlined button in the red of returning and deleting.
-ButtonStyle dangerOutline(ThemeData theme) =>
-    buttonStyle(Clarity.of(theme), AppSizes.of(theme), ButtonKind.delete);
 
 /// A count with − and + buttons, and a box to type it.
 class CountStepper extends StatefulWidget {

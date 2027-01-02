@@ -126,15 +126,6 @@ class WindowsOcrResult {
   final String? error;
 }
 
-/// Reads the text in the image at [path], one line per text line.
-Future<String> readTextOnWindows(String path) async {
-  final r = (await readTextsOnWindows([path])).single;
-  if (r.error != null) {
-    throw WindowsOcrException('Windows couldn’t read that image (${r.error}).');
-  }
-  return r.text ?? '';
-}
-
 /// Reads many images in one go (Windows' reader starts once, which is much
 /// quicker than once per photo). [onProgress] gets the number done so far.
 /// A photo that can't be read gets an [WindowsOcrResult.error]; the rest

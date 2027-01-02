@@ -145,9 +145,6 @@ class ChangeHistory extends Notifier<List<RecentChange>> {
   static void register(String kind, UndoHandler handler) =>
       _handlers[kind] = handler;
 
-  /// For tests.
-  static void clearHandlers() => _handlers.clear();
-
   int? _owner;
 
   String get _key => 'recent_changes:${_owner ?? 0}';

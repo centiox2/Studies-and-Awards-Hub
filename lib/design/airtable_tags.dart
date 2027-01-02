@@ -319,9 +319,6 @@ class AirtableTags {
   static Color namedBar(String? color, String v) =>
       _bar(_palette.containsKey(color) ? color! : _name(const {}, v));
 
-  /// A status's tag colour for a chart bar.
-  static Color statusBar(String v) => _bar(_name(_status, v));
-
   static Color _bar(String name) => _color(
     name.endsWith('Light2') ? name.replaceAll('Light2', 'Light1') : name,
   );

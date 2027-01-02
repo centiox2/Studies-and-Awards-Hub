@@ -1396,10 +1396,6 @@ class _RenderTabsWithTools extends RenderBox
   }
 }
 
-/// Two letters for an avatar: "Morgan" → "MO", "Admin" → "AD".
-String initialsOf(String name) =>
-    name.trim().isEmpty ? '' : personLetters(name);
-
 /// A small "You" tag beside the signed-in person's own name.
 class YouTag extends StatelessWidget {
   const YouTag({super.key});
