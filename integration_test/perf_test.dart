@@ -33,6 +33,8 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('timing', (tester) async {
+    // (Without this what is typed goes nowhere in a real window.)
+    tester.testTextInput.register();
     // Each widget's build shows on the timeline, so the slow ones can be
     // named (profile builds only).
     debugProfileBuildsEnabled = true;

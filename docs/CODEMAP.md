@@ -2415,6 +2415,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 ## Other docs (`docs/`)
 
 - [app-insights.md](../docs/app-insights.md): Insights and security
+- [background.md](../docs/background.md): In the background: what runs when nobody is looking
 - [client-file.md](../docs/client-file.md): Version 4.0: one client file
 - [daily-reports-design-brief.md](../docs/daily-reports-design-brief.md): Design brief: Daily reports redesign (S&A Hub)
 - [daily-reports-design-feedback-1.md](../docs/daily-reports-design-feedback-1.md): Daily reports design: changes, round 1

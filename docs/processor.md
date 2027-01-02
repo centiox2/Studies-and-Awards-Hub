@@ -18,8 +18,8 @@ running.
 Every page rests at 0.0–0.4% of one core. The drifting drawings and the clocks on Home
 were the only thing that never stopped; they now come to rest (24 seconds for a panel's
 drawing, a minute without the mouse or keyboard for the rest) and start again when someone
-is there. While the window is hidden only two small things go on: a question to the server
-every two minutes, for notifications, and sending changes that still wait to go online.
+is there. While the window is hidden hardly anything goes on:
+[background.md](background.md).
 
 ## When something changes
 

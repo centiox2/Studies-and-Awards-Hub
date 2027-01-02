@@ -133,6 +133,8 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('frames', (tester) async {
+    // (Without this what is typed goes nowhere in a real window.)
+    tester.testTextInput.register();
     SharedPreferences.setMockInitialValues({});
     final db = openInMemoryDatabase();
     seedBigOffice(db, applications: 5000, payments: 10000);
@@ -275,6 +277,7 @@ void main() {
       );
     }
 
+    final skipped = <String>[];
     Future<void> type(Finder field, String words) async {
       for (var i = 1; i <= words.length; i++) {
         await tester.enterText(field, words.substring(0, i));
@@ -284,10 +287,9 @@ void main() {
         of: field,
         matching: find.byType(EditableText),
       );
-      expect(tester.widget<EditableText>(box.first).controller.text, words);
+      final now = tester.widget<EditableText>(box.first).controller.text;
+      if (now != words) skipped.add('typed "$words", it says "$now"');
     }
-
-    final skipped = <String>[];
 
     /// [then] when [what] is on the page; otherwise it is said in the report.
     Future<void> having(

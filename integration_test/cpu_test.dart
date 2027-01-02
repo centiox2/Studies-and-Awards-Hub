@@ -123,6 +123,8 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('what the processor does', (tester) async {
+    // (Without this what is typed goes nowhere in a real window.)
+    tester.testTextInput.register();
     SharedPreferences.setMockInitialValues({});
     final db = openInMemoryDatabase();
     seedBigOffice(db);
