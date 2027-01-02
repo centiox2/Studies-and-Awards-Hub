@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/favourites_service.dart';
@@ -1099,7 +1100,7 @@ class _TableViewState extends ConsumerState<_TableView> {
     GridWords words,
   ) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     final mine = ref.watch(gridMineProvider(_id));
     data = _mineRows.of(data, mine);
     final search = _search.text.trim(), phone = widget.phone;

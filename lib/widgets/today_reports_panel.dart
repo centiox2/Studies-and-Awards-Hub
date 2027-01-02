@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import '../design/app_theme.dart';
 import '../services/daily_reports_service.dart';
 import '../state/app_state.dart';
@@ -19,7 +20,7 @@ final todayReportsProvider = FutureProvider.autoDispose<ReportSummary?>((
   ref.watch(reportsChangedProvider);
   ref.watch(cloudSyncProvider.select((s) => s.phase == SyncPhase.live));
   final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
+  final today = midnightOf(now);
   try {
     return await ref.read(dailyReportsProvider).summary(today, today);
   } catch (_) {

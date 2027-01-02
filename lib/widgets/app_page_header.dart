@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import '../screens/weekly_tracker/new_week_dialog.dart';
 import '../state/app_state.dart';
 import '../services/favourites_service.dart';
@@ -75,7 +76,7 @@ class _AppPageHeaderState extends ConsumerState<AppPageHeader> {
       );
     }
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     // The sync chip (phones show it in the top bar instead).
     final sync =
         ref.watch(cloudSyncProvider.select((s) => s.phase)) != SyncPhase.off &&

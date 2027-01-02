@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/error_reporter.dart';
 import '../../services/leave_service.dart';
@@ -40,7 +41,7 @@ Map<DateTime, List<ActivityReport>> tasksByDay(
     if (!approved && t.review == ReviewState.approved) continue;
     final d = weekDayOf(t);
     if (d == null) continue;
-    (out[DateTime(d.year, d.month, d.day)] ??= []).add(t);
+    (out[midnightOf(d)] ??= []).add(t);
   }
   for (final l in out.values) {
     l.sort(taskDayOrder);

@@ -21,7 +21,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     final first = ref.watch(firstTrackedDayProvider) ?? today;
     DateTime monthsBack(int n) => DateTime(today.year, today.month - n + 1, 1);
     final from = switch (_range) {

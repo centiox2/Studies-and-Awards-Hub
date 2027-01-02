@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/section_tabs.dart';
 import '../../widgets/phone_bits.dart';
@@ -1730,7 +1731,7 @@ Future<void> _deleteTask(
 DateTime? _localDay(DateTime? d) {
   if (d == null) return null;
   final l = d.toLocal();
-  return DateTime(l.year, l.month, l.day);
+  return midnightOf(l);
 }
 
 /// An urgency in a list of choices: its bars, then its name.

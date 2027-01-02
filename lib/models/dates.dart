@@ -5,6 +5,8 @@ library;
 
 import 'package:intl/intl.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
+
 /// "2026-12-05": a day as the databases and the files keep it.
 String dateKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'
@@ -14,13 +16,13 @@ String dateKey(DateTime d) =>
 /// The day in an answer from the online database; anything else throws.
 DateTime readDay(Object? v) {
   final d = DateTime.parse('$v');
-  return DateTime(d.year, d.month, d.day);
+  return midnightOf(d);
 }
 
 /// [readDay], or null when there's none, or it isn't one.
 DateTime? readDayOrNull(Object? v) {
   final d = DateTime.tryParse('${v ?? ''}');
-  return d == null ? null : DateTime(d.year, d.month, d.day);
+  return d == null ? null : midnightOf(d);
 }
 
 /// "5 Dec", with the year when it isn't this one.
@@ -31,8 +33,8 @@ String shortDay(DateTime d) =>
 /// "today, 2:30 PM", "yesterday, 9:05 AM", "3 Dec, 4:00 PM".
 String whenSaid(DateTime t) {
   final now = DateTime.now();
-  final day = DateTime(t.year, t.month, t.day);
-  final today = DateTime(now.year, now.month, now.day);
+  final day = midnightOf(t);
+  final today = midnightOf(now);
   final time = Dates.time12.format(t);
   if (day == today) return 'today, $time';
   if (day == today.subtract(const Duration(days: 1))) return 'yesterday, $time';

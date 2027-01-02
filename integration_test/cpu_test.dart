@@ -20,7 +20,6 @@ import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
-import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/widgets/drifting_drawings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -126,14 +125,26 @@ void main() {
       String say(ProfileFunction f) {
         final what = f.function;
         final url = (f.resolvedUrl ?? '').split('/').last;
-        final name = what is FuncRef ? what.name : '${(what as dynamic).name}';
-        return '$name ($url)';
+        if (what is! FuncRef) return '${(what as dynamic).name}';
+        final line = what.location?.line;
+        final owner = what.owner;
+        final of = owner is ClassRef || owner is FuncRef
+            ? '${(owner as dynamic).name}.'
+            : '';
+        return '$of${what.name} ($url${line == null ? '' : ':$line'})';
       }
 
       final all = samples.functions ?? const <ProfileFunction>[];
-      bool ours(ProfileFunction f) =>
-          (f.resolvedUrl ?? '').contains('package:client_tracker/') ||
-          (f.resolvedUrl ?? '').contains('/repo/lib/');
+      bool ours(ProfileFunction f) {
+        final url = f.resolvedUrl ?? '';
+        return url.contains('client_tracker/') ||
+            url.contains('/lib/') &&
+                !url.contains('/packages/') &&
+                !url.toLowerCase().contains('pub') &&
+                !url.startsWith('dart:') &&
+                !url.startsWith('package:');
+      }
+
       List<String> top(
         Iterable<ProfileFunction> of,
         int Function(ProfileFunction) by,
@@ -145,6 +156,12 @@ void main() {
         ];
       }
 
+      if (!report.containsKey('urls')) {
+        // (Where the profiler says functions are, should none be ours.)
+        report['urls'] = {for (final f in all.take(400)) f.resolvedUrl ?? ''}
+            .take(60)
+            .toList();
+      }
       report[name] = {
         'took': took,
         'cpu': ms,
@@ -264,6 +281,9 @@ void main() {
 
     // Looking for an application.
     nav.set(AppTab.applications);
+    await settle(2);
+    final list = find.text('All applications');
+    if (list.evaluate().isNotEmpty) await tester.tap(list.first);
     await settle(2);
     final search = find.byKey(const ValueKey('applications-search'));
     if (search.evaluate().isNotEmpty) {

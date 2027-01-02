@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
@@ -459,7 +460,7 @@ Future<void> _review(
   var failed = 0;
   for (final c in chosen) {
     final t = c.when;
-    final d = t == null ? day : DateTime(t.year, t.month, t.day);
+    final d = t == null ? day : midnightOf(t);
     // Money going out that the admin ticked is a refund: it comes off the
     // day's revenue (refunds are negative amounts).
     final cents = revenueAmountFor(c.payment);

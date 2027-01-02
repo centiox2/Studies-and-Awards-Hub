@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/students_checks.dart';
@@ -72,10 +73,7 @@ class _WorkloadDialog extends StatelessWidget {
     final c = context.clarity;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final now = today ?? DateTime.now();
-    final rows = studentWorkload(
-      students,
-      DateTime(now.year, now.month, now.day),
-    );
+    final rows = studentWorkload(students, midnightOf(now));
     const stages = StudentStage.values;
     const nameWidth = 170.0, cell = 92.0;
     final width = nameWidth + cell * (stages.length + 2) + 8;

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/buttons.dart'
@@ -584,7 +585,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     _copyChosen = null;
     final header = _header(context, data, tab, phone);
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
 
     // The Quick view tab: everyone's students for whoever sees them all,
     // else your own; those still being followed.

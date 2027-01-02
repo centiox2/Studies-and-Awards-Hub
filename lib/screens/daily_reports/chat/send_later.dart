@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../database/fast_dates.dart' show midnightOf;
 import '../../../l10n/words.dart';
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
@@ -103,7 +104,7 @@ Future<DateTime?> _other(BuildContext context) async {
   final now = DateTime.now();
   final day = await showDatePicker(
     context: context,
-    firstDate: DateUtils.dateOnly(now),
+    firstDate: midnightOf(now),
     lastDate: DateTime(now.year + 1, now.month, now.day - 1),
     initialDate: now,
   );

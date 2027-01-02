@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/favourites_service.dart';
@@ -26,7 +27,7 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
   tab,
 ) {
   final now = ref.watch(homeClockProvider);
-  final today = DateUtils.dateOnly(now);
+  final today = midnightOf(now);
   switch (tab) {
     case AppTab.home:
       return 'The week’s figures';
@@ -58,7 +59,7 @@ final homePageLineProvider = Provider.autoDispose.family<String?, AppTab>((
           : '${week.totals.total} this week';
     case AppTab.revenue:
       // The device's own day, as Revenue goes by.
-      final d = DateUtils.dateOnly(DateTime.now());
+      final d = midnightOf(DateTime.now());
       final n = ref.watch(
         revenueDaysProvider((d, d)).select((days) => days.single.count),
       );

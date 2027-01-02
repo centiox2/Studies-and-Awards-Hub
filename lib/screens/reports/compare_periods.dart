@@ -4,7 +4,7 @@ part of 'reports_screen.dart';
 /// those who see it) money, overall and per person.
 typedef DateSpan = (DateTime, DateTime);
 
-DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+DateTime _day(DateTime d) => midnightOf(d);
 
 /// The ways to pick a period quickly.
 enum ComparePreset {

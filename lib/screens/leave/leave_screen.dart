@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/holidays_service.dart';
 import '../../services/leave_service.dart';
@@ -46,7 +47,7 @@ class LeaveDialog extends ConsumerStatefulWidget {
 class _LeaveDialogState extends ConsumerState<LeaveDialog> {
   late LeaveTab _tab = widget.initialTab;
   late DateTime _month = _firstOfMonth(DateTime.now());
-  late DateTime _selected = DateUtils.dateOnly(DateTime.now());
+  late DateTime _selected = midnightOf(DateTime.now());
 
   /// A day was tapped on the calendar (not just today, chosen to start).
   bool _dayPicked = false;
@@ -116,7 +117,7 @@ class _LeaveDialogState extends ConsumerState<LeaveDialog> {
   }
 
   Future<void> _ask() async {
-    final today = _data?.today ?? DateUtils.dateOnly(DateTime.now());
+    final today = _data?.today ?? midnightOf(DateTime.now());
     // A weekday picked on the calendar, from today on, is the first guess.
     final picked =
         _tab == LeaveTab.calendar &&

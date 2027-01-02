@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'database/fast_dates.dart' show midnightOf;
 import 'l10n/language.dart';
 
 import 'design/app_theme.dart';
@@ -293,7 +294,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Timer? _clock;
   DateTime _today = _dateOnly(DateTime.now());
 
-  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+  static DateTime _dateOnly(DateTime d) => midnightOf(d);
 
   late final _todoReminder = TodoReminder(ref, (text, action, onAction) {
     if (!mounted) return;
@@ -476,7 +477,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       }
     }
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     ref.read(navTabProvider.notifier).set(AppTab.revenue);
     ref.read(revenueDateProvider.notifier).set(today);
     // Let the Revenue page come up behind the review.

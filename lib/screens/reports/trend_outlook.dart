@@ -35,11 +35,7 @@ class TrendSeries {
     final firstWorking = HolidayBook.isWorkday(start)
         ? start
         : HolidayBook.nextWorkday(start);
-    final partial = DateTime(
-      since.year,
-      since.month,
-      since.day,
-    ).isAfter(firstWorking);
+    final partial = midnightOf(since).isAfter(firstWorking);
     return TrendSeries._(
       [for (final i in keep) months[i]],
       [for (final i in keep) values[i]],

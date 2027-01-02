@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
@@ -1152,7 +1153,7 @@ String viewedAgo(DateTime at, DateTime now) {
   final d = now.difference(at);
   if (d.inMinutes < 1) return 'just now';
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-  final today = DateTime(now.year, now.month, now.day);
+  final today = midnightOf(now);
   if (!at.isBefore(today)) return '${d.inHours} h ago';
   if (!at.isBefore(today.subtract(const Duration(days: 1)))) {
     return 'yesterday';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/detail_pane.dart' show isTouchDevice;
@@ -74,7 +75,7 @@ enum WeekState {
 DateTime? weekDayOf(ActivityReport t) {
   if (!t.isOpen) {
     final s = t.submittedAt?.toLocal();
-    return t.date ?? (s == null ? t.dueDate : DateTime(s.year, s.month, s.day));
+    return t.date ?? (s == null ? t.dueDate : midnightOf(s));
   }
   return t.dueDate;
 }
@@ -999,7 +1000,7 @@ class TodayReportBar extends StatelessWidget {
     final today = meta.today;
     bool sentToday(ActivityReport t) {
       final s = t.submittedAt?.toLocal();
-      return s != null && DateTime(s.year, s.month, s.day) == today;
+      return s != null && midnightOf(s) == today;
     }
 
     final doneToday = sent.where(sentToday).toList();

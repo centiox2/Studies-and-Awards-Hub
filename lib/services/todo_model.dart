@@ -3,13 +3,14 @@
 /// easy to test.
 library;
 
+import '../database/fast_dates.dart' show midnightOf;
 import '../models/holidays.dart';
 import '../models/dates.dart';
 
 /// "Now" for the to-do list (tests set it).
 DateTime Function() todoClock = DateTime.now;
 
-DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+DateTime dateOnly(DateTime d) => midnightOf(d);
 
 DateTime todoToday() => dateOnly(todoClock());
 

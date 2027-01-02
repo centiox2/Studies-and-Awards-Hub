@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/leave_service.dart';
@@ -116,7 +117,7 @@ class _HomeDayCardState extends ConsumerState<HomeDayCard> {
     }
     final start = ref.watch(reportStartProvider);
     if (start == null) return null;
-    final today = DateUtils.dateOnly(ref.watch(homeClockProvider));
+    final today = midnightOf(ref.watch(homeClockProvider));
     if (!DateUtils.isSameDay(start.meta.today, today)) return null;
     final b = start.badge;
     return b.needsReport || b.submittedToday ? b.submittedToday : null;

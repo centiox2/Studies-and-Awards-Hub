@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../database/fast_dates.dart' show midnightOf;
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
 import '../../../services/edit_queue.dart';
@@ -454,7 +455,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final m = _chat.messages.where((m) => m.id == top).firstOrNull;
     if (m == null) return;
     final d = m.createdAt;
-    _dayOver.value = _day(DateTime(d.year, d.month, d.day));
+    _dayOver.value = _day(midnightOf(d));
     _dayGone?.cancel();
     _dayGone = Timer(const Duration(milliseconds: 1400), () {
       if (mounted) _dayOver.value = null;
@@ -594,7 +595,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final out = <_Item>[if (_chat.chat?.more ?? false) _Older()];
     DateTime? day;
     void onDay(DateTime at) {
-      final d = DateTime(at.year, at.month, at.day);
+      final d = midnightOf(at);
       if (d == day) return;
       day = d;
       out.add(_Chip(_day(d), strong: true));

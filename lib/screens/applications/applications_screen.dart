@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/parts/choices.dart' show AppChip;
@@ -188,11 +189,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     bool phone,
   ) {
     final now = DateTime.now();
-    final key = (
-      ref.read(dataVersionProvider),
-      phone,
-      DateTime(now.year, now.month, now.day),
-    );
+    final key = (ref.read(dataVersionProvider), phone, midnightOf(now));
     if (_quickBuilt == null || _quickFor != key) {
       _quickFor = key;
       _quickBuilt = ApplicationsQuickView(

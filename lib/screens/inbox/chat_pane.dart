@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/inbox_service.dart';
@@ -243,7 +244,7 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
   }
 
   ReportsMeta get _meta => ReportsMeta(
-    today: DateUtils.dateOnly(DateTime.now()),
+    today: midnightOf(DateTime.now()),
     myId: _me,
     myName: ref.read(currentUserProvider)?.fullName ?? 'You',
     myDepartmentId: null,

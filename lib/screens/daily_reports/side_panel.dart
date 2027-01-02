@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../state/app_state.dart';
@@ -299,8 +300,7 @@ class _ThisWeek extends StatelessWidget {
     final meta = start.meta;
     final today = meta.today;
     final monday = today.subtract(Duration(days: today.weekday - 1));
-    bool thisWeek(DateTime? d) =>
-        d != null && !DateTime(d.year, d.month, d.day).isBefore(monday);
+    bool thisWeek(DateTime? d) => d != null && !midnightOf(d).isBefore(monday);
 
     final sent = [
       for (final s in start.submissions)

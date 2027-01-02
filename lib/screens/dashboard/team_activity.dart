@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/profile_service.dart' show staffPersonNamedProvider;
@@ -486,7 +487,7 @@ Future<void> showTeamActivity(
     builder: (dialogContext) {
       final currency = ref.read(currencyProvider);
       final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
+      final today = midnightOf(now);
       final title = DateUtils.isSameDay(day, today)
           ? 'Team activity today'
           : 'Team activity, ${Dates.longDay.format(day)}';

@@ -1,3 +1,4 @@
+import '../database/fast_dates.dart' show midnightOf;
 import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 
@@ -99,7 +100,7 @@ void addRevenueSheets(
   // after a Monday-Friday week).
   final end = totals.keys.fold(to, (a, b) => b.isAfter(a) ? b : a);
   for (
-    var d = DateTime(from.year, from.month, from.day);
+    var d = midnightOf(from);
     !d.isAfter(end);
     d = DateTime(d.year, d.month, d.day + 1)
   ) {

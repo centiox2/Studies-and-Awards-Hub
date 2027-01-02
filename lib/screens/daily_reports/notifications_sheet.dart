@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/phone_alerts.dart' show PhoneAlerts;
@@ -192,8 +193,8 @@ bool notificationShown(ReportNotification n, NotificationFilter f) =>
 
 /// "Today", "Yesterday" or "Earlier", by the day it came (on this device).
 String notificationGroup(DateTime at, DateTime now) {
-  final day = DateTime(at.year, at.month, at.day);
-  final today = DateTime(now.year, now.month, now.day);
+  final day = midnightOf(at);
+  final today = midnightOf(now);
   final days = today.difference(day).inDays;
   return days <= 0
       ? 'Today'

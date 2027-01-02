@@ -31,7 +31,7 @@ class _StaffProfileDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     final friday = today.add(Duration(days: 5 - today.weekday));
     final first = ref.watch(firstTrackedDayProvider) ?? today;
     final report = ref.watch(reportProvider((first, friday)));

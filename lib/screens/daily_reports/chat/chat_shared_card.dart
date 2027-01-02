@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../database/fast_dates.dart' show midnightOf;
 import '../../../design/app_theme.dart';
 import '../../../repositories/revenue_repository.dart' show formatMoney;
 import '../../../services/app_links.dart';
@@ -81,7 +82,7 @@ Future<void> openSharedCard(
       if (_article(card) case final a?) await showNewsArticle(context, a);
     case SharedKind.revenue:
       final to = card.date('to');
-      final today = DateUtils.dateOnly(DateTime.now());
+      final today = midnightOf(DateTime.now());
       if (to != null) {
         ref
             .read(revenueDateProvider.notifier)

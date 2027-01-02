@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../models/holidays.dart';
 import '../../services/leave_service.dart';
 import '../../design/app_theme.dart';
@@ -67,7 +68,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
   }
 
   Future<void> _pick() async {
-    final now = DateUtils.dateOnly(DateTime.now());
+    final now = midnightOf(DateTime.now());
     // What the online database accepts: from 60 days back (sick days
     // put in afterwards) to a year ahead.
     final first = now.subtract(const Duration(days: 60));
@@ -91,8 +92,8 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
     if (picked != null && mounted) {
       setState(() {
         _range = DateTimeRange(
-          start: DateUtils.dateOnly(picked.start),
-          end: DateUtils.dateOnly(picked.end),
+          start: midnightOf(picked.start),
+          end: midnightOf(picked.end),
         );
         if (_range!.start != _range!.end) _half = null;
         _error = null;
@@ -112,7 +113,7 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
 
   /// Why it can't be sent yet, as the online database would say it.
   String? _problem(DateTimeRange r) {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     if (r.start.isAfter(today.add(const Duration(days: 366)))) {
       return describeLeaveError('too_far');
     }

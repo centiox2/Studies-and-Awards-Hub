@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../models/holidays.dart';
 import '../../services/app_diagnostic_log.dart';
@@ -1082,7 +1083,7 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   // ------------------------------------------------------------- Words ---
 
   String _when(DateTime at) {
-    final day = DateTime(at.year, at.month, at.day);
+    final day = midnightOf(at);
     if (day == _today) return 'today ${_time.format(at)}';
     if (day == _today.subtract(const Duration(days: 1))) {
       return 'yesterday ${_time.format(at)}';

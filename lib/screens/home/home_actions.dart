@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
@@ -97,7 +98,7 @@ final homeActionsProvider = Provider.autoDispose<List<BarAction>>((ref) {
         'Scan payments',
         (context, ref) {
           final now = DateTime.now();
-          final today = DateTime(now.year, now.month, now.day);
+          final today = midnightOf(now);
           ref.read(revenueDateProvider.notifier).set(today);
           ref.read(appActionsProvider).selectTab(AppTab.revenue);
           scanPaymentPhotos(context, ref, today);

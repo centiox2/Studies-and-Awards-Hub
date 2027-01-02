@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/inbox_service.dart';
@@ -639,7 +640,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       ),
     );
     // Found ones are a few: they have no parts.
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     String? part(InboxRow r) => searching
         ? null
         : r is InboxChat && r.pinned
@@ -1038,8 +1039,8 @@ class _InboxTile extends StatelessWidget {
   static final _year = Dates.dayMonthYear;
 
   static String when(DateTime at, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(at.year, at.month, at.day);
+    final today = midnightOf(now);
+    final day = midnightOf(at);
     // (Rounded: a day is 23 hours when the clocks change.)
     final ago = (today.difference(day).inHours / 24).round();
     if (ago <= 0) return _time.format(at);

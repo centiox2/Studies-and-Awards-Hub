@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/students_service.dart';
@@ -35,7 +36,7 @@ final overviewStudentsProvider = FutureProvider<void>((ref) async {
 });
 
 /// Today, Monday-based dates only.
-DateTime _today() => DateUtils.dateOnly(DateTime.now());
+DateTime _today() => midnightOf(DateTime.now());
 
 class _Line extends StatelessWidget {
   const _Line({
@@ -127,7 +128,7 @@ class _Heading extends StatelessWidget {
 
 String _due(DateTime? due, DateTime today) {
   if (due == null) return '';
-  final d = DateUtils.dateOnly(due);
+  final d = midnightOf(due);
   if (d.isBefore(today)) return 'Overdue';
   if (d == today) return 'Today';
   return Dates.dayMonth.format(d);
@@ -142,8 +143,8 @@ String _clock(DateTime t) =>
 String myDayTaskDue(ActivityReport t, DateTime now) {
   final at = t.dueAt;
   if (at == null) return '';
-  final today = DateUtils.dateOnly(now);
-  final day = DateUtils.dateOnly(at);
+  final today = midnightOf(now);
+  final day = midnightOf(at);
   if (day.isBefore(today) || (t.dueMinute != null && at.isBefore(now))) {
     return 'Overdue';
   }
@@ -200,7 +201,7 @@ class MyDayPanel extends ConsumerWidget {
             !t.isSnoozedOn(today) &&
             !t.startsLater &&
             t.dueDate != null &&
-            !DateUtils.dateOnly(t.dueDate!).isAfter(today))
+            !midnightOf(t.dueDate!).isAfter(today))
           t,
     ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
 

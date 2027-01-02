@@ -24,10 +24,10 @@ String _problemWhy(AppProblem p) => switch (p.source) {
 
 String _whenSeen(DateTime at) {
   final now = DateTime.now();
-  final day = DateUtils.dateOnly(at);
+  final day = midnightOf(at);
   final time = Dates.time12.format(at).toLowerCase();
-  if (day == DateUtils.dateOnly(now)) return 'today at $time';
-  if (day == DateUtils.dateOnly(now).subtract(const Duration(days: 1))) {
+  if (day == midnightOf(now)) return 'today at $time';
+  if (day == midnightOf(now).subtract(const Duration(days: 1))) {
     return 'yesterday at $time';
   }
   return Dates.dayMonth.format(at);

@@ -15,7 +15,7 @@ bool isFutureDay(DateTime date) =>
 
 /// The Monday of [date]'s week.
 DateTime mondayOf(DateTime date) {
-  final d = DateTime(date.year, date.month, date.day);
+  final d = midnightOf(date);
   return d.subtract(Duration(days: d.weekday - DateTime.monday));
 }
 

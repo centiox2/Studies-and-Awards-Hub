@@ -4,12 +4,13 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../design/tone.dart';
 import '../../l10n/words.dart';
 import '../../services/world_clocks.dart';
-import '../../state/app_used.dart';
 import '../../state/app_visibility.dart';
+import '../../widgets/app_used.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import 'home_data.dart';
@@ -38,9 +39,11 @@ class _HomeClocksState extends ConsumerState<HomeClocks> {
   Timer? _timer;
   double _wide = 0;
   bool _over = false;
+  late final _used = AppUsed()..addListener(() => setState(() {}));
 
   @override
   void dispose() {
+    _used.dispose();
     _timer?.cancel();
     _scroll?.dispose();
     super.dispose();
@@ -85,7 +88,7 @@ class _HomeClocksState extends ConsumerState<HomeClocks> {
       !still &&
           PageActivity.of(context) &&
           ref.watch(appInFrontProvider) &&
-          ref.watch(appUsedProvider),
+          _used.value,
     );
     final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
     final wide = 206 * scale;
@@ -207,9 +210,7 @@ class _Place extends StatelessWidget {
       CallTime.closed => c.tone(Tone.amber).fg,
       _ => c.textMuted,
     };
-    final days = DateUtils.dateOnly(time)
-        .difference(DateUtils.dateOnly(here))
-        .inHours;
+    final days = midnightOf(time).difference(midnightOf(here)).inHours;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Dt.s16),

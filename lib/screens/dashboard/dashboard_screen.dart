@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/fast_dates.dart' as fast show today;
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/client_count_repository.dart';
@@ -339,7 +340,7 @@ class _WeekPanel extends ConsumerWidget {
         ),
       );
     }
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     final days = data.days;
     final totals = data.totals;
     bool entered(DayWithCounts d) => d.workingRows.any((r) => r.total > 0);
@@ -353,7 +354,7 @@ class _WeekPanel extends ConsumerWidget {
         before == null ? (null, DeltaTone.neutral) : deltaVsLast(now, before);
 
     StatusPill status(DayWithCounts d) {
-      final date = DateUtils.dateOnly(d.day.date);
+      final date = midnightOf(d.day.date);
       if (d.isHoliday) return const StatusPill('Holiday');
       if (entered(d)) {
         return const StatusPill('Entered', tone: PillTone.positive);
@@ -1177,7 +1178,7 @@ class _TodayPanel extends ConsumerWidget {
     final allowed = ref.watch(availableAppTabsProvider);
     final showTodo = allowed.contains(AppTab.todo);
     final showApps = allowed.contains(AppTab.applications);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     void go(AppTab tab) => ref.read(appActionsProvider).selectTab(tab);
 
     final todos = showTodo

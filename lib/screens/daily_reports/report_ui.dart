@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -193,7 +194,7 @@ String sentText(ActivityReport t, DateTime today) {
     final d = t.date;
     return d == null ? '' : 'Sent ${d == today ? 'today' : _day(d, today)}';
   }
-  final day = DateTime(at.year, at.month, at.day);
+  final day = midnightOf(at);
   if (day == today) return 'Sent ${_time.format(at)}';
   if (day == today.subtract(const Duration(days: 1))) {
     return 'Sent yesterday ${_time.format(at)}';

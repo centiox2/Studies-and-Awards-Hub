@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import '../../widgets/motion.dart';
 
@@ -102,7 +103,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
 
   static DateTime _today() {
     final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
+    return midnightOf(n);
   }
 
   void _add(DateTime day) {

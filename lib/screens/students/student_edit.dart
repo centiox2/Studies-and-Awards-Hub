@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/students_service.dart';
@@ -203,7 +204,7 @@ Future<StepPick?> pickStepDay(
   DateTime? current,
 }) async {
   final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
+  final today = midnightOf(now);
   if (current != null) {
     // Has a date: change it or clear it.
     final choice = await showAppDialog<String>(

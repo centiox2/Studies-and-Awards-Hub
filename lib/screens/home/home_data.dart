@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../l10n/language.dart';
 import '../../services/app_links.dart';
 import '../../services/daily_reports_service.dart';
@@ -140,7 +141,7 @@ List<HomeNeed> homeNeeds({
   List<Student> followUps = const [],
   Map<String, String> names = const {},
 }) {
-  final today = DateUtils.dateOnly(now);
+  final today = midnightOf(now);
   final out = <HomeNeed>[];
   for (final t in tasks) {
     if (!t.isOpen || t.isSnoozedOn(today)) continue;
@@ -163,7 +164,7 @@ List<HomeNeed> homeNeeds({
     }
     final at = t.dueAt;
     if (at == null || t.startsLater) continue;
-    final day = DateUtils.dateOnly(at);
+    final day = midnightOf(at);
     final timed = t.dueMinute != null;
     if (day.isBefore(today) || (timed && at.isBefore(now))) {
       out.add(
@@ -468,7 +469,7 @@ class HomeDay {
 final homeDayProvider = Provider.autoDispose<HomeDay>((ref) {
   final tabs = ref.watch(availableAppTabsProvider);
   final now = ref.watch(homeClockProvider);
-  final today = DateUtils.dateOnly(now);
+  final today = midnightOf(now);
 
   final hasTasks = tabs.contains(AppTab.dailyReports);
   final start = hasTasks ? ref.watch(reportViewProvider) : null;

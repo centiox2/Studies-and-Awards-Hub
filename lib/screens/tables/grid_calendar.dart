@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/grid_edits.dart';
@@ -136,7 +137,7 @@ class GridCalendar extends StatefulWidget {
 class _GridCalendarState extends State<GridCalendar> {
   static DateTime get _today {
     final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
+    return midnightOf(now);
   }
 
   late DateTime _month = DateTime(_today.year, _today.month);

@@ -72,7 +72,7 @@ class Application {
       var y = int.parse(m[3]!);
       if (y < 100) y += 2000;
       if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
-      final t = DateTime(y, mo, d);
+      final t = localDay(y, mo, d);
       if (t.month != mo) continue;
       out.add((t, m[4]!.trim()));
     }
@@ -86,7 +86,7 @@ class Application {
   int? offerWaitDays(DateTime today) {
     if (offerDate != null || appDate == null || !inProgress) return null;
     if (ApplicationRepository.isPastOffer(status)) return null;
-    final t = DateTime(today.year, today.month, today.day);
+    final t = midnightOf(today);
     final days = t.difference(appDate!).inDays;
     return days < 0 ? 0 : days;
   }
@@ -125,7 +125,7 @@ class Application {
   static DateTime? _calendarDate(int d, int mo, int y) {
     if (y < 100) y += 2000;
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-    final t = DateTime(y, mo, d);
+    final t = localDay(y, mo, d);
     return t.month == mo ? t : null;
   }
 
@@ -150,9 +150,17 @@ class Application {
     followUp: (r['follow_up'] as String?) ?? '',
     position: (r['position'] as int?) ?? 0,
     updatedAt: r['updated_at'] is String
-        ? DateTime.tryParse(r['updated_at']! as String)
+        ? _stamp(r['updated_at']! as String)
         : null,
   );
+
+  static DateTime? _stamp(String v) {
+    try {
+      return parseStamp(v);
+    } on FormatException {
+      return null;
+    }
+  }
 
   static DateTime? _date(Object? v) {
     if (v is! String || v.isEmpty) return null;
@@ -163,7 +171,7 @@ class Application {
       final m = int.tryParse(v.substring(5, 7));
       final d = int.tryParse(v.substring(8, 10));
       if (y != null && m != null && d != null) {
-        final t = DateTime(y, m, d);
+        final t = localDay(y, m, d);
         if (t.month == m && t.day == d) return t;
       }
     }
@@ -430,7 +438,7 @@ class ApplicationRepository {
   /// The changes recorded from [first] to [last] (whole days, local time),
   /// newest first.
   List<ApplicationChange> changesBetween(DateTime first, DateTime last) {
-    final start = DateTime(first.year, first.month, first.day);
+    final start = midnightOf(first);
     final end = DateTime(last.year, last.month, last.day + 1);
     final day = start;
     final days = end.difference(start).inDays;
@@ -961,7 +969,7 @@ class ApplicationActivity {
   /// Applications with no change for this many days or more are flagged.
   static const staleDays = 14;
 
-  static DateTime _d(DateTime t) => DateTime(t.year, t.month, t.day);
+  static DateTime _d(DateTime t) => midnightOf(t);
 
   static String _oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 

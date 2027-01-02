@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import 'holidays.dart';
 import 'dates.dart';
 
@@ -41,7 +42,7 @@ enum LeaveStatus {
       values.where((s) => s.code == code).firstOrNull ?? pending;
 }
 
-DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+DateTime _day(DateTime d) => midnightOf(d);
 
 /// Monday to Friday from [start] to [end] without public holidays, both
 /// counted (0 when [end] is before [start]).

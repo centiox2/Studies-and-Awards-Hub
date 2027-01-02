@@ -656,10 +656,10 @@ class RevenueDateNotifier extends Notifier<DateTime> {
   @override
   DateTime build() {
     final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
+    return midnightOf(now);
   }
 
-  void set(DateTime day) => state = DateTime(day.year, day.month, day.day);
+  void set(DateTime day) => state = midnightOf(day);
 }
 
 /// When a number was last saved in this session — the tracker's quiet

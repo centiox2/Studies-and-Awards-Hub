@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
@@ -126,11 +127,8 @@ List<InstitutionTimeline> institutionTimelines(
   final toOffer = <String, List<int>>{};
   final toCoe = <String, List<int>>{};
   final waiting = <String, int>{};
-  int days(DateTime a, DateTime b) => DateTime(
-    b.year,
-    b.month,
-    b.day,
-  ).difference(DateTime(a.year, a.month, a.day)).inDays;
+  int days(DateTime a, DateTime b) =>
+      midnightOf(b).difference(midnightOf(a)).inDays;
   for (final a in apps) {
     final rto = a.rto.trim();
     if (rto.isEmpty) continue;

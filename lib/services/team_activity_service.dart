@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import '../repositories/revenue_repository.dart' show formatMoney;
 import '../state/app_state.dart';
 import '../state/app_visibility.dart';
@@ -168,7 +169,7 @@ class TeamActivityService {
   final Future<Object?> Function(String, [Map<String, Object?>?]) call;
 
   Future<TeamDay> day(DateTime day) async {
-    final d = DateTime(day.year, day.month, day.day);
+    final d = midnightOf(day);
     final ymd =
         '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'

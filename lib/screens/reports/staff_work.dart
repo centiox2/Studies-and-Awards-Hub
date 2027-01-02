@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/motion.dart' show Skeleton;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -186,7 +187,7 @@ class StaffWorkPanel extends ConsumerWidget {
                     : s.contactName.trim().toLowerCase() == name))
               s,
         ];
-        final now = DateUtils.dateOnly(DateTime.now());
+        final now = midnightOf(DateTime.now());
         final quiet = [
           for (final s in theirs)
             if (needsFollowUp(s, now)) s,

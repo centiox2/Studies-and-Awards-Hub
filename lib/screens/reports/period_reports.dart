@@ -5,7 +5,7 @@ part of 'reports_screen.dart';
 
 bool _within(DateTime? d, DateTime from, DateTime to) {
   if (d == null) return false;
-  final day = DateTime(d.year, d.month, d.day);
+  final day = midnightOf(d);
   return !day.isBefore(from) && !day.isAfter(to);
 }
 
@@ -495,7 +495,7 @@ class _ApplicationsReport extends ConsumerWidget {
     );
 
     // Waiting too long for an offer letter (today, whatever the period).
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     final waiting = [
       for (final a in apps)
         if (a.offerOverdue(today)) (a, a.offerWaitDays(today)!),

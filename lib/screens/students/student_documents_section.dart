@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/student_documents.dart';
 import '../../state/app_state.dart';
@@ -49,7 +50,7 @@ class StudentDocumentsSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     final list = docs;
     // Read only when an admin took client documents away from them.
     final may = ref.watch(mayDoProvider(ActionRight.studentDocs));
@@ -267,7 +268,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
   }
 
   Future<void> _pickDay() async {
-    final now = DateUtils.dateOnly(DateTime.now());
+    final now = midnightOf(DateTime.now());
     final picked = await showDatePicker(
       context: context,
       initialDate: _expires ?? now.add(const Duration(days: 180)),

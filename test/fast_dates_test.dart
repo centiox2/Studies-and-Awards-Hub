@@ -74,6 +74,26 @@ void main() {
     }
   });
 
+  test('midnightOf is the start of that day, whatever the time', () {
+    for (final t in [
+      DateTime(2026, 12, 5),
+      DateTime(2026, 12, 5, 23, 59, 59, 999, 999),
+      DateTime(1969, 7, 20, 3),
+      DateTime(2024, 2, 29, 12),
+      DateTime.utc(2026, 12, 5, 22, 30),
+    ]) {
+      expect(midnightOf(t), DateTime(t.year, t.month, t.day), reason: '$t');
+      expect(midnightOf(t).isUtc, isFalse);
+    }
+    expect(
+      identical(
+        midnightOf(DateTime(2026, 5, 4, 9)),
+        midnightOf(DateTime(2026, 5, 4, 17)),
+      ),
+      isTrue,
+    );
+  });
+
   test('today is local midnight today', () {
     final n = DateTime.now();
     expect(today(), DateTime(n.year, n.month, n.day));

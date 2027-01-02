@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/revenue_repository.dart';
@@ -134,7 +135,7 @@ List<(DateTime, String)> datedNotes(String notes) {
   List<(Application, ApplicationChange)> changes = const [],
   List<StudentDocument> documents = const [],
 }) {
-  final day = DateUtils.dateOnly(today);
+  final day = midnightOf(today);
   final all = <TimelineEntry>[
     for (final (d, text) in datedNotes(notes))
       TimelineEntry(kind: TimelineKind.note, at: d, title: text),
@@ -143,7 +144,7 @@ List<(DateTime, String)> datedNotes(String notes) {
         if (student.date(col.name) case final d?)
           TimelineEntry(
             kind: TimelineKind.step,
-            at: DateUtils.dateOnly(d),
+            at: midnightOf(d),
             title: col.name,
             item: col,
           ),
@@ -163,7 +164,7 @@ List<(DateTime, String)> datedNotes(String notes) {
     for (final p in payments)
       TimelineEntry(
         kind: TimelineKind.payment,
-        at: DateUtils.dateOnly(p.date),
+        at: midnightOf(p.date),
         title: p.purpose.isNotEmpty
             ? p.purpose
             : (p.isRefund ? 'Refund' : 'Payment'),
@@ -205,7 +206,7 @@ List<(DateTime, String)> datedNotes(String notes) {
     for (final d in documents)
       TimelineEntry(
         kind: TimelineKind.document,
-        at: DateUtils.dateOnly(d.expiresOn),
+        at: midnightOf(d.expiresOn),
         title: '${d.name} expires',
         detail: d.note,
         item: d,
@@ -213,11 +214,11 @@ List<(DateTime, String)> datedNotes(String notes) {
   ];
   final upcoming = [
     for (final e in all)
-      if (DateUtils.dateOnly(e.at).isAfter(day)) e,
+      if (midnightOf(e.at).isAfter(day)) e,
   ]..sort((a, b) => a.at.compareTo(b.at));
   final past = [
     for (final e in all)
-      if (!DateUtils.dateOnly(e.at).isAfter(day)) e,
+      if (!midnightOf(e.at).isAfter(day)) e,
   ]..sort((a, b) => b.at.compareTo(a.at));
   return (upcoming: upcoming, past: past);
 }
@@ -377,7 +378,7 @@ class _ClientTimelineState extends ConsumerState<ClientTimeline> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     final currency = ref.watch(currencyProvider);
     final repo = ref.read(applicationRepositoryProvider);
     final t = buildTimeline(

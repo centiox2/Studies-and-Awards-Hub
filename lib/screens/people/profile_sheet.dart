@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/inbox_service.dart';
 import '../../services/profile_service.dart';
@@ -33,7 +34,7 @@ import '../../models/dates.dart';
 Widget? personAwayLine(BuildContext context, WidgetRef ref, int userId) {
   final upcoming = ref.watch(upcomingLeaveProvider).value;
   if (upcoming == null) return null;
-  final today = DateUtils.dateOnly(DateTime.now());
+  final today = midnightOf(DateTime.now());
   final next = [
     for (final r in upcoming.team)
       if (r.userId == userId && !r.end.isBefore(today)) r,
@@ -85,8 +86,8 @@ String lastActiveText(DateTime? at, {DateTime? now}) {
   final d = n.difference(at);
   if (d.inMinutes < 5) return 'Just now';
   if (d.inMinutes < 60) return '${d.inMinutes} minutes ago';
-  final today = DateUtils.dateOnly(n);
-  final day = DateUtils.dateOnly(at);
+  final today = midnightOf(n);
+  final day = midnightOf(at);
   if (day == today) {
     return d.inHours == 1 ? 'An hour ago' : '${d.inHours} hours ago';
   }

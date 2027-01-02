@@ -110,9 +110,9 @@ class Week {
   /// Date-only containment (a [DateTime] with a time-of-day, e.g. now,
   /// still counts as "inside" its own day — including the end date itself).
   bool containsDate(DateTime d) {
-    final date = DateTime(d.year, d.month, d.day);
-    final start = DateTime(startDate.year, startDate.month, startDate.day);
-    final end = DateTime(endDate.year, endDate.month, endDate.day);
+    final date = midnightOf(d);
+    final start = midnightOf(startDate);
+    final end = midnightOf(endDate);
     return !date.isBefore(start) && !date.isAfter(end);
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../services/app_links.dart';
@@ -70,7 +71,7 @@ class HomeFiguresCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = ref.watch(availableAppTabsProvider);
     ref.watch(homeClockProvider);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     DateTime back(DateTime d, int n) => DateTime(d.year, d.month, d.day - n);
     final monday = back(today, today.weekday - 1);
     final figures = <Widget>[];

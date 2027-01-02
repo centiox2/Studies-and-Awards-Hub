@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/follow_ups.dart';
 import '../../state/app_state.dart';
@@ -85,7 +86,7 @@ class _ClientFollowUpSectionState extends ConsumerState<ClientFollowUpSection> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     final all = _all;
     final mine = all?.where((f) => f.userId == me).firstOrNull;
     return Column(
@@ -205,7 +206,7 @@ class _FollowUpWindow extends StatefulWidget {
 }
 
 class _FollowUpWindowState extends State<_FollowUpWindow> {
-  final _today = DateUtils.dateOnly(DateTime.now());
+  final _today = midnightOf(DateTime.now());
   late DateTime? _day = widget.now?.day;
   late final _note = TextEditingController(text: widget.now?.note ?? '');
   String? _wrongDay;

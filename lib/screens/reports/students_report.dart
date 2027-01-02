@@ -52,7 +52,7 @@ class _StudentsReport extends ConsumerWidget {
               ),
       );
     }
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = midnightOf(DateTime.now());
     final current = [
       for (final s in data.students)
         if (!s.finished) s,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/account_services.dart';
 import '../../state/app_state.dart';
@@ -175,7 +176,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year, now.month, now.day),
+      lastDate: midnightOf(now),
       initialDateRange: _days,
       helpText: 'Changes made between',
     );
@@ -195,8 +196,8 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
   }
 
   static String _dayLabel(DateTime d) {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final day = DateUtils.dateOnly(d);
+    final today = midnightOf(DateTime.now());
+    final day = midnightOf(d);
     if (day == today) return 'Today';
     if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
     return DateFormat(day.year == today.year ? 'EEEE d MMMM' : 'EEEE d MMMM y')
@@ -356,7 +357,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
       final rows = <Widget>[];
       DateTime? day;
       for (final e in _entries) {
-        final d = DateUtils.dateOnly(e.at.toLocal());
+        final d = midnightOf(e.at.toLocal());
         if (d != day) {
           day = d;
           rows.add(

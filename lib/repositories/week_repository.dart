@@ -1,3 +1,4 @@
+import '../database/fast_dates.dart' show midnightOf;
 import '../database/database.dart';
 import '../models/staff.dart';
 import 'row_snapshot.dart';
@@ -46,7 +47,7 @@ class WeekRepository {
 
   /// Monday of the week containing [date].
   static DateTime mondayOf(DateTime date) {
-    final d = DateTime(date.year, date.month, date.day);
+    final d = midnightOf(date);
     return d.subtract(Duration(days: d.weekday - 1));
   }
 

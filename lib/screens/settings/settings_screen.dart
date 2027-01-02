@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../models/staff.dart';
 import '../../repositories/auth_repository.dart';
@@ -1384,8 +1385,8 @@ class _AutoBackupSection extends ConsumerWidget {
     final browser = state.location == 'this browser';
     String when(DateTime t) {
       final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final day = DateTime(t.year, t.month, t.day);
+      final today = midnightOf(now);
+      final day = midnightOf(t);
       final time = Dates.time.format(t);
       if (day == today) return 'Today, $time';
       if (day == today.subtract(const Duration(days: 1))) {

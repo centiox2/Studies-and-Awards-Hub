@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/app_dialog.dart';
 import 'conversion_panel.dart';
 import '../../widgets/motion.dart';
@@ -45,7 +46,7 @@ class ApplicationsQuickView extends ConsumerWidget {
   /// Opens the full list, filtered to a status (or everything in progress).
   final void Function({String? status, bool inProgress}) onShowAll;
 
-  static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
+  static DateTime _day(DateTime t) => midnightOf(t);
 
   // The step dates, as functions that are the same object on every call
   // (they key the day counts in [build]).
@@ -1042,7 +1043,7 @@ Future<void> showHandling(
     String waited(Application a) {
       final t = lastActivity(a);
       if (t == null) return 'No dates yet';
-      final days = today.difference(DateTime(t.year, t.month, t.day)).inDays;
+      final days = today.difference(midnightOf(t)).inDays;
       return days <= 0
           ? 'Active today'
           : days == 1

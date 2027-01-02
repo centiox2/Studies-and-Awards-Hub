@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/follow_ups.dart';
@@ -87,7 +88,7 @@ class _HomeNeedsCardState extends ConsumerState<HomeNeedsCard> {
     final messenger = ScaffoldMessenger.of(context);
     final mine = ref.read(myFollowUpsProvider.notifier);
     final rec = n.studentId!;
-    final today = DateUtils.dateOnly(homeNow());
+    final today = midnightOf(homeNow());
     final was = ref
         .read(myFollowUpsProvider)
         ?.where((f) => f.rec == rec)

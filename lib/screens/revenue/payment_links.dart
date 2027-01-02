@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../services/daily_reports_service.dart';
@@ -576,7 +577,7 @@ class _PickPaymentDialogState extends ConsumerState<_PickPaymentDialog> {
     final List<RevenueEntry> found;
     if (q.isEmpty) {
       final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
+      final today = midnightOf(now);
       found = repo
           .entriesBetween(today.subtract(const Duration(days: 60)), today)
           .reversed

@@ -14,6 +14,7 @@ import 'dart:math' show max;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import 'inbox.dart';
 import 'notification_kind.dart';
 import 'visa.dart';
@@ -389,7 +390,7 @@ DateTime? _date(Object? v) =>
 /// A calendar day from the server ("2026-11-15"), as a local date.
 DateTime? _day(Object? v) {
   final d = _date(v);
-  return d == null ? null : DateTime(d.year, d.month, d.day);
+  return d == null ? null : midnightOf(d);
 }
 
 /// The time on the clock in Kenya (UTC+3, no daylight saving), where the
@@ -401,7 +402,7 @@ DateTime nairobiNow([DateTime? now]) =>
 /// Today's date in Kenya, as a local date (like [ReportsMeta.today]).
 DateTime nairobiToday([DateTime? now]) {
   final n = nairobiNow(now);
-  return DateTime(n.year, n.month, n.day);
+  return midnightOf(n);
 }
 
 const _unset = Object();

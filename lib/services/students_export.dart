@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 import 'students_service.dart';
@@ -35,7 +36,7 @@ Uint8List studentsToExcel(
   DateTime? today,
 }) {
   final now = today ?? DateTime.now();
-  final day = DateTime(now.year, now.month, now.day);
+  final day = midnightOf(now);
   final excel = Excel.createExcel();
   final sheet = excel['Students'];
   excel.setDefaultSheet('Students');

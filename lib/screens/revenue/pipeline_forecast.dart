@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/revenue_repository.dart';
@@ -108,7 +109,7 @@ int _median(List<int> xs, int fallback) {
   return s[s.length ~/ 2];
 }
 
-DateTime _d(DateTime t) => DateTime(t.year, t.month, t.day);
+DateTime _d(DateTime t) => midnightOf(t);
 
 PipelineForecast pipelineForecast(
   List<Application> apps,

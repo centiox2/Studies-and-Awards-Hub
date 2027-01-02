@@ -4,7 +4,7 @@ import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/home/home_clocks.dart';
 import 'package:client_tracker/screens/home/home_data.dart';
 import 'package:client_tracker/services/world_clocks.dart';
-import 'package:client_tracker/state/app_used.dart';
+import 'package:client_tracker/widgets/app_used.dart';
 import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

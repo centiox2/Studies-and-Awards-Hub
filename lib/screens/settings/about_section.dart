@@ -1,3 +1,4 @@
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/parts/parts.dart';
 
 import 'package:flutter/material.dart';
@@ -27,8 +28,8 @@ import '../../models/dates.dart';
 String _when(DateTime? t) {
   if (t == null) return '—';
   final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(t.year, t.month, t.day);
+  final today = midnightOf(now);
+  final day = midnightOf(t);
   final time = Dates.time.format(t);
   if (day == today) return 'today, $time';
   if (day == today.subtract(const Duration(days: 1))) return 'yesterday, $time';

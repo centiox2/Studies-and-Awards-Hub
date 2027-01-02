@@ -31,6 +31,9 @@ DateTime localDay(int y, int m, int d) {
   return _midnights[key] = DateTime(y, m, d);
 }
 
+/// Local midnight on the day of [t], as `DateTime(t.year, t.month, t.day)`.
+DateTime midnightOf(DateTime t) => localDay(t.year, t.month, t.day);
+
 /// "2026-12-05" → local midnight on that day, as [DateTime.parse] would.
 DateTime parseDay(String s) {
   final hit = _days[s];

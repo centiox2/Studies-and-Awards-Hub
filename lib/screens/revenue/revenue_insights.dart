@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
 import '../../state/app_state.dart';
@@ -54,9 +55,7 @@ enum InsightsPeriod { week, month, year, custom }
       DateTime(
         from.year,
         from.month,
-        from.day -
-            (DateUtils.dateOnly(to).difference(from).inHours / 24).round() -
-            1,
+        from.day - (midnightOf(to).difference(from).inHours / 24).round() - 1,
       ),
       DateTime(from.year, from.month, from.day - 1),
     ),
@@ -189,7 +188,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
 
   static DateTime _today() {
     final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
+    return midnightOf(n);
   }
 
   /// The chosen period, cut off at today.
@@ -223,8 +222,8 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
               start: today.subtract(const Duration(days: 29)),
               end: today,
             );
-        final from = DateTime(r.start.year, r.start.month, r.start.day);
-        final to = cap(DateTime(r.end.year, r.end.month, r.end.day));
+        final from = midnightOf(r.start);
+        final to = cap(midnightOf(r.end));
         String f(DateTime d) => Dates.dayMonthYear.format(d);
         return (from, to, '${f(from)} – ${f(to)}');
     }

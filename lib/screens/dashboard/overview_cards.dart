@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../widgets/motion.dart' show Skeleton;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -255,7 +256,7 @@ class WorkloadPanel extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.clarity;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     final open = ref
         .watch(overviewApplicationsProvider)
         .where((a) => a.inProgress)

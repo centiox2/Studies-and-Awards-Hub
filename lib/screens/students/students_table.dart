@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../database/fast_dates.dart' show midnightOf;
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
 import '../../services/favourites_service.dart';
@@ -76,7 +77,7 @@ class StudentsTable extends StatelessWidget {
           data,
           students,
           showContact: showContact,
-          today: DateTime(now.year, now.month, now.day),
+          today: midnightOf(now),
         ),
         layout,
         pinned: studentsNameColumn,

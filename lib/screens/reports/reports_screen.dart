@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../database/fast_dates.dart' show today;
+import '../../database/fast_dates.dart' show midnightOf, today;
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
 import '../../repositories/report_repository.dart';
@@ -136,7 +136,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// the picker is closed without choosing.
   Future<void> _pickCustom() async {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = midnightOf(now);
     final current = _customSaved ?? _range;
     final picked = await showDateRangePicker(
       context: context,
@@ -151,10 +151,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _custom = (
-        DateTime(picked.start.year, picked.start.month, picked.start.day),
-        DateTime(picked.end.year, picked.end.month, picked.end.day),
-      );
+      _custom = (midnightOf(picked.start), midnightOf(picked.end));
       _period = ReportPeriod.custom;
     });
   }
@@ -212,7 +209,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       _view == SectionTab.revenue || _view == SectionTab.applications;
 
   (DateTime, DateTime) get _range {
-    final a = DateTime(_anchor.year, _anchor.month, _anchor.day);
+    final a = midnightOf(_anchor);
     return switch (_period) {
       ReportPeriod.day => (a, a),
       ReportPeriod.week => (
@@ -250,7 +247,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool get _isCurrent {
     final (from, to) = _range;
     final today = DateTime.now();
-    final t = DateTime(today.year, today.month, today.day);
+    final t = midnightOf(today);
     return !t.isBefore(from) && !t.isAfter(to) ||
         (_period == ReportPeriod.day && _sameDay(_anchor, _lastWeekday(t)));
   }
@@ -374,7 +371,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             // Custom dates move to end today, keeping their length.
             if (_period == ReportPeriod.custom) {
               final now = DateTime.now();
-              final t = DateTime(now.year, now.month, now.day);
+              final t = midnightOf(now);
               _custom = (DateTime(t.year, t.month, t.day - _customDays + 1), t);
             }
           }),
@@ -1734,7 +1731,7 @@ bool _sameDay(DateTime a, DateTime b) =>
 
 /// Today, or the working day before on a day off (the day view's default).
 DateTime _lastWeekday(DateTime d) => HolidayBook.isWorkday(d)
-    ? DateTime(d.year, d.month, d.day)
+    ? midnightOf(d)
     : HolidayBook.nextWorkday(d, step: -1);
 
 /// The period before, for comparisons. A period still in progress is

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:intl/intl.dart';
 
+import '../database/fast_dates.dart' show midnightOf;
 import '../design/airtable_tags.dart';
 import 'edit_queue.dart' show QueuedEdit, EditArea;
 import 'grid_tables.dart';
@@ -138,7 +139,7 @@ DateTime? _day(String t) {
   final now = DateTime.now();
   switch (t.toLowerCase()) {
     case 'today':
-      return DateTime(now.year, now.month, now.day);
+      return midnightOf(now);
     case 'tomorrow':
       return DateTime(now.year, now.month, now.day + 1);
     case 'yesterday':

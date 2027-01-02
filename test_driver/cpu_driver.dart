@@ -8,6 +8,7 @@ Future<void> main() => integrationDriver(
   timeout: const Duration(minutes: 15),
   responseDataCallback: (data) async {
     if (data == null) return;
+    final urls = data.remove('urls') as List? ?? const [];
     final lines = [
       '| what | seconds | processor ms | % of a core | of it the UI thread ms '
           '| pictures |',
@@ -30,7 +31,8 @@ Future<void> main() => integrationDriver(
       ],
     ].join('\n');
     Directory('build/perf').createSync(recursive: true);
-    File('build/perf/summary.md').writeAsStringSync('$table$more\n');
+    File('build/perf/summary.md')
+        .writeAsStringSync('$table$more\n\n${urls.join('\n')}\n');
     stdout.writeln(table);
   },
 );
