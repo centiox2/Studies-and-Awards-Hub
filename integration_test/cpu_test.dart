@@ -19,6 +19,7 @@ import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/cloud_sync.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/widgets/drifting_drawings.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vm_service/vm_service.dart';
+import 'package:vm_service/vm_service.dart' hide Isolate, Stack;
 import 'package:vm_service/vm_service_io.dart';
 
 import '../test/app_fixtures.dart';
