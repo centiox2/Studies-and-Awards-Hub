@@ -2119,6 +2119,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql): Home by job (4.0, docs/client-file.md, part D): how far the clients one looks after are, and what waits in the tables for one's department.
 - [20270220090000_sync_read_rows.sql](../supabase/migrations/20270220090000_sync_read_rows.sql): Downloads only the rows that changed. Since sync_read_changed a device gets only the groups of tables that changed, but each of those whole:
 - [20270220100000_scheduler_log_shorter.sql](../supabase/migrations/20270220100000_scheduler_log_shorter.sql): The scheduler's own log: the jobs that run every minute write about 10,000 lines a day saying "worked", and 14 days of them were a fifth of the whole database (and would be a third).
+- [20270220110000_unused_functions.sql](../supabase/migrations/20270220110000_unused_functions.sql): Three functions nothing asks for any more: not the app, not another function, not a job, and no version of the app since 6 December 2026. None of them holds or changes any data by going.
 
 ## Edge functions (`supabase/functions/`)
 

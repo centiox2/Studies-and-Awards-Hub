@@ -40,7 +40,7 @@ const without = {
   admin_status: "only whether it was ever set", profile_status: "only which were ever set",
   profile_versions: "only when they were last set", users_status: "whether there are accounts",
   user_setup: "only while there are no accounts", user_login: "is the sign-in",
-  user_sign_in: "is the sign-in", agent_news: "has its own key", sync_snapshot: "always refuses",
+  user_sign_in: "is the sign-in", agent_news: "has its own key",
 };
 assert.deepEqual(open.filter((f) => !f.names.includes("p_token")).map((f) => f.name).sort(), Object.keys(without).sort());
 

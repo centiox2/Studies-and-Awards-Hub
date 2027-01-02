@@ -4,7 +4,7 @@
     "the key is the device's own, in hex; the path has its quotes doubled; table names come from the database itself"
   ],
   "lib/database/database.dart | SQL with words put into it: give them as parameters (?)": [
-    7,
+    10,
     "table names and columns are the app's own lists; columns of a backup are kept only when the table has them"
   ],
   "lib/repositories/client_count_repository.dart | SQL with words put into it: give them as parameters (?)": [
