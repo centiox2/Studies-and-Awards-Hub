@@ -32,14 +32,14 @@ import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
 import '../../services/open_outside.dart';
 
+/// A file somebody chose: its name, how big it is, and what reads it.
+typedef _Chosen = (String, int, Future<Uint8List?> Function());
+
 /// A task's files: each with its size, who added it and when; Open hands
 /// it to the app the computer uses for that kind of file (a phone or the
 /// browser saves a copy instead). Attach adds files (10 MB each); From
 /// Drive links files already in the office Google Drive (nothing is
 /// uploaded). Whoever added one, or an admin, can remove it.
-/// A file somebody chose: its name, how big it is, and what reads it.
-typedef _Chosen = (String, int, Future<Uint8List?> Function());
-
 class TaskFiles extends ConsumerStatefulWidget {
   const TaskFiles({
     super.key,
