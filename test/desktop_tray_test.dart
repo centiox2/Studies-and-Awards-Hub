@@ -73,6 +73,14 @@ void main() {
     await DesktopShell.configure(prefs, release: false);
     expect(calls.last.arguments, {'keepInTray': false});
 
+    // With notifications switched off there's nothing to stay for.
+    prefs
+      ..clearPrefix(keepInTrayPref)
+      ..set(desktopAlertsPref, 'off');
+    expect(keepInTrayOn(prefs), isFalse);
+    prefs.set(keepInTrayPref, 'on');
+    expect(keepInTrayOn(prefs), isTrue);
+
     // Not on Windows: nothing is asked.
     DesktopShell.enabled = false;
     await DesktopShell.configure(prefs, release: true);

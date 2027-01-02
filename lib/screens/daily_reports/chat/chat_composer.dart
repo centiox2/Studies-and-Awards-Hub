@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../services/file_delivery.dart' show pickWithData, readPicked;
 import '../../../design/app_theme.dart';
 import '../../../design/tone.dart';
 import '../../../models/daily_report.dart';
@@ -431,14 +432,21 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   static const _most = 10;
 
   /// Puts files with the message being written.
-  Future<void> addFiles(List<(String, Uint8List)> picked) async {
+  Future<void> addFiles(List<(String, Uint8List)> picked) =>
+      _add([for (final (name, bytes) in picked) (name, () async => bytes)]);
+
+  /// Each is read when it's its turn: a photo is made smaller before the
+  /// next one is read.
+  Future<void> _add(
+    List<(String, Future<Uint8List?> Function())> picked,
+  ) async {
     if (picked.isEmpty || _editing != null) return;
     final problems = <String>[];
     setState(() {
       _reading++;
       _problem = null;
     });
-    for (final (name, bytes) in picked) {
+    for (final (name, read) in picked) {
       if (riskyFileName(name)) {
         problems.add('$name is a program or script, so it can’t be sent.');
         continue;
@@ -446,6 +454,17 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       if (_files.length >= _most) {
         problems.add('A message takes $_most files at most.');
         break;
+      }
+      Uint8List? bytes;
+      try {
+        bytes = await read();
+      } catch (_) {
+        // Said below.
+      }
+      if (!mounted) return;
+      if (bytes == null) {
+        problems.add('$name couldn’t be read.');
+        continue;
       }
       final (shownName, small) = await smallerPhoto(name, bytes);
       if (!mounted) return;
@@ -470,7 +489,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     try {
       picked = await FilePicker.platform.pickFiles(
         allowMultiple: true,
-        withData: true,
+        withData: pickWithData,
         dialogTitle: 'Send photos or files',
       );
     } catch (_) {
@@ -480,10 +499,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       return;
     }
     if (picked == null || !mounted) return;
-    await addFiles([
-      for (final f in picked.files)
-        if (f.bytes case final bytes?) (f.name, bytes),
-    ]);
+    await _add([for (final f in picked.files) (f.name, () => readPicked(f))]);
   }
 
   Future<void> _takePhoto() async {
@@ -521,7 +537,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
 
   /// Dropped on the conversation (Windows).
   Future<void> dropped(DropDoneDetails details) async {
-    final files = <(String, Uint8List)>[];
+    final files = <(String, Future<Uint8List?> Function())>[];
     final problems = <String>[];
     for (final f in details.files) {
       try {
@@ -530,14 +546,14 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         } else if (await f.length() > ReportFile.maxDriveBytes) {
           problems.add('${f.name} is over 10 MB, too big to send.');
         } else {
-          files.add((f.name, await f.readAsBytes()));
+          files.add((f.name, f.readAsBytes));
         }
       } catch (_) {
         problems.add('${f.name} couldn’t be read.');
       }
     }
     if (!mounted) return;
-    await addFiles(files);
+    await _add(files);
     if (mounted && problems.isNotEmpty) {
       setState(() => _problem = [?_problem, ...problems].join('\n'));
     }

@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
+
 /// Fallback for unsupported targets; replaced by the conditional import.
 Future<String?> saveFileBytes({
   required String dialogTitle,
@@ -26,3 +28,10 @@ Future<bool> launchFileBytes({
   required String name,
   required Uint8List bytes,
 }) async => false;
+
+/// What's in [f], which the file chooser gave: read only now, so several
+/// chosen at once aren't all in memory together. Null: it can't be read.
+Future<Uint8List?> readPicked(PlatformFile f) async => f.bytes;
+
+/// A browser has no path to read later: the chooser reads it.
+const pickWithData = true;

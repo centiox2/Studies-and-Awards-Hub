@@ -36,6 +36,10 @@ abstract class AutoBackupStore {
 
   Future<String?> read(String id);
 
+  /// How the backup [id] begins: enough to tell an encrypted one
+  /// ([BackupCrypto.looksSealed]) without reading the rest.
+  Future<String?> beginning(String id) => read(id);
+
   /// Replaces the contents of the backup [id] (to encrypt an older one).
   Future<void> rewrite(String id, String text) async {}
 }

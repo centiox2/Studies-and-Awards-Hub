@@ -145,15 +145,26 @@ class BackupCrypto {
     return jsonEncode({
       'header': headerJson,
       'nonce': base64.encode(nonce),
-      'data': base64.encode([...box.cipherText, ...box.mac.bytes]),
+      'data': base64.encode(
+        // (In one piece of bytes: a list of numbers takes eight times that.)
+        (BytesBuilder(copy: false)
+              ..add(box.cipherText)
+              ..add(box.mac.bytes))
+            .takeBytes(),
+      ),
     });
   }
+
+  /// Whether [text], or only its first characters, is that of a sealed
+  /// backup.
+  static bool looksSealed(String text) =>
+      text.trimLeft().startsWith('{"header"');
 
   /// The parsed envelope when [text] is a sealed backup, else null (a plain
   /// backup from before encryption, or not a backup at all).
   static SealedBackup? parse(String text) {
+    if (!looksSealed(text)) return null;
     final trimmed = text.trimLeft();
-    if (!trimmed.startsWith('{"header"')) return null;
     try {
       final outer = jsonDecode(trimmed) as Map<String, Object?>;
       final headerJson = outer['header'] as String;

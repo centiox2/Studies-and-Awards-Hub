@@ -5,6 +5,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/file_delivery.dart' show pickWithData, readPicked;
 import '../../widgets/app_dialog.dart';
 import 'report_style.dart';
 
@@ -36,6 +37,9 @@ import '../../services/open_outside.dart';
 /// browser saves a copy instead). Attach adds files (10 MB each); From
 /// Drive links files already in the office Google Drive (nothing is
 /// uploaded). Whoever added one, or an admin, can remove it.
+/// A file somebody chose: its name, how big it is, and what reads it.
+typedef _Chosen = (String, int, Future<Uint8List?> Function());
+
 class TaskFiles extends ConsumerStatefulWidget {
   const TaskFiles({
     super.key,
@@ -264,7 +268,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
     try {
       picked = await FilePicker.platform.pickFiles(
         allowMultiple: true,
-        withData: true,
+        withData: pickWithData,
         dialogTitle: 'Attach files',
       );
     } catch (_) {
@@ -282,21 +286,21 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
     }
     if (picked == null || !mounted) return const [];
     return _addAll([
-      for (final f in picked.files)
-        if (f.bytes != null) (f.name, f.bytes!),
+      for (final f in picked.files) (f.name, f.size, () => readPicked(f)),
     ]);
   }
 
   /// Dropped from the computer (Windows): each attached, one by one.
   Future<void> _dropped(DropDoneDetails details) async {
     setState(() => _dragging = false);
-    final files = <(String, Uint8List)>[];
+    final files = <_Chosen>[];
     final big = <String>[];
     for (final f in details.files) {
       try {
         // Far too big: said, never read into memory.
-        if (f is! DropItemDirectory &&
-            await f.length() > ReportFile.maxDriveBytes) {
+        if (f is DropItemDirectory) continue;
+        final size = await f.length();
+        if (size > ReportFile.maxDriveBytes) {
           big.add(
             '${f.name} is over '
             '${ReportFile.maxDriveBytes ~/ (1024 * 1024)} MB, too big to '
@@ -304,7 +308,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
           );
           continue;
         }
-        files.add((f.name, await f.readAsBytes()));
+        files.add((f.name, size, f.readAsBytes));
       } catch (_) {
         // A folder, or a file that can't be read: skipped.
       }
@@ -325,7 +329,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
   /// said afterwards (a later one going up doesn't hide it), with those in
   /// [before]. Closing the task doesn't stop them.
   Future<List<ReportFile>> _addAll(
-    List<(String, Uint8List)> files, [
+    List<_Chosen> files, [
     List<String> before = const [],
   ]) async {
     final done = <ReportFile>[];
@@ -344,7 +348,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
     }
 
     said();
-    for (final (name, bytes) in files) {
+    for (final (name, size, read) in files) {
       if (riskyFileName(name)) {
         problems.add(
           '$name is a program or script, so it can’t be attached. Send '
@@ -354,7 +358,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
         continue;
       }
       final limit = toDrive ? ReportFile.maxDriveBytes : ReportFile.maxBytes;
-      if (bytes.length > limit) {
+      if (size > limit) {
         problems.add(
           '$name is over ${limit ~/ (1024 * 1024)} MB, too big to attach.',
         );
@@ -363,6 +367,13 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
       }
       if (mounted) setState(() => _busy.add('add:$name'));
       try {
+        // Only this one is in memory, while it goes up.
+        final bytes = await read();
+        if (bytes == null) {
+          problems.add('$name couldn’t be read.');
+          said();
+          continue;
+        }
         final saved = toDrive
             ? await drive.taskUpload(task.id!, name: name, bytes: bytes)
             : await service.addFile(task.id!, name: name, bytes: bytes);

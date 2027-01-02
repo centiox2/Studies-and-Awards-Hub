@@ -40,6 +40,22 @@ Future<String?> saveFileBytes({
   return target;
 }
 
+/// What's in [f], which the file chooser gave: read only now, so several
+/// chosen at once aren't all in memory together. Null: it can't be read.
+Future<Uint8List?> readPicked(PlatformFile f) async {
+  final bytes = f.bytes;
+  final path = f.path;
+  if (bytes != null || path == null) return bytes;
+  try {
+    return await File(path).readAsBytes();
+  } on FileSystemException {
+    return null;
+  }
+}
+
+/// The chooser leaves reading to [readPicked].
+const pickWithData = false;
+
 /// Opens a user-picked file and returns its bytes, or null if cancelled.
 Future<Uint8List?> openFileBytes({
   required String dialogTitle,

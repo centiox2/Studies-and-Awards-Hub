@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/file_delivery.dart' show pickWithData, readPicked;
 import '../../design/app_theme.dart';
 import '../../services/camera_photo.dart' show cameraPhotoSupported;
 import '../../services/cloud/cloud_api.dart' show CloudException;
@@ -146,7 +147,7 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     try {
       picked = await FilePicker.platform.pickFiles(
         allowMultiple: true,
-        withData: true,
+        withData: pickWithData,
         dialogTitle: 'Add files',
       );
     } catch (_) {
@@ -158,20 +159,19 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     if (picked == null || !mounted) return;
     await _addAll([
       for (final f in picked.files)
-        if (f.bytes != null) (f.name, f.bytes!),
+        (f.name, () async => f.size > _maxBytes ? null : await readPicked(f)),
     ]);
   }
 
   Future<void> _dropped(DropDoneDetails details) async {
     setState(() => _dragging = false);
-    final files = <(String, Uint8List?)>[];
+    final files = <(String, Future<Uint8List?> Function())>[];
     for (final f in details.files) {
       try {
         // Too big to add: not read, however big it is.
-        files.add((
-          f.name,
-          await f.length() > _maxBytes ? null : await f.readAsBytes(),
-        ));
+        if (f is DropItemDirectory) continue;
+        final big = await f.length() > _maxBytes;
+        files.add((f.name, () async => big ? null : await f.readAsBytes()));
       } catch (_) {
         // A folder, or a file that can't be read.
       }
@@ -192,24 +192,29 @@ class _GridFilesBoxState extends ConsumerState<GridFilesBox> {
     await _addAll(files);
   }
 
-  /// (No bytes: it was too big to be read.)
-  Future<void> _addAll(List<(String, Uint8List?)> files) => _each([
-    for (final (name, bytes) in files)
-      (
-        name,
-        (drive) => riskyFileName(name)
-            ? throw CloudException('blocked_file_type')
-            : bytes == null || bytes.length > _maxBytes
-            ? throw CloudException('file_too_big')
-            : drive.gridAdd(
+  /// Each read when it's its turn. (Nothing read: it was too big.)
+  Future<void> _addAll(List<(String, Future<Uint8List?> Function())> files) =>
+      _each([
+        for (final (name, read) in files)
+          (
+            name,
+            (drive) async {
+              if (riskyFileName(name))
+                throw CloudException('blocked_file_type');
+              final bytes = await read();
+              if (bytes == null || bytes.length > _maxBytes) {
+                throw CloudException('file_too_big');
+              }
+              return drive.gridAdd(
                 widget.table,
                 widget.rec,
                 _column,
                 name: name,
                 bytes: bytes,
-              ),
-      ),
-  ]);
+              );
+            },
+          ),
+      ]);
 
   /// Android: whether a photo waiting from before was looked for.
   bool _photoSought = false;

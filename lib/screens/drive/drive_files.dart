@@ -390,7 +390,7 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
     try {
       picked = await FilePicker.platform.pickFiles(
         allowMultiple: true,
-        withData: true,
+        withData: pickWithData,
         dialogTitle: 'Upload to ${_hereName ?? widget.name}',
       );
     } catch (_) {
@@ -405,7 +405,17 @@ class _StudentDriveFilesState extends ConsumerState<StudentDriveFiles> {
       return;
     }
     if (picked == null || !mounted) return;
-    _send(here, [for (final f in picked.files) (f.name, () async => f.bytes)]);
+    _send(here, [
+      for (final f in picked.files)
+        (
+          f.name,
+          () {
+            // Too big: refused without reading it into memory.
+            if (f.size > ReportFile.maxDriveBytes) throw const _TooBig();
+            return readPicked(f);
+          },
+        ),
+    ]);
   }
 
   /// Dropped from the computer: each file goes to the folder open now.

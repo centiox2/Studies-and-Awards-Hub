@@ -72,6 +72,9 @@ class AutoBackupController extends Notifier<AutoBackupState> {
     if (!service.encrypts) return;
     for (final entry in state.entries) {
       try {
+        // (Up to 30 of them at every start: only how each begins.)
+        final begins = await _store.beginning(entry.id);
+        if (begins == null || BackupCrypto.looksSealed(begins)) continue;
         final text = await _store.read(entry.id);
         if (text == null || BackupCrypto.parse(text) != null) continue;
         await _store.rewrite(entry.id, await service.seal(text));

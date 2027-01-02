@@ -648,7 +648,9 @@ class AppDatabase {
         'SELECT * FROM application_changes ORDER BY id;',
       ),
     };
-    return const JsonEncoder.withIndent('  ').convert({
+    // (On one line: set out over many it was half as big again, twice over
+    // in memory while it's encrypted.)
+    return jsonEncode({
       'format': 'client-tracker-backup',
       'version': schemaVersion,
       'exportedAt': DateTime.now().toIso8601String(),

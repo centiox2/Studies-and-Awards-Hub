@@ -1,6 +1,7 @@
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -188,5 +189,36 @@ void main() {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(minutes: 3));
     expect(container.read(dormantProvider), isFalse);
+  });
+
+  testWidgets('someone works in another program for a minute: what was drawn '
+      'is let go, once', (tester) async {
+    final caps = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.skia, (call) async {
+      caps.add(call.arguments);
+      return null;
+    });
+    GraphicsCache.enabled = true;
+    addTearDown(() {
+      GraphicsCache.enabled = false;
+      messenger.setMockMethodCallHandler(SystemChannels.skia, null);
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final sub = container.listen(dormantProvider, (_, _) {});
+    addTearDown(sub.close);
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 30));
+    // Back before the minute is over: nothing.
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(minutes: 2));
+    expect(caps, isEmpty);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(minutes: 3));
+    expect(caps, [0, greaterThan(0)]);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
   });
 }

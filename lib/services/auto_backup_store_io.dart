@@ -31,6 +31,17 @@ Future<String?> pickBackupFolder() async {
   );
 }
 
+/// The first characters of [f] (all of them plain letters and signs in a
+/// backup, sealed or not).
+String beginningOf(File f) {
+  final open = f.openSync();
+  try {
+    return String.fromCharCodes(open.readSync(64));
+  } finally {
+    open.closeSync();
+  }
+}
+
 class _FolderStore extends AutoBackupStore {
   const _FolderStore(this.folder);
 
@@ -116,6 +127,13 @@ class _FolderStore extends AutoBackupStore {
     // Over the old contents, so the plain text isn't left in the file's
     // blocks (best effort on SSDs and synced folders).
     File(id).writeAsStringSync(text, flush: true);
+  }
+
+  @override
+  Future<String?> beginning(String id) async {
+    if (!p.isWithin(folder, id)) return null;
+    final f = File(id);
+    return f.existsSync() ? beginningOf(f) : null;
   }
 
   @override

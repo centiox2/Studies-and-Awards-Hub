@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_visibility.dart';
+import '../state/providers.dart' show databaseProvider;
 import 'app_diagnostic_log.dart';
 import 'desktop_shell.dart';
 
@@ -53,14 +54,30 @@ class Dormancy extends Notifier<bool> {
   static Duration get after =>
       Lighter.on ? const Duration(seconds: 30) : const Duration(minutes: 2);
 
+  /// Open, but someone works in another program: what was drawn is let go
+  /// after this long. It's drawn again when it changes.
+  static const unused = Duration(minutes: 1);
+
   Timer? _timer;
   Timer? _trim;
+  Timer? _rest;
 
   @override
   bool build() {
     ref.onDispose(() {
       _timer?.cancel();
       _trim?.cancel();
+      _rest?.cancel();
+    });
+    ref.listen(appInFrontProvider, (_, front) {
+      _rest?.cancel();
+      if (!front) {
+        _rest = Timer(unused, () {
+          if (!ref.mounted || state) return;
+          GraphicsCache.empty();
+          GraphicsCache.inUse();
+        });
+      }
     });
     ref.listen(appVisibleProvider, (before, visible) {
       _timer?.cancel();
@@ -92,6 +109,14 @@ class Dormancy extends Notifier<bool> {
         ..clear()
         ..clearLiveImages();
       GraphicsCache.empty();
+      // …the pages of the database kept at hand…
+      if (ref.exists(databaseProvider)) {
+        try {
+          ref.read(databaseProvider).raw.execute('PRAGMA shrink_memory;');
+        } catch (_) {
+          // Busy, or closed: they stay.
+        }
+      }
       // …and, a moment later (once they're freed), Windows takes back
       // what isn't being used.
       _trim?.cancel();

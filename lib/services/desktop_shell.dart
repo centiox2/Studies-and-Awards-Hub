@@ -17,13 +17,13 @@ import 'windows_notifier.dart';
 
 /// Settings › Notifications (Windows): closing the window leaves S&A Hub
 /// running in the tray. Until it's chosen, only while notifications need it:
-/// not once the small program beside it brings them with the app closed
+/// not with them switched off, nor once the small program beside it brings them with the app closed
 /// (windows_notifier.dart), which takes far less memory.
 const keepInTrayPref = 'desktop.tray';
 bool keepInTrayOn(UiPrefs prefs) => switch (prefs.get(keepInTrayPref)) {
   'off' => false,
   'on' => true,
-  _ => !backgroundNotifyReady(prefs),
+  _ => desktopAlertsOn(prefs) && !backgroundNotifyReady(prefs),
 };
 
 /// …and it starts with Windows: S&A Hub in the tray, or only the small
