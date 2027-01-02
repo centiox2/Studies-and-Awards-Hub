@@ -182,6 +182,7 @@ Reading and writing the device database.
 | [bar_actions.dart](../lib/screens/bar_actions.dart) | One thing to do from a page's bottom-bar button. | BarAction, barActions(), showBarActions() |
 | [menu_stars.dart](../lib/screens/menu_stars.dart) | Something starred that opens from the menu: a page (or one of its tabs), a table or a report. | MenuStar, starredEntriesProvider, menuStarsProvider |
 | [open_link.dart](../lib/screens/open_link.dart) | A whole S&A Hub link typed or pasted into a search box (a task's, a student's…): opens what it points to and empties the box. False when the text isn't one. | openTypedLink(), openAppLink() |
+| [phone_menu.dart](../lib/screens/phone_menu.dart) | Phones: a page's [icon] with what's waiting on it. Tasks counts the notifications and reviews ([count]) with the to-dos given by a colleague; a dot when there are none and today's report isn't sent ([due]). | showMorePages(), showAccountSheet(), EntryBadge, MoreBadge |
 | [screens.dart](../lib/screens/screens.dart) | Exports dashboard/dashboard_screen.dart, history/history_screen.dart, settings/settings_screen.dart, staff_management/staff_management_screen.dart, weekly_tracker/new_week_dialog.dart, weekly_tracker/time_off_dialog.dart, weekly_tracker/weekly_tracker_screen.dart. |  |
 | [share_in.dart](../lib/screens/share_in.dart) | Where something shared into the app can go. | ShareGoes, sharePlaces(), takeShared() |
 
@@ -972,6 +973,7 @@ Shared widgets used across pages.
 | [password_field.dart](../lib/widgets/parts/password_field.dart) | A password field with a show/hide button. | PasswordField |
 | [people.dart](../lib/widgets/parts/people.dart) | Several people, overlapping, with how many more there are. | personLetters(), PersonFace, PeopleStack |
 | [phone_bar.dart](../lib/widgets/parts/phone_bar.dart) | One page on a [PhoneBar]. | PhoneBarItem, PhoneBar |
+| [phone_sheet.dart](../lib/widgets/parts/phone_sheet.dart) | What a few of a sheet's cards are. | showPhoneSheet(), PhoneSheetHeading, PhoneSheetRow, PhoneTile, PhoneTiles |
 | [search_field.dart](../lib/widgets/parts/search_field.dart) | A box to find something in what's on the page. The same everywhere: a cross (or Escape) empties it, and the phone's keyboard has a search key. Escape in an empty one does what it does elsewhere (closes the window). | SearchField, OnEscape |
 | [tags.dart](../lib/widgets/parts/tags.dart) | One or two words on a tint. In lists and tables keep it for what stops until a person acts (blocked, returned, not entered); the usual states there are a [StatusWord]. | AppTag, StatusWord, DateWord, CountBadge, UrgencyBars, ProgressLine, FilledBar |
 | [windows.dart](../lib/widgets/parts/windows.dart) | A window over the page: its title and a cross, what it holds (the only part that scrolls), and its buttons at the bottom right: [extra] on the left, a quiet Cancel, then the main one. | AppWindow, askToDelete(), WorkingWindow |

@@ -11,6 +11,7 @@ export 'messages.dart';
 export 'password_field.dart';
 export 'people.dart';
 export 'phone_bar.dart';
+export 'phone_sheet.dart';
 export 'search_field.dart';
 export 'tags.dart';
 export 'windows.dart';

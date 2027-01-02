@@ -979,6 +979,7 @@ const swahili = <String, String>{
   'Star a student or an application to keep it here.':
       'Weka nyota kwa mwanafunzi au ombi ili libaki hapa.',
   'Starred': 'Yenye nyota',
+  'Pages': 'Kurasa',
   'Starred clients': 'Wateja wenye nyota',
   'Starred first': 'Wenye nyota kwanza',
   'Starred messages': 'Ujumbe wenye nyota',

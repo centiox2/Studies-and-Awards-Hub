@@ -9,6 +9,7 @@ import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../state/menu_pages.dart';
 import '../widgets/motion.dart';
+import '../widgets/parts/parts.dart';
 import 'daily_reports/notifications_sheet.dart' show showReportNotifications;
 import 'home/home_actions.dart' show homeActionsProvider;
 import 'open_link.dart';
@@ -138,129 +139,91 @@ Future<void> showBarActions(
           for (final r in ref.read(recentlyViewedProvider))
             if (entry.has(linkTab(r.link))) r,
         ].take(4).toList();
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    constraints: BoxConstraints(
-      maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-    ),
-    builder: (sheet) {
-      final theme = Theme.of(sheet);
-      final c = sheet.clarity;
-      void run(void Function(BuildContext, WidgetRef) action) {
+  return showPhoneSheet(
+    context,
+    key: const ValueKey('bar-actions'),
+    build: (sheet) {
+      VoidCallback then(void Function(BuildContext, WidgetRef) action) => () {
         Navigator.of(sheet).pop();
         final shell = ref.read(shellContextProvider);
         if (shell != null && shell.mounted) action(shell, ref);
-      }
-
-      Widget heading(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-        child: Text(
-          text,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: c.textMuted,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
-      Widget row({
-        required Key key,
-        required IconData icon,
-        required String label,
-        String? detail,
-        required VoidCallback onTap,
-      }) => ListTile(
-        key: key,
-        leading: Icon(icon, size: 22),
-        title: Text(label, style: theme.textTheme.bodyLarge),
-        subtitle: detail == null
-            ? null
-            : Text(
-                detail,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-              ),
-        iconColor: c.textMuted,
-        minTileHeight: 52,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dt.rMd),
-        ),
-        onTap: onTap,
-      );
-
-      return SafeArea(
-        child: SingleChildScrollView(
-          key: const ValueKey('bar-actions'),
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      };
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Dt.s4),
+          child: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                child: Row(
-                  children: [
-                    if (entry != null) ...[
-                      Icon(entry.icon, size: 20, color: c.text),
-                      const SizedBox(width: 10),
-                    ],
-                    Text(
-                      entry?.label ?? 'Bottom bar',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (actions.isNotEmpty) heading('Quick actions'),
-              for (final a in actions)
-                row(
-                  key: ValueKey('bar-action-${a.key}'),
-                  icon: a.icon,
-                  label: a.label,
-                  detail: a.detail,
-                  onTap: () => run(a.run),
-                ),
-              if (recent.isNotEmpty) heading('Recently viewed'),
-              for (final r in recent)
-                row(
-                  key: ValueKey('bar-recent-${r.link.url}'),
-                  icon: Icons.history,
-                  label: r.title,
-                  detail: viewedAgo(r.at, DateTime.now()),
-                  onTap: () =>
-                      run((context, ref) => openAppLink(context, ref, r.link)),
-                ),
               if (entry != null) ...[
-                const SizedBox(height: 4),
-                row(
-                  key: const ValueKey('bar-action-search'),
-                  icon: Icons.search,
-                  label: 'Search',
-                  onTap: () => run((context, _) => showQuickSearch(context)),
-                ),
+                Icon(entry.icon, size: 20, color: sheet.clarity.text),
+                const SizedBox(width: Dt.s8),
               ],
-              Divider(height: 16, color: c.borderSubtle),
-              row(
-                key: const ValueKey('bar-action-edit'),
-                icon: Icons.tune_rounded,
-                label: 'Change the bottom bar',
-                detail: 'Choose the four pages it shows',
-                onTap: () => run(
-                  (context, _) => showAppDialog<void>(
-                    page: true,
-                    context: context,
-                    builder: (_) => const NavigationEditor(),
-                  ),
+              Expanded(
+                child: Text(
+                  entry?.label ?? 'Bottom bar',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(sheet).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
           ),
         ),
-      );
+        if (actions.isNotEmpty)
+          AppRows(
+            children: [
+              for (final a in actions)
+                PhoneSheetRow(
+                  key: ValueKey('bar-action-${a.key}'),
+                  icon: Icon(a.icon),
+                  label: a.label,
+                  detail: a.detail,
+                  onTap: then(a.run),
+                ),
+            ],
+          ),
+        if (recent.isNotEmpty) ...[
+          const PhoneSheetHeading('Recently viewed'),
+          AppRows(
+            children: [
+              for (final r in recent)
+                PhoneSheetRow(
+                  key: ValueKey('bar-recent-${r.link.url}'),
+                  icon: const Icon(Icons.history),
+                  label: r.title,
+                  detail: viewedAgo(r.at, DateTime.now()),
+                  onTap: then(
+                    (context, ref) => openAppLink(context, ref, r.link),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        AppRows(
+          children: [
+            if (entry != null)
+              PhoneSheetRow(
+                key: const ValueKey('bar-action-search'),
+                icon: const Icon(Icons.search),
+                label: 'Search',
+                onTap: then((context, _) => showQuickSearch(context)),
+              ),
+            PhoneSheetRow(
+              key: const ValueKey('bar-action-edit'),
+              icon: const Icon(Icons.tune_rounded),
+              label: 'Change the bottom bar',
+              detail: 'Choose the four pages it shows',
+              onTap: then(
+                (context, _) => showAppDialog<void>(
+                  page: true,
+                  context: context,
+                  builder: (_) => const NavigationEditor(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ];
     },
   );
 }

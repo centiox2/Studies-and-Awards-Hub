@@ -15,6 +15,7 @@ import 'package:client_tracker/state/menu_pages.dart';
 import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:client_tracker/state/sidebar_state.dart';
 import 'package:client_tracker/widgets/clarity.dart';
+import 'package:client_tracker/widgets/detail_pane.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_summary_test.dart' show summaryFixture;
 import 'app_fixtures.dart';
+import 'grid_fake.dart' show captureShots;
 import 'review_fonts.dart';
 import 'test_helpers.dart';
 
@@ -645,7 +647,7 @@ void main() {
     }
   });
 
-  testWidgets('More on a phone: every page, under the same headings', (
+  testWidgets('More on a phone: every page, in the menu’s order', (
     tester,
   ) async {
     final container = await pump(tester, size: const Size(390, 844));
@@ -656,11 +658,82 @@ void main() {
       if (bar.any((b) => b.page == e.page)) continue;
       expect(key('more-${e.lead.name}'), findsOneWidget, reason: e.label);
     }
-    expect(find.text('Clients'), findsOneWidget);
+    final tables = tester.getRect(key('more-tables'));
+    expect(tables.height, greaterThanOrEqualTo(48));
+    expect(
+      tester.getTopLeft(key('more-tables')).dy,
+      lessThan(tester.getTopLeft(key('more-settings')).dy),
+    );
+    expect(key('more-account'), findsOneWidget);
+    expect(key('more-edit-bar'), findsOneWidget);
     await tap(tester, 'more-tables');
     expect(container.read(navTabProvider), AppTab.tables);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'More on a phone: starred ones first and once, with big letters',
+    (tester) async {
+      final container = await pump(tester, size: const Size(320, 568), text: 2);
+      final stars = container.read(favouritesProvider.notifier);
+      await stars.toggle(FavouriteKind.page, AppTab.tables.name);
+      await stars.toggle(FavouriteKind.page, starredTableRef(2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('More').last);
+      await tester.pumpAndSettle();
+      expect(key('more-star-page-tables'), findsOneWidget);
+      expect(key('more-star-table-2'), findsOneWidget);
+      expect(key('more-tables'), findsNothing);
+      await tap(tester, 'more-account');
+      expect(key('account-sheet'), findsOneWidget);
+      await tap(tester, 'sign-out');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  // UI_REVIEW_CAPTURE=1: what comes up from a phone's bottom bar.
+  for (final (mode, text, brightness, star) in [
+    ('phone', 1.0, Brightness.light, false),
+    ('phone-starred', 1.0, Brightness.light, true),
+    ('phone-dark', 1.0, Brightness.dark, true),
+    ('phone-large', 1.5, Brightness.light, false),
+  ]) {
+    testWidgets('pictures: $mode', skip: !captureShots, (tester) async {
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../tool/shots/review/$mode-sheet-$name.png'),
+      );
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      TouchScreen.enabled = true;
+      addTearDown(() => TouchScreen.enabled = false);
+      final container = await pump(
+        tester,
+        size: const Size(390, 844),
+        text: text,
+      );
+      if (star) {
+        final stars = container.read(favouritesProvider.notifier);
+        await stars.toggle(FavouriteKind.page, AppTab.tables.name);
+        await stars.toggle(FavouriteKind.page, starredTableRef(2));
+      }
+      container.read(appActionsProvider).selectTab(AppTab.students);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('More').last);
+      await tester.pumpAndSettle();
+      await shot('more');
+      await tap(tester, 'more-account');
+      await shot('account');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Tasks').last);
+      await tester.pumpAndSettle();
+      await shot('held');
+      await tap(tester, 'bar-action-edit');
+      await shot('edit');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   Future<void> searchFor(WidgetTester tester, String text) async {
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

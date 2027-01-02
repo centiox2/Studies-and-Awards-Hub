@@ -1618,9 +1618,12 @@ month-title
 month-today
 month-total
 month-view
+more
 more-above
 more-account
 more-below
+more-edit-bar
+more-settings
 more-sheet
 more-star
 mso-position-horizontal

@@ -19,8 +19,7 @@ import 'screens/daily_reports/report_editor.dart' show reportSnack;
 import 'services/settings_keeper.dart';
 import 'services/diagnostic_trail.dart';
 import 'services/home_widget.dart';
-import 'services/inbox_service.dart'
-    show inboxCountProvider, inboxServiceProvider;
+import 'services/inbox_service.dart' show inboxServiceProvider;
 import 'services/daily_reports_service.dart';
 import 'services/holidays_service.dart';
 import 'screens/dashboard/dashboard_screen.dart';
@@ -29,7 +28,7 @@ import 'screens/home/home_data.dart' show homeGreetingProvider, refreshHome;
 import 'screens/home/home_screen.dart';
 import 'screens/inbox/inbox_screen.dart';
 import 'screens/bar_actions.dart';
-import 'screens/menu_stars.dart';
+import 'screens/phone_menu.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
 import 'widgets/parts/people.dart';
@@ -43,7 +42,6 @@ import 'screens/quick_search/quick_search_dialog.dart';
 import 'screens/quick_search/shortcuts_dialog.dart';
 import 'screens/applications/applications_screen.dart';
 import 'screens/app_insights/app_insights_screen.dart';
-import 'screens/app_insights/note_window.dart';
 import 'screens/auth/confirm_password.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/profile_picker.dart';
@@ -87,7 +85,6 @@ import 'widgets/motion.dart';
 import 'widgets/steady_keyboard.dart';
 import 'widgets/notification_card.dart';
 import 'widgets/kept_pages.dart';
-import 'widgets/parts/lists.dart' show AppListRow;
 import 'widgets/numeric_field.dart';
 import 'widgets/clarity.dart' show clarityPagePadding;
 import 'widgets/app_page_header.dart';
@@ -905,165 +902,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         .any((e) => !bar.any((b) => b.page == e.page));
   }
 
-  /// The phone's "More" sheet: what's starred, then the pages that don't fit
-  /// the bottom bar under the menu's own headings, two beside each other.
-  /// Marked like the sidebar (the open page highlighted, the same badges).
-  void _showMore(
-    List<MenuEntry> entries,
-    AppTab current, {
-    int reportCount = 0,
-    bool reportDue = false,
-  }) {
-    // Each page once: one that's starred isn't under its heading too, and
-    // one on the bar isn't here.
-    final stars = [
-      for (final s in ref.read(menuStarsProvider))
-        if (s.entry == null || entries.any((e) => e.page == s.entry!.page)) s,
-    ];
-    final starred = {for (final s in stars) ?s.entry?.page};
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-      ),
-      builder: (sheet) {
-        final theme = Theme.of(sheet);
-        final c = sheet.clarity;
-        Widget tile({
-          required String id,
-          required String label,
-          required Widget icon,
-          required VoidCallback onTap,
-          bool selected = false,
-        }) => ListTile(
-          key: ValueKey(id),
-          leading: icon,
-          title: Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: c.text,
-            ),
-          ),
-          selected: selected,
-          selectedTileColor: c.selectedBg,
-          iconColor: c.textMuted,
-          selectedColor: c.text,
-          horizontalTitleGap: 12,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          minTileHeight: 52,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Dt.rMd),
-          ),
-          onTap: () {
-            Navigator.of(sheet).pop();
-            onTap();
-          },
-        );
-        final groups = <(String, List<Widget>)>[
-          if (stars.isNotEmpty)
-            (
-              'Starred',
-              [
-                for (final s in stars)
-                  tile(
-                    id: 'more-star-${s.id}',
-                    label: s.label,
-                    icon: s.entry == null
-                        ? Icon(s.icon, size: 22)
-                        : _EntryBadge(
-                            s.entry!,
-                            reportCount,
-                            reportDue,
-                            Icon(s.icon, size: 22),
-                          ),
-                    selected: s.entry?.has(current) ?? s.view == current,
-                    onTap: () => s.open(ref),
-                  ),
-              ],
-            ),
-          for (final g in MenuGroup.values)
-            (
-              g.label,
-              [
-                for (final e in entries)
-                  if (e.page.group == g && !starred.contains(e.page))
-                    tile(
-                      id: 'more-${e.lead.name}',
-                      label: e.label,
-                      icon: _EntryBadge(
-                        e,
-                        reportCount,
-                        reportDue,
-                        Icon(e.icon, size: 22),
-                      ),
-                      selected: e.has(current),
-                      onTap: () => openMenuEntry(ref, e),
-                    ),
-              ],
-            ),
-        ].where((g) => g.$2.isNotEmpty).toList();
-        return SafeArea(
-          child: SingleChildScrollView(
-            key: const ValueKey('more-sheet'),
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                // Two beside each other, with room for the names whole.
-                final cols =
-                    box.maxWidth >= MediaQuery.textScalerOf(context).scale(320)
-                    ? 2
-                    : 1;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, (label, tiles)) in groups.indexed) ...[
-                      if (label.isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            12,
-                            i == 0 ? 0 : 12,
-                            12,
-                            4,
-                          ),
-                          child: Text(label, style: microLabel(theme)),
-                        )
-                      else if (i > 0)
-                        Divider(height: 17, color: c.borderSubtle),
-                      for (var t = 0; t < tiles.length; t += cols)
-                        Row(
-                          children: [
-                            for (var k = t; k < t + cols; k++)
-                              Expanded(
-                                child: k < tiles.length
-                                    ? tiles[k]
-                                    : const SizedBox.shrink(),
-                              ),
-                          ],
-                        ),
-                    ],
-                    Divider(height: 17, color: c.borderSubtle),
-                    _AccountRow(
-                      onTap: () {
-                        Navigator.of(sheet).pop();
-                        _showAccountSheet(context, ref);
-                      },
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   /// The notice of something new that's on screen now.
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _announced;
 
@@ -1294,26 +1132,23 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 items: [
                   for (final e in bar)
                     PhoneBarItem(
-                      icon: _EntryBadge(
-                        e,
-                        reportCount,
-                        reportDue,
-                        Icon(e.icon),
-                      ),
+                      icon: EntryBadge(e, reportCount, reportDue, Icon(e.icon)),
                       label: tr(e.shortLabel),
                       onTap: () => openMenuEntry(ref, e),
                       onHold: () => showBarActions(this.context, ref, e),
                     ),
                   if (useMore)
                     PhoneBarItem(
-                      icon: _MoreBadge(
+                      icon: MoreBadge(
                         more,
                         reportCount,
                         reportDue,
                         const Icon(Icons.menu),
                       ),
                       label: tr('More'),
-                      onTap: () => _showMore(
+                      onTap: () => showMorePages(
+                        context,
+                        ref,
                         more,
                         tab,
                         reportCount: reportCount,
@@ -1440,66 +1275,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ],
       ),
     );
-  }
-}
-
-/// Phones: a page's [icon] with what's waiting on it. Tasks counts the
-/// notifications and reviews ([count]) with the to-dos given by a colleague;
-/// a dot when there are none and today's report isn't sent ([due]).
-class _EntryBadge extends ConsumerWidget {
-  const _EntryBadge(this.entry, this.count, this.due, this.icon);
-
-  final MenuEntry entry;
-  final int count;
-  final bool due;
-  final Widget icon;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (entry.page == MenuPage.inbox) {
-      final chats = ref.watch(inboxCountProvider);
-      return chats == 0
-          ? icon
-          : Badge.count(
-              key: const ValueKey('inbox-count'),
-              count: chats,
-              maxCount: 99,
-              child: icon,
-            );
-    }
-    final daily = entry.has(AppTab.dailyReports);
-    final reports = daily ? count : 0;
-    final given = entry.has(AppTab.todo) ? ref.watch(todoNewCountProvider) : 0;
-    if (reports + given > 0) {
-      return Badge.count(
-        key: ValueKey(reports > 0 ? 'report-count' : 'todo-new-count'),
-        count: reports + given,
-        maxCount: 99,
-        child: icon,
-      );
-    }
-    return daily && due ? Badge(smallSize: 8, child: icon) : icon;
-  }
-}
-
-/// Phones: More, with what's waiting on the pages under it. The Inbox's
-/// chats, else the tasks'.
-class _MoreBadge extends ConsumerWidget {
-  const _MoreBadge(this.more, this.count, this.due, this.icon);
-
-  final List<MenuEntry> more;
-  final int count;
-  final bool due;
-  final Widget icon;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    MenuEntry? of(MenuPage page) =>
-        more.where((e) => e.page == page).firstOrNull;
-    final entry = ref.watch(inboxCountProvider) > 0
-        ? of(MenuPage.inbox) ?? of(MenuPage.tasks)
-        : of(MenuPage.tasks);
-    return entry == null ? icon : _EntryBadge(entry, count, due, icon);
   }
 }
 
@@ -1656,7 +1431,7 @@ class _AccountButton extends ConsumerWidget {
       child: InkResponse(
         key: const ValueKey('phone-menu'),
         radius: 22,
-        onTap: () => _showAccountSheet(context, ref),
+        onTap: () => showAccountSheet(context, ref),
         child: SizedBox.square(
           dimension: 48,
           child: Center(child: PersonFace(name, size: 34)),
@@ -1664,193 +1439,6 @@ class _AccountButton extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Who's signed in, at the foot of More: opens the account sheet.
-class _AccountRow extends ConsumerWidget {
-  const _AccountRow({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.clarity;
-    final role = ref.watch(sessionProvider);
-    final user = ref.watch(currentUserProvider);
-    final name = user?.fullName ?? role?.label ?? '';
-    return AppListRow(
-      key: const ValueKey('more-account'),
-      onTap: onTap,
-      leading: PersonFace(name, size: 36),
-      title: name,
-      second: user == null ? 'Profile' : user.role.label,
-      actions: [Icon(Icons.chevron_right, color: c.textMuted)],
-    );
-  }
-}
-
-/// The account sheet (phones): who's signed in, then their record,
-/// Settings, password and sessions, text size, light or dark, refresh and
-/// sign out.
-void _showAccountSheet(BuildContext from, WidgetRef ref) {
-  // What a row opens stands on the app itself: the sheet or menu this was
-  // opened from may be gone by then.
-  final context = Navigator.of(from, rootNavigator: true).context;
-  final role = ref.read(sessionProvider);
-  final user = ref.read(currentUserProvider);
-  final me = ref.read(linkedStaffProvider);
-  final name = user?.fullName ?? role?.label ?? '';
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheet) {
-      final theme = Theme.of(sheet);
-      final c = sheet.clarity;
-      final dark = theme.brightness == Brightness.dark;
-      Widget row(
-        String key,
-        IconData icon,
-        String label,
-        VoidCallback onTap, {
-        Color? color,
-      }) => ListTile(
-        key: ValueKey(key),
-        leading: Icon(icon, size: 22, color: color ?? c.textMuted),
-        title: Text(
-          label,
-          style: theme.textTheme.bodyLarge?.copyWith(color: color ?? c.text),
-        ),
-        minTileHeight: 52,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dt.rMd),
-        ),
-        onTap: () {
-          Navigator.of(sheet).pop();
-          onTap();
-        },
-      );
-      return SafeArea(
-        child: SingleChildScrollView(
-          key: const ValueKey('account-sheet'),
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Row(
-                  children: [
-                    PersonFace(name, size: 44),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            user != null
-                                ? '${user.username} · ${user.role.label}'
-                                : '${role?.label ?? ''} profile',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: c.border),
-              const SizedBox(height: 6),
-              if (me != null)
-                row(
-                  'account-record',
-                  Icons.badge_outlined,
-                  'Your record',
-                  () => showStaffProfile(context, me.id),
-                ),
-              row(
-                'account-settings',
-                Icons.settings_outlined,
-                'Settings',
-                () => ref.read(appActionsProvider).selectTab(AppTab.settings),
-              ),
-              if (user != null) ...[
-                row(
-                  'account-password',
-                  Icons.key_outlined,
-                  'Change password',
-                  () => showChangeOwnPassword(context),
-                ),
-                row(
-                  'account-sessions',
-                  Icons.devices_outlined,
-                  'Your sessions',
-                  () => showSessions(context),
-                ),
-                row(
-                  'account-recent-changes',
-                  Icons.history_toggle_off,
-                  'Recent changes',
-                  () => showRecentChanges(context),
-                ),
-              ],
-              row(
-                'account-text-size',
-                Icons.format_size,
-                'Text size',
-                () => showTextSize(context),
-              ),
-              row(
-                'theme-toggle',
-                dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                dark ? 'Switch to light' : 'Switch to dark',
-                () => ref
-                    .read(themeModeProvider.notifier)
-                    .toggle(MediaQuery.platformBrightnessOf(context)),
-              ),
-              if (user != null)
-                row(
-                  'account-better',
-                  Icons.lightbulb_outline,
-                  'What could be better?',
-                  () => showNoteWindow(context),
-                ),
-              row(
-                'account-refresh',
-                Icons.refresh,
-                'Refresh data',
-                () => ref.read(dataVersionProvider.notifier).bump(),
-              ),
-              const SizedBox(height: 6),
-              Divider(height: 1, color: c.border),
-              const SizedBox(height: 6),
-              row(
-                user != null ? 'sign-out' : 'switch-profile',
-                user != null ? Icons.logout : Icons.switch_account_outlined,
-                user != null
-                    ? 'Sign out'
-                    : 'Switch profile (${role?.label ?? ''})',
-                () => ref.read(sessionProvider.notifier).signOut(),
-                color: user != null ? theme.colorScheme.error : null,
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }
 
 /// A page's title above its content. Once the content is scrolled, a thin
