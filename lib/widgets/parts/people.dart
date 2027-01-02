@@ -43,7 +43,11 @@ class PersonFace extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           image: DecorationImage(
-            image: MemoryImage(bytes),
+            // No larger in memory than it shows.
+            image: ResizeImage(
+              MemoryImage(bytes),
+              width: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+            ),
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
           ),
