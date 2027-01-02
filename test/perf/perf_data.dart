@@ -8,6 +8,7 @@ import 'package:client_tracker/repositories/revenue_repository.dart';
 import 'package:client_tracker/repositories/staff_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 
@@ -174,3 +175,25 @@ Future<Object?> bigTableCalls(String name, [Map<String, Object?>? p]) async {
     _ => throw UnsupportedError(name),
   };
 }
+
+/// 800 students, a third with their visa.
+StudentsData manyStudents() => StudentsData.fromJson({
+  'version': 'v1',
+  'columns': [
+    {'name': 'Student Name', 'type': 'singleLineText'},
+  ],
+  'shared': <String>[],
+  'me': 1,
+  'sees_all': true,
+  'manages': true,
+  'students': [
+    for (var i = 0; i < 800; i++)
+      {
+        'id': 'rec$i',
+        'n': 'Client ${String.fromCharCodes([97 + i % 26, 97 + i ~/ 26])}',
+        's': i % 3 == 0 ? 'Visa granted' : 'Ongoing',
+        'd': 'Visa',
+        'c': 'Admin',
+      },
+  ],
+});

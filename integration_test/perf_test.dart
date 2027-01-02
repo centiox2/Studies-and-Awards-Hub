@@ -13,6 +13,7 @@ import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/memory_saver.dart';
+import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -88,6 +89,15 @@ void main() {
         weigh('$round-${tab.name}');
       }
     }
+
+    // Applications once the students are known: whose visa was granted.
+    nav.set(AppTab.applications);
+    await settle();
+    await binding.traceAction(() async {
+      container.read(studentsCacheProvider.notifier).put(manyStudents());
+      await settle();
+    }, reportKey: 'applications-students');
+    container.read(studentsCacheProvider.notifier).put(null);
 
     for (final tab in [
       AppTab.dailyReports,

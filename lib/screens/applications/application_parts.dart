@@ -309,6 +309,23 @@ String _nameKey(String s) =>
           ..sort())
         .join(' ');
 
+final _appNames = Expando<String>();
+String _appName(Application a) => _appNames[a] ??= _nameKey(a.student);
+
+/// The students of a list by [_nameKey], worked out once per list: the
+/// Conversion card asks for hundreds of applications at a time.
+final _byName = Expando<Map<String, List<Student>>>();
+Map<String, List<Student>> _studentsByName(List<Student> students) =>
+    _byName[students] ??= () {
+      final found = <String, List<Student>>{};
+      for (final s in students) {
+        final name = _nameKey(s.name);
+        // (One word alone is too little to go on: [sameStudentName].)
+        if (name.contains(' ')) (found[name] ??= []).add(s);
+      }
+      return found;
+    }();
+
 /// The students [app] is for: the one linked by hand, none when the
 /// same-name student was marked as not theirs, else those with the same
 /// name.
@@ -324,10 +341,7 @@ List<Student> studentsForApplication(
         if (s.id == id) s,
     ];
   }
-  return [
-    for (final s in students)
-      if (sameStudentName(s.name, app.student)) s,
-  ];
+  return [...?_studentsByName(students)[_appName(app)]];
 }
 
 /// A student's applications: linked by hand, or with the same name and not
@@ -336,13 +350,17 @@ List<Application> applicationsForStudent(
   Student s,
   Iterable<Application> apps,
   Map<String, String?>? links,
-) => [
-  for (final a in apps)
-    if (links != null && links.containsKey(a.key)
-        ? links[a.key] == s.id
-        : sameStudentName(a.student, s.name))
-      a,
-];
+) {
+  final name = _nameKey(s.name);
+  final named = name.contains(' ');
+  return [
+    for (final a in apps)
+      if (links != null && links.containsKey(a.key)
+          ? links[a.key] == s.id
+          : named && _appName(a) == name)
+        a,
+  ];
+}
 
 /// The same person in Applications and Student tracker: the same name
 /// words in any order, ignoring case, dots and extra spaces ("Kamau

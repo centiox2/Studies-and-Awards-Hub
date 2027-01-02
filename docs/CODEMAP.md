@@ -2172,6 +2172,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [batch_e_test.dart](../test/batch_e_test.dart) | Batch E: sahub:// links, Recently viewed and search. |
 | [batch_j_tables_test.dart](../test/batch_j_tables_test.dart) | Batch J: the tables' Columns, changing many students at once, Copy as a table, and stars (favourites) on clients and applications. |
 | [batch_j_tasks_test.dart](../test/batch_j_tasks_test.dart) | Batch J for tasks: templates (use one, save one, manage them), the Month layout (grid, navigation, a day's tasks, the phone's list), reactions and replies in a task's conversation, and drafts kept on this device until th… |
+| [board_steps_test.dart](../test/board_steps_test.dart) | A board opened by steps (Applications' Quick view): a card more in each column with every picture, until all are there; none is left out. |
 | [bug_report_fixes_test.dart](../test/bug_report_fixes_test.dart) | Regression tests for the S&A Hub bug report (12 issues). Each group is |
 | [bug_sweep_test.dart](../test/bug_sweep_test.dart) | The bug sweep (item 85): on every page, at phone and desktop size, with |
 | [bugfixes_test.dart](../test/bugfixes_test.dart) | Tests: migration adds show-zeros column to an existing weeks table; week containment; midnight timestamps of the end date are inside the week |

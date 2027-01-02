@@ -182,45 +182,39 @@ class ApplicationsQuickView extends ConsumerWidget {
                     : 'Nothing new today in the tracker.',
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               )
-            : FirstFew(
+            : FirstFew<(_Event?, List<ApplicationChange>)>(
                 title: 'Today',
-                searchTexts: [
-                  for (final e in activity.where((e) => !e.note))
-                    '${e.app.student} ${e.text}',
-                  for (final entry in changesByStudent.entries)
-                    [
-                      entry.value.first.student,
-                      for (final c in entry.value) '${c.field} ${c.newValue}',
-                    ].join(' '),
-                  for (final e in activity.where((e) => e.note))
-                    '${e.app.student} ${e.text}',
-                ],
                 // Milestones, then status moves, then the day's notes.
-                children: [
-                  for (final e in activity.where((e) => !e.note))
-                    _EventRow(
-                      event: e,
-                      onTap: () => showApplicationDetails(context, ref, e.app),
-                    ),
-                  for (final entry in changesByStudent.entries)
-                    ApplicationUpdateRow(
-                      student: entry.value.first.student,
-                      changes: entry.value,
-                      dense: true,
-                      onTap: byKey[entry.key] == null
-                          ? null
-                          : () => showApplicationDetails(
-                              context,
-                              ref,
-                              byKey[entry.key]!,
-                            ),
-                    ),
-                  for (final e in activity.where((e) => e.note))
-                    _EventRow(
-                      event: e,
-                      onTap: () => showApplicationDetails(context, ref, e.app),
-                    ),
+                items: [
+                  for (final e in activity)
+                    if (!e.note) (e, const []),
+                  for (final changes in changesByStudent.values)
+                    (null, changes),
+                  for (final e in activity)
+                    if (e.note) (e, const []),
                 ],
+                searchText: (item) => switch (item) {
+                  (final e?, _) => '${e.app.student} ${e.text}',
+                  (_, final changes) => [
+                    changes.first.student,
+                    for (final c in changes) '${c.field} ${c.newValue}',
+                  ].join(' '),
+                },
+                row: (item) {
+                  final (event, changes) = item;
+                  final app = event?.app ?? byKey[changes.first.key];
+                  final onTap = app == null
+                      ? null
+                      : () => showApplicationDetails(context, ref, app);
+                  return event != null
+                      ? _EventRow(event: event, onTap: onTap!)
+                      : ApplicationUpdateRow(
+                          student: changes.first.student,
+                          changes: changes,
+                          dense: true,
+                          onTap: onTap,
+                        );
+                },
               ),
       ),
     );
@@ -349,76 +343,75 @@ class ApplicationsQuickView extends ConsumerWidget {
               FirstFew(
                 showAllKey: const ValueKey('stale-show-all'),
                 title: 'No change in 14+ days',
-                searchTexts: [
-                  for (final (a, _, _) in stale)
-                    '${a.student} ${a.status} ${a.assignee}',
-                ],
-                children: [
-                  for (final (a, daysWaiting, last) in stale)
-                    InkWell(
-                      onTap: () => showApplicationDetails(context, ref, a),
-                      borderRadius: BorderRadius.circular(Dt.rSm),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 58,
-                              child: Text(
-                                '$daysWaiting d',
-                                style: Dt.tab(theme.textTheme.titleSmall!)
-                                    .copyWith(
-                                      color: daysWaiting >= 30
-                                          ? theme.colorScheme.error
-                                          : null,
-                                    ),
-                              ),
+                items: stale,
+                searchText: (w) =>
+                    '${w.$1.student} ${w.$1.status} ${w.$1.assignee}',
+                row: (w) {
+                  final (a, daysWaiting, last) = w;
+                  return InkWell(
+                    onTap: () => showApplicationDetails(context, ref, a),
+                    borderRadius: BorderRadius.circular(Dt.rSm),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 58,
+                            child: Text(
+                              '$daysWaiting d',
+                              style: Dt.tab(theme.textTheme.titleSmall!)
+                                  .copyWith(
+                                    color: daysWaiting >= 30
+                                        ? theme.colorScheme.error
+                                        : null,
+                                  ),
                             ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    a.student,
-                                    style: theme.textTheme.bodyMedium,
-                                    overflow: TextOverflow.ellipsis,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  a.student,
+                                  style: theme.textTheme.bodyMedium,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  'Last: ${last.what} · '
+                                  '${DateFormat('d MMM').format(last.day)}',
+                                  key: ValueKey('stale-last-${a.key}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: muted,
                                   ),
-                                  Text(
-                                    'Last: ${last.what} · '
-                                    '${DateFormat('d MMM').format(last.day)}',
-                                    key: ValueKey('stale-last-${a.key}'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: muted,
+                                ),
+                                const SizedBox(height: 2),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 3,
+                                  children: [
+                                    TagChip(
+                                      a.status,
+                                      AirtableTags.status(a.status),
+                                      dense: true,
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 3,
-                                    children: [
+                                    if (a.assignee.isNotEmpty)
                                       TagChip(
-                                        a.status,
-                                        AirtableTags.status(a.status),
+                                        a.assignee,
+                                        AirtableTags.assignee(a.assignee),
                                         dense: true,
                                       ),
-                                      if (a.assignee.isNotEmpty)
-                                        TagChip(
-                                          a.assignee,
-                                          AirtableTags.assignee(a.assignee),
-                                          dense: true,
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                  );
+                },
               ),
             if (unassigned > 0) ...[
               const SizedBox(height: 6),
@@ -470,70 +463,68 @@ class ApplicationsQuickView extends ConsumerWidget {
               FirstFew(
                 showAllKey: const ValueKey('offer-show-all'),
                 title: 'Offer letter reminders',
-                searchTexts: [
-                  for (final (a, _) in offerWaits) '${a.student} ${a.status}',
-                ],
-                children: [
-                  for (final (a, days) in offerWaits)
-                    InkWell(
-                      key: ValueKey('offer-wait-${a.key}'),
-                      onTap: () => showApplicationDetails(context, ref, a),
-                      borderRadius: BorderRadius.circular(Dt.rSm),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 72,
-                              child: Text(
-                                days == 1 ? '1 day' : '$days days',
-                                style: Dt.tab(theme.textTheme.bodyMedium!)
-                                    .copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: days > 21
-                                          ? c.negativeFg
-                                          : c.warningFg,
+                items: offerWaits,
+                searchText: (w) => '${w.$1.student} ${w.$1.status}',
+                row: (w) {
+                  final (a, days) = w;
+                  return InkWell(
+                    key: ValueKey('offer-wait-${a.key}'),
+                    onTap: () => showApplicationDetails(context, ref, a),
+                    borderRadius: BorderRadius.circular(Dt.rSm),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 72,
+                            child: Text(
+                              days == 1 ? '1 day' : '$days days',
+                              style: Dt.tab(theme.textTheme.bodyMedium!)
+                                  .copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: days > 21
+                                        ? c.negativeFg
+                                        : c.warningFg,
+                                  ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  a.student,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: applicationNameStyle(theme),
+                                ),
+                                const SizedBox(height: 3),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    ApplicationTags(
+                                      a,
+                                      country: false,
+                                      offerWait: false,
                                     ),
-                              ),
+                                    Text(
+                                      'submitted '
+                                      '${DateFormat('d MMM').format(a.appDate!)}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: muted),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    a.student,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: applicationNameStyle(theme),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      ApplicationTags(
-                                        a,
-                                        country: false,
-                                        offerWait: false,
-                                      ),
-                                      Text(
-                                        'submitted '
-                                        '${DateFormat('d MMM').format(a.appDate!)}',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(color: muted),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                  );
+                },
               ),
           ],
         ),
@@ -866,6 +857,7 @@ class ApplicationsQuickView extends ConsumerWidget {
         const SizedBox(height: Dt.gap),
         CardBoard(
           boardKey: 'applications.quick',
+          bySteps: true,
           cards: [
             BoardCard('offers', offerPanel),
             BoardCard('today', activityPanel),
@@ -974,52 +966,53 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-/// The first [count] children, with "Show all" for the rest.
-class FirstFew extends StatelessWidget {
+/// The first [count] of [items], with "View all" for the rest. Only the rows
+/// that show are made: there can be hundreds more.
+class FirstFew<T> extends StatelessWidget {
   const FirstFew({
     super.key,
-    required this.children,
+    required this.items,
+    required this.row,
     this.showAllKey = const ValueKey('today-show-all'),
     this.title = 'All',
-    this.searchTexts,
+    this.searchText,
   });
-  final List<Widget> children;
+  final List<T> items;
+  final Widget Function(T item) row;
   final Key showAllKey;
 
   /// The dialog's title when View all opens the rest.
   final String title;
 
-  /// What the dialog's search looks in, one per child; null: no search.
-  final List<String>? searchTexts;
+  /// What the dialog's search looks in; null: no search.
+  final String Function(T item)? searchText;
   static const count = 8;
 
   @override
-  Widget build(BuildContext context) {
-    final more = children.length - count;
-    // The first few here; the rest in a dialog, so a long day (hundreds
-    // of changes) doesn't stretch the card down the page.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...children.take(count),
-        if (more > 0)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: showAllKey,
-              onPressed: () => showUpdatesDialog<int>(
-                context,
-                title: title,
-                items: [for (var i = 0; i < children.length; i++) i],
-                row: (_, i) => children[i],
-                searchText: searchTexts == null ? null : (i) => searchTexts![i],
+  Widget build(BuildContext context) =>
+      // The first few here; the rest in a dialog, so a long day (hundreds
+      // of changes) doesn't stretch the card down the page.
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in items.take(count)) row(item),
+          if (items.length > count)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: showAllKey,
+                onPressed: () => showUpdatesDialog<T>(
+                  context,
+                  title: title,
+                  items: items,
+                  row: (_, item) => row(item),
+                  searchText: searchText,
+                ),
+                child: Text('View all ${items.length}'),
               ),
-              child: Text('View all ${children.length}'),
             ),
-          ),
-      ],
-    );
-  }
+        ],
+      );
 }
 
 /// One person's in-progress applications ("Handling") and those nobody is

@@ -648,6 +648,62 @@ void main() {
       expect(three.coes, 1);
       expect(three.visas, 1);
     });
+
+    test('a big office: the names are looked up, not compared one by one', () {
+      // Three words each, all different, half of them granted.
+      String name(int i) => [
+        for (final n in [i % 26, i ~/ 26 % 26, i ~/ 676])
+          'na${String.fromCharCode(97 + n)}me',
+      ].join(' ');
+      final data = StudentsData.fromJson(
+        _read(
+          students: [
+            for (var i = 0; i < 1500; i++)
+              _one(
+                'rec$i',
+                name(i),
+                status: i.isEven ? 'Visa granted' : 'Ongoing',
+              ),
+          ],
+        ),
+      );
+      final apps = [
+        for (var i = 0; i < 2000; i++)
+          app(
+            '$i',
+            // The words the other way round: still the same person.
+            name(i).split(' ').reversed.join('  ').toUpperCase(),
+            applied: DateTime(2026, 2, 1),
+            status: 'COE issued/done',
+          ),
+      ];
+      final clock = Stopwatch()..start();
+      final c = conversionOf(
+        apps,
+        from: DateTime(2026),
+        to: DateTime(2026, 7),
+        students: data.students,
+      );
+      // (Compared one by one: three million pairs of names, many seconds.)
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(c.coes, 2000);
+      final names = {
+        for (final s in data.students)
+          if (s.stage == StudentStage.granted)
+            (s.name.toLowerCase().split(' ')..sort()).join(' '),
+      };
+      expect(
+        c.visas,
+        apps
+            .where(
+              (a) => names.contains(
+                (a.student.toLowerCase().split(RegExp(' +'))..sort()).join(' '),
+              ),
+            )
+            .length,
+      );
+      expect(c.visas, greaterThan(700));
+    });
   });
 
   group('follow-up reminders', () {

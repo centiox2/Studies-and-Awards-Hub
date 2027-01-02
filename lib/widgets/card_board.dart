@@ -349,6 +349,7 @@ class CardBoard extends ConsumerStatefulWidget {
     required this.cards,
     this.maxColumns = 3,
     this.minColumnWidth = 380,
+    this.bySteps = false,
   });
 
   /// Names the saved layout ("overview", "applications.quick").
@@ -356,6 +357,11 @@ class CardBoard extends ConsumerStatefulWidget {
   final List<BoardCard> cards;
   final int maxColumns;
   final double minColumnWidth;
+
+  /// Opening, each column gets one card more in every picture drawn, from
+  /// the top: a page with many full cards answers the click at once rather
+  /// than stand still until all of them are made.
+  final bool bySteps;
 
   /// Prefix of the saved layouts (Settings › Reset card order clears it).
   static const prefPrefix = 'board.';
@@ -369,6 +375,21 @@ class CardBoard extends ConsumerStatefulWidget {
 
 class _CardBoardState extends ConsumerState<CardBoard> {
   bool _dragging = false;
+
+  /// [CardBoard.bySteps]: how many cards of each column are made so far
+  /// (null: all of them).
+  late int? _made = widget.bySteps ? 1 : null;
+
+  void _makeMore(List<List<String>> layout) {
+    final made = _made;
+    if (made == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _made != made) return;
+      setState(
+        () => _made = layout.every((c) => c.length <= made) ? null : made + 1,
+      );
+    });
+  }
 
   /// The cards not hidden on this device.
   List<BoardCard> get _shown {
@@ -427,6 +448,7 @@ class _CardBoardState extends ConsumerState<CardBoard> {
             .clamp(1, widget.maxColumns);
         final width = (box.maxWidth - gap * (cols - 1)) / cols;
         final layout = _layout(cols);
+        _makeMore(layout);
 
         Widget draggable(String id) {
           final child = byId[id]!;
@@ -491,7 +513,8 @@ class _CardBoardState extends ConsumerState<CardBoard> {
         Widget column(int col) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, id) in layout[col].indexed) ...[
+            for (final (i, id)
+                in layout[col].take(_made ?? layout[col].length).indexed) ...[
               if (i > 0) const SizedBox(height: gap),
               slot(col, id),
             ],

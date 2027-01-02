@@ -155,6 +155,33 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
   bool _quickReady = false;
   Widget? _quickBuilt;
 
+  /// Reads the dates in the applications' notes ahead of Quick view (each
+  /// is kept), a few thousandths of a second between two pictures, so the
+  /// page goes on moving however many there are; then Quick view.
+  void _getReady(
+    List<Application> apps, [
+    int from = 0,
+    Map<String, ApplicationChange>? last,
+  ]) {
+    if (!mounted || _quickReady) return;
+    final changes =
+        last ?? ref.read(applicationRepositoryProvider).lastChanges();
+    final now = DateTime.now();
+    final clock = Stopwatch()..start();
+    var i = from;
+    while (i < apps.length && clock.elapsedMilliseconds < 6) {
+      final a = apps[i++];
+      a.datedNotes;
+      if (a.inProgress) {
+        ApplicationActivity.of(a, now, change: changes[a.key]);
+      }
+    }
+    if (i == apps.length) return setState(() => _quickReady = true);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _getReady(apps, i, changes))
+      ..scheduleFrame();
+  }
+
   Widget _quick(
     List<Application> apps,
     List<ApplicationImport> imports,
@@ -329,9 +356,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
         final quick = _view == _View.quick;
         if (quick && !_quickShown) {
           _quickShown = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && !_quickReady) setState(() => _quickReady = true);
-          });
+          WidgetsBinding.instance.addPostFrameCallback((_) => _getReady(apps));
         }
         // Quick view stays where it is (built and laid out) behind the list
         // or table once it has been shown, so coming back to it is instant.
@@ -960,15 +985,13 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                   const SizedBox(height: 6),
                   FirstFew(
                     key: ValueKey('changes-${shown.id}'),
-                    children: [
-                      for (final entry in byStudent.entries)
-                        ApplicationUpdateRow(
-                          student: entry.value.first.student,
-                          changes: entry.value,
-                          onTap: () =>
-                              openApplicationByKey(context, ref, entry.key),
-                        ),
-                    ],
+                    items: byStudent.values.toList(),
+                    row: (changes) => ApplicationUpdateRow(
+                      student: changes.first.student,
+                      changes: changes,
+                      onTap: () =>
+                          openApplicationByKey(context, ref, changes.first.key),
+                    ),
                   ),
                 ],
               ),

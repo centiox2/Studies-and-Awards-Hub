@@ -454,49 +454,42 @@ class _ApplicationsReport extends ConsumerWidget {
             : FirstFew(
                 showAllKey: const ValueKey('reports-moves-all'),
                 title: 'Status changes',
-                searchTexts: [
-                  for (final ch in moves)
+                items: moves,
+                searchText: (ch) =>
                     '${ch.student} ${ch.oldValue} ${ch.newValue}',
-                ],
-                children: [
-                  for (final ch in moves)
-                    _Opens(
-                      key: ValueKey('reports-move-${ch.id}'),
-                      onTap: () => openApplicationByKey(context, ref, ch.key),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 64,
-                            child: Text(
-                              DateFormat('d MMM').format(ch.at.toLocal()),
+                row: (ch) => _Opens(
+                  key: ValueKey('reports-move-${ch.id}'),
+                  onTap: () => openApplicationByKey(context, ref, ch.key),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 64,
+                        child: Text(
+                          DateFormat('d MMM').format(ch.at.toLocal()),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(ch.student, style: theme.textTheme.bodyMedium),
+                            Text(
+                              '${ch.oldValue.isEmpty ? 'New' : ch.oldValue}'
+                              ' → ${ch.newValue.isEmpty ? 'Removed' : ch.newValue}',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: c.textMuted,
+                                color: c.textSecondary,
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  ch.student,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                                Text(
-                                  '${ch.oldValue.isEmpty ? 'New' : ch.oldValue}'
-                                  ' → ${ch.newValue.isEmpty ? 'Removed' : ch.newValue}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: c.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
       ),
     );
@@ -521,39 +514,38 @@ class _ApplicationsReport extends ConsumerWidget {
             : FirstFew(
                 showAllKey: const ValueKey('reports-waiting-all'),
                 title: 'Waiting for an offer letter',
-                searchTexts: [
-                  for (final (a, _) in waiting) '${a.student} ${a.assignee}',
-                ],
-                children: [
-                  for (final (a, days) in waiting)
-                    _Opens(
-                      key: ValueKey('reports-waiting-${a.key}'),
-                      onTap: () => showApplicationDetails(context, ref, a),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              a.student,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                items: waiting,
+                searchText: (w) => '${w.$1.student} ${w.$1.assignee}',
+                row: (w) {
+                  final (a, days) = w;
+                  return _Opens(
+                    key: ValueKey('reports-waiting-${a.key}'),
+                    onTap: () => showApplicationDetails(context, ref, a),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            a.student,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            who(a.assignee),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: c.textMuted,
-                            ),
+                        ),
+                        Text(
+                          who(a.assignee),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.textMuted,
                           ),
-                          const SizedBox(width: 12),
-                          Text(
-                            '$days d',
-                            style: Dt.tab(theme.textTheme.bodyMedium!)
-                                .copyWith(color: c.negativeFg),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '$days d',
+                          style: Dt.tab(theme.textTheme.bodyMedium!)
+                              .copyWith(color: c.negativeFg),
+                        ),
+                      ],
                     ),
-                ],
+                  );
+                },
               ),
       ),
     );
