@@ -281,12 +281,10 @@ class _BarOrderState extends State<BarOrder> {
     return Semantics(
       container: true,
       customSemanticsActions: {
-        if (up != null)
-          CustomSemanticsAction(
-            label: inBar ? 'Move ${e.label} earlier' : 'Put ${e.label} last',
-          ): up,
-        if (down != null)
-          CustomSemanticsAction(label: 'Move ${e.label} later'): down,
+        CustomSemanticsAction(
+          label: inBar ? 'Move ${e.label} earlier' : 'Put ${e.label} last',
+        ): ?up,
+        CustomSemanticsAction(label: 'Move ${e.label} later'): ?down,
       },
       child: GestureDetector(
         supportedDevices: const {

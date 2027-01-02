@@ -409,9 +409,8 @@ void main() {
       // A preview of the bar; a full bar can't take another page.
       expect(find.byKey(const ValueKey('nav-preview')), findsOneWidget);
       expect(find.textContaining('4 of 4'), findsOneWidget);
-      ButtonStyleButton add() => tester.widget<ButtonStyleButton>(
-        find.byKey(const ValueKey('nav-add-week')),
-      );
+      IconButton add() =>
+          tester.widget<IconButton>(find.byKey(const ValueKey('nav-add-week')));
       expect(add().onPressed, isNull);
       await tapKey('nav-remove-inbox');
       expect(find.textContaining('3 of 4'), findsOneWidget);
