@@ -50,6 +50,7 @@ import '../../services/spell_check.dart';
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../models/dates.dart';
 
 /// From this width the task opens as a window over the page; narrower, it
 /// fills the screen with a back arrow.
@@ -131,10 +132,10 @@ Future<bool> showReportDetails(
 }
 
 final _dayTime = DateFormat('EEE d MMM, HH:mm');
-final _time = DateFormat('HH:mm');
-final _longDay = DateFormat('EEE d MMM y');
-final _day = DateFormat('EEE d MMM');
-final _weekday = DateFormat('EEE');
+final _time = Dates.time;
+final _longDay = Dates.weekdayDayMonthYear;
+final _day = Dates.weekdayDayMonth;
+final _weekday = Dates.weekday;
 
 /// Room around the window: less above and below it while there's a keyboard,
 /// which it stays over. On its own, so that a keyboard sliding in only moves

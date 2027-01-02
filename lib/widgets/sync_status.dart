@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../design/app_theme.dart';
 import '../state/cloud_sync.dart';
 import 'clarity.dart';
+import '../models/dates.dart';
 
 /// "Synced 10:42" / "Offline" / "3 waiting" — the online sync at a glance,
 /// in the top bar. Hidden when sync is off.
@@ -50,9 +50,7 @@ class SyncStatusBadge extends ConsumerWidget {
   CloudSyncState s,
   ThemeData theme,
 ) {
-  final time = s.lastSynced == null
-      ? ''
-      : DateFormat('HH:mm').format(s.lastSynced!);
+  final time = s.lastSynced == null ? '' : Dates.time.format(s.lastSynced!);
   final waiting = s.pending == 1 ? '1 change' : '${s.pending} changes';
   return switch (s.phase) {
     SyncPhase.off => (Icons.cloud_off_outlined, null, 'Not synced', ''),

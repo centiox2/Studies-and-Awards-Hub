@@ -11,6 +11,7 @@ import '../print_fonts.dart';
 import '../todo_model.dart' show cutText;
 import 'amount_words.dart';
 import 'receipt_details.dart';
+import '../../models/dates.dart';
 
 /// Everything printed on one receipt.
 class ReceiptData {
@@ -183,8 +184,8 @@ Future<Uint8List> receiptToPdf(
         overflow: pw.TextOverflow.clip,
       );
 
-  final day = DateFormat('d MMMM y');
-  final time = DateFormat('HH:mm');
+  final day = Dates.dayLongMonthYear;
+  final time = Dates.time;
   pw.TextStyle label() => pw.TextStyle(
     fontSize: s(8),
     color: _grey,

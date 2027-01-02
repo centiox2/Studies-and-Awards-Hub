@@ -13,6 +13,7 @@ import 'grid_edits.dart';
 import 'grid_view_config.dart';
 import 'opened_notes.dart';
 import 'uploads.dart';
+import 'answer_rows.dart';
 
 /// The tables that take over from Airtable (docs/tables.md): what they
 /// hold, and reading them from the online database.
@@ -389,10 +390,7 @@ class GridData {
 
   /// What grid_read answered, on top of [old] when it sent only changes.
   factory GridData.fromJson(Map<String, Object?> j, [GridData? old]) {
-    List<Map<String, Object?>> list(String k) => [
-      for (final x in (j[k] as List? ?? const []))
-        (x as Map).cast<String, Object?>(),
-    ];
+    List<Map<String, Object?>> list(String k) => answerRows(j[k]);
     final sent = [for (final r in list('rows')) GridRow.fromJson(r)];
     var rows = sent;
     final version = (j['version'] as num?)?.toInt() ?? 0;
@@ -557,10 +555,7 @@ class GridAccess {
       ];
 
   factory GridAccess.fromJson(Map<String, Object?> j) {
-    List<Map<String, Object?>> list(String k) => [
-      for (final x in (j[k] as List? ?? const []))
-        (x as Map).cast<String, Object?>(),
-    ];
+    List<Map<String, Object?>> list(String k) => answerRows(j[k]);
     Map<int, String> names(String k) => {
       for (final x in list(k)) (x['id'] as num).toInt(): '${x['name'] ?? ''}',
     };

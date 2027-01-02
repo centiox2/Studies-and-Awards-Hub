@@ -7,6 +7,7 @@ import '../repositories/client_count_repository.dart';
 import '../repositories/staff_repository.dart';
 import '../repositories/time_off_repository.dart';
 import '../repositories/week_repository.dart';
+import '../models/dates.dart';
 
 /// Reads weeks from Excel workbooks in the original spreadsheet layout (the
 /// same one "Export this week to Excel" writes): a section per weekday
@@ -160,14 +161,14 @@ ExcelImport parseExcelImport(List<int> bytes) {
         }
         if (resolved.weekday > 5) {
           warnings.add(
-            '${DateFormat('EEE d MMM y').format(resolved)} is a weekend day, '
+            '${Dates.weekdayDayMonthYear.format(resolved)} is a weekend day, '
             'so it was skipped.',
           );
           continue;
         }
         if (byDate.containsKey(resolved)) {
           warnings.add(
-            '${DateFormat('EEE d MMM y').format(resolved)} appears more than '
+            '${Dates.weekdayDayMonthYear.format(resolved)} appears more than '
             'once (sheet “$sheetName”); its rows were put together.',
           );
         }
@@ -205,7 +206,7 @@ ExcelImport parseExcelImport(List<int> bytes) {
         );
         continue;
       }
-      final day = DateFormat('EEE d MMM').format(current.date);
+      final day = Dates.weekdayDayMonth.format(current.date);
       bool isFormula(int col) =>
           col < row.length && row[col]?.value is FormulaCellValue;
       if (isFormula(nCol) || isFormula(eCol)) {

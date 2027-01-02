@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../database/database.dart';
 import 'revenue_repository.dart';
+import '../models/dates.dart';
 
 /// One application from the Airtable "Applications Tracker".
 class Application {
@@ -675,8 +676,7 @@ class ApplicationRepository {
     a.followUp,
   ];
 
-  static String? _iso(DateTime? d) =>
-      d == null ? null : DateFormat('yyyy-MM-dd').format(d);
+  static String? _iso(DateTime? d) => d == null ? null : dateKey(d);
 
   // ---- The CSV -------------------------------------------------------------
 
@@ -835,7 +835,7 @@ class ApplicationRepository {
     if (s.isEmpty) return null;
     for (final f in ['MMMM d, y', 'MMM d, y', 'd MMMM y', 'd MMM y']) {
       try {
-        return DateFormat('yyyy-MM-dd').format(DateFormat(f).parseStrict(s));
+        return dateKey(DateFormat(f).parseStrict(s));
       } catch (_) {}
     }
     final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(s);
@@ -855,7 +855,7 @@ class ApplicationRepository {
     }
     if (y == null || m! < 1 || m > 12 || d! < 1 || d > 31) return null;
     final t = DateTime(y, m, d);
-    return t.month == m ? DateFormat('yyyy-MM-dd').format(t) : null;
+    return t.month == m ? dateKey(t) : null;
   }
 
   /// CSV as written by Airtable (and Excel): commas, quoted fields that may

@@ -54,18 +54,9 @@ DateSpan comparePresetSpan(ComparePreset p, DateTime today, DateSpan other) {
       DateTime(t.year - 1, 12, 31),
     ),
     ComparePreset.justBefore => spanBefore(other),
-    ComparePreset.yearBefore => (
-      _yearEarlier(other.$1),
-      _yearEarlier(other.$2),
-    ),
+    ComparePreset.yearBefore => (yearEarlier(other.$1), yearEarlier(other.$2)),
   };
 }
-
-DateTime _yearEarlier(DateTime d) => DateTime(
-  d.year - 1,
-  d.month,
-  d.day.clamp(1, DateTime(d.year - 1, d.month + 1, 0).day),
-);
 
 /// The period just before [s], like for like: a month (or part of one,
 /// from the 1st) goes to the same days of the month before; a run of
@@ -111,7 +102,7 @@ String spanLabel(DateSpan s) {
       from.year == to.year &&
       from.month == to.month &&
       to.day == lastOfMonth) {
-    return DateFormat('MMMM y').format(from);
+    return Dates.longMonthYear.format(from);
   }
   if (from.day == 1 &&
       (from.month - 1) % 3 == 0 &&
@@ -121,13 +112,13 @@ String spanLabel(DateSpan s) {
     return 'Q${(from.month - 1) ~/ 3 + 1} ${from.year}';
   }
   if (from.weekday == DateTime.monday && to.difference(from).inDays == 6) {
-    return 'Week of ${DateFormat('d MMM y').format(from)}';
+    return 'Week of ${Dates.dayMonthYear.format(from)}';
   }
-  if (_sameDay(from, to)) return DateFormat('EEE d MMM y').format(from);
+  if (_sameDay(from, to)) return Dates.weekdayDayMonthYear.format(from);
   final head = from.year == to.year
       ? (from.month == to.month ? 'd' : 'd MMM')
       : 'd MMM y';
-  return '${DateFormat(head).format(from)} – ${DateFormat('d MMM y').format(to)}';
+  return '${DateFormat(head).format(from)} – ${Dates.dayMonthYear.format(to)}';
 }
 
 /// One period's figures.
@@ -248,13 +239,12 @@ class _CompareViewState extends ConsumerState<_CompareView> {
       change();
       _follow(DateTime.now());
     });
-    final f = DateFormat('yyyy-MM-dd');
     ref
         .read(uiPrefProvider)
         .set(
           _pref,
           [
-            ...[_a.$1, _a.$2, _b.$1, _b.$2].map(f.format),
+            ...[_a.$1, _a.$2, _b.$1, _b.$2].map(dateKey),
             _byA?.name ?? '',
             _byB?.name ?? '',
           ].join('|'),
@@ -420,10 +410,10 @@ class _CompareViewState extends ConsumerState<_CompareView> {
       ExportTable(
         title: 'Compare: $labelA with $labelB',
         filters: [
-          'First: ${DateFormat('d MMM y').format(_a.$1)} – '
-              '${DateFormat('d MMM y').format(_a.$2)}',
-          'Second: ${DateFormat('d MMM y').format(_b.$1)} – '
-              '${DateFormat('d MMM y').format(_b.$2)}',
+          'First: ${Dates.dayMonthYear.format(_a.$1)} – '
+              '${Dates.dayMonthYear.format(_a.$2)}',
+          'Second: ${Dates.dayMonthYear.format(_b.$1)} – '
+              '${Dates.dayMonthYear.format(_b.$2)}',
         ],
         sheet: 'Compare',
         headers: ['', labelA, labelB, 'Change'],
@@ -681,8 +671,8 @@ class _SpanCard extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
-                      '${DateFormat('d MMM y').format(span.$1)} – '
-                      '${DateFormat('d MMM y').format(span.$2)} · '
+                      '${Dates.dayMonthYear.format(span.$1)} – '
+                      '${Dates.dayMonthYear.format(span.$2)} · '
                       '$days ${days == 1 ? 'day' : 'days'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

@@ -6,6 +6,7 @@
 library;
 
 import '../database/fast_dates.dart';
+import 'dates.dart';
 
 /// A staff member. Rows are never hard-coded; they live in the `staff` table.
 class Staff {
@@ -126,8 +127,8 @@ class Week {
 
   Map<String, Object?> toRow() => {
     'id': id,
-    'start_date': _dateKey(startDate),
-    'end_date': _dateKey(endDate),
+    'start_date': dateKey(startDate),
+    'end_date': dateKey(endDate),
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt.toIso8601String(),
     'show_zeros': showZeros ? 1 : 0,
@@ -143,8 +144,7 @@ class Week {
   );
 
   @override
-  String toString() =>
-      'Week($id, ${_dateKey(startDate)}..${_dateKey(endDate)})';
+  String toString() => 'Week($id, ${dateKey(startDate)}..${dateKey(endDate)})';
 }
 
 /// One working day inside a week.
@@ -168,7 +168,7 @@ class WorkDay {
   Map<String, Object?> toRow() => {
     'id': id,
     'week_id': weekId,
-    'date': _dateKey(date),
+    'date': dateKey(date),
     'weekday': weekday,
   };
 
@@ -259,9 +259,6 @@ class ClientCount {
     updatedBy: row['updated_by'] as String?,
   );
 }
-
-String _dateKey(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// `yyyy-MM-dd` → local midnight. Cached: the same few hundred dates are
 /// read over and over (every week load), and building a local [DateTime] is

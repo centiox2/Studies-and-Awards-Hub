@@ -79,19 +79,18 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
       );
     }
 
-    String dayName(int weekday) =>
-        DateFormat('EEEE')
-            .format(DateTime(2024, 1, weekday)); // 1 Jan 2024 = Mon
+    String dayName(int weekday) => Dates.longWeekday.format(
+      DateTime(2024, 1, weekday),
+    ); // 1 Jan 2024 = Mon
     final tiles = <Widget>[
       _Tile(
         label: 'Clients',
         value: '${report.total}',
-        caption:
-            '${DateFormat('d MMM y').format(report.days.first.date)} – today',
+        caption: '${Dates.dayMonthYear.format(report.days.first.date)} – today',
       ),
       _Tile(
         label: 'Average per day',
-        value: _avgText(report.dailyAverage),
+        value: averageText(report.dailyAverage),
         caption: '${report.staffedDaysSoFar} working days',
       ),
       _Tile(
@@ -99,7 +98,7 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
         value: busiest == null ? '–' : dayName(busiest.weekday),
         caption: busiest == null
             ? ''
-            : '${_avgText(busiest.average)} clients a day',
+            : '${averageText(busiest.average)} clients a day',
       ),
       _Tile(
         label: 'Best month',
@@ -125,9 +124,9 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Text(
                 '${dayName(busiest.weekday)} is usually the busiest day '
-                '(${_avgText(busiest.average)} clients) and '
+                '(${averageText(busiest.average)} clients) and '
                 '${dayName(quietest.weekday)} the quietest '
-                '(${_avgText(quietest.average)}). Average per working '
+                '(${averageText(quietest.average)}). Average per working '
                 'day; holidays are skipped.',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: Dt.textMuted(theme),
@@ -149,11 +148,11 @@ class _TrendsViewState extends ConsumerState<_TrendsView> {
             buckets: months,
             label: (m) =>
                 DateFormat(months.length > 12 ? 'MMM\nyy' : 'MMM').format(m),
-            tooltip: (m) => DateFormat('MMMM y').format(m),
+            tooltip: (m) => Dates.longMonthYear.format(m),
           ),
           _BucketTable(
             buckets: months,
-            label: (m) => DateFormat('MMMM y').format(m),
+            label: (m) => Dates.longMonthYear.format(m),
             compact: widget.compact,
             newestFirst: true,
           ),
@@ -363,7 +362,7 @@ class _WeekdayChart extends StatelessWidget {
                   SizedBox(
                     width: 40,
                     child: Text(
-                      DateFormat('EEE').format(DateTime(2024, 1, a.weekday)),
+                      Dates.weekday.format(DateTime(2024, 1, a.weekday)),
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: a.weekday == busiest
                             ? FontWeight.w600
@@ -377,8 +376,8 @@ class _WeekdayChart extends StatelessWidget {
                       index: a.weekday,
                       child: ChartTip(
                         message:
-                            '${_avgText(a.newAverage)} new · '
-                            '${_avgText(a.existingAverage)} existing a day\n'
+                            '${averageText(a.newAverage)} new · '
+                            '${averageText(a.existingAverage)} existing a day\n'
                             'over ${a.days} working '
                             '${a.days == 1 ? 'day' : 'days'}',
                         child: LayoutBuilder(
@@ -419,7 +418,7 @@ class _WeekdayChart extends StatelessWidget {
                   SizedBox(
                     width: 64,
                     child: Text(
-                      a.days == 0 ? '–' : _avgText(a.average),
+                      a.days == 0 ? '–' : averageText(a.average),
                       textAlign: TextAlign.right,
                       style: _num(
                         theme,
@@ -478,7 +477,7 @@ class _BucketBars extends StatelessWidget {
                   message:
                       '${tooltip(b.start)}\n${b.newClients} new · '
                       '${b.existingClients} existing\n'
-                      '${_avgText(b.dailyAverage)} a day',
+                      '${averageText(b.dailyAverage)} a day',
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -635,7 +634,7 @@ class _BucketTable extends StatelessWidget {
                 _count(theme, b.total, bold: true),
                 if (!compact)
                   Text(
-                    b.staffedDays == 0 ? '–' : _avgText(b.dailyAverage),
+                    b.staffedDays == 0 ? '–' : averageText(b.dailyAverage),
                     style: _num(theme, color: Dt.textMuted(theme)),
                   ),
                 _ChangeCell(

@@ -204,20 +204,11 @@ class BackupService {
     }
   }
 
-  static String _beginningOf(File f) {
-    final open = f.openSync();
-    try {
-      return String.fromCharCodes(open.readSync(64));
-    } finally {
-      open.closeSync();
-    }
-  }
-
   /// Encrypts the backup file [f] in place when it is a plain one.
   Future<void> sealIfPlain(File f) async {
     try {
       // (Looked at on every start: only how it begins.)
-      if (BackupCrypto.looksSealed(_beginningOf(f))) return;
+      if (BackupCrypto.looksSealed(beginningOf(f))) return;
       final text = f.readAsStringSync();
       final sealed = await seal(text);
       if (identical(sealed, text)) return;
@@ -274,5 +265,16 @@ class BackupService {
       throw const BackupCryptoException('damaged');
     }
     return key;
+  }
+}
+
+/// The first characters of [f] (all of them plain letters and signs in a
+/// backup, sealed or not).
+String beginningOf(File f) {
+  final open = f.openSync();
+  try {
+    return String.fromCharCodes(open.readSync(64));
+  } finally {
+    open.closeSync();
   }
 }

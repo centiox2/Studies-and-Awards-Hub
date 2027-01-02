@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/student_documents.dart';
@@ -11,8 +10,9 @@ import '../../widgets/motion.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
-final _day = DateFormat('d MMM y');
+final _day = Dates.dayMonthYear;
 
 /// The pill's tone for how soon a document expires.
 PillTone expiryTone(ExpiryLevel l) => switch (l) {
@@ -439,7 +439,7 @@ class _DocumentEditorState extends ConsumerState<_DocumentEditor> {
                 label: Text(
                   _expires == null
                       ? 'Expires on…'
-                      : 'Expires ${DateFormat('EEEE d MMMM y').format(_expires!)}',
+                      : 'Expires ${Dates.longDayYear.format(_expires!)}',
                 ),
               ),
               const SizedBox(height: 14),

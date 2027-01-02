@@ -10,12 +10,13 @@ import 'report_ui.dart';
 import 'task_slip.dart';
 import '../../l10n/words.dart';
 import '../../widgets/motion.dart';
+import '../../models/dates.dart';
 
-final _dayNum = DateFormat('EEE d');
-final _weekday = DateFormat('EEE');
-final _weekOf = DateFormat('d MMM');
-final _clock = DateFormat('HH:mm');
-final _month = DateFormat('MMMM');
+final _dayNum = Dates.weekdayDay;
+final _weekday = Dates.weekday;
+final _weekOf = Dates.dayMonth;
+final _clock = Dates.time;
+final _month = Dates.longMonth;
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -143,7 +144,7 @@ class _WeekViewState extends State<WeekView> {
     List<ActivityReport> on(DateTime d) => [
       for (final t in all)
         if (weekDayOf(t) == d) t,
-    ]..sort(_order);
+    ]..sort(taskDayOrder);
     // Due before this week: shown on today, or at the weekend (when the
     // week shown is the next one) on its Monday. Only what was due before
     // today is overdue; this weekend's work is just carried over.
@@ -152,7 +153,7 @@ class _WeekViewState extends State<WeekView> {
             for (final t in widget.tasks)
               if (_keep(t) && t.dueDate != null && t.dueDate!.isBefore(monday))
                 t,
-          ]..sort(_order))
+          ]..sort(taskDayOrder))
         : const <ActivityReport>[];
     final overdue = [
       for (final t in carried)
@@ -166,7 +167,7 @@ class _WeekViewState extends State<WeekView> {
     final unscheduled = [
       for (final t in widget.tasks)
         if (_keep(t) && t.dueDate == null) t,
-    ]..sort(_order);
+    ]..sort(taskDayOrder);
     final weekend = [...on(saturday), ...on(sunday)];
 
     final columns = <Widget>[
@@ -308,7 +309,7 @@ class _WeekViewState extends State<WeekView> {
               child: w,
             );
             final weekendLabel =
-                '${DateFormat('EEE d').format(saturday)} – ${DateFormat('EEE d').format(sunday)}';
+                '${Dates.weekdayDay.format(saturday)} – ${Dates.weekdayDay.format(sunday)}';
             // Nothing planned at the weekend: a slim column at the end.
             final slimWeekend = fits && weekend.isEmpty;
             final row = Row(
@@ -411,7 +412,7 @@ class _WeekViewState extends State<WeekView> {
 }
 
 /// Urgent first, then by due time, then by title.
-int _order(ActivityReport a, ActivityReport b) {
+int taskDayOrder(ActivityReport a, ActivityReport b) {
   int rank(TaskUrgency u) => switch (u) {
     TaskUrgency.urgent => 0,
     TaskUrgency.high => 1,
@@ -804,7 +805,7 @@ class WeekCard extends StatelessWidget {
     final tags = <Widget>[
       if (overdue && t.dueDate != null)
         ToneTag(
-          'Overdue · was ${DateFormat('EEE d').format(t.dueDate!)}',
+          'Overdue · was ${Dates.weekdayDay.format(t.dueDate!)}',
           tone: Tone.red,
         ),
       if (state == WeekState.waiting)
@@ -1177,7 +1178,7 @@ class _PhoneWeekState extends State<PhoneWeek> {
     List<ActivityReport> on(DateTime d) => [
       for (final t in all)
         if (weekDayOf(t) == d) t,
-    ]..sort(_order);
+    ]..sort(taskDayOrder);
     final isToday = _day == today;
     final overdue = isToday
         ? [
@@ -1321,7 +1322,7 @@ class _PhoneRow extends StatelessWidget {
       mark: state.mark,
       state: word,
       when: late
-          ? 'Was due ${DateFormat('EEE d MMM').format(t.dueDate!)}'
+          ? 'Was due ${Dates.weekdayDayMonth.format(t.dueDate!)}'
           : said.isEmpty && state != WeekState.approved && t.dueMinute != null
           ? 'by ${dueTimeText(t.dueMinute!)}'
           : said,
@@ -1401,7 +1402,7 @@ class _StripDay extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  DateFormat('EEE').format(day),
+                  Dates.weekday.format(day),
                   maxLines: 1,
                   overflow: TextOverflow.clip,
                   style: theme.textTheme.labelMedium?.copyWith(

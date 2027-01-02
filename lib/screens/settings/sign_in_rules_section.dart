@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
@@ -13,6 +12,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../auth/authenticator_setup.dart';
+import '../../models/dates.dart';
 
 void _say(BuildContext context, String what) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(what)));
@@ -137,7 +137,7 @@ class _AuthenticatorPanelState extends ConsumerState<AuthenticatorPanel> {
             key: const ValueKey('authenticator-on'),
             title: since == null
                 ? 'It’s on'
-                : 'On since ${DateFormat('d MMM y').format(since)}',
+                : 'On since ${Dates.dayMonthYear.format(since)}',
             text: s.recovery > 3
                 ? '${s.recovery} recovery codes left.'
                 : s.recovery == 0
@@ -498,7 +498,7 @@ class _SignInRulesSectionState extends ConsumerState<SignInRulesSection> {
         if (d.device.isNotEmpty) d.device,
         if (seen != null)
           '${d.waiting ? 'asked' : 'last used'} '
-              '${DateFormat('d MMM, HH:mm').format(seen)}',
+              '${Dates.dayMonthTime.format(seen)}',
       ].join(' · '),
       // (On a phone what's here goes under the name.)
       trailing: [

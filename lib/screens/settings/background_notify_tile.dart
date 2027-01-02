@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../design/tone.dart';
@@ -8,6 +7,7 @@ import '../../l10n/words.dart';
 import '../../services/desktop_alerts.dart';
 import '../../services/windows_notifier.dart';
 import '../../state/app_state.dart';
+import '../../models/dates.dart';
 
 /// Settings › Notifications, on Windows: notifications with S&A Hub closed,
 /// and how the small program that brings them is
@@ -118,10 +118,10 @@ class _Health extends StatelessWidget {
 
   static String _when(DateTime t) {
     final now = DateTime.now();
-    final time = DateFormat('HH:mm').format(t);
+    final time = Dates.time.format(t);
     return DateUtils.isSameDay(t, now)
         ? 'today at $time'
-        : '${DateFormat('d MMM').format(t)} at $time';
+        : '${Dates.dayMonth.format(t)} at $time';
   }
 
   @override

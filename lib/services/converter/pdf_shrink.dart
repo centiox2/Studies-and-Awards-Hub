@@ -469,15 +469,6 @@ class _ImageWalk {
   bool _isImage(Object? x) =>
       pdf.dictOf(x)?['Subtype'] == const PdfName('Image');
 
-  static List<double> _times(List<double> a, List<double> b) => [
-    a[0] * b[0] + a[1] * b[2],
-    a[0] * b[1] + a[1] * b[3],
-    a[2] * b[0] + a[3] * b[2],
-    a[2] * b[1] + a[3] * b[3],
-    a[4] * b[0] + a[5] * b[2] + b[4],
-    a[4] * b[1] + a[5] * b[3] + b[5],
-  ];
-
   void _run(
     Uint8List content,
     PdfDictMap resources,
@@ -504,7 +495,7 @@ class _ImageWalk {
           if (saved.isNotEmpty) now = saved.removeLast();
         case 'cm':
           if (args.length >= 6 && args.every((a) => a is num)) {
-            now = _times([
+            now = timesMatrix([
               for (final a in args.skip(args.length - 6))
                 (a! as num).toDouble(),
             ], now);
@@ -527,7 +518,9 @@ class _ImageWalk {
                   pdf.unpack(form) ?? Uint8List(0),
                   pdf.dictOf(d['Resources']) ?? resources,
                   m is List && m.length == 6 && m.every((v) => v is num)
-                      ? _times([for (final v in m) (v! as num).toDouble()], now)
+                      ? timesMatrix([
+                          for (final v in m) (v! as num).toDouble(),
+                        ], now)
                       : now,
                   depth + 1,
                 );

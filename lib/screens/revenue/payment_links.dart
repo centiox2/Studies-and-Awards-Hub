@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
@@ -17,6 +16,7 @@ import 'revenue_screen.dart' show payerOf;
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../models/dates.dart';
 
 /// Every transaction ↔ task link this person may see, by transaction id.
 /// Read again whenever a task changes (linking one counts).
@@ -66,7 +66,7 @@ Future<void> openLinkedTask(
 /// A short name for a payment: amount, day and who paid.
 String paymentLabel(RevenueEntry e, String currency) => [
   formatMoney(e.amountCents, currency),
-  DateFormat('d MMM').format(e.date),
+  Dates.dayMonth.format(e.date),
   if ((payerOf(e.note) ?? '').isNotEmpty) payerOf(e.note)!,
 ].join(' · ');
 
@@ -125,7 +125,7 @@ class _PaymentDetails extends ConsumerWidget {
                   ),
                 ),
               line('Amount', formatMoney(p.amountCents, currency)),
-              line('Day', DateFormat('EEEE d MMMM y').format(p.date)),
+              line('Day', Dates.longDayYear.format(p.date)),
               if (p.purpose.isNotEmpty) line('For', p.purpose),
               if (!p.student.isNone) line('Student', p.student.name),
               if (p.note.isNotEmpty) line('Payer', p.note),
@@ -648,7 +648,7 @@ class _PickPaymentDialogState extends ConsumerState<_PickPaymentDialog> {
                         ),
                         subtitle: Text(
                           [
-                            DateFormat('d MMM y, HH:mm').format(e.createdAt),
+                            Dates.dayMonthYearTime.format(e.createdAt),
                             if (e.purpose.isNotEmpty) e.purpose,
                           ].join(' · '),
                         ),

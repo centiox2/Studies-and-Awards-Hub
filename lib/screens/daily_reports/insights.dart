@@ -2,7 +2,6 @@ import '../../widgets/parts/parts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
@@ -11,6 +10,7 @@ import '../../widgets/panels.dart';
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -122,8 +122,8 @@ class _ReportInsightsState extends ConsumerState<ReportInsights> {
         if (d.active) d,
     ];
     final title = _period == InsightPeriod.month
-        ? DateFormat('MMMM y').format(from)
-        : '${DateFormat('d MMM').format(from)} – ${DateFormat('d MMM y').format(to)}';
+        ? Dates.longMonthYear.format(from)
+        : '${Dates.dayMonth.format(from)} – ${Dates.dayMonthYear.format(to)}';
 
     final controls = Wrap(
       spacing: 8,
@@ -655,7 +655,7 @@ class _DayDetail extends StatelessWidget {
       DayState.none,
     ];
     return _Panel(
-      title: DateFormat('EEEE d MMMM').format(day),
+      title: Dates.longDay.format(day),
       child: Column(
         key: const ValueKey('insights-day-detail'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -693,7 +693,7 @@ class _DayDetail extends StatelessWidget {
                       ),
                       if (d.at != null)
                         Text(
-                          DateFormat('HH:mm').format(d.at!),
+                          Dates.time.format(d.at!),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: c.textMuted,
                           ),

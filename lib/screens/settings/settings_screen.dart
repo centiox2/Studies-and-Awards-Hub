@@ -65,6 +65,7 @@ import 'online_backup_section.dart';
 import '../../widgets/app_select.dart';
 import '../../l10n/language.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -298,7 +299,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 lastBackup == null
                     ? 'No backup saved from this device yet.'
                     : 'Last backup: '
-                          '${DateFormat('d MMM y, HH:mm').format(lastBackup)}',
+                          '${Dates.dayMonthYearTime.format(lastBackup)}',
                 style: muted,
               ),
               ..._keptChanges(),
@@ -911,7 +912,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: Dt.s12),
         Text(
           'Changes made on this device before '
-          '${DateFormat('d MMM y, HH:mm').format(kept.at)} hadn’t been '
+          '${Dates.dayMonthYearTime.format(kept.at)} hadn’t been '
           'sent when the online data replaced them. They are kept '
           'here as a backup file: save it to look through, or restore '
           'it on its own if you need it.',
@@ -956,8 +957,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// "5 Oct – 9 Oct 2026": short enough for a phone.
   String _weekLabel(Week w) =>
-      '${DateFormat('d MMM').format(w.startDate)} – '
-      '${DateFormat('d MMM y').format(w.endDate)}';
+      '${Dates.dayMonth.format(w.startDate)} – '
+      '${Dates.dayMonthYear.format(w.endDate)}';
 
   Future<void> _changePassword() async {
     final saved = await showAppDialog<bool>(
@@ -997,7 +998,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final result = ref.read(exportServiceProvider).exportWeek(week);
     final defaultName =
-        'weekly_clients_${DateFormat('yyyyMMdd').format(week.startDate)}.xlsx';
+        'weekly_clients_${Dates.inFileName.format(week.startDate)}.xlsx';
     final saved = await saveFileBytes(
       dialogTitle: 'Export week to Excel',
       defaultName: defaultName,
@@ -1385,7 +1386,7 @@ class _AutoBackupSection extends ConsumerWidget {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final day = DateTime(t.year, t.month, t.day);
-      final time = DateFormat('HH:mm').format(t);
+      final time = Dates.time.format(t);
       if (day == today) return 'Today, $time';
       if (day == today.subtract(const Duration(days: 1))) {
         return 'Yesterday, $time';

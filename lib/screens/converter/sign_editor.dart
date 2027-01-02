@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/converter/converter_files.dart';
@@ -19,6 +18,7 @@ import '../../widgets/motion.dart';
 import 'page_editor.dart';
 import 'take_drag.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Puts signatures, words and ticks on the pages of [item].
 Future<void> showSignEditor(BuildContext context, ConverterItem item) =>
@@ -121,7 +121,7 @@ class _SignEditorState extends ConsumerState<_SignEditor> {
         w = h = 13;
       case MarkKind.text:
         if (_date) {
-          text = DateFormat('d MMMM yyyy').format(DateTime.now());
+          text = Dates.dayLongMonthYear.format(DateTime.now());
         } else {
           text = (await _ask(''))?.trimRight() ?? '';
           if (text.trim().isEmpty || !mounted) return;

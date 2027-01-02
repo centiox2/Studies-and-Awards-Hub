@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/app_links.dart';
@@ -14,6 +13,7 @@ import '../../widgets/parts/parts.dart';
 import '../open_link.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 import 'home_rows.dart';
+import '../../models/dates.dart';
 
 /// What a client at this step waits for. Null: their visa was refused.
 String _waits(ClientStep? step) => switch (step) {
@@ -27,9 +27,6 @@ String _waits(ClientStep? step) => switch (step) {
   ClientStep.decision => 'Visa decided, to depart',
   ClientStep.departed => 'Departed',
 };
-
-String _since(DateTime d) =>
-    DateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM y').format(d);
 
 /// Shows a list; what was pressed in it opens on its own page.
 Future<void> _look(BuildContext context, WidgetRef ref, Widget window) async {
@@ -312,7 +309,7 @@ class _WaitingWindow extends ConsumerWidget {
       trailing: [
         if (w.since case final day?)
           Text(
-            'since ${_since(day)}',
+            'since ${shortDay(day)}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
       ],
@@ -355,7 +352,7 @@ class _WorkWindow extends ConsumerWidget {
         for (final (column, type, text) in r.cells)
           switch (type) {
             'date' || 'datetime' => switch (DateTime.tryParse(text)) {
-              final d? => '$column ${_since(d.toLocal())}',
+              final d? => '$column ${shortDay(d.toLocal())}',
               null => text,
             },
             'checkbox' => '',

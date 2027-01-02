@@ -23,6 +23,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'chat_fake.dart';
 import 'grid_fake.dart' show captureShots, loadShotFonts, shotModes;
 
+import 'package:client_tracker/models/dates.dart';
+
 class _Me extends CurrentUserNotifier {
   @override
   AppUser? build() => const AppUser(
@@ -142,7 +144,7 @@ class _Online {
 }
 
 Map<String, Object?> _leave(int user, String name, DateTime from, DateTime to) {
-  String day(DateTime d) => LeaveService.isoDay(d);
+  String day(DateTime d) => dateKey(d);
   return {
     'id': user * 10,
     'user_id': user,

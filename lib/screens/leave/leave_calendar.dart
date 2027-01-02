@@ -8,6 +8,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import 'leave_widgets.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// "Mary W." for a calendar day's small chips.
 String leaveShortName(String name) {
@@ -82,7 +83,7 @@ class LeaveMonthCalendar extends StatelessWidget {
               ),
               Flexible(
                 child: Text(
-                  DateFormat('MMMM y').format(month),
+                  Dates.longMonthYear.format(month),
                   key: const ValueKey('leave-month'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -204,10 +205,10 @@ class LeaveMonthCalendar extends StatelessWidget {
         const SizedBox(height: 18),
         Text(
           !known
-              ? DateFormat('EEEE d MMMM').format(selected)
+              ? Dates.longDay.format(selected)
               : away.isEmpty
-              ? 'Nobody’s away on ${DateFormat('EEEE d MMMM').format(selected)}'
-              : 'Away on ${DateFormat('EEEE d MMMM').format(selected)}',
+              ? 'Nobody’s away on ${Dates.longDay.format(selected)}'
+              : 'Away on ${Dates.longDay.format(selected)}',
           key: const ValueKey('leave-day-heading'),
           style: theme.textTheme.titleSmall,
         ),
@@ -280,7 +281,7 @@ class _DayCell extends StatelessWidget {
         ? away.take(holiday == null || away.length < 2 ? 2 : 1).toList()
         : const <LeaveRequest>[];
     final more = away.length - shown.length;
-    final label = [DateFormat('EEEE d MMMM').format(day), ?holiday].join(', ');
+    final label = [Dates.longDay.format(day), ?holiday].join(', ');
     return Semantics(
       label: away.isEmpty
           ? label

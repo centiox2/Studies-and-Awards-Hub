@@ -16,6 +16,7 @@ import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// The parts of the app the activity log can be narrowed to, as (id,
 /// label, tables).
@@ -205,7 +206,7 @@ class _ActivityLogDialogState extends ConsumerState<ActivityLogDialog> {
   String _daysLabel() {
     final d = _days;
     if (d == null) return 'Any day';
-    final f = DateFormat('d MMM');
+    final f = Dates.dayMonth;
     return DateUtils.isSameDay(d.start, d.end)
         ? f.format(d.start)
         : '${f.format(d.start)} – ${f.format(d.end)}';
@@ -512,7 +513,7 @@ class _EntryRow extends ConsumerWidget {
             SizedBox(
               width: 52,
               child: Text(
-                DateFormat('HH:mm').format(e.at.toLocal()),
+                Dates.time.format(e.at.toLocal()),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: c.textMuted,
                   fontFeatures: const [FontFeature.tabularFigures()],

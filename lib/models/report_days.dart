@@ -1,4 +1,5 @@
 import 'daily_report.dart';
+import 'dates.dart';
 
 /// How a person's report went on a working day.
 enum DayState {
@@ -83,13 +84,8 @@ class ReportDays {
   final int approved;
   final int returned;
 
-  static DateTime? _day(Object? v) {
-    final d = DateTime.tryParse('${v ?? ''}');
-    return d == null ? null : DateTime(d.year, d.month, d.day);
-  }
-
   factory ReportDays.fromJson(Map<String, Object?> j) => ReportDays(
-    today: _day(j['today']) ?? DateTime.now(),
+    today: readDayOrNull(j['today']) ?? DateTime.now(),
     deadlineMinute:
         ActivityReport.parseDueTime(j['deadline'] as String?) ??
         ReportsMeta.defaultDeadline,
@@ -105,9 +101,9 @@ class ReportDays {
             departmentName: p['department_name'] as String? ?? '',
             days: [
               for (final d in (p['days'] as List? ?? const []))
-                if (d is Map && _day(d['day']) != null)
+                if (d is Map && readDayOrNull(d['day']) != null)
                   TeamReportDay(
-                    _day(d['day'])!,
+                    readDayOrNull(d['day'])!,
                     DayState.of(d['state'] as String?),
                     DateTime.tryParse('${d['at'] ?? ''}')?.toLocal(),
                   ),

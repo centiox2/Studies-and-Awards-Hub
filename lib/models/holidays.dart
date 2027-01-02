@@ -1,18 +1,15 @@
 /// The days the office is closed: Kenya's public holidays, kept online and
 /// looked after by the admins. What counts working days (leave, the
 /// tracker's averages, "the next working day") asks here.
+import 'dates.dart';
+
 abstract final class HolidayBook {
   static Map<String, String> _days = const {};
 
-  static String _key(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
-
   /// "Good Friday", or null on an ordinary day.
-  static String? nameOf(DateTime day) => _days[_key(day)];
+  static String? nameOf(DateTime day) => _days[dateKey(day)];
 
-  static bool has(DateTime day) => _days.containsKey(_key(day));
+  static bool has(DateTime day) => _days.containsKey(dateKey(day));
 
   /// Monday to Friday, and not a holiday.
   static bool isWorkday(DateTime day) =>

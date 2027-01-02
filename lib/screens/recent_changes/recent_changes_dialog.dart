@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/change_history.dart';
@@ -9,6 +8,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Recent changes: what the person signed in changed on this device, newest
 /// first, each with Undo.
@@ -212,7 +212,7 @@ String _dayLabel(DateTime at) {
   final now = DateTime.now();
   if (_sameDay(at, now)) return 'Today';
   if (_sameDay(at, now.subtract(const Duration(days: 1)))) return 'Yesterday';
-  return DateFormat('EEEE d MMMM').format(at);
+  return Dates.longDay.format(at);
 }
 
 class _ChangeRow extends StatelessWidget {
@@ -283,7 +283,7 @@ class _ChangeRow extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    '${h.area.label} · ${DateFormat('HH:mm').format(h.at)}',
+                    '${h.area.label} · ${Dates.time.format(h.at)}',
                     style: muted?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),

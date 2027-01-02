@@ -68,7 +68,7 @@ class _StaffProfileDialog extends ConsumerWidget {
         ),
         _Tile(
           label: 'Average per day worked',
-          value: _avgText(profile.dailyAverage),
+          value: averageText(profile.dailyAverage),
           caption:
               '${s.daysWorked} ${s.daysWorked == 1 ? 'day worked' : 'days worked'}',
         ),
@@ -77,7 +77,7 @@ class _StaffProfileDialog extends ConsumerWidget {
           value: best == null ? '–' : '${best.total}',
           caption: best == null
               ? 'No clients yet'
-              : DateFormat('EEE d MMM y').format(best.date),
+              : Dates.weekdayDayMonthYear.format(best.date),
         ),
         _Tile(
           label: 'New clients share',
@@ -111,7 +111,7 @@ class _StaffProfileDialog extends ConsumerWidget {
               buckets: weeks,
               height: 160,
               label: (m) => DateFormat('d\nMMM').format(m),
-              tooltip: (m) => 'Week of ${DateFormat('d MMM y').format(m)}',
+              tooltip: (m) => 'Week of ${Dates.dayMonthYear.format(m)}',
             ),
           ),
           const SizedBox(height: 12),
@@ -120,7 +120,7 @@ class _StaffProfileDialog extends ConsumerWidget {
             icon: Icons.view_week_outlined,
             trailing: busiest == null
                 ? null
-                : 'Busiest: ${DateFormat('EEEE').format(DateTime(2024, 1, busiest.weekday))}',
+                : 'Busiest: ${Dates.longWeekday.format(DateTime(2024, 1, busiest.weekday))}',
             child: _WeekdayChart(
               averages: profile.weekdays,
               busiest: busiest?.weekday,
@@ -160,7 +160,7 @@ class _StaffProfileDialog extends ConsumerWidget {
         : [
             profile.staff.active ? 'Active' : 'Inactive',
             if (profile.firstClient != null)
-              'first client ${DateFormat('d MMM y').format(profile.firstClient!)}',
+              'first client ${Dates.dayMonthYear.format(profile.firstClient!)}',
           ].join(' · ');
 
     if (PhonePageScope.here(context)) {
@@ -273,7 +273,7 @@ class _RecentDays extends StatelessWidget {
             widths: widths,
             cells: [
               Text(
-                DateFormat('EEE d MMM').format(days[i].date),
+                Dates.weekdayDayMonth.format(days[i].date),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                 ),

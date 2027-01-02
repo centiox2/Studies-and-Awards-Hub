@@ -15,6 +15,7 @@ import '../weekly_tracker/new_week_dialog.dart';
 import '../../services/search_text.dart';
 import '../../widgets/chart_tip.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Every recorded week, grouped by month, searchable, with Open and Delete.
 /// Same panel style as the dashboard and Reports.
@@ -247,7 +248,7 @@ DateTime weekMonth(DateTime start) {
   return DateTime(thursday.year, thursday.month);
 }
 
-final _wholeMonth = DateFormat('MMMM y');
+final _wholeMonth = Dates.longMonthYear;
 
 /// Matches a week summary against a search query.
 ///
@@ -410,7 +411,7 @@ class _MonthPanel extends StatelessWidget {
               overflowSpacing: 4,
               children: [
                 Text(
-                  DateFormat('MMMM y').format(month),
+                  Dates.longMonthYear.format(month),
                   style: theme.textTheme.titleMedium,
                 ),
                 Text(
@@ -494,7 +495,7 @@ class _MonthPanel extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${DateFormat('MMMM').format(month)} total',
+                      '${Dates.longMonth.format(month)} total',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -759,7 +760,7 @@ class _DayBars extends StatelessWidget {
           Expanded(
             child: ChartTip(
               message:
-                  '${DateFormat('EEE d MMM').format(d.date)}: '
+                  '${Dates.weekdayDayMonth.format(d.date)}: '
                   '${d.newClients + d.existing} '
                   '${d.newClients + d.existing == 1 ? 'client' : 'clients'}'
                   ' (${d.newClients} new, ${d.existing} existing)',

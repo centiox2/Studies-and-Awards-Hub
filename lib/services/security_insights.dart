@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'insights_service.dart';
+import 'answer_rows.dart';
 
 /// Insights and security (docs/app-insights.md): how safe things are, what
 /// was unusual, who opened what, and the devices the app runs on. Admins
@@ -8,9 +9,6 @@ import 'insights_service.dart';
 
 int? _number(Object? v) => (v as num?)?.toInt();
 DateTime? _time(Object? v) => DateTime.tryParse('${v ?? ''}')?.toLocal();
-List<Map<String, Object?>> _maps(Object? v) => [
-  for (final m in v as List? ?? const []) (m as Map).cast<String, Object?>(),
-];
 
 enum CheckState { good, look, bad }
 
@@ -92,8 +90,10 @@ class SafetyOverview {
   int get good => checks.where((c) => c.state == CheckState.good).length;
 
   static SafetyOverview fromJson(Map<String, Object?> j) => SafetyOverview(
-    checks: [for (final c in _maps(j['checks'])) SafetyCheck.fromJson(c)],
-    alerts: [for (final e in _maps(j['events'])) SecurityAlert.fromJson(e)],
+    checks: [for (final c in answerRows(j['checks'])) SafetyCheck.fromJson(c)],
+    alerts: [
+      for (final e in answerRows(j['events'])) SecurityAlert.fromJson(e),
+    ],
     unseen: _number(j['unseen']) ?? 0,
   );
 }
@@ -296,7 +296,7 @@ class InsightsWeek {
   final Map<String, Object?> body;
 
   int count(String key) => _number(body[key]) ?? 0;
-  List<Map<String, Object?>> list(String key) => _maps(body[key]);
+  List<Map<String, Object?>> list(String key) => answerRows(body[key]);
 }
 
 extension SecurityInsights on InsightsService {
@@ -324,13 +324,17 @@ extension SecurityInsights on InsightsService {
       'p_before': before?.toUtc().toIso8601String(),
     }) as Map).cast<String, Object?>();
     return OpenedPage(
-      [for (final p in _maps(j['people'])) (_number(p['id'])!, '${p['name']}')],
-      [for (final r in _maps(j['rows'])) OpenedThing.fromJson(r)],
+      [
+        for (final p in answerRows(j['people']))
+          (_number(p['id'])!, '${p['name']}'),
+      ],
+      [for (final r in answerRows(j['rows'])) OpenedThing.fromJson(r)],
     );
   }
 
   Future<List<AppDevice>> devices() async => [
-    for (final d in _maps(await call('devices_list'))) AppDevice.fromJson(d),
+    for (final d in answerRows(await call('devices_list')))
+      AppDevice.fromJson(d),
   ];
 
   Future<UsageMore> more(InsightsFilter f) async => UsageMore.fromJson(
@@ -342,7 +346,7 @@ extension SecurityInsights on InsightsService {
   );
 
   Future<List<InsightsWeek>> weeks() async => [
-    for (final w in _maps(await call('week_summaries')))
+    for (final w in answerRows(await call('week_summaries')))
       InsightsWeek(
         DateTime.parse('${w['week']}'),
         (w['body']! as Map).cast<String, Object?>(),

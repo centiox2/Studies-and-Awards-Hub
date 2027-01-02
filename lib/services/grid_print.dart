@@ -11,6 +11,7 @@ import 'grid_tables.dart';
 import 'grid_view_config.dart';
 import 'print_fonts.dart';
 import 'receipts/receipt_pdf.dart' show printableOnReceipt;
+import '../models/dates.dart';
 
 /// A table's view, or one record of it, as a PDF to print or keep. What
 /// goes on it is written out here first ([GridPrintJob]), so the pages can
@@ -118,7 +119,7 @@ class GridPrintJob {
     final name = '$table $view'
         .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    final day = DateFormat('yyyy-MM-dd').format(at);
+    final day = dateKey(at);
     return '${name.isEmpty ? 'Table' : name.substring(0, math.min(80, name.length))}_$day.pdf';
   }
 }
@@ -474,7 +475,7 @@ pw.Widget _header(GridPrintJob job, {String? part, bool first = true}) {
 
 pw.Widget _footer(GridPrintJob job, pw.Context c) {
   const small = pw.TextStyle(fontSize: 7, color: _grey);
-  final when = DateFormat('d MMM y, HH:mm').format(job.at);
+  final when = Dates.dayMonthYearTime.format(job.at);
   return pw.Container(
     padding: const pw.EdgeInsets.only(top: 6),
     child: pw.Row(

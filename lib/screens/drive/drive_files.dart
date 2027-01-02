@@ -5,7 +5,6 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/drive_service.dart';
@@ -20,6 +19,7 @@ import '../../widgets/parts/logo_loading.dart';
 import '../daily_reports/file_preview.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../models/dates.dart';
 
 /// An icon for a file by its name (or a folder).
 IconData driveIcon(DriveItem f) {
@@ -86,7 +86,7 @@ Future<void> openDriveFile(
   await hand(await load());
 }
 
-final _when = DateFormat('d MMM y');
+final _when = Dates.dayMonthYear;
 
 /// One row: icon, name, size and date; tap to open (or go into a folder).
 class DriveRow extends StatelessWidget {

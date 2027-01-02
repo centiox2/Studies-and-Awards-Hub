@@ -1,15 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'students_service.dart';
+import 'answer_rows.dart';
 
 /// One client file (docs/client-file.md): which records in the tables are
 /// the same person, how far they are on the way to departure, and the names
 /// to ask about. Put together online for the person asking, so what they may
 /// not see never comes here.
 
-List<Map<String, Object?>> _maps(Object? v) => [
-  for (final m in v as List? ?? const []) (m as Map).cast<String, Object?>(),
-];
 int? _number(Object? v) => (v as num?)?.toInt();
 DateTime? _day(Object? v) => DateTime.tryParse('${v ?? ''}');
 
@@ -104,16 +102,16 @@ class ClientPath {
     if (v is! Map) return null;
     final j = v.cast<String, Object?>();
     final attempts = [
-      for (final a in _maps(j['attempts']))
+      for (final a in answerRows(j['attempts']))
         ClientAttempt([
-          for (final s in _maps(a['steps']))
+          for (final s in answerRows(a['steps']))
             if (ClientStep.values.asNameMap()[s['step']] case final step?)
               PathStep(
                 step,
                 PathState.values.asNameMap()[s['state']] ?? PathState.next,
                 on: _day(s['on']),
                 from: [
-                  for (final f in _maps(s['from']))
+                  for (final f in answerRows(s['from']))
                     if (_day(f['on']) case final on?) ('${f['table']}', on),
                 ],
               ),
@@ -158,7 +156,7 @@ class ClientRecord {
   final List<(String column, String type, String text)> cells;
 
   static List<ClientRecord> listFromJson(Object? v) => [
-    for (final r in _maps(v))
+    for (final r in answerRows(v))
       ClientRecord(
         table: _number(r['t'])!,
         tableName: '${r['table']}',
@@ -189,7 +187,7 @@ class ClientAsk {
   final List<ClientRecord> right;
 
   static List<ClientAsk> listFromJson(Object? v) => [
-    for (final j in _maps(v))
+    for (final j in answerRows(v))
       ClientAsk(
         _number(j['a'])!,
         _number(j['b'])!,
@@ -265,9 +263,9 @@ class ClientFiles {
 
   /// Admins only.
   Future<List<MeaningTable>> columns() async => [
-    for (final t in _maps(await _students.call('client_columns_list', {})))
+    for (final t in answerRows(await _students.call('client_columns_list', {})))
       MeaningTable(_number(t['t'])!, '${t['table']}', [
-        for (final c in _maps(t['columns']))
+        for (final c in answerRows(t['columns']))
           (
             id: _number(c['id'])!,
             name: '${c['name']}',

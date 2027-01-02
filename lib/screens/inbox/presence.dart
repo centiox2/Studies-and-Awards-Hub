@@ -11,6 +11,7 @@ import '../../widgets/motion.dart' show Skeleton;
 import '../../widgets/parts/parts.dart';
 import '../daily_reports/chat/send_later.dart' show pickTimeAhead;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// "With a client until 15:00", "Working from home until 4 January".
 String statusWords(PersonStatus status, [DateTime? now]) {
@@ -18,7 +19,7 @@ String statusWords(PersonStatus status, [DateTime? now]) {
   if (until == null) return status.text;
   final n = now ?? DateTime.now();
   final at = DateUtils.isSameDay(until, n)
-      ? DateFormat('HH:mm').format(until)
+      ? Dates.time.format(until)
       : DateFormat(until.year == n.year ? 'd MMMM' : 'd MMMM y').format(until);
   return '${status.text} until $at';
 }
@@ -28,7 +29,7 @@ String seenWords(DateTime at, [DateTime? now]) {
   final n = now ?? DateTime.now();
   // (The app says it's there about once a minute.)
   if (n.difference(at) < const Duration(seconds: 130)) return 'Online';
-  final time = DateFormat('HH:mm').format(at);
+  final time = Dates.time.format(at);
   if (DateUtils.isSameDay(at, n)) return 'Last seen today at $time';
   if (DateUtils.isSameDay(at, DateTime(n.year, n.month, n.day - 1))) {
     return 'Last seen yesterday at $time';

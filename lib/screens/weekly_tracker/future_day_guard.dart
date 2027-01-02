@@ -4,9 +4,9 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../state/app_state.dart';
+import '../../models/dates.dart';
 
 /// True when [date] is after today — numbers can't have happened yet, so
 /// the tracker dims that day and asks before the first edit.
@@ -49,13 +49,13 @@ Future<bool> confirmFutureDayEdit(
   if (!isFutureDay(date) && isPastWeekDay(date)) {
     return _confirmPastWeekEdit(context, ref, date);
   }
-  final dayName = DateFormat('EEEE').format(date);
+  final dayName = Dates.longWeekday.format(date);
   final ok = await showAppDialog<bool>(
     context: context,
     builder: (context) => AppDialog(
       title: Text('$dayName hasn’t happened yet'),
       content: Text(
-        '${DateFormat('EEEE d MMMM').format(date)} is in the future. Numbers '
+        '${Dates.longDay.format(date)} is in the future. Numbers '
         'entered here count as $dayName’s clients, not today’s.\n\n'
         'Enter numbers for $dayName anyway?',
       ),
@@ -80,8 +80,8 @@ Future<bool> _confirmPastWeekEdit(
   final monday = mondayOf(date);
   final friday = monday.add(const Duration(days: 4));
   final range =
-      '${DateFormat('d MMM').format(monday)} – '
-      '${DateFormat('d MMM y').format(friday)}';
+      '${Dates.dayMonth.format(monday)} – '
+      '${Dates.dayMonthYear.format(friday)}';
   final ok = await showAppDialog<bool>(
     context: context,
     builder: (context) => AppDialog(

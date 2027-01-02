@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../models/daily_report.dart';
 import 'print_fonts.dart';
+import '../models/dates.dart';
 
 /// One exported operations report: the period, the filters it was made
 /// with, the dashboard's figures and every entry. Every figure comes from
@@ -52,12 +53,12 @@ class OperationsReport {
 
   String get fileStem {
     final slug = title.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '_');
-    return '${slug}_${DateFormat('yyyy-MM-dd').format(summary.from)}'
-        '${summary.to == summary.from ? '' : '_to_${DateFormat('yyyy-MM-dd').format(summary.to)}'}';
+    return '${slug}_${dateKey(summary.from)}'
+        '${summary.to == summary.from ? '' : '_to_${dateKey(summary.to)}'}';
   }
 }
 
-final _day = DateFormat('dd/MM/yyyy');
+final _day = Dates.slashed;
 final _stamp = DateFormat('dd/MM/yyyy HH:mm');
 
 String _d(DateTime? d) => d == null ? '' : _day.format(d);

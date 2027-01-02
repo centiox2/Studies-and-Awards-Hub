@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/drive_service.dart';
@@ -15,6 +14,7 @@ import '../drive/drive_files.dart' show driveIcon;
 import 'report_style.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../models/dates.dart';
 
 /// Picks files that are already in the office Google Drive, to link to a
 /// task (or another [holder]): nothing is uploaded, and whoever can see it
@@ -71,7 +71,7 @@ class _DriveLinkPickerState extends ConsumerState<DriveLinkPicker> {
   /// Answers to older requests are dropped.
   int _asked = 0;
 
-  static final _when = DateFormat('d MMM y');
+  static final _when = Dates.dayMonthYear;
 
   @override
   void initState() {

@@ -15,6 +15,7 @@ import '../../widgets/panels.dart';
 import '../daily_reports/task_detail.dart';
 import '../students/students_screen.dart' show showStudentDetails;
 import 'overview_cards.dart' show OverviewViewAll;
+import '../../models/dates.dart';
 
 // The follow-up rule lives with the students, for Student tracker too.
 export '../../services/students_service.dart'
@@ -129,7 +130,7 @@ String _due(DateTime? due, DateTime today) {
   final d = DateUtils.dateOnly(due);
   if (d.isBefore(today)) return 'Overdue';
   if (d == today) return 'Today';
-  return DateFormat('d MMM').format(d);
+  return Dates.dayMonth.format(d);
 }
 
 /// "3:30 pm", "5 pm".
@@ -147,7 +148,7 @@ String myDayTaskDue(ActivityReport t, DateTime now) {
     return 'Overdue';
   }
   if (day == today) return t.dueMinute == null ? 'Today' : 'Due ${_clock(at)}';
-  return DateFormat('d MMM').format(day);
+  return Dates.dayMonth.format(day);
 }
 
 /// A to-do's due time on My day: "Overdue", "Due 3 pm", or none.
@@ -260,7 +261,7 @@ class MyDayPanel extends ConsumerWidget {
             title: s.name,
             detail: s.noteDate == null
                 ? 'No dated note'
-                : 'Last note ${DateFormat('d MMM').format(s.noteDate!)}',
+                : 'Last note ${Dates.dayMonth.format(s.noteDate!)}',
             onTap: () => showStudentDetails(context, s, data),
           ),
           onMore: () => go(AppTab.students),
@@ -400,7 +401,7 @@ class StudentsOverviewPanel extends ConsumerWidget {
               title: s.name,
               detail: s.noteDate == null
                   ? 'No dated note'
-                  : DateFormat('d MMM').format(s.noteDate!),
+                  : Dates.dayMonth.format(s.noteDate!),
               onTap: () => showStudentDetails(context, s, data),
             ),
             onMore: open,

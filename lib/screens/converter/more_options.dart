@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 
@@ -16,6 +15,7 @@ import 'fill_editor.dart';
 import 'option_fields.dart';
 import 'page_thumbs.dart';
 import 'sign_editor.dart';
+import '../../models/dates.dart';
 
 /// Opens the pages of [item] for the tools that work on them by hand.
 Future<void> openPagesFor(
@@ -339,7 +339,7 @@ class StampOptions extends ConsumerWidget {
     final stamped = o.stamp.trim().isNotEmpty;
     final office =
         '${Dt.companyName}, '
-        '${DateFormat('d MMMM yyyy').format(DateTime.now())}';
+        '${Dates.dayLongMonthYear.format(DateTime.now())}';
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

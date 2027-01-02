@@ -20,6 +20,7 @@ import 'visa_board_data.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../models/dates.dart';
 
 /// Opens the visa board: every open visa task the person may see, with
 /// how far each checklist has got.
@@ -608,8 +609,8 @@ class _Card extends StatelessWidget {
   final bool wide;
   final VoidCallback onTap;
 
-  static final _day = DateFormat('d MMM');
-  static final _time = DateFormat('HH:mm');
+  static final _day = Dates.dayMonth;
+  static final _time = Dates.time;
 
   @override
   Widget build(BuildContext context) {

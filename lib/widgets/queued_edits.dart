@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../design/app_theme.dart';
 import '../services/edit_queue.dart';
@@ -8,6 +7,7 @@ import 'app_dialog.dart';
 import 'motion.dart';
 import 'parts/logo_loading.dart';
 import '../l10n/words.dart';
+import '../models/dates.dart';
 
 /// Edits made offline to one task, student or record of a table, waiting to be sent: what
 /// each is, when it was made, and Try again / Discard. Nothing when none
@@ -117,7 +117,7 @@ class QueuedEditRow extends ConsumerWidget {
                   child: Text(
                     refused
                         ? 'Not sent: ${q.error}'
-                        : 'Made ${DateFormat('d MMM, HH:mm').format(q.at)}',
+                        : 'Made ${Dates.dayMonthTime.format(q.at)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: refused ? c.negativeFg : c.textMuted,
                     ),

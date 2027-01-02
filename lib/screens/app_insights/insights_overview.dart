@@ -612,8 +612,8 @@ class _LastWeek extends ConsumerWidget {
       key: const ValueKey('insights-week'),
       title: 'Last week',
       subtitle:
-          '${DateFormat('d MMM').format(from)} – '
-          '${DateFormat('d MMM').format(to)}, made on Monday morning',
+          '${Dates.dayMonth.format(from)} – '
+          '${Dates.dayMonth.format(to)}, made on Monday morning',
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Dt.s8),
         child: AppRows(

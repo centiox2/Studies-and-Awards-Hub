@@ -23,6 +23,7 @@ import 'revenue_screen.dart'
 import 'scan_payments.dart' show revenueEarliestDate;
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
+import '../../models/dates.dart';
 
 /// Every transaction, a month at a time (newest first, grouped by day), or
 /// everything matching a search on any date. Tap one to change its amount,
@@ -143,7 +144,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
                 children: [
                   Flexible(
                     child: Text(
-                      DateFormat('MMMM y').format(_month),
+                      Dates.longMonthYear.format(_month),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium,
@@ -311,7 +312,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
       from: _month,
       to: DateTime(_month.year, _month.month + 1, 0),
       currency: currency,
-      title: 'Revenue · ${DateFormat('MMMM y').format(_month)}',
+      title: 'Revenue · ${Dates.longMonthYear.format(_month)}',
       compact: compact,
     );
     final mayDownload =
@@ -415,7 +416,7 @@ class _AllRevenueState extends ConsumerState<AllRevenue> {
                       title: searching
                           ? 'Nothing matches that search'
                           : 'No payments in '
-                                '${DateFormat('MMMM y').format(_month)}',
+                                '${Dates.longMonthYear.format(_month)}',
                       message: searching
                           ? 'Try part of a name, an amount or a code.'
                           : null,

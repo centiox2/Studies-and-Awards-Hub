@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart' show formatMoney;
@@ -14,6 +13,7 @@ import '../open_link.dart';
 import '../quick_search/quick_search_dialog.dart' show viewedAgo;
 import 'home_data.dart';
 import 'home_rows.dart';
+import '../../models/dates.dart';
 
 /// "Continue": what was opened last on this device, to go back to.
 class HomeRecentCard extends ConsumerWidget {
@@ -85,7 +85,7 @@ class HomeFiguresCard extends ConsumerWidget {
         reportProvider((back(monday, 7), back(last, 7))),
       );
       final (delta, tone) = before.days.isEmpty
-          ? ('Monday to ${DateFormat('EEEE').format(last)}', DeltaTone.neutral)
+          ? ('Monday to ${Dates.longWeekday.format(last)}', DeltaTone.neutral)
           : deltaVsLast(week.total, before.total);
       figures.add(
         FigureStat(
@@ -105,7 +105,7 @@ class HomeFiguresCard extends ConsumerWidget {
       figures.add(
         FigureStat(
           key: const ValueKey('home-money'),
-          label: 'Money in, ${DateFormat('MMMM').format(today)}',
+          label: 'Money in, ${Dates.longMonth.format(today)}',
           value: formatMoney(
             days.fold(0, (a, d) => a + d.totalCents),
             ref.watch(currencyProvider),

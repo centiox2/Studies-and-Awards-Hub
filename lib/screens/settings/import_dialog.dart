@@ -3,7 +3,6 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/excel_import.dart';
@@ -12,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Picks an .xlsx file in the old spreadsheet layout, shows what was found,
 /// lets the admin match names to staff, and imports it.
@@ -170,8 +170,8 @@ class _ImportPreviewDialogState extends ConsumerState<ImportPreviewDialog> {
               Text(
                 'Found ${data.days.length} days in ${data.weeks} '
                 '${data.weeks == 1 ? 'week' : 'weeks'} '
-                '(${DateFormat('d MMM y').format(first)} – '
-                '${DateFormat('d MMM y').format(last)}), '
+                '(${Dates.dayMonthYear.format(first)} – '
+                '${Dates.dayMonthYear.format(last)}), '
                 '${data.total} clients in all.',
                 style: theme.textTheme.bodyMedium,
               ),

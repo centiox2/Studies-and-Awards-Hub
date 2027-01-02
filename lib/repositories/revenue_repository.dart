@@ -2,6 +2,7 @@ import '../database/fast_dates.dart';
 import '../models/text_clip.dart';
 import '../database/database.dart';
 import '../services/search_text.dart';
+import '../models/dates.dart';
 
 /// The student a payment is for: their id in the student tracker and their
 /// name as it was when chosen.
@@ -179,11 +180,6 @@ class RevenueRepository {
   /// pasted phone number.
   static const int maxAmountCents = 100000000 * 100;
 
-  static String _key(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
-
   /// The day's transactions, in time order.
   List<RevenueEntry> entriesFor(DateTime day) => entriesBetween(day, day);
 
@@ -192,7 +188,7 @@ class RevenueRepository {
     for (final r in _db.raw.select(
       'SELECT * FROM revenue_entries WHERE date BETWEEN ? AND ? '
       'ORDER BY date, created_at, id;',
-      [_key(from), _key(to)],
+      [dateKey(from), dateKey(to)],
     ))
       RevenueEntry.fromRow(r),
   ];
@@ -216,7 +212,7 @@ class RevenueRepository {
       'GROUP BY m;',
       // Only [from] to [to]: a range starting or ending mid-month has
       // just those days' money in its first and last months.
-      [_key(from), _key(to)],
+      [dateKey(from), dateKey(to)],
     );
     final byMonth = {
       for (final r in rows)
@@ -226,7 +222,7 @@ class RevenueRepository {
     var m = localDay(from.year, from.month, 1);
     final end = localDay(to.year, to.month, 1);
     while (!m.isAfter(end)) {
-      final k = _key(m).substring(0, 7);
+      final k = dateKey(m).substring(0, 7);
       final (total, n, e) = byMonth[k] ?? (0, 0, 0);
       out.add(RevenueDay(m, total, n, e));
       m = localDay(m.year, m.month + 1, 1);
@@ -242,7 +238,7 @@ class RevenueRepository {
       'SUM(CASE WHEN amount_cents > 0 THEN 1 ELSE 0 END) AS n, '
       'COUNT(*) AS e '
       'FROM revenue_entries WHERE date BETWEEN ? AND ? GROUP BY date;',
-      [_key(from), _key(to)],
+      [dateKey(from), dateKey(to)],
     );
     final byDate = {
       for (final r in rows)
@@ -258,7 +254,7 @@ class RevenueRepository {
     final last = DateTime.utc(to.year, to.month, to.day);
     for (var u = first; !u.isAfter(last); u = u.add(const Duration(days: 1))) {
       final d = localDay(u.year, u.month, u.day);
-      final (total, n, e) = byDate[_key(d)] ?? (0, 0, 0);
+      final (total, n, e) = byDate[dateKey(d)] ?? (0, 0, 0);
       out.add(RevenueDay(d, total, n, e));
     }
     return out;
@@ -299,7 +295,7 @@ class RevenueRepository {
         'student_id, student_name) '
         'VALUES (new_id(), ?, ?, ?, ?, ?, ?, ?, ?);',
         [
-          _key(day),
+          dateKey(day),
           amountCents,
           _clean(note),
           when,
@@ -336,7 +332,7 @@ class RevenueRepository {
         [
           amountCents,
           _clean(note),
-          at == null ? null : _key(at),
+          at == null ? null : dateKey(at),
           at?.toIso8601String(),
           purpose == null ? null : _cleanPurpose(purpose),
           now,
@@ -371,7 +367,7 @@ class RevenueRepository {
       [
         before.amountCents,
         before.note,
-        _key(before.date),
+        dateKey(before.date),
         before.createdAt.toIso8601String(),
         before.purpose,
         DateTime.now().toIso8601String(),
@@ -467,7 +463,7 @@ class RevenueRepository {
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);',
       [
         e.id,
-        _key(e.date),
+        dateKey(e.date),
         e.amountCents,
         e.note,
         e.createdAt.toIso8601String(),
@@ -496,11 +492,11 @@ class RevenueRepository {
         entryId,
         action,
         shown.amountCents,
-        _key(shown.date),
+        dateKey(shown.date),
         shown.note,
         if (before != null && after != null) ...[
           before.amountCents,
-          _key(before.date),
+          dateKey(before.date),
           before.note,
         ] else ...[
           null,

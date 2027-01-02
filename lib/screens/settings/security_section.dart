@@ -10,6 +10,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import 'user_sign_ins.dart';
+import '../../models/dates.dart';
 
 /// Settings › People › Security (admins): sign-ins that went wrong, new
 /// devices, and accounts to tidy up. A press shows that account's sign-ins,
@@ -27,7 +28,7 @@ class SecuritySection extends ConsumerWidget {
     return DateFormat(t.year == now.year ? 'd MMM' : 'd MMM y').format(t);
   }
 
-  static String _time(DateTime t) => DateFormat('HH:mm').format(t);
+  static String _time(DateTime t) => Dates.time.format(t);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

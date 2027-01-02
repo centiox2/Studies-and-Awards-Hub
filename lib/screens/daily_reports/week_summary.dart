@@ -2,7 +2,6 @@ import '../../widgets/parts/parts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
@@ -10,6 +9,7 @@ import '../../state/app_state.dart';
 import '../../widgets/motion.dart';
 import 'report_ui.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// The week for managers: for everyone they oversee, what was given,
 /// sent (and how much by its due time), approved and returned that week,
@@ -90,7 +90,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
     final muted = theme.textTheme.bodySmall?.copyWith(color: c.textMuted);
     final to = DateTime(_from.year, _from.month, _from.day + 6);
     final thisWeek = mondayOf(widget.meta.today) == _from;
-    final fmt = DateFormat('d MMM');
+    final fmt = Dates.dayMonth;
     final rows = _rows;
     final shown = rows == null
         ? const <WeekSummaryRow>[]
@@ -373,7 +373,7 @@ class _WeekSummaryPanelState extends ConsumerState<WeekSummaryPanel> {
   }
 
   Widget _late(ThemeData theme, Clarity c, WeekSummaryRow r) {
-    final fmt = DateFormat('EEE d MMM');
+    final fmt = Dates.weekdayDayMonth;
     return Container(
       color: c.chrome,
       padding: const EdgeInsets.fromLTRB(28, 4, 16, 8),

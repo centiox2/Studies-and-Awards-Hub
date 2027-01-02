@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'change_history.dart';
 import 'students_service.dart';
+import '../models/dates.dart';
 
 /// Gets ready to note a client's status or step-day change in Recent
 /// changes, with what it was before (from the list on screen, read now).
@@ -37,7 +38,7 @@ void Function()? studentChangeNote(
   }
   for (final e in (steps ?? const <String, DateTime?>{}).entries) {
     final before = student.text(e.key);
-    final after = e.value == null ? '' : _isoDay(e.value!);
+    final after = e.value == null ? '' : dateKey(e.value!);
     if (!_same(before, after)) {
       changes.add({'column': e.key, 'before': before, 'after': after});
     }
@@ -143,24 +144,5 @@ String _shown(String v) {
   if (v.isEmpty) return 'empty';
   final d = DateTime.tryParse(v);
   if (d == null) return v;
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${d.day} ${months[d.month - 1]} ${d.year}';
+  return Dates.dayMonthYear.format(d);
 }
-
-String _isoDay(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';

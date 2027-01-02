@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/cloud_sync.dart';
 import 'app_info.dart';
 import 'usage/feature_names.dart';
+import '../models/dates.dart';
+import 'answer_rows.dart';
 
 /// App insights (docs/app-insights.md): how the app is used, and what goes
 /// wrong in it. Admins only; the server checks.
@@ -158,12 +160,12 @@ class UsageOverview {
   }
 
   static UsageOverview fromJson(Map<String, Object?> j) {
-    final today = _day(j['today']);
+    final today = readDay(j['today']);
     final days = _int(j['days']);
     final byDay = {
       for (final r in _rows(j['daily']))
-        _day(r[0]): UsageDay(
-          day: _day(r[0]),
+        readDay(r[0]): UsageDay(
+          day: readDay(r[0]),
           people: _int(r[1]),
           opens: _int(r[2]),
           seconds: _int(r[3]),
@@ -399,10 +401,6 @@ class TeamNote {
 }
 
 int _int(Object? v) => (v as num?)?.toInt() ?? 0;
-DateTime _day(Object? v) {
-  final d = DateTime.parse('$v');
-  return DateTime(d.year, d.month, d.day);
-}
 
 List<List<Object?>> _rows(Object? v) => [
   for (final r in v as List? ?? const []) (r as List).cast<Object?>(),
@@ -410,9 +408,6 @@ List<List<Object?>> _rows(Object? v) => [
 List<String> _words(Object? v) => [
   for (final w in v as List? ?? const [])
     if (w != null) '$w',
-];
-List<Map<String, Object?>> _maps(Object? v) => [
-  for (final m in v as List? ?? const []) (m as Map).cast<String, Object?>(),
 ];
 
 class InsightsService {
@@ -437,7 +432,7 @@ class InsightsService {
     InsightsFilter f, {
     bool problems = false,
   }) async => [
-    for (final v in _maps(
+    for (final v in answerRows(
       await call('usage_visits', {
         'p_role': f.role,
         'p_platform': f.platform,
@@ -451,14 +446,15 @@ class InsightsService {
       UsageStep.listFrom(await call('usage_visit', {'p_id': visit}));
 
   Future<List<AppProblem>> problems() async => [
-    for (final p in _maps(await call('error_groups'))) AppProblem.fromJson(p),
+    for (final p in answerRows(await call('error_groups')))
+      AppProblem.fromJson(p),
   ];
 
   Future<void> setFixed(String group, bool fixed) =>
       call('error_fix', {'p_grp': group, 'p_fixed': fixed});
 
   Future<List<TeamNote>> notes() async => [
-    for (final n in _maps(await call('app_notes'))) TeamNote.fromJson(n),
+    for (final n in answerRows(await call('app_notes'))) TeamNote.fromJson(n),
   ];
 
   Future<void> setDone(int note, bool done) =>

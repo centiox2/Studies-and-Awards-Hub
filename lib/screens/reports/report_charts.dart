@@ -152,7 +152,7 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
           ),
         );
         tip =
-            '${s.name} · ${DateFormat('EEE d MMM').format(d.date)}\n'
+            '${s.name} · ${Dates.weekdayDayMonth.format(d.date)}\n'
             '${d.isHoliday ? 'Holiday' : 'Off'}';
       } else {
         final v = _value(c);
@@ -161,7 +161,7 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
           style: _num(theme, color: v == 0 ? Dt.textFaint(theme) : null),
         );
         tip =
-            '${s.name} · ${DateFormat('EEE d MMM').format(d.date)}\n'
+            '${s.name} · ${Dates.weekdayDayMonth.format(d.date)}\n'
             '${c.newClients} new · ${c.existingClients} existing';
       }
       return ChartTip(
@@ -193,8 +193,8 @@ class _StaffDayMatrixState extends State<_StaffDayMatrix> {
           wide
               ? '${DateFormat('E').format(d.date)[0]}\n${d.date.day}'
               : narrow
-              ? '${DateFormat('EEE').format(d.date)}\n${d.date.day}'
-              : DateFormat('EEE d').format(d.date),
+              ? '${Dates.weekday.format(d.date)}\n${d.date.day}'
+              : Dates.weekdayDay.format(d.date),
           maxLines: 2,
           textAlign: TextAlign.center,
           style: head.copyWith(

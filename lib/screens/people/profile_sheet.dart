@@ -25,6 +25,7 @@ import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// "Away until 24 Dec" / "Away 2 – 5 Jan": their approved leave now or in
 /// the next four weeks, from what the Overview's "Who's away" reads. Null
@@ -39,7 +40,7 @@ Widget? personAwayLine(BuildContext context, WidgetRef ref, int userId) {
   ]..sort((a, b) => a.start.compareTo(b.start));
   final r = next.firstOrNull;
   if (r == null) return null;
-  final f = DateFormat('d MMM');
+  final f = Dates.dayMonth;
   final text = r.start.isAfter(today)
       ? 'Away ${DateUtils.isSameDay(r.start, r.end) ? f.format(r.start) : '${f.format(r.start)} – ${f.format(r.end)}'}'
       : 'Away until ${f.format(r.end)}';
@@ -326,7 +327,7 @@ class _ProfileBody extends ConsumerWidget {
               label: 'Started',
               value: p.startDate == null
                   ? ''
-                  : DateFormat('d MMMM y').format(p.startDate!),
+                  : Dates.dayLongMonthYear.format(p.startDate!),
               empty: 'Not added',
             ),
             _InfoRow(
@@ -513,7 +514,7 @@ class _TaskRow extends StatelessWidget {
     };
     final when = task.updatedAt == null
         ? null
-        : DateFormat('d MMM').format(task.updatedAt!);
+        : Dates.dayMonth.format(task.updatedAt!);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -894,7 +895,7 @@ class _ProfileEditorState extends ConsumerState<ProfileEditor> {
                         Text(
                           _start == null
                               ? 'Not added'
-                              : DateFormat('d MMMM y').format(_start!),
+                              : Dates.dayLongMonthYear.format(_start!),
                           key: const ValueKey('profile-start'),
                           style: theme.textTheme.bodyMedium,
                         ),

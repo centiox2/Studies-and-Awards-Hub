@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../repositories/client_count_repository.dart';
 import '../../state/app_state.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Opens the per-week time-off editor for one staff member: pick the days
 /// (Mon–Fri) they are not working this week, or mark the whole week off.
@@ -72,8 +73,8 @@ class _TimeOffDialogState extends ConsumerState<_TimeOffDialog> {
     final days = data.days;
 
     String dayLabel(DayWithCounts d) =>
-        '${DateFormat('EEEE').format(d.day.date)} · '
-        '${DateFormat('d MMM').format(d.day.date)}';
+        '${Dates.longWeekday.format(d.day.date)} · '
+        '${Dates.dayMonth.format(d.day.date)}';
 
     // Warn only when newly-off days hold numbers that will now be hidden.
     final newlyOff = _offDays.difference(_initialOff).where((dayId) {

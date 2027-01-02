@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../widgets/motion.dart' show Skeleton;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../repositories/application_repository.dart';
@@ -16,6 +15,7 @@ import '../../widgets/panels.dart';
 import '../news/country_flag.dart';
 import '../news/news_screen.dart' show showNewsArticle;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// "View all" in a card's header: opens the page the card summarises.
 class OverviewViewAll extends StatelessWidget {
@@ -379,7 +379,7 @@ class NewsHeadlinesPanel extends ConsumerWidget {
                           Text(
                             [
                               if (a.highlight != null) a.highlight!.label,
-                              DateFormat('d MMM').format(a.publishedAt),
+                              Dates.dayMonth.format(a.publishedAt),
                               a.source,
                             ].where((s) => s.isNotEmpty).join(' · '),
                             maxLines: 1,

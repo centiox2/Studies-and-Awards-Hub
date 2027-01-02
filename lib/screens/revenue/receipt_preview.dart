@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
 import '../../design/app_theme.dart';
@@ -23,6 +22,7 @@ import '../daily_reports/report_style.dart';
 import 'revenue_screen.dart' show payerOf;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
+import '../../models/dates.dart';
 
 /// Opens [entry]'s receipt: numbered, previewed, then saved, shared or
 /// printed. Refunds don't get receipts.
@@ -644,7 +644,7 @@ class _Controls extends StatelessWidget {
             if (issued != null)
               Flexible(
                 child: Text(
-                  'Since ${DateFormat('d MMM y').format(issued.issuedAt)}',
+                  'Since ${Dates.dayMonthYear.format(issued.issuedAt)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: muted,
@@ -738,7 +738,7 @@ class _Controls extends StatelessWidget {
                   : issued.currency,
             ),
           ),
-          fact('Paid', DateFormat('d MMM y, HH:mm').format(e.createdAt)),
+          fact('Paid', Dates.dayMonthYearTime.format(e.createdAt)),
           if (e.purpose.isNotEmpty) fact('For', e.purpose),
         ],
         if (method != 'Not noted') fact('Method', method),

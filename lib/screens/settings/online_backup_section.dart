@@ -7,6 +7,7 @@ import '../../services/account_services.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 /// Settings › Data › Nightly online backup (admins): when the online
 /// database was last copied, and how the last nights went.
@@ -15,12 +16,12 @@ class OnlineBackupSection extends ConsumerWidget {
 
   static String _when(DateTime t) {
     final now = DateTime.now();
-    final time = DateFormat('HH:mm').format(t);
+    final time = Dates.time.format(t);
     if (DateUtils.isSameDay(t, now)) return 'today at $time';
     if (DateUtils.isSameDay(t, DateTime(now.year, now.month, now.day - 1))) {
       return 'yesterday at $time';
     }
-    return '${DateFormat('EEEE d MMMM').format(t)} at $time';
+    return '${Dates.longDay.format(t)} at $time';
   }
 
   static String _size(int bytes) => bytes < 1024 * 1024
@@ -84,7 +85,7 @@ class OnlineBackupSection extends ConsumerWidget {
             children: [
               for (final r in s.runs)
                 AppTag(
-                  DateFormat('EEE d').format(r.at),
+                  Dates.weekdayDay.format(r.at),
                   tone: r.ok ? Tone.green : Tone.red,
                   icon: r.ok ? AppIcons.chosen : AppIcons.close,
                 ),

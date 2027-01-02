@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
-import 'package:intl/intl.dart';
 
 import 'export_mark.dart';
 import 'spreadsheet_text.dart';
 import 'students_service.dart';
+import '../models/dates.dart';
 
 final _header = CellStyle(
   bold: true,
@@ -41,7 +41,7 @@ Uint8List studentsToExcel(
   excel.setDefaultSheet('Students');
   excel.delete('Sheet1');
   final extra = studentExportColumns(students, data);
-  final date = DateFormat('dd/MM/yyyy');
+  final date = Dates.slashed;
 
   void row(int r, List<Object?> cells, {CellStyle? style}) {
     for (var c = 0; c < cells.length; c++) {

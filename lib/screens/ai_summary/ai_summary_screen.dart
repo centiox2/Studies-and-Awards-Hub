@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/ai_summary_service.dart';
@@ -20,18 +19,19 @@ import 'template_report_document.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
+import '../../models/dates.dart';
 
 String _reportDate(Object? raw) {
   final value = raw?.toString() ?? '';
   final date = DateTime.tryParse(value);
-  return date == null ? value : DateFormat('d MMM y').format(date);
+  return date == null ? value : Dates.dayMonthYear.format(date);
 }
 
 String? _stamp(Object? raw) {
   final date = DateTime.tryParse('$raw');
   if (date == null) return null;
   final nairobi = date.toUtc().add(const Duration(hours: 3));
-  return "${DateFormat('d MMM y, HH:mm').format(nairobi)} EAT";
+  return "${Dates.dayMonthYearTime.format(nairobi)} EAT";
 }
 
 Map<String, Map> _reports(Object? value) {

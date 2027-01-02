@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/grid_tables.dart';
@@ -15,6 +14,7 @@ import 'grid_editing.dart' show showGridNear;
 import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// What a tool's panel does with a change: shown at once, as in Airtable.
 /// None (phones): a page of its own, with Apply.
@@ -295,7 +295,7 @@ class _FilterDialogState extends State<_FilterDialog> {
       lastDate: DateTime(2200),
     );
     if (day == null || !mounted) return;
-    _set(() => d.text.text = DateFormat('yyyy-MM-dd').format(day));
+    _set(() => d.text.text = dateKey(day));
   }
 
   Future<void> _pickChoices(_Draft d) async {
@@ -335,7 +335,7 @@ class _FilterDialogState extends State<_FilterDialog> {
           style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
           icon: const Icon(Icons.calendar_today_outlined, size: 15),
           label: Text(
-            day == null ? 'Choose a day…' : DateFormat('d MMM y').format(day),
+            day == null ? 'Choose a day…' : Dates.dayMonthYear.format(day),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

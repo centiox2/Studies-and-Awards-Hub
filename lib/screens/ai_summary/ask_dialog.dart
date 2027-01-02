@@ -9,6 +9,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../widgets/parts/messages.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// AI summary › Ask (admins and managers): a question about the figures
 /// (today, this and last week, month and year, per person), answered by
@@ -99,7 +100,7 @@ class _AiAskDialogState extends ConsumerState<AiAskDialog> {
     final used = (data?['used_today'] as num?)?.toInt() ?? 0;
     final limit = (data?['limit'] as num?)?.toInt() ?? 20;
     final left = (limit - used).clamp(0, limit);
-    final when = DateFormat('d MMM, HH:mm');
+    final when = Dates.dayMonthTime;
     final canSend = !_sending && !pending && left > 0;
 
     return AppDialog(

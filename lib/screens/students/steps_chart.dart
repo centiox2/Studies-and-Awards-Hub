@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -8,6 +7,7 @@ import '../../widgets/chart_tip.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/motion.dart';
+import '../../models/dates.dart';
 
 /// Months or quarters along the chart.
 enum StepsPeriod { month, quarter }
@@ -31,10 +31,10 @@ List<StepsBucket> stepsBuckets(
         (
           from: DateTime(today.year, today.month - i),
           to: DateTime(today.year, today.month - i + 1),
-          label: DateFormat('MMM')
-              .format(DateTime(today.year, today.month - i)),
-          long: DateFormat('MMMM y')
-              .format(DateTime(today.year, today.month - i)),
+          label: Dates.month.format(DateTime(today.year, today.month - i)),
+          long: Dates.longMonthYear.format(
+            DateTime(today.year, today.month - i),
+          ),
         ),
     ];
   }
@@ -50,8 +50,8 @@ List<StepsBucket> stepsBuckets(
           to: DateTime(from.year, from.month + 3),
           label: 'Q$q ’${(from.year % 100).toString().padLeft(2, '0')}',
           long:
-              'Q$q ${from.year} (${DateFormat('MMM').format(from)}–'
-              '${DateFormat('MMM').format(DateTime(from.year, from.month + 2))})',
+              'Q$q ${from.year} (${Dates.month.format(from)}–'
+              '${Dates.month.format(DateTime(from.year, from.month + 2))})',
         );
       }(),
   ];

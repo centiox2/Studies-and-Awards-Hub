@@ -3,7 +3,6 @@ import '../../widgets/motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/news_reader.dart';
@@ -13,6 +12,7 @@ import '../../widgets/parts/messages.dart';
 import 'news_pictures.dart';
 import 'news_share.dart';
 import 'news_screen.dart' show newsLinkOpenerProvider;
+import '../../models/dates.dart';
 
 /// Downloads an official page. A provider so tests can serve pages.
 final newsPageLoaderProvider = Provider<Future<String> Function(Uri url)>(
@@ -59,18 +59,9 @@ class NewsReaderScreen extends ConsumerWidget {
         );
     final args = (a.url, a.title);
     final page = kIsWeb ? null : ref.watch(newsReaderProvider(args));
-    Future<void> openSite() async {
-      if (!a.safeLink) return;
-      final opened = await ref.read(newsLinkOpenerProvider)(a.url);
-      if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Couldn’t open the browser.')),
-        );
-      }
-    }
-
+    Future<void> openSite() => openNewsSite(context, ref, a);
     final status = a.status;
-    final date = DateFormat('d MMM yyyy');
+    final date = Dates.dayMonthYear;
     return Scaffold(
       appBar: AppBar(
         title: Text(a.source, overflow: TextOverflow.ellipsis),

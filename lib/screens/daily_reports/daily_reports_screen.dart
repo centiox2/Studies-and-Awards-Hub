@@ -45,6 +45,7 @@ import '../visa_board/visa_board.dart' show VisaBoardButton, showVisaBoard;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 /// Daily reports, as tasks on boards.
 ///
@@ -1154,7 +1155,7 @@ class _MyBoardState extends ConsumerState<_MyBoard> {
           context,
           day == null
               ? 'Not scheduled'
-              : 'Due ${DateFormat('EEE d MMM').format(day)}',
+              : 'Due ${Dates.weekdayDayMonth.format(day)}',
         );
       }
     } catch (e) {
@@ -2555,7 +2556,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
   }
 
   String get _periodLabel {
-    final f = DateFormat('d MMM y');
+    final f = Dates.dayMonthYear;
     if (_from == _to) return DateFormat('EEEE, d MMMM y').format(_from);
     return '${f.format(_from)} – ${f.format(_to)}';
   }
@@ -2604,7 +2605,7 @@ class _TeamBoardState extends ConsumerState<_TeamBoard> {
           ),
         ),
       ]);
-      final f = DateFormat('d MMM y');
+      final f = Dates.dayMonthYear;
       final report = OperationsReport(
         title: 'Weekly report · ${person.fullName}',
         periodLabel: '${f.format(from)} – ${f.format(to)}',

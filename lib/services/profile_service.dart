@@ -7,6 +7,7 @@ import '../models/staff_profile.dart';
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
+import '../models/dates.dart';
 
 export '../models/staff_profile.dart';
 
@@ -48,7 +49,7 @@ class ProfileService {
         'p_job_title': jobTitle.trim(),
         'p_phone': phone.trim(),
         'p_work_email': workEmail.trim(),
-        'p_start_date': startDate == null ? null : isoDay(startDate),
+        'p_start_date': startDate == null ? null : dateKey(startDate),
       }),
     ),
   );
@@ -98,11 +99,6 @@ class ProfileService {
             when s.userId != 0)
           s.userId: s,
   };
-
-  static String isoDay(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
 }
 
 final profileServiceProvider = Provider<ProfileService>(

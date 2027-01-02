@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../repositories/revenue_repository.dart';
@@ -22,6 +21,7 @@ import '../daily_reports/chat/forward_dialog.dart' show pickChat;
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../revenue/revenue_screen.dart' show payerOf;
 import 'pick_things.dart';
+import '../../models/dates.dart';
 
 // ---- What's shared, as its card ---------------------------------------------
 // (The online database makes the card each reader sees; these are what is
@@ -30,7 +30,7 @@ import 'pick_things.dart';
 SharedCard _card(SharedKind kind, String link, Map<String, Object?> facts) =>
     SharedCard({'link': link, 'kind': kind.name, 'ok': true, ...facts});
 
-String _date(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+String _date(DateTime d) => dateKey(d);
 
 SharedCard taskCard(ActivityReport t) =>
     _card(SharedKind.task, AppLink.task(t.id!).url, {
@@ -189,7 +189,7 @@ List<_Kind> _kinds(ProviderContainer container) {
                     title: a.title,
                     second: [
                       a.source,
-                      DateFormat('d MMM').format(a.publishedAt),
+                      Dates.dayMonth.format(a.publishedAt),
                     ].where((x) => x.isNotEmpty).join(' · '),
                     leading: const PickIcon(
                       Icons.newspaper_outlined,
@@ -250,7 +250,7 @@ Future<List<PickGroup<SharedCard>>> _tasks(
                 if (t.userName.isNotEmpty) t.userName,
                 t.status.label,
                 if (t.dueDate case final due?)
-                  'Due ${DateFormat('d MMM').format(due)}',
+                  'Due ${Dates.dayMonth.format(due)}',
               ].join(' · '),
               leading: const PickIcon(AppIcons.task, Tone.blue),
             ),
@@ -344,7 +344,7 @@ List<PickGroup<SharedCard>> _revenue(
     id: 'payment-${e.id}',
     title: paymentName(e.note),
     second: [
-      DateFormat('EEE d MMM y').format(e.date),
+      Dates.weekdayDayMonthYear.format(e.date),
       if (e.isRefund) 'Refund',
       if (e.purpose.isNotEmpty) e.purpose,
       if (payerOf(e.note) != null) e.note.split(' · ').first,
@@ -370,9 +370,9 @@ List<PickGroup<SharedCard>> _revenue(
                 id: name.toLowerCase().replaceAll(' ', '-'),
                 title: name,
                 second: from == to
-                    ? DateFormat('EEEE d MMMM').format(from)
-                    : '${DateFormat('d MMM').format(from)} to '
-                          '${DateFormat('d MMM').format(to)}',
+                    ? Dates.longDay.format(from)
+                    : '${Dates.dayMonth.format(from)} to '
+                          '${Dates.dayMonth.format(to)}',
                 leading: const PickIcon(
                   Icons.calendar_today_outlined,
                   Tone.neutral,

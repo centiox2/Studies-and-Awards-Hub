@@ -2,7 +2,6 @@ import '../../widgets/parts/parts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../models/holidays.dart';
@@ -12,6 +11,7 @@ import 'report_editor.dart' show reportSnack;
 import 'report_style.dart';
 import 'week_view.dart' show clockText, mondayOf;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 DateTime _add(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -181,8 +181,8 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
           () {
             final sunday = _add(_monday, 6);
             return _monday.month == sunday.month
-                ? '${_monday.day} – ${sunday.day} ${DateFormat('MMMM').format(_monday)}'
-                : '${DateFormat('d MMM').format(_monday)} – ${DateFormat('d MMM').format(sunday)}';
+                ? '${_monday.day} – ${sunday.day} ${Dates.longMonth.format(_monday)}'
+                : '${Dates.dayMonth.format(_monday)} – ${Dates.dayMonth.format(sunday)}';
           }(),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
@@ -283,7 +283,7 @@ class _TeamPeopleState extends ConsumerState<TeamPeople> {
       if (_week == 0 && prevCount.expected > 0)
         _SummaryCard(
           key: const ValueKey('people-yesterday'),
-          label: DateFormat('EEEE d MMMM').format(before),
+          label: Dates.longDay.format(before),
           big: '${prevCount.reported}',
           rest: ' of ${prevCount.expected} reported',
           tags: [
@@ -516,14 +516,13 @@ class _Grid extends StatelessWidget {
         DayState.sent => (
           Icons.check_rounded,
           green,
-          day!.at == null ? 'Sent' : DateFormat('HH:mm').format(day.at!),
+          day!.at == null ? 'Sent' : Dates.time.format(day.at!),
           c.text,
         ),
         DayState.late => (
           Icons.schedule_rounded,
           amber,
-          'Late ${day!.at == null ? '' : DateFormat('HH:mm').format(day.at!)}'
-              .trim(),
+          'Late ${day!.at == null ? '' : Dates.time.format(day.at!)}'.trim(),
           amber,
         ),
         DayState.missed => (Icons.close_rounded, red, 'Missed', red),
@@ -614,8 +613,8 @@ class _Grid extends StatelessWidget {
                 ),
                 child: Text(
                   d == today
-                      ? '${DateFormat('EEE d').format(d)} · today'
-                      : DateFormat('EEE d').format(d),
+                      ? '${Dates.weekdayDay.format(d)} · today'
+                      : Dates.weekdayDay.format(d),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: head?.copyWith(

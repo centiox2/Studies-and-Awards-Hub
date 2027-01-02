@@ -18,6 +18,7 @@ import '../../widgets/parts/parts.dart';
 import '../news/country_flag.dart';
 import 'rate_chart.dart';
 import '../../services/open_outside.dart';
+import '../../models/dates.dart';
 
 /// How long the graph goes back.
 enum RateSpan {
@@ -346,7 +347,7 @@ class _CurrenciesViewState extends ConsumerState<CurrenciesView> {
   }
 
   static String _when(RatesState state, RateHistory rates) {
-    final day = DateFormat('d MMM').format(rates.days.last);
+    final day = Dates.dayMonth.format(rates.days.last);
     return state.failed
         ? 'Offline: rates of $day.'
         : 'Central banks’ rates of $day. A bank’s own differ a little.';

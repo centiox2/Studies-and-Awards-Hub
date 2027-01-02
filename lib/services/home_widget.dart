@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../screens/daily_reports/report_ui.dart' show dueTimeText;
 import '../state/app_state.dart' show currentUserProvider;
 import 'daily_reports_service.dart';
+import '../models/dates.dart';
 
 /// Android's "My day" home-screen widget (TodayWidget.kt): the app hands
 /// over your open tasks whenever they change, and nothing (signed out)
@@ -35,10 +36,6 @@ class HomeWidget {
             !t.isSnoozedOn(meta.today))
           t,
     ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
-    String day(DateTime d) =>
-        '${d.year.toString().padLeft(4, '0')}-'
-        '${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
     return {
       'signedIn': true,
       'updated': (now ?? DateTime.now()).millisecondsSinceEpoch,
@@ -47,7 +44,7 @@ class HomeWidget {
           {
             'id': t.id,
             'title': t.description,
-            'due': day(t.dueDate!),
+            'due': dateKey(t.dueDate!),
             if (t.dueMinute != null) ...{
               'time': dueTimeText(t.dueMinute!),
               'minute': t.dueMinute,

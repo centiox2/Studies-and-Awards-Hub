@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../design/tone.dart';
@@ -13,6 +12,7 @@ import '../../state/app_visibility.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/motion.dart';
 import 'home_data.dart';
+import '../../models/dates.dart';
 
 /// The time where the clients and universities are, in a strip that goes on
 /// by one place every few seconds, round and round. It's still under the
@@ -166,7 +166,7 @@ class _HomeClocksState extends ConsumerState<HomeClocks> {
     );
   }
 
-  static final _time = DateFormat('HH:mm');
+  static final _time = Dates.time;
 }
 
 /// Drawn along with a mouse too, and with no bar under it.

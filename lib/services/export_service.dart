@@ -9,6 +9,7 @@ import '../repositories/revenue_repository.dart';
 import 'export_mark.dart';
 import 'revenue_export.dart';
 import 'spreadsheet_text.dart';
+import '../models/dates.dart';
 
 /// Result of a successful export: the file bytes plus a label used for
 /// default file names and snackbars.
@@ -44,8 +45,8 @@ class ExportService {
     excel.setDefaultSheet('Weekly Clients');
     excel.delete('Sheet1');
 
-    final dayFmt = DateFormat('EEEE');
-    final dateFmt = DateFormat('dd/MM/yyyy');
+    final dayFmt = Dates.longWeekday;
+    final dateFmt = Dates.slashed;
 
     final titleStyle = CellStyle(bold: true, fontSize: 14);
     final headerStyle = CellStyle(

@@ -46,6 +46,7 @@ import 'staff_work.dart';
 import '../../services/favourites_service.dart';
 import '../../widgets/star_button.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 part 'quick_view.dart';
 part 'report_charts.dart';
@@ -126,10 +127,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   set _custom((DateTime, DateTime) v) {
     _customSaved = v;
-    final f = DateFormat('yyyy-MM-dd');
     ref
         .read(uiPrefProvider)
-        .set('reports.custom', '${f.format(v.$1)}|${f.format(v.$2)}');
+        .set('reports.custom', '${dateKey(v.$1)}|${dateKey(v.$2)}');
   }
 
   /// Asks for the dates of a custom period; keeps the current period if
@@ -288,8 +288,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return switch (_period) {
       ReportPeriod.day => DateFormat('EEE d MMM$year').format(from),
       ReportPeriod.week =>
-        '${DateFormat('d MMM').format(from)} – '
-            '${DateFormat('d MMM').format(to)}',
+        '${Dates.dayMonth.format(from)} – '
+            '${Dates.dayMonth.format(to)}',
       _ => _label,
     };
   }
@@ -297,17 +297,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   String get _label {
     final (from, to) = _range;
     return switch (_period) {
-      ReportPeriod.day => DateFormat('EEEE d MMMM y').format(from),
+      ReportPeriod.day => Dates.longDayYear.format(from),
       ReportPeriod.week =>
-        'Week of ${DateFormat('d MMM').format(from)} – '
-            '${DateFormat('d MMM y').format(to)}',
-      ReportPeriod.month => DateFormat('MMMM y').format(from),
+        'Week of ${Dates.dayMonth.format(from)} – '
+            '${Dates.dayMonthYear.format(to)}',
+      ReportPeriod.month => Dates.longMonthYear.format(from),
       ReportPeriod.year => DateFormat('y').format(from),
       ReportPeriod.custom =>
         _sameDay(from, to)
-            ? DateFormat('EEEE d MMMM y').format(from)
+            ? Dates.longDayYear.format(from)
             : '${DateFormat(from.year == to.year ? 'd MMM' : 'd MMM y').format(from)}'
-                  ' – ${DateFormat('d MMM y').format(to)}',
+                  ' – ${Dates.dayMonthYear.format(to)}',
     };
   }
 
@@ -388,13 +388,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           previous: prior,
           forClients: view == SectionTab.details,
           onSideBySide: () {
-            final f = DateFormat('yyyy-MM-dd');
             final (a, b) = (_range, _previousRange);
             ref
                 .read(uiPrefProvider)
                 .set(
                   'reports.compare',
-                  [a.$1, a.$2, b.$1, b.$2].map(f.format).join('|'),
+                  [a.$1, a.$2, b.$1, b.$2].map(dateKey).join('|'),
                 );
             setState(() => _view = SectionTab.compare);
           },
@@ -415,8 +414,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           child: yearly
               ? _BucketBars(
                   buckets: report.months,
-                  label: (m) => DateFormat('MMM').format(m),
-                  tooltip: (m) => DateFormat('MMMM y').format(m),
+                  label: (m) => Dates.month.format(m),
+                  tooltip: (m) => Dates.longMonthYear.format(m),
                 )
               : _DayBars(days: report.days),
         );
@@ -525,7 +524,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 icon: Icons.calendar_month_outlined,
                                 child: _BucketTable(
                                   buckets: report.months,
-                                  label: (m) => DateFormat('MMMM').format(m),
+                                  label: (m) => Dates.longMonth.format(m),
                                   compact: compact,
                                 ),
                               ),
@@ -973,11 +972,11 @@ class _Toolbar extends ConsumerWidget {
 
   static String _relative(DateTime t) {
     final now = DateTime.now();
-    if (_sameDay(t, now)) return 'today at ${DateFormat('HH:mm').format(t)}';
+    if (_sameDay(t, now)) return 'today at ${Dates.time.format(t)}';
     if (_sameDay(t, now.subtract(const Duration(days: 1)))) {
-      return 'yesterday at ${DateFormat('HH:mm').format(t)}';
+      return 'yesterday at ${Dates.time.format(t)}';
     }
-    return DateFormat('d MMM, HH:mm').format(t);
+    return Dates.dayMonthTime.format(t);
   }
 }
 
@@ -1528,7 +1527,7 @@ class _StaffTable extends StatelessWidget {
                     child: Text(
                       s.daysWorked == 0 || s.total == 0
                           ? '–'
-                          : _avgText(s.dailyAverage),
+                          : averageText(s.dailyAverage),
                       style: _num(
                         theme,
                         color: s.daysWorked == 0 || s.total == 0

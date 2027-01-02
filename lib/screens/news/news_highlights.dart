@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../widgets/kept_pages.dart';
@@ -12,6 +11,7 @@ import '../../widgets/motion.dart';
 import 'country_flag.dart';
 import 'news_pictures.dart';
 import 'news_screen.dart';
+import '../../models/dates.dart';
 
 /// How long each story stays before the next one slides in.
 const highlightInterval = Duration(seconds: 7);
@@ -226,10 +226,10 @@ class _Slide extends ConsumerWidget {
     // cut short.
     final byline = [
       if (a.country != null) a.country!.label,
-      DateFormat('d MMM yyyy').format(a.publishedAt),
+      Dates.dayMonthYear.format(a.publishedAt),
       a.source,
       if (a.effectiveDate != null)
-        'From ${DateFormat('d MMM yyyy').format(a.effectiveDate!)}',
+        'From ${Dates.dayMonthYear.format(a.effectiveDate!)}',
     ].where((s) => s.isNotEmpty).join(' · ');
     return Material(
       color: const Color(0xFF16213A),

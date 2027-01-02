@@ -17,6 +17,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// One part of the open pipeline.
 class ForecastStage {
@@ -369,7 +370,7 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
         rows: [
           for (final (month, x) in f.months)
             [
-              DateFormat('MMMM y').format(month),
+              Dates.longMonthYear.format(month),
               double.parse(x.toStringAsFixed(2)),
               f.cents(x) == null ? '' : f.cents(x)! / 100,
             ],
@@ -435,7 +436,7 @@ class _PipelineForecastPanelState extends ConsumerState<PipelineForecastPanel> {
                     Expanded(
                       child: ChartTip(
                         message:
-                            '${DateFormat('MMMM y').format(month)}: about '
+                            '${Dates.longMonthYear.format(month)}: about '
                             '${coes(x)} COEs'
                             '${f.cents(x) == null ? '' : ', ${m(f.cents(x)!)}'}',
                         child: Column(

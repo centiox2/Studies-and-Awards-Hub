@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/panels.dart' show EvenRows;
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 /// The small building blocks the Daily reports pages share: tags, rows in a
 /// bordered list, summary tiles and filter pills.
@@ -154,9 +155,9 @@ InlineSpan? urgencySpan(TaskUrgency u, ThemeData theme) {
   );
 }
 
-final _short = DateFormat('EEE d MMM');
-final _shortYear = DateFormat('EEE d MMM y');
-final _time = DateFormat('HH:mm');
+final _short = Dates.weekdayDayMonth;
+final _shortYear = Dates.weekdayDayMonthYear;
+final _time = Dates.time;
 
 /// Within half a year either side there is only one "Thu 31 Dec".
 String _day(DateTime d, DateTime today) =>

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../repositories/revenue_repository.dart';
 import '../../services/export_actions.dart' show deliverFile;
 import '../../services/print_views.dart';
 import '../../services/revenue_export.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Download a period's payments: Excel (to work with) or PDF (to print or
 /// send to the accountant).
@@ -28,8 +28,8 @@ class RevenueDownloadButton extends StatelessWidget {
   final bool compact;
 
   String get _base =>
-      'revenue_${DateFormat('yyyyMMdd').format(from)}_'
-      '${DateFormat('yyyyMMdd').format(to)}';
+      'revenue_${Dates.inFileName.format(from)}_'
+      '${Dates.inFileName.format(to)}';
 
   Future<void> _save(BuildContext context, String kind) async {
     final list = entries();

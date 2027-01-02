@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/news_service.dart';
@@ -27,6 +26,7 @@ import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
 import '../../services/open_outside.dart';
+import '../../models/dates.dart';
 
 /// Opens an article's official page in the browser. A provider so tests
 /// can see what would be opened.
@@ -34,6 +34,21 @@ final newsLinkOpenerProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
       (uri) => openOutside(uri),
 );
+
+/// Opens [a] on its own site, in the browser.
+Future<void> openNewsSite(
+  BuildContext context,
+  WidgetRef ref,
+  NewsArticle a,
+) async {
+  if (!a.safeLink) return;
+  final opened = await ref.read(newsLinkOpenerProvider)(a.url);
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Couldn’t open the browser.')));
+  }
+}
 
 /// The Immigration News Centre: official announcements from the
 /// countries the team works with, newest first.
@@ -477,7 +492,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
   }
 }
 
-String _date(DateTime d) => DateFormat('d MMM yyyy').format(d);
+String _date(DateTime d) => Dates.dayMonthYear.format(d);
 
 /// "Featured", with a star: apart from the status tags beside it.
 class _FeaturedTag extends StatelessWidget {
@@ -732,16 +747,7 @@ class _ArticleDialog extends ConsumerWidget {
           saved: ref.watch(newsSavedHereProvider)[articleId] ?? initial.saved,
         );
     final admin = ref.watch(isAdminProvider);
-    Future<void> open() async {
-      if (!a.safeLink) return;
-      final opened = await ref.read(newsLinkOpenerProvider)(a.url);
-      if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Couldn’t open the browser.')),
-        );
-      }
-    }
-
+    Future<void> open() => openNewsSite(context, ref, a);
     final story = Column(
       key: const ValueKey('news-details'),
       mainAxisSize: MainAxisSize.min,

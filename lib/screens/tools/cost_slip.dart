@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -11,6 +10,7 @@ import '../../design/app_theme.dart';
 import '../../services/cost_sheets.dart';
 import '../../services/exchange_rates.dart' show Money;
 import '../../widgets/amount_field.dart';
+import '../../models/dates.dart';
 
 /// What the client gets: the costs that are on, under their headings, and
 /// the total. Always in light colours and at its own size, however the app
@@ -34,7 +34,7 @@ class CostSlip extends StatelessWidget {
   static const width = 440.0;
 
   static final _theme = buildAppTheme(Brightness.light, touch: false);
-  static final _date = DateFormat('d MMMM y');
+  static final _date = Dates.dayLongMonthYear;
 
   @override
   Widget build(BuildContext context) => MediaQuery(

@@ -28,6 +28,7 @@ import 'forward_dialog.dart';
 import 'message_info.dart';
 import 'send_later.dart';
 import '../../../l10n/words.dart';
+import '../../../models/dates.dart';
 
 /// "Mike", "Mike and Ian", "Mike, Ian and Ada".
 String namesText(List<String> names) => names.length < 2
@@ -343,9 +344,9 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
 
   bool get _isGroup => _chat.chat?.info?.isGroup ?? true;
 
-  static final _dayName = DateFormat('EEEE d MMMM');
-  static final _dayYear = DateFormat('EEEE d MMMM y');
-  static final _time = DateFormat('HH:mm');
+  static final _dayName = Dates.longDay;
+  static final _dayYear = Dates.longDayYear;
+  static final _time = Dates.time;
 
   @override
   void initState() {

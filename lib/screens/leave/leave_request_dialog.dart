@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../models/holidays.dart';
 import '../../services/leave_service.dart';
@@ -12,6 +11,7 @@ import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
 import '../../services/usage/usage.dart';
+import '../../models/dates.dart';
 
 /// "Ask for leave": the kind, the days, a note. Shows the working days and
 /// what's left after. Returns the request sent, or null.
@@ -298,9 +298,9 @@ class _LeaveRequestDialogState extends ConsumerState<LeaveRequestDialog> {
                   r == null
                       ? 'Choose the days…'
                       : r.start == r.end
-                      ? DateFormat('EEEE d MMMM y').format(r.start)
-                      : '${DateFormat('EEE d MMM').format(r.start)} – '
-                            '${DateFormat('EEE d MMM y').format(r.end)}',
+                      ? Dates.longDayYear.format(r.start)
+                      : '${Dates.weekdayDayMonth.format(r.start)} – '
+                            '${Dates.weekdayDayMonthYear.format(r.end)}',
                 ),
               ),
               if (r != null && r.start == r.end) ...[

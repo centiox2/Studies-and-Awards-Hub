@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -11,6 +10,7 @@ import '../../widgets/motion.dart';
 import '../../services/spell_check.dart';
 import '../../widgets/parts/logo_loading.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Changing a student from the app: what's written goes straight to the
 /// Airtable tracker (the online database does the writing).
@@ -211,7 +211,7 @@ Future<StepPick?> pickStepDay(
       builder: (context) => AppDialog(
         key: const ValueKey('step-dialog'),
         title: Text(step),
-        content: Text('Set on ${DateFormat('EEEE d MMMM y').format(current)}.'),
+        content: Text('Set on ${Dates.longDayYear.format(current)}.'),
         actions: [
           TextButton(
             key: const ValueKey('step-clear'),
@@ -282,7 +282,7 @@ class StudentTimeline extends StatelessWidget {
     final next = lastReached + 1 < steps.length && !student.finished
         ? lastReached + 1
         : -1;
-    final fmt = DateFormat('d MMM y');
+    final fmt = Dates.dayMonthYear;
     return Column(
       key: const ValueKey('student-timeline'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -541,7 +541,7 @@ class _StudentNoteComposerState extends State<StudentNoteComposer> {
     final theme = Theme.of(context);
     final c = context.clarity;
     final prefix =
-        '${DateFormat('dd/MM/yyyy').format(DateTime.now())}'
+        '${Dates.slashed.format(DateTime.now())}'
         '${widget.writer.isEmpty ? '' : ' ${widget.writer}'}';
     return Container(
       key: const ValueKey('student-note-composer'),

@@ -2,7 +2,6 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/news_service.dart';
@@ -11,6 +10,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/parts/logo_loading.dart';
 import 'country_flag.dart';
 import 'news_screen.dart' show newsLinkOpenerProvider;
+import '../../models/dates.dart';
 
 /// The Today tab: the News AI's brief of the day's stories that could
 /// help or hurt the agency, bad news first.
@@ -154,7 +154,7 @@ class _BriefState extends ConsumerState<_Brief> {
             ),
             if (digest?.generatedAt != null)
               Text(
-                'Updated ${DateFormat('h:mm a').format(digest!.generatedAt!)}'
+                'Updated ${Dates.time12.format(digest!.generatedAt!)}'
                 ' · ${digest.items.length} '
                 '${digest.items.length == 1 ? 'story' : 'stories'}',
                 style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
@@ -351,7 +351,7 @@ class _BriefState extends ConsumerState<_Brief> {
   }
 }
 
-String _day(DateTime d) => DateFormat('EEEE d MMMM').format(d);
+String _day(DateTime d) => Dates.longDay.format(d);
 
 Color _impactColor(Clarity c, NewsImpact impact) => switch (impact) {
   NewsImpact.bad => c.negativeFg,
@@ -511,7 +511,7 @@ class _StoryRow extends ConsumerWidget {
     final byline = [
       if (item.source.isNotEmpty) item.source,
       if (date != null)
-        '${DateFormat('d MMM').format(date)}'
+        '${Dates.dayMonth.format(date)}'
             '${item.dateChecked ? '' : ' (date not confirmed)'}',
     ].join(' · ');
     return Material(

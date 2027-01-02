@@ -23,6 +23,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';
 
+import 'package:client_tracker/models/dates.dart';
+
 /// The leave calendar: asking for leave, approving it, days left, the
 /// team's calendar, "Who's away" on the Overview, the Weekly tracker's
 /// "On leave" and the leave notifications.
@@ -30,7 +32,7 @@ import 'test_helpers.dart';
 final _today = DateUtils.dateOnly(DateTime.now());
 DateTime _in(int days) =>
     DateTime(_today.year, _today.month, _today.day + days);
-String _iso(DateTime d) => LeaveService.isoDay(d);
+String _iso(DateTime d) => dateKey(d);
 
 /// The next Monday after today.
 final _monday = _in(8 - _today.weekday);

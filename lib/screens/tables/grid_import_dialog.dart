@@ -13,6 +13,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/parts/parts.dart';
 import 'grid_move_dialog.dart';
+import '../../models/dates.dart';
 
 /// Days without a difference before a table can move over to the app.
 const gridCleanDaysNeeded = 7;
@@ -28,7 +29,7 @@ Future<void> showGridImport(BuildContext context, GridTable table) =>
 /// "today, 3:05 am", "21 Dec, 3:05 am".
 String gridWhen(DateTime t, [DateTime? now]) {
   final n = now ?? DateTime.now();
-  final time = DateFormat('h:mm a').format(t);
+  final time = Dates.time12.format(t);
   return DateUtils.isSameDay(n, t)
       ? 'today, $time'
       : '${DateFormat(t.year == n.year ? 'd MMM' : 'd MMM y').format(t)}, $time';

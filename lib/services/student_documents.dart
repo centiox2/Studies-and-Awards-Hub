@@ -6,6 +6,7 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
 import 'students_service.dart' show describeStudentsError;
+import '../models/dates.dart';
 
 /// What kind of document a client's expiry date is for.
 enum DocKind {
@@ -167,7 +168,7 @@ class StudentDocumentsService {
       'p_id': id,
       'p_kind': kind.code,
       'p_label': kind == DocKind.other ? label.trim() : '',
-      'p_expires': isoDay(expiresOn),
+      'p_expires': dateKey(expiresOn),
       'p_note': note.trim(),
     }),
   );
@@ -186,11 +187,6 @@ class StudentDocumentsService {
         in (await _call('student_tasks', {'p_rec': rec}) as List? ?? const []))
       if (t is Map) ClientTask.fromJson(t.cast<String, Object?>()),
   ];
-
-  static String isoDay(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
 }
 
 final studentDocumentsProvider = Provider<StudentDocumentsService>(

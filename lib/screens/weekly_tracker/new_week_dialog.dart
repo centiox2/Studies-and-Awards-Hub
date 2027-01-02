@@ -3,13 +3,13 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../repositories/week_repository.dart';
 import '../../state/app_state.dart';
 import '../../services/plain_error.dart';
 import '../../services/usage/usage.dart';
+import '../../models/dates.dart';
 
 /// Opens the New Week flow, set to [initialMonday]'s week (default: this
 /// week). Returns the opened week id, or null if cancelled.
@@ -96,7 +96,7 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
   @override
   Widget build(BuildContext context) {
     final days = List.generate(5, (i) => _monday.add(Duration(days: i)));
-    final fmt = DateFormat('EEEE d MMM');
+    final fmt = Dates.longWeekdayDayMonth;
     final activeStaff = ref
         .watch(staffListProvider)
         .where((s) => s.active)
@@ -113,7 +113,7 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Week of ${DateFormat('d MMM y').format(_monday)}',
+              'Week of ${Dates.dayMonthYear.format(_monday)}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: Dt.s12),
@@ -156,7 +156,7 @@ class _NewWeekDialogState extends ConsumerState<_NewWeekDialog> {
                     const SizedBox(width: Dt.s8),
                     Expanded(
                       child: Text(
-                        'A week starting ${DateFormat('d MMM y').format(_monday)} already exists. It will be opened instead of duplicated.',
+                        'A week starting ${Dates.dayMonthYear.format(_monday)} already exists. It will be opened instead of duplicated.',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),

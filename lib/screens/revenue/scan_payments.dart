@@ -21,6 +21,7 @@ import '../../widgets/parts/windows.dart';
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// Image files that can be dropped or picked.
 const photoExtensions = {
@@ -691,7 +692,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       return '${_at(c.when!)} (photo’s time'
           '${misread ? '; the message’s date looks misread' : ''})';
     }
-    return '${DateFormat('d MMM y').format(widget.fallbackDay)} '
+    return '${Dates.dayMonthYear.format(widget.fallbackDay)} '
         '(${misread ? 'the message’s date looks misread' : 'no date found'})';
   }
 
@@ -1219,14 +1220,14 @@ class _DetailsDialogState extends State<_DetailsDialog> {
           PickerBox(
             key: const ValueKey('detail-date'),
             label: 'Date',
-            value: DateFormat('EEE d MMM y').format(_at),
+            value: Dates.weekdayDayMonthYear.format(_at),
             icon: Icons.calendar_today_outlined,
             onTap: _pickDate,
           ),
           PickerBox(
             key: const ValueKey('detail-time'),
             label: 'Time',
-            value: DateFormat('h:mm a').format(_at),
+            value: Dates.time12.format(_at),
             icon: Icons.schedule,
             onTap: _pickTime,
           ),

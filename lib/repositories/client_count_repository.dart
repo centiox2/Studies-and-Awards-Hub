@@ -3,6 +3,7 @@ import '../database/database.dart';
 import '../models/holidays.dart';
 import '../models/staff.dart';
 import 'week_repository.dart';
+import '../models/dates.dart';
 
 /// Groups a work day with its client-count rows (one per staff).
 class DayWithCounts {
@@ -420,7 +421,7 @@ class ClientCountRepository {
       [?weekId],
     );
 
-    final today = _dateKey(DateTime.now());
+    final today = dateKey(DateTime.now());
     final staffedDays = {
       for (final r in _db.raw.select(
         'SELECT wd.week_id AS week_id, COUNT(*) AS c FROM work_days wd '
@@ -498,7 +499,7 @@ class ClientCountRepository {
   MonthTotals monthTotals(DateTime month) {
     final first = DateTime(month.year, month.month, 1);
     final last = DateTime(month.year, month.month + 1, 0);
-    final range = [_dateKey(first), _dateKey(last)];
+    final range = [dateKey(first), dateKey(last)];
 
     final rows = _db.raw.select('''
       SELECT COALESCE(SUM(cc.new_clients), 0)      AS new_total,
@@ -525,7 +526,7 @@ class ClientCountRepository {
     final e = rows.first['existing_total']! as int;
     // Same rule as weekTotals: staffed days in the month up to today, and
     // only their numbers.
-    final today = _dateKey(DateTime.now());
+    final today = dateKey(DateTime.now());
     final upTo = today.compareTo(range[1]) < 0 ? today : range[1];
     final soFar =
         _db.raw
@@ -650,6 +651,3 @@ class MonthTotals {
 
   int get total => newClients + existingClients;
 }
-
-String _dateKey(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

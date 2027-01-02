@@ -6,7 +6,6 @@ import '../../widgets/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../models/daily_report.dart' show OutputField;
@@ -27,6 +26,7 @@ import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/fields.dart';
 import '../../services/usage/usage.dart';
+import '../../models/dates.dart';
 
 /// "Today", "Tomorrow", "Wed 18 Nov".
 String todoDayLabel(DateTime d) {
@@ -547,9 +547,7 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
           onPressed: _pickTime,
           icon: const Icon(Icons.schedule, size: 16),
           label: Text(
-            _due != null && _dueTime
-                ? DateFormat('HH:mm').format(_due!)
-                : 'Add a time',
+            _due != null && _dueTime ? Dates.time.format(_due!) : 'Add a time',
           ),
         ),
         if (_due != null)
@@ -755,9 +753,9 @@ class TodoEditorState extends ConsumerState<TodoEditor> {
                       // Android shows it even with the app closed.
                       ? PhoneAlerts.enabled
                             ? 'You’ll get a reminder at '
-                                  '${DateFormat('HH:mm').format(_due!)}.'
+                                  '${Dates.time.format(_due!)}.'
                             : 'You’ll get a reminder at '
-                                  '${DateFormat('HH:mm').format(_due!)} while '
+                                  '${Dates.time.format(_due!)} while '
                                   'S&A Hub is open.'
                       : 'To-do reminders are off on this device '
                             '(Settings › Your account).',
@@ -1078,7 +1076,7 @@ class _TodoSettings extends ConsumerWidget {
   const _TodoSettings();
 
   static String _time(int m) =>
-      DateFormat('HH:mm').format(DateTime(2000, 1, 1, m ~/ 60, m % 60));
+      Dates.time.format(DateTime(2000, 1, 1, m ~/ 60, m % 60));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

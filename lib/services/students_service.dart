@@ -5,6 +5,7 @@ import '../state/app_state.dart' show currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
+import '../models/dates.dart';
 
 /// A column of the Airtable STUDENT TRACKER.
 class StudentColumn {
@@ -633,7 +634,7 @@ class StudentsService {
     if (steps != null && steps.isNotEmpty)
       'p_steps': {
         for (final e in steps.entries)
-          e.key: e.value == null ? null : _isoDay(e.value!),
+          e.key: e.value == null ? null : dateKey(e.value!),
       },
   };
 
@@ -670,11 +671,6 @@ class StudentsService {
     for (final e in (j as Map? ?? const {}).entries)
       '${e.key}': e.value as String?,
   };
-
-  static String _isoDay(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
 
   /// Reads what's new now. Returns how it went, in words.
   Future<String> syncNow({bool full = false}) async {

@@ -15,6 +15,7 @@ import 'revenue_download.dart';
 import '../../widgets/chart_tip.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 /// The period Insights looks at.
 enum InsightsPeriod { week, month, year, custom }
@@ -122,13 +123,6 @@ final revenueInsightsProvider = Provider.autoDispose
       final length = to.difference(from).inDays + 1;
       int sum(List<RevenueDay> ds) =>
           ds.fold<int>(0, (s, d) => s + d.totalCents);
-      DateTime yearBack(DateTime d) => DateTime(
-        d.year - 1,
-        d.month,
-        // 29 Feb → 28 Feb.
-        d.day.clamp(1, DateTime(d.year - 1, d.month + 1, 0).day),
-      );
-
       // Weekdays: over the period, or the last 13 weeks for short periods.
       final wdFrom = length >= 28
           ? from
@@ -144,7 +138,9 @@ final revenueInsightsProvider = Provider.autoDispose
         months: repo.monthsBetween(from, to),
         entries: repo.entriesBetween(from, to),
         previousCents: sum(repo.daysBetween(beforeFrom, beforeTo)),
-        lastYearCents: sum(repo.daysBetween(yearBack(from), yearBack(to))),
+        lastYearCents: sum(
+          repo.daysBetween(yearEarlier(from), yearEarlier(to)),
+        ),
         months12: repo.monthsBetween(DateTime(to.year, to.month - 11, 1), to),
         weekdayAverages: {
           for (final MapEntry(:key, :value) in byWeekday.entries)
@@ -210,12 +206,12 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
           to,
           _offset == 0
               ? 'This week'
-              : 'Week of ${DateFormat('d MMM y').format(from)}',
+              : 'Week of ${Dates.dayMonthYear.format(from)}',
         );
       case InsightsPeriod.month:
         final from = DateTime(today.year, today.month + _offset, 1);
         final to = cap(DateTime(from.year, from.month + 1, 0));
-        return (from, to, DateFormat('MMMM y').format(from));
+        return (from, to, Dates.longMonthYear.format(from));
       case InsightsPeriod.year:
         final from = DateTime(today.year + _offset, 1, 1);
         final to = cap(DateTime(from.year, 12, 31));
@@ -229,7 +225,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
             );
         final from = DateTime(r.start.year, r.start.month, r.start.day);
         final to = cap(DateTime(r.end.year, r.end.month, r.end.day));
-        String f(DateTime d) => DateFormat('d MMM y').format(d);
+        String f(DateTime d) => Dates.dayMonthYear.format(d);
         return (from, to, '${f(from)} – ${f(to)}');
     }
   }
@@ -394,7 +390,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
         value: best == null ? '–' : money(best.totalCents),
         caption: best == null
             ? 'No payments yet'
-            : DateFormat('EEE d MMM y').format(best.date),
+            : Dates.weekdayDayMonthYear.format(best.date),
       ),
       _Stat(
         label: 'Revenue per client',
@@ -428,11 +424,11 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
               for (final d in data.days)
                 MoneyBar(
                   label: data.days.length <= 7
-                      ? DateFormat('EEE').format(d.date)
+                      ? Dates.weekday.format(d.date)
                       : '${d.date.day}',
-                  name: DateFormat('EEE d MMM y').format(d.date),
+                  name: Dates.weekdayDayMonthYear.format(d.date),
                   tooltip:
-                      '${DateFormat('EEE d MMM').format(d.date)}\n'
+                      '${Dates.weekdayDayMonth.format(d.date)}\n'
                       '${money(d.totalCents)} · ${d.count} '
                       '${d.count == 1 ? 'payment' : 'payments'}',
                   cents: d.totalCents,
@@ -444,9 +440,9 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
               for (final m in data.months)
                 MoneyBar(
                   label: DateFormat(phone ? 'MMMMM' : 'MMM').format(m.date),
-                  name: DateFormat('MMMM y').format(m.date),
+                  name: Dates.longMonthYear.format(m.date),
                   tooltip:
-                      '${DateFormat('MMMM y').format(m.date)}\n'
+                      '${Dates.longMonthYear.format(m.date)}\n'
                       '${money(m.totalCents)} · ${m.count} '
                       '${m.count == 1 ? 'payment' : 'payments'}',
                   cents: m.totalCents,
@@ -465,9 +461,9 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
         for (final m in data.months12)
           MoneyBar(
             label: DateFormat(phone ? 'MMMMM' : 'MMM').format(m.date),
-            name: DateFormat('MMMM y').format(m.date),
+            name: Dates.longMonthYear.format(m.date),
             tooltip:
-                '${DateFormat('MMMM y').format(m.date)}\n'
+                '${Dates.longMonthYear.format(m.date)}\n'
                 '${money(m.totalCents)} · ${m.count} '
                 '${m.count == 1 ? 'payment' : 'payments'}',
             cents: m.totalCents,
@@ -533,7 +529,7 @@ class _RevenueInsightsState extends ConsumerState<RevenueInsights> {
           : [
               for (final w in weekdays)
                 _HBarRow(
-                  label: DateFormat('EEEE').format(DateTime(2024, 1, w)),
+                  label: Dates.longWeekday.format(DateTime(2024, 1, w)),
                   cents: data.weekdayAverages[w] ?? 0,
                   detail: 'average',
                   bold: w == bestWeekday,

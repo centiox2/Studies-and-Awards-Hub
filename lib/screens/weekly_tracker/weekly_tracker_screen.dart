@@ -28,6 +28,8 @@ import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
 import '../../widgets/section_tabs.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
+import '../../repositories/week_repository.dart';
 
 /// "Now" for the tracker's today column (tests set it).
 @visibleForTesting
@@ -129,8 +131,7 @@ CurrentWeekData weekWithLeave(CurrentWeekData data, List<LeaveRequest> leave) {
     days: [
       for (final d in data.days)
         d.withOff({
-          for (final id
-              in byDay[LeaveService.isoDay(d.day.date)] ?? const <int>{})
+          for (final id in byDay[dateKey(d.day.date)] ?? const <int>{})
             if (d.countFor(id).total == 0) id,
         }),
     ],
@@ -286,7 +287,7 @@ class _EditorialBoardState extends ConsumerState<_EditorialBoard> {
     ref.watch(showZerosProvider);
     ref.watch(weekLeaveProvider(data.week.startDate));
 
-    final thisMonday = _mondayOf(now);
+    final thisMonday = WeekRepository.mondayOf(now);
     final onThisWeek = data.week.startDate == thisMonday;
     // Arrows step between weeks that exist; past the newest one, "next"
     // offers to start the following week instead of silently creating it.
@@ -442,7 +443,7 @@ class _DayOffButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message:
-          '${DateFormat('EEEE').format(day.day.date)}: add a note, mark '
+          '${Dates.longWeekday.format(day.day.date)}: add a note, mark '
           'staff off or set a holiday',
       waitDuration: const Duration(milliseconds: 400),
       child: InkWell(
@@ -756,11 +757,6 @@ Color _todayTint(ThemeData theme) =>
     Clarity.of(theme).accentSoft
         .withValues(alpha: theme.brightness == Brightness.dark ? 0.10 : 0.7);
 
-DateTime _mondayOf(DateTime d) {
-  final day = DateTime(d.year, d.month, d.day);
-  return day.subtract(Duration(days: day.weekday - 1));
-}
-
 /// The board is wider than the reading cap — the mockup runs it at 1440.
 const double _boardMaxWidth = 1440;
 
@@ -858,7 +854,7 @@ class _BoardTable extends ConsumerWidget {
                                   'numbers go in'
                             : '',
                         child: Text(
-                          '${DateFormat('EEE').format(d.day.date)} '
+                          '${Dates.weekday.format(d.day.date)} '
                           '${d.day.date.day}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1201,7 +1197,7 @@ class _BoardStaffRow extends ConsumerWidget {
 
     final offDayLabels = <String>[
       for (final d in data.days)
-        if (d.isOff(staff.staffId)) DateFormat('EEE').format(d.day.date),
+        if (d.isOff(staff.staffId)) Dates.weekday.format(d.day.date),
     ];
     final isOffSomewhere = offDayLabels.isNotEmpty;
 
@@ -1452,8 +1448,8 @@ class _AnalyticsRail extends ConsumerWidget {
     }
     final spanText = data.days.isEmpty
         ? '–'
-        : '${DateFormat('d MMM').format(data.days.first.day.date)} – '
-              '${DateFormat('d MMM yyyy').format(data.days.last.day.date)}';
+        : '${Dates.dayMonth.format(data.days.first.day.date)} – '
+              '${Dates.dayMonthYear.format(data.days.last.day.date)}';
     final offMarks = data.days.fold<int>(0, (a, d) => a + d.offStaffIds.length);
     final muted = Dt.textMuted(theme);
 
@@ -1472,7 +1468,7 @@ class _AnalyticsRail extends ConsumerWidget {
             label: 'Best day',
             value: bestDay == null
                 ? '–'
-                : '${DateFormat('EEEE').format(bestDay.day.date)} · $bestTotal',
+                : '${Dates.longWeekday.format(bestDay.day.date)} · $bestTotal',
             last: true,
           ),
           Padding(
@@ -1871,8 +1867,8 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
 
     final date = Text(
       MediaQuery.sizeOf(context).width < 600
-          ? DateFormat('EEEE d MMM').format(day.day.date)
-          : '${DateFormat('EEEE').format(day.day.date)} · ${DateFormat('d MMMM y').format(day.day.date)}',
+          ? Dates.longWeekdayDayMonth.format(day.day.date)
+          : '${Dates.longWeekday.format(day.day.date)} · ${Dates.dayLongMonthYear.format(day.day.date)}',
       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
     );
     final off = day.rows.where((r) => day.isOff(r.staffId)).length;
@@ -1907,9 +1903,7 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
                       for (final (i, entry) in days.indexed)
                         DropdownMenuItem(
                           value: i,
-                          child: Text(
-                            DateFormat('EEEE').format(entry.day.date),
-                          ),
+                          child: Text(Dates.longWeekday.format(entry.day.date)),
                         ),
                     ],
                     onChanged: (next) {
@@ -1920,7 +1914,7 @@ class _MobileWeekViewState extends State<_MobileWeekView> {
               : UnderlineTabs<int>(
                   tabs: [
                     for (final (i, d) in days.indexed)
-                      (i, DateFormat('EEE').format(d.day.date)),
+                      (i, Dates.weekday.format(d.day.date)),
                   ],
                   selected: index,
                   onChanged: selectDay,

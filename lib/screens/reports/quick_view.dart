@@ -1,9 +1,5 @@
 part of 'reports_screen.dart';
 
-/// A day's or a period's average, without a needless ".0".
-String _avgText(double v) =>
-    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
-
 /// The day "today" means for client numbers on the Overview: the day the
 /// week picked in its header points to ([overviewDay]), the last weekday
 /// at weekends.
@@ -47,7 +43,7 @@ class QuickSummary extends ConsumerWidget {
     );
     final monthSoFar = ref.watch(reportProvider((firstOfMonth, day)));
 
-    final lastSameDay = 'last ${DateFormat('EEEE').format(day)}';
+    final lastSameDay = 'last ${Dates.longWeekday.format(day)}';
     final tracked = today.days.isNotEmpty;
     final holiday = tracked && today.days.first.isHoliday;
 
@@ -92,7 +88,7 @@ class QuickSummary extends ConsumerWidget {
     );
 
     final target = ref.watch(dailyTargetProvider);
-    final monthName = DateFormat('MMMM').format(day);
+    final monthName = Dates.longMonth.format(day);
     void openRevenue() {
       ref.read(revenueDateProvider.notifier).set(revenueDay);
       ref.read(navTabProvider.notifier).set(AppTab.revenue);
@@ -162,9 +158,10 @@ class QuickSummary extends ConsumerWidget {
           key: const ValueKey('quick-week'),
           label: current
               ? 'This week'
-              : 'Week of ${DateFormat('d MMM').format(monday)}',
+              : 'Week of ${Dates.dayMonth.format(monday)}',
           value: '${weekSoFar.total}',
-          caption: weekDelta ?? '${_avgText(weekSoFar.dailyAverage)} per day',
+          caption:
+              weekDelta ?? '${averageText(weekSoFar.dailyAverage)} per day',
           tone: weekTone,
           newClients: weekSoFar.newClients,
           existingClients: weekSoFar.existingClients,
@@ -175,7 +172,7 @@ class QuickSummary extends ConsumerWidget {
           key: const ValueKey('quick-month'),
           label: monthName,
           value: '${monthSoFar.total}',
-          caption: '${_avgText(monthSoFar.dailyAverage)} per day',
+          caption: '${averageText(monthSoFar.dailyAverage)} per day',
           newClients: monthSoFar.newClients,
           existingClients: monthSoFar.existingClients,
           inline: compact,
@@ -703,7 +700,7 @@ class _LiveHeader extends StatelessWidget {
             ],
           ),
         Text(
-          DateFormat('EEEE d MMMM').format(day),
+          Dates.longDay.format(day),
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -980,7 +977,7 @@ class _Activity extends StatelessWidget {
                   width: 56,
                   child: Text(
                     _sameDay(entries[i].updatedAt, now)
-                        ? DateFormat('HH:mm').format(entries[i].updatedAt)
+                        ? Dates.time.format(entries[i].updatedAt)
                         : DateFormat('EEE HH:mm').format(entries[i].updatedAt),
                     style: _num(theme, color: Dt.textMuted(theme)),
                   ),
@@ -999,7 +996,7 @@ class _Activity extends StatelessWidget {
                   child: Text(
                     '${entries[i].newClients} new · '
                     '${entries[i].existingClients} existing'
-                    '${_sameDay(entries[i].date, now) ? '' : ' · ${DateFormat('EEE').format(entries[i].date)}'}',
+                    '${_sameDay(entries[i].date, now) ? '' : ' · ${Dates.weekday.format(entries[i].date)}'}',
                     textAlign: TextAlign.right,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,

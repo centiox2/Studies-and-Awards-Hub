@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_fixtures.dart';
 import 'test_helpers.dart';
 
+import 'package:client_tracker/models/dates.dart';
+
 /// The redesigned Daily reports: My week by day, New task's day tiles,
 /// Team › People and Insights.
 void main() {

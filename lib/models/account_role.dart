@@ -2,6 +2,8 @@ import 'action_rights.dart';
 import 'daily_report.dart';
 import 'user_role.dart';
 
+import 'package:flutter/foundation.dart' show setEquals;
+
 /// A role the admin names and gives out (Settings › Users › Roles): an
 /// access level the server enforces ([base]), with the report access,
 /// pages and Overview cards that go with it. Giving someone a role gives
@@ -77,11 +79,7 @@ class AccountRole {
   }) =>
       role == base &&
       access == reportAccess &&
-      _same(pages, this.pages) &&
-      _same(cards, this.cards) &&
-      _same(role == UserRole.admin ? const {} : blocked, this.blocked);
-
-  static bool _same(Set<String>? a, Set<String>? b) =>
-      (a == null && b == null) ||
-      (a != null && b != null && a.length == b.length && a.containsAll(b));
+      setEquals(pages, this.pages) &&
+      setEquals(cards, this.cards) &&
+      setEquals(role == UserRole.admin ? const {} : blocked, this.blocked);
 }

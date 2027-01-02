@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'auto_backup_types.dart';
 import 'app_diagnostic_log.dart';
+import 'backup_service.dart';
 
 /// Windows / Android: one .json file per day in a folder, the last 30 kept.
 /// The default folder is `auto_backups` next to the database.
@@ -29,17 +30,6 @@ Future<String?> pickBackupFolder() async {
   return FilePicker.platform.getDirectoryPath(
     dialogTitle: 'Folder for automatic backups',
   );
-}
-
-/// The first characters of [f] (all of them plain letters and signs in a
-/// backup, sealed or not).
-String beginningOf(File f) {
-  final open = f.openSync();
-  try {
-    return String.fromCharCodes(open.readSync(64));
-  } finally {
-    open.closeSync();
-  }
 }
 
 class _FolderStore extends AutoBackupStore {

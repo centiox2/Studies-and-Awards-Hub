@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
-import '../../models/daily_report.dart' show dateKey;
 import '../../services/grid_edits.dart';
 import '../../services/grid_tables.dart';
 import '../../services/grid_view_config.dart';
@@ -16,11 +15,12 @@ import '../daily_reports/report_style.dart' show quietOutline;
 import 'grid_cells.dart';
 import 'grid_editing.dart' show gridTouch;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
-final _monthTitle = DateFormat('MMMM y');
-final _weekday = DateFormat('EEE');
-final _dayTitle = DateFormat('EEEE d MMMM y');
-final _clock = DateFormat('h:mm a');
+final _monthTitle = Dates.longMonthYear;
+final _weekday = Dates.weekday;
+final _dayTitle = Dates.longDayYear;
+final _clock = Dates.time12;
 
 /// The day of a date or time cell, in local time.
 DateTime? gridCellDay(GridField f, Object? v) {

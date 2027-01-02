@@ -12,12 +12,12 @@ String buildDailySummary({
   ({int today, int todayCount, int week, int month})? revenue,
   String currency = 'KSh',
 }) {
-  String avg(double v) => _avgText(v);
+  String avg(double v) => averageText(v);
   String plural(int n, String one, String many) => n == 1 ? one : many;
-  final dayName = DateFormat('EEEE').format(day);
+  final dayName = Dates.longWeekday.format(day);
   final b = StringBuffer()
     ..writeln('${Dt.companyName} – client update')
-    ..writeln(DateFormat('EEEE d MMMM y').format(day))
+    ..writeln(Dates.longDayYear.format(day))
     ..writeln();
 
   final holiday = today.days.isNotEmpty && today.days.first.isHoliday;
@@ -79,7 +79,7 @@ String buildDailySummary({
       '(${avg(weekSoFar.dailyAverage)} a day)',
     )
     ..write(
-      '${DateFormat('MMMM').format(day)} so far: ${monthSoFar.total} '
+      '${Dates.longMonth.format(day)} so far: ${monthSoFar.total} '
       '${plural(monthSoFar.total, 'client', 'clients')} '
       '(${avg(monthSoFar.dailyAverage)} a day)',
     );
@@ -94,7 +94,7 @@ String buildDailySummary({
       )
       ..writeln('This week: ${formatMoney(revenue.week, currency)}')
       ..write(
-        '${DateFormat('MMMM').format(day)} so far: '
+        '${Dates.longMonth.format(day)} so far: '
         '${formatMoney(revenue.month, currency)}',
       );
   }

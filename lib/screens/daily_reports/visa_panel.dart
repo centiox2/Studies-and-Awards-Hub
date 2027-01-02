@@ -16,8 +16,9 @@ import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
 import '../../services/open_outside.dart';
+import '../../models/dates.dart';
 
-final _checkedTime = DateFormat('HH:mm');
+final _checkedTime = Dates.time;
 final _checkedDay = DateFormat('EEE d MMM, HH:mm');
 
 /// A visa task's client, visa and Drive folder, in its panel: open the

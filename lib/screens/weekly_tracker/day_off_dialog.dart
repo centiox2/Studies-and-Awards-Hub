@@ -3,13 +3,13 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../repositories/client_count_repository.dart';
 import '../../repositories/notes_settings_repository.dart';
 import '../../state/app_state.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// Opens the day editor: a short note for the day ("System down 2–4pm"),
 /// then who is off — with a "Holiday" switch that marks the whole team off.
@@ -77,8 +77,8 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
     final everyone =
         rows.isNotEmpty && rows.every((r) => _off.contains(r.staffId));
     final title =
-        '${DateFormat('EEEE').format(day.day.date)} '
-        '${DateFormat('d MMM').format(day.day.date)}';
+        '${Dates.longWeekday.format(day.day.date)} '
+        '${Dates.dayMonth.format(day.day.date)}';
 
     // Warn only when newly-off staff have numbers that will now be hidden.
     final hiding = _off
@@ -108,7 +108,7 @@ class _DayOffDialogState extends ConsumerState<_DayOffDialog> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Who’s off on ${DateFormat('EEEE').format(day.day.date)}?',
+              'Who’s off on ${Dates.longWeekday.format(day.day.date)}?',
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),

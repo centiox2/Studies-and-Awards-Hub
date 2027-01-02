@@ -1,9 +1,8 @@
-import 'package:intl/intl.dart';
-
 import '../database/database.dart';
 import '../models/staff.dart';
 import 'row_snapshot.dart';
 import 'staff_repository.dart';
+import '../models/dates.dart';
 
 /// Data access for weeks and their five working days.
 class WeekRepository {
@@ -21,14 +20,14 @@ class WeekRepository {
   /// Finds the week whose Monday is [monday], if any.
   Week? findByStartDate(DateTime monday) {
     final rows = _db.raw.select('SELECT * FROM weeks WHERE start_date = ?;', [
-      _dateKey(monday),
+      dateKey(monday),
     ]);
     return rows.isEmpty ? null : Week.fromRow(rows.first);
   }
 
   /// The week containing [date], if any.
   Week? findByDate(DateTime date) {
-    final key = _dateKey(date);
+    final key = dateKey(date);
     final rows = _db.raw.select(
       'SELECT * FROM weeks WHERE start_date <= ? AND end_date >= ? '
       'ORDER BY start_date DESC LIMIT 1;',
@@ -72,15 +71,15 @@ class WeekRepository {
         'INSERT INTO weeks (id, start_date, end_date, created_at, updated_at) '
         'VALUES (new_id(), ?, ?, ?, ?);',
         [
-          _dateKey(monday),
-          _dateKey(monday.add(const Duration(days: 4))),
+          dateKey(monday),
+          dateKey(monday.add(const Duration(days: 4))),
           now,
           now,
         ],
       );
       week = Week.fromRow(
         _db.raw.select('SELECT * FROM weeks WHERE start_date = ?;', [
-          _dateKey(monday),
+          dateKey(monday),
         ]).first,
       );
 
@@ -89,7 +88,7 @@ class WeekRepository {
         _db.raw.execute(
           'INSERT INTO work_days (id, week_id, date, weekday) '
           'VALUES (new_id(), ?, ?, ?);',
-          [week.id, _dateKey(day), day.weekday],
+          [week.id, dateKey(day), day.weekday],
         );
       }
     });
@@ -131,7 +130,7 @@ class WeekRepository {
   /// off too, so the day stays a holiday.
   void addStaffToOpenWeeks(int staffId) {
     final weeks = _db.raw.select('SELECT id FROM weeks WHERE end_date >= ?;', [
-      _dateKey(DateTime.now()),
+      dateKey(DateTime.now()),
     ]);
     for (final w in weeks) {
       final weekId = w['id']! as int;
@@ -164,7 +163,7 @@ class WeekRepository {
                 'ORDER BY start_date ASC LIMIT 1;'
           : 'SELECT * FROM weeks WHERE start_date < ? '
                 'ORDER BY start_date DESC LIMIT 1;',
-      [_dateKey(monday)],
+      [dateKey(monday)],
     );
     return rows.isEmpty ? null : Week.fromRow(rows.first);
   }
@@ -216,7 +215,4 @@ class WeekRepository {
   }
 }
 
-String _dateKey(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-String _displayDate(DateTime d) => DateFormat('d MMM y').format(d);
+String _displayDate(DateTime d) => Dates.dayMonthYear.format(d);

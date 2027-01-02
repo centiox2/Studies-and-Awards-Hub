@@ -71,6 +71,7 @@ import '../../l10n/words.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/fields.dart';
 import '../../widgets/steady_keyboard.dart';
+import '../../models/dates.dart';
 
 /// Student tracker: the students in Airtable's STUDENT TRACKER, laid out
 /// like Applications: My students / All students, four counts that filter
@@ -839,19 +840,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   // ---- Header ----------------------------------------------------------------
 
-  static String _when(DateTime t) {
-    final now = DateTime.now();
-    final day = DateTime(t.year, t.month, t.day);
-    final today = DateTime(now.year, now.month, now.day);
-    final time = DateFormat('h:mm a').format(t);
-    if (day == today) return 'today, $time';
-    if (day == today.subtract(const Duration(days: 1))) {
-      return 'yesterday, $time';
-    }
-    return '${DateFormat(t.year == now.year ? 'd MMM' : 'd MMM y').format(t)}, '
-        '$time';
-  }
-
   Widget _header(
     BuildContext context,
     StudentsData data,
@@ -872,7 +860,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         ? null
         : data.ownTable
         ? 'From the app’s own table'
-        : 'Synced from Airtable ${_when(data.lastOkAt!)}';
+        : 'Synced from Airtable ${whenSaid(data.lastOkAt!)}';
     final updated = line == null
         ? null
         : Tooltip(
@@ -1756,7 +1744,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final pick = await pickStepDay(context, step: step.name);
     if (pick is! StepDay || !mounted) return;
     final day = pick.day;
-    final when = DateFormat('d MMM y').format(day);
+    final when = Dates.dayMonthYear.format(day);
     final todo = [
       for (final s in can)
         if (s.date(step.name) != day) s,
@@ -2159,7 +2147,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       context,
       dialogTitle: 'Save students as Excel',
       fileName:
-          'students_${tab.name}_${DateFormat('yyyyMMdd').format(DateTime.now())}.xlsx',
+          'students_${tab.name}_${Dates.inFileName.format(DateTime.now())}.xlsx',
       extension: 'xlsx',
       bytes: studentsToExcel(
         shown,
@@ -2282,9 +2270,6 @@ class _StageTile extends StatelessWidget {
   }
 }
 
-String _shortDate(DateTime t) =>
-    DateFormat(t.year == DateTime.now().year ? 'd MMM' : 'd MMM y').format(t);
-
 /// A student's tags: status, department and contact person, in Airtable's
 /// colours.
 List<Widget> _tags(
@@ -2401,7 +2386,7 @@ class _StudentRow extends StatelessWidget {
           : quiet
           ? 'No update in $studentFollowUpDays days'
           : [
-              if (step case final p?) '${p.$1} ${_shortDate(p.$2)}',
+              if (step case final p?) '${p.$1} ${shortDay(p.$2)}',
               if (s.department.isNotEmpty) s.department,
               if (showContact)
                 s.unassigned ? 'No contact person' : s.contactName,
@@ -2447,7 +2432,7 @@ class _StudentRow extends StatelessWidget {
           ),
       ],
     );
-    final stepText = step == null ? '' : '${step!.$1} ${_shortDate(step!.$2)}';
+    final stepText = step == null ? '' : '${step!.$1} ${shortDay(step!.$2)}';
     final note = s.latestNote.isEmpty
         ? null
         : MentionText(
@@ -2910,13 +2895,13 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
       step.name,
       day == null
           ? '${step.name} cleared'
-          : '${step.name} set to ${DateFormat('d MMM y').format(day)}',
+          : '${step.name} set to ${Dates.dayMonthYear.format(day)}',
       (q) => q.student(
         _s.id,
         name: _s.name,
         what: day == null
             ? '${step.name} cleared'
-            : '${step.name}: ${DateFormat('d MMM y').format(day)}',
+            : '${step.name}: ${Dates.dayMonthYear.format(day)}',
         steps: {step.name: day},
       ),
     );
@@ -3135,7 +3120,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
           children: [
             SizedBox(
               width: MediaQuery.textScalerOf(context).scale(92),
-              child: Text(DateFormat('d MMM y').format(e.date), style: muted),
+              child: Text(Dates.dayMonthYear.format(e.date), style: muted),
             ),
             Expanded(
               child: Text(

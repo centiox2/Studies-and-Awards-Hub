@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../models/holidays.dart';
@@ -11,6 +10,7 @@ import '../../widgets/panels.dart';
 import '../leave/leave_screen.dart';
 import '../leave/leave_widgets.dart';
 import 'overview_cards.dart' show OverviewViewAll;
+import '../../models/dates.dart';
 
 /// "Who's away" on the Overview: who is on approved leave today, then who
 /// is away over the next four weeks. Opens the Leave page.
@@ -252,6 +252,6 @@ String _backOn(DateTime today) {
   return away == 1
       ? 'Back tomorrow'
       : away < 7
-      ? 'Back on ${DateFormat('EEEE').format(day)}'
-      : 'Back on ${DateFormat('EEE d MMM').format(day)}';
+      ? 'Back on ${Dates.longWeekday.format(day)}'
+      : 'Back on ${Dates.weekdayDayMonth.format(day)}';
 }

@@ -3,7 +3,6 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/news_service.dart';
@@ -16,6 +15,7 @@ import '../../widgets/parts/messages.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 Future<void> openNewsSources(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const NewsSourcesScreen()));
@@ -51,7 +51,7 @@ class NewsSourcesScreen extends ConsumerWidget {
     final service = ref.read(newsServiceProvider);
     final pad = clarityHPad(context);
     String when(DateTime? t) =>
-        t == null ? 'never' : DateFormat('d MMM, HH:mm').format(t);
+        t == null ? 'never' : Dates.dayMonthTime.format(t);
 
     void collect() => _run(
       context,

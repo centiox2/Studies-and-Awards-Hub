@@ -90,7 +90,7 @@ class _VisitsState extends ConsumerState<_Visits> {
 }
 
 String _visitTime(UsageVisit v) =>
-    '${DateFormat('EEE d MMM').format(v.started)}, about ${hourName(v.started.hour)}';
+    '${Dates.weekdayDayMonth.format(v.started)}, about ${hourName(v.started.hour)}';
 
 /// A step in words.
 String stepWords(UsageStep s) => switch (s.kind) {

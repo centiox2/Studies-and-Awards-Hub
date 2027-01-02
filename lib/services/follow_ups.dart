@@ -6,6 +6,7 @@ import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
 import 'student_documents.dart' show StudentDocumentsService;
 import 'students_service.dart' show describeStudentsError;
+import '../models/dates.dart';
 
 /// The day someone means to call a client again. Each person has one of
 /// their own for a client; whoever may see the client sees them all.
@@ -66,7 +67,7 @@ class FollowUpsService {
   }) async => FollowUp.listOf(
     await _call('client_follow_up_set', {
       'p_rec': rec,
-      'p_day': day == null ? null : StudentDocumentsService.isoDay(day),
+      'p_day': day == null ? null : dateKey(day),
       'p_note': note.trim(),
     }),
   );

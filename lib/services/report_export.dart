@@ -10,11 +10,13 @@ import 'package:intl/intl.dart';
 import '../repositories/report_repository.dart';
 import '../repositories/revenue_repository.dart';
 import 'revenue_export.dart';
+import '../models/dates.dart';
 
 /// Turns a Reports period (a day, week or month) into files: a full Excel
 /// workbook, and a printable page (print → "Save as PDF" makes the PDF).
 
-String _avg(double v) =>
+/// A day's or a period's average, without a needless ".0".
+String averageText(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 String _pct(int part, int total) =>
@@ -78,7 +80,7 @@ Uint8List reportToExcel(
     ('Total clients', report.total),
     ('New clients', report.newClients),
     ('Existing clients', report.existingClients),
-    ('Average per day', double.parse(_avg(report.dailyAverage))),
+    ('Average per day', double.parse(averageText(report.dailyAverage))),
     ('Working days so far', report.staffedDaysSoFar),
     ('Staff who saw clients', report.staffWithClients),
     if (target != null) ('Daily target', target),
@@ -89,8 +91,8 @@ Uint8List reportToExcel(
   if (previous != null) {
     r++;
     row(summary, r++, [
-      'Compared with ${DateFormat('d MMM y').format(previous.from)} – '
-          '${DateFormat('d MMM y').format(previous.to)}',
+      'Compared with ${Dates.dayMonthYear.format(previous.from)} – '
+          '${Dates.dayMonthYear.format(previous.to)}',
     ], style: CellStyle(bold: true));
     row(summary, r++, [
       'Total clients',
@@ -133,7 +135,7 @@ Uint8List reportToExcel(
       s.existingClients,
       s.total,
       _pct(s.total, report.total),
-      s.daysWorked == 0 ? 0.0 : double.parse(_avg(s.dailyAverage)),
+      s.daysWorked == 0 ? 0.0 : double.parse(averageText(s.dailyAverage)),
       s.daysWorked,
       s.daysOff,
     ]);
@@ -159,11 +161,11 @@ Uint8List reportToExcel(
     ], style: header);
     for (final b in months) {
       row(byMonth, m++, [
-        DateFormat('MMMM y').format(b.start),
+        Dates.longMonthYear.format(b.start),
         b.newClients,
         b.existingClients,
         b.total,
-        double.parse(_avg(b.dailyAverage)),
+        double.parse(averageText(b.dailyAverage)),
       ]);
     }
     byMonth.setColumnWidth(0, 24);
@@ -277,7 +279,7 @@ Uint8List reportToPrintableHtml(
     ..writeln(
       '<p class="sub">Studies and Awards Limited · S&amp;A Hub report · '
       'printed '
-      '${esc(DateFormat('d MMM y, HH:mm').format(DateTime.now()))}</p>',
+      '${esc(Dates.dayMonthYearTime.format(DateTime.now()))}</p>',
     )
     ..writeln('<div class="kpis">');
   void kpi(String label, String value) => b.writeln(
@@ -286,7 +288,7 @@ Uint8List reportToPrintableHtml(
   kpi('Total clients', '${report.total}');
   kpi('New', '${report.newClients}');
   kpi('Existing', '${report.existingClients}');
-  kpi('Average per day', _avg(report.dailyAverage));
+  kpi('Average per day', averageText(report.dailyAverage));
   kpi('Staff who saw clients', '${report.staffWithClients}');
   if (target != null) kpi('Daily target', '$target');
   if (revenue != null) {
@@ -300,8 +302,8 @@ Uint8List reportToPrintableHtml(
   if (previous != null) {
     b.writeln(
       '<p class="sub">Compared with '
-      '${esc(DateFormat('d MMM y').format(previous.from))} – '
-      '${esc(DateFormat('d MMM y').format(previous.to))}: '
+      '${esc(Dates.dayMonthYear.format(previous.from))} – '
+      '${esc(Dates.dayMonthYear.format(previous.to))}: '
       'total ${esc(_change(report.total, previous.total))}, '
       'new ${esc(_change(report.newClients, previous.newClients))}, '
       'existing ${esc(_change(report.existingClients, previous.existingClients))}.'
@@ -319,7 +321,7 @@ Uint8List reportToPrintableHtml(
     final top = report.staff.first;
     b.writeln(
       '<p class="sub">Most clients: <b>${esc(top.name)}</b> (${top.total})'
-      '${busiest == null || report.days.length < 10 ? '' : ' · Busiest weekday: <b>${esc(DateFormat('EEEE').format(DateTime(2024, 1, busiest.weekday)))}</b> (${_avg(busiest.average)} a day)'}'
+      '${busiest == null || report.days.length < 10 ? '' : ' · Busiest weekday: <b>${esc(Dates.longWeekday.format(DateTime(2024, 1, busiest.weekday)))}</b> (${averageText(busiest.average)} a day)'}'
       '</p>',
     );
   }
@@ -335,7 +337,7 @@ Uint8List reportToPrintableHtml(
       '<tr$muted><td>${esc(s.name)}</td><td>${s.newClients}</td>'
       '<td>${s.existingClients}</td><td><b>${s.total}</b></td>'
       '<td>${_pct(s.total, report.total)}</td>'
-      '<td>${s.daysWorked == 0 ? '–' : _avg(s.total / s.daysWorked)}</td>'
+      '<td>${s.daysWorked == 0 ? '–' : averageText(s.total / s.daysWorked)}</td>'
       '<td>${s.daysOff == 0 ? '–' : s.daysOff}</td></tr>',
     );
   }
@@ -353,9 +355,9 @@ Uint8List reportToPrintableHtml(
       );
     for (final m in report.months) {
       b.writeln(
-        '<tr><td>${esc(DateFormat('MMMM y').format(m.start))}</td>'
+        '<tr><td>${esc(Dates.longMonthYear.format(m.start))}</td>'
         '<td>${m.newClients}</td><td>${m.existingClients}</td>'
-        '<td><b>${m.total}</b></td><td>${_avg(m.dailyAverage)}</td></tr>',
+        '<td><b>${m.total}</b></td><td>${averageText(m.dailyAverage)}</td></tr>',
       );
     }
     b
@@ -377,7 +379,7 @@ Uint8List reportToPrintableHtml(
     );
   for (final d in report.days) {
     b.writeln(
-      '<tr><td>${esc(DateFormat('EEE d MMM').format(d.date))}</td>'
+      '<tr><td>${esc(Dates.weekdayDayMonth.format(d.date))}</td>'
       '<td>${d.newClients}</td><td>${d.existingClients}</td>'
       '<td><b>${d.total}</b></td>'
       '<td>${d.isHoliday ? 'Holiday' : (d.offCount == 0 ? '–' : '${d.offCount}')}</td>'

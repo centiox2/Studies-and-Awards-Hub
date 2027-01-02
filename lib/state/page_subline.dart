@@ -6,6 +6,7 @@ import '../services/grid_tables.dart';
 import '../services/students_service.dart';
 import '../widgets/week_label.dart';
 import 'app_state.dart';
+import '../models/dates.dart';
 
 /// What stands under a page's title: one short fact about the page itself,
 /// from what's already on this device (nothing is asked for it). Without
@@ -42,7 +43,7 @@ final pageSublineProvider = Provider.autoDispose
         },
         _ => null,
       };
-      return fact ?? DateFormat('EEEE d MMMM').format(today);
+      return fact ?? Dates.longDay.format(today);
     });
 
 /// "4 to do, 1 overdue, 2 to review".

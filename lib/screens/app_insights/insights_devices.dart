@@ -224,7 +224,7 @@ class _DeviceWindow extends ConsumerWidget {
                     'came late',
         ),
       if (d.first != null)
-        ('First seen', DateFormat('d MMMM y').format(d.first!)),
+        ('First seen', Dates.dayLongMonthYear.format(d.first!)),
       (
         'Last seen',
         '${_capital(_whenSeen(d.last))}${d.signedIn ? '' : ', signed out since'}',

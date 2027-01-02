@@ -4,9 +4,9 @@ import 'spreadsheet_text.dart';
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
-import 'package:intl/intl.dart';
 
 import '../repositories/revenue_repository.dart';
+import '../models/dates.dart';
 
 final _header = CellStyle(
   bold: true,
@@ -55,8 +55,8 @@ void addRevenueSheets(
   ], style: _header);
   for (final e in entries) {
     _row(tx, r++, [
-      DateFormat('dd/MM/yyyy').format(e.date),
-      DateFormat('HH:mm').format(e.createdAt),
+      Dates.slashed.format(e.date),
+      Dates.time.format(e.createdAt),
       _amount(e.amountCents),
       e.isRefund ? 'Refund' : 'Payment',
       e.purpose,
@@ -105,8 +105,8 @@ void addRevenueSheets(
   ) {
     final (c, n) = totals[d] ?? (0, 0);
     _row(byDay, r++, [
-      DateFormat('dd/MM/yyyy').format(d),
-      DateFormat('EEEE').format(d),
+      Dates.slashed.format(d),
+      Dates.longWeekday.format(d),
       _amount(c),
       n,
     ]);

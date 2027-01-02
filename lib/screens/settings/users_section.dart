@@ -8,7 +8,6 @@ import '../../widgets/parts/parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../models/account_role.dart';
@@ -32,6 +31,9 @@ import '../../services/search_text.dart';
 import '../../widgets/app_select.dart';
 import '../../services/error_reporter.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
+
+import 'package:flutter/foundation.dart' show setEquals;
 
 /// Settings › Users (admins only): everyone's account. The admin adds
 /// people with a temporary password, gives out roles, resets forgotten
@@ -723,7 +725,7 @@ class _UserRow extends ConsumerWidget {
         ActionRight.describe(user.blocked).toLowerCase(),
       last == null
           ? 'Never signed in'
-          : 'Last signed in ${DateFormat('d MMM y, HH:mm').format(last)}',
+          : 'Last signed in ${Dates.dayMonthYearTime.format(last)}',
     ].join(' · ');
     Widget chip(String text) => Container(
       margin: const EdgeInsets.only(left: 6),
@@ -1096,7 +1098,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           return;
         }
       }
-      if (!_samePages(pages, saved.pages)) {
+      if (!setEquals(pages, saved.pages)) {
         try {
           result = await ref
               .read(cloudSyncProvider.notifier)
@@ -1112,7 +1114,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           return;
         }
       }
-      if (!_samePages(_cards, result.cards)) {
+      if (!setEquals(_cards, result.cards)) {
         try {
           result = await ref
               .read(cloudSyncProvider.notifier)
@@ -1129,7 +1131,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
         }
       }
       final blocked = _effectiveBlocked;
-      if (!_samePages(blocked, result.blocked)) {
+      if (!setEquals(blocked, result.blocked)) {
         try {
           result = await ref
               .read(cloudSyncProvider.notifier)
@@ -1177,10 +1179,6 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     final kept = pages.intersection(allowed);
     return kept.length == allowed.length ? null : kept;
   }
-
-  static bool _samePages(Set<String>? a, Set<String>? b) =>
-      (a == null && b == null) ||
-      (a != null && b != null && a.length == b.length && a.containsAll(b));
 
   Widget _transactionsAccess(ThemeData theme, TextStyle? muted) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

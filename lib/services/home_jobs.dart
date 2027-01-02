@@ -5,14 +5,11 @@ import '../state/cloud_sync.dart';
 import '../state/mobile_navigation.dart';
 import 'client_file.dart' show ClientStep;
 import 'students_service.dart';
+import 'answer_rows.dart';
 
 /// Home by job (docs/client-file.md, part D): how far one's clients are, and
 /// what waits in the tables for one's department. Counted online, for the
 /// person asking.
-
-List<Map<String, Object?>> _maps(Object? v) => [
-  for (final m in v as List? ?? const []) (m as Map).cast<String, Object?>(),
-];
 
 /// Whose clients.
 enum ClientScope {
@@ -131,7 +128,7 @@ class HomeJobs {
     ClientScope scope,
     ClientStep? step,
   ) async => [
-    for (final j in _maps(
+    for (final j in answerRows(
       await _students.call('home_clients_at', {
         'p_scope': scope.name,
         'p_step': step?.name ?? 'refused',
@@ -149,12 +146,12 @@ class HomeJobs {
   ];
 
   Future<List<HomeJob>> jobs() async => [
-    for (final j in _maps(await _students.call('home_work', {})))
+    for (final j in answerRows(await _students.call('home_work', {})))
       HomeJob('${j['key']}', '${j['title']}', (j['n'] as num? ?? 0).toInt()),
   ];
 
   Future<List<JobRecord>> records(String key) async => [
-    for (final j in _maps(
+    for (final j in answerRows(
       await _students.call('home_work_list', {'p_key': key}),
     ))
       JobRecord(

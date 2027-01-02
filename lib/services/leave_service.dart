@@ -9,6 +9,7 @@ import 'account_services.dart' show describeAccountError;
 import 'cloud/cloud_api.dart';
 import 'daily_reports_service.dart' show reportBadgeProvider;
 import 'error_reporter.dart';
+import '../models/dates.dart';
 
 export '../models/leave.dart';
 
@@ -30,7 +31,7 @@ class LeaveService {
     required DateTime to,
   }) async => LeaveOverview.fromJson(
     _map(
-      await _call('leave_list', {'p_from': isoDay(from), 'p_to': isoDay(to)}),
+      await _call('leave_list', {'p_from': dateKey(from), 'p_to': dateKey(to)}),
     ),
   );
 
@@ -45,8 +46,8 @@ class LeaveService {
     _map(
       await _call('leave_request', {
         'p_type': type.code,
-        'p_start': isoDay(start),
-        'p_end': isoDay(end),
+        'p_start': dateKey(start),
+        'p_end': dateKey(end),
         'p_note': note.trim(),
         if (half != null) 'p_half': half.code,
       }),
@@ -105,8 +106,8 @@ class LeaveService {
   /// The public holidays from [from] to [to]: "yyyy-mm-dd" to the name.
   Future<Map<String, String>> holidays(DateTime from, DateTime to) async {
     final list = await _call('holidays', {
-      'p_from': isoDay(from),
-      'p_to': isoDay(to),
+      'p_from': dateKey(from),
+      'p_to': dateKey(to),
     });
     return {
       for (final h in list as List? ?? const [])
@@ -116,16 +117,11 @@ class LeaveService {
 
   /// Adds a holiday, or renames the one on [day] (admins).
   Future<void> saveHoliday(DateTime day, String name) =>
-      _call('holiday_save', {'p_day': isoDay(day), 'p_name': name.trim()});
+      _call('holiday_save', {'p_day': dateKey(day), 'p_name': name.trim()});
 
   /// Makes [day] an ordinary working day again (admins).
   Future<void> removeHoliday(DateTime day) =>
-      _call('holiday_remove', {'p_day': isoDay(day)});
-
-  static String isoDay(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
+      _call('holiday_remove', {'p_day': dateKey(day)});
 }
 
 final leaveServiceProvider = Provider<LeaveService>(
@@ -237,7 +233,7 @@ Map<String, Set<int>> leaveStaffByDay(
   Iterable<DateTime> days,
 ) => {
   for (final d in days)
-    LeaveService.isoDay(d): {
+    dateKey(d): {
       for (final r in team)
         if (r.staffId != null && r.half == null && r.covers(d)) r.staffId!,
     },

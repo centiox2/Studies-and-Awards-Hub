@@ -30,6 +30,7 @@ import '../open_link.dart' show openAppLink;
 import '../inbox/share_things.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 /// Revenue for one day: the admin types in each transaction (e.g. from the
 /// WhatsApp payment photos) and the day's total adds itself up. Below: every
@@ -314,7 +315,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
         final totalCard = _TotalCard(
           label: isToday
               ? 'Revenue today'
-              : 'Revenue on ${DateFormat('EEEE d MMM').format(day)}',
+              : 'Revenue on ${Dates.longWeekdayDayMonth.format(day)}',
           total: formatMoney(total, currency),
           count: entries.length,
         );
@@ -396,7 +397,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   icon: Icons.receipt_long_outlined,
                   title: isToday
                       ? 'No payments yet today'
-                      : 'No payments on ${DateFormat('EEEE d MMM').format(day)}',
+                      : 'No payments on ${Dates.longWeekdayDayMonth.format(day)}',
                   message: widget.readOnly
                       ? null
                       : phone
@@ -446,8 +447,8 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                 ),
         );
         final monthLine = Text(
-          '${DateFormat('MMMM').format(day)} '
-          '${isToday ? 'so far' : 'up to ${DateFormat('d MMM').format(day)}'}: '
+          '${Dates.longMonth.format(day)} '
+          '${isToday ? 'so far' : 'up to ${Dates.dayMonth.format(day)}'}: '
           '${formatMoney(monthTotal, currency)}'
           '${monthDays == 0 ? '' : ' · ${formatMoney((monthTotal / monthDays / 100).round() * 100, currency)} a day on average '
                     '($monthDays ${monthDays == 1 ? 'day' : 'days'} with revenue)'}',
@@ -456,7 +457,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           ),
         );
         final weekPanel = AppPanel(
-          title: 'Week of ${DateFormat('d MMM').format(monday)}',
+          title: 'Week of ${Dates.dayMonth.format(monday)}',
           icon: Icons.bar_chart,
           trailing: formatMoney(
             week.fold<int>(0, (s, d) => s + d.totalCents),
@@ -497,7 +498,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
           key: const ValueKey('revenue-summary'),
           title: isToday
               ? 'Revenue today'
-              : 'Revenue on ${DateFormat('EEEE d MMM').format(day)}',
+              : 'Revenue on ${Dates.longWeekdayDayMonth.format(day)}',
           trailing: entries.isEmpty
               ? null
               : '${entries.length} '
@@ -553,7 +554,7 @@ class _RevenueScreenState extends ConsumerState<RevenueScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Week of ${DateFormat('d MMM').format(monday)}',
+                        'Week of ${Dates.dayMonth.format(monday)}',
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -1585,7 +1586,7 @@ class _WeekBars extends StatelessWidget {
     Widget row(RevenueDay day) {
       final active = day.date == selected;
       final label = Text(
-        DateFormat('EEE').format(day.date),
+        Dates.weekday.format(day.date),
         style: theme.textTheme.bodySmall?.copyWith(
           fontWeight: active ? FontWeight.w600 : null,
           color: day.date.isAfter(today) ? Dt.textMuted(theme) : null,
@@ -1642,8 +1643,8 @@ class _WeekBars extends StatelessWidget {
                   // The row shows the amount; a tap opens the day.
                   tapToShow: false,
                   message: d.entries == 0
-                      ? '${DateFormat('EEEE d MMM').format(d.date)}: nothing'
-                      : '${DateFormat('EEEE d MMM').format(d.date)}: '
+                      ? '${Dates.longWeekdayDayMonth.format(d.date)}: nothing'
+                      : '${Dates.longWeekdayDayMonth.format(d.date)}: '
                             '${formatMoney(d.totalCents, currency)} in '
                             '${d.entries} '
                             '${d.entries == 1 ? 'payment' : 'payments'}',
@@ -1773,7 +1774,7 @@ Future<void> showEditRevenueDialog(
                     Expanded(
                       child: PickerBox(
                         label: 'Date',
-                        value: DateFormat('d MMM y').format(at),
+                        value: Dates.dayMonthYear.format(at),
                         icon: Icons.calendar_today_outlined,
                         onTap: () async {
                           final d = await showDatePicker(
@@ -1904,9 +1905,6 @@ Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
     builder: (context) {
       final theme = Theme.of(context);
       final muted = Dt.textMuted(theme);
-      String day(DateTime d) =>
-          DateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM y')
-              .format(d);
       return AppDialog(
         title: const Text('Revenue history'),
         contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
@@ -1948,9 +1946,9 @@ Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
                       else
                         formatMoney(c.amountCents, currency),
                       if (c.oldDate != null && c.oldDate != c.date)
-                        'moved from ${day(c.oldDate!)} to ${day(c.date)}'
+                        'moved from ${shortDay(c.oldDate!)} to ${shortDay(c.date)}'
                       else
-                        'on ${day(c.date)}',
+                        'on ${shortDay(c.date)}',
                     ];
                     final noteChanged =
                         c.oldNote != null && c.oldNote != c.note;
@@ -1970,7 +1968,7 @@ Future<void> showRevenueHistory(BuildContext context, WidgetRef ref) {
                               overflow: TextOverflow.ellipsis,
                             ),
                           Text(
-                            '${DateFormat('d MMM y, HH:mm').format(c.changedAt)}'
+                            '${Dates.dayMonthYearTime.format(c.changedAt)}'
                             '${c.device.isEmpty ? '' : ' · ${c.device}'}',
                             style: TextStyle(color: muted),
                           ),
@@ -2050,9 +2048,6 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
     final total = results.fold<int>(0, (s, e) => s + e.amountCents);
     final first = results.isEmpty ? null : results.last.date;
     final last = results.isEmpty ? null : results.first.date;
-    String day(DateTime d) =>
-        DateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM y')
-            .format(d);
 
     return AppDialog(
       title: Text(widget.initial.isEmpty ? 'Search payments' : widget.initial),
@@ -2078,7 +2073,7 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
                     : '${results.length} '
                           '${results.length == 1 ? 'payment' : 'payments'} · '
                           '${formatMoney(total, currency)}'
-                          '${first == null || first == last ? '' : ' · ${day(first)} – ${day(last!)}'}',
+                          '${first == null || first == last ? '' : ' · ${shortDay(first)} – ${shortDay(last!)}'}',
                 style: theme.textTheme.labelMedium,
               ),
             const SizedBox(height: 6),
@@ -2103,8 +2098,8 @@ class _SearchDialogState extends ConsumerState<_SearchDialog> {
                       [
                         // The payment's own date (the time can be when it
                         // was typed, for one added to an earlier day).
-                        '${DateFormat('EEE d MMM y').format(e.date)}, '
-                            '${DateFormat('HH:mm').format(e.createdAt)}',
+                        '${Dates.weekdayDayMonthYear.format(e.date)}, '
+                            '${Dates.time.format(e.createdAt)}',
                         if (e.isRefund) 'Refund',
                         if (e.purpose.isNotEmpty) e.purpose,
                       ].join(' · '),

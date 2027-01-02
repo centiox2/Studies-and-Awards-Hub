@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
@@ -32,6 +31,7 @@ import '../../l10n/words.dart';
 import 'pick_things.dart';
 import 'presence.dart';
 import 'starred_messages.dart';
+import '../../models/dates.dart';
 
 /// "New chat": a colleague, or a new group. The Inbox opens it.
 Future<void> startChat(BuildContext context, WidgetRef ref) async {
@@ -1032,10 +1032,10 @@ class _InboxTile extends StatelessWidget {
   static double faceSize(BuildContext context) =>
       context.sizes.isTouch ? 44 : 36;
 
-  static final _time = DateFormat('HH:mm');
-  static final _weekday = DateFormat('EEE');
-  static final _day = DateFormat('d MMM');
-  static final _year = DateFormat('d MMM y');
+  static final _time = Dates.time;
+  static final _weekday = Dates.weekday;
+  static final _day = Dates.dayMonth;
+  static final _year = Dates.dayMonthYear;
 
   static String when(DateTime at, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);

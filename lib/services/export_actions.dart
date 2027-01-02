@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../models/staff.dart';
 import '../state/app_state.dart';
@@ -13,6 +12,7 @@ import 'file_delivery.dart';
 import 'opened_notes.dart';
 import 'app_diagnostic_log.dart';
 import 'plain_error.dart';
+import '../models/dates.dart';
 
 /// Saves [bytes] as [fileName] (save dialog on desktop, download on the
 /// web) and reports the outcome in a snackbar. True when it was saved.
@@ -134,8 +134,7 @@ Future<void> exportWeekToFile(
   await deliverFile(
     context,
     dialogTitle: 'Export week to Excel',
-    fileName:
-        'weekly_clients_${DateFormat('yyyyMMdd').format(week.startDate)}.xlsx',
+    fileName: 'weekly_clients_${Dates.inFileName.format(week.startDate)}.xlsx',
     extension: 'xlsx',
     bytes: result.bytes,
   );

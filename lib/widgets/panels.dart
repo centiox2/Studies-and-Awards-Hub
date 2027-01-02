@@ -5,6 +5,7 @@ import '../design/app_theme.dart';
 import 'motion.dart';
 import 'chart_tip.dart';
 import '../l10n/words.dart';
+import '../models/dates.dart';
 
 /// Cards side by side, [perRow] to a row, all in a row as tall as the
 /// tallest.
@@ -330,7 +331,7 @@ class StackedDayChart extends StatelessWidget {
       final exH = h - newH;
       final date = byWeek
           ? 'Week of ${dateFormat.format(d.date)}'
-          : DateFormat('EEE d MMM').format(d.date);
+          : Dates.weekdayDayMonth.format(d.date);
       final tip = d.isHoliday
           ? '$date\nHoliday'
           : '$date\n'

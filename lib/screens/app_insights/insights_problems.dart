@@ -25,12 +25,12 @@ String _problemWhy(AppProblem p) => switch (p.source) {
 String _whenSeen(DateTime at) {
   final now = DateTime.now();
   final day = DateUtils.dateOnly(at);
-  final time = DateFormat('h:mm a').format(at).toLowerCase();
+  final time = Dates.time12.format(at).toLowerCase();
   if (day == DateUtils.dateOnly(now)) return 'today at $time';
   if (day == DateUtils.dateOnly(now).subtract(const Duration(days: 1))) {
     return 'yesterday at $time';
   }
-  return DateFormat('d MMM').format(at);
+  return Dates.dayMonth.format(at);
 }
 
 class _Problems extends ConsumerStatefulWidget {

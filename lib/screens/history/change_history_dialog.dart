@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// Every edit to a client number — which staff member's day, from what to
 /// what, and when — newest first. [weekId] opens it on one week; the week
@@ -101,9 +102,9 @@ class _ChangeHistoryDialogState extends ConsumerState<_ChangeHistoryDialog> {
                       DropdownMenuItem(
                         value: w.week.id,
                         child: Text(
-                          '${DateFormat('d MMM').format(w.week.startDate)}'
+                          '${Dates.dayMonth.format(w.week.startDate)}'
                           ' – '
-                          '${DateFormat('d MMM y').format(w.week.endDate)}',
+                          '${Dates.dayMonthYear.format(w.week.endDate)}',
                         ),
                       ),
                   ],
@@ -268,7 +269,7 @@ class _ChangeRow extends StatelessWidget {
             child: Text(
               _sameDay(c.changedAt, DateTime.now())
                   ? 'Today'
-                  : DateFormat('EEEE d MMMM y').format(c.changedAt),
+                  : Dates.longDayYear.format(c.changedAt),
               style: microLabel(theme),
             ),
           ),
@@ -279,7 +280,7 @@ class _ChangeRow extends StatelessWidget {
               SizedBox(
                 width: 48,
                 child: Text(
-                  DateFormat('HH:mm').format(c.changedAt),
+                  Dates.time.format(c.changedAt),
                   style: Dt.tab(theme.textTheme.labelMedium!)
                       .copyWith(color: muted),
                 ),

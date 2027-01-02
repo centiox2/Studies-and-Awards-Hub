@@ -16,6 +16,7 @@ import '../drive/drive_files.dart' show driveIcon, openDriveFile;
 import '../revenue/payment_links.dart' show openLinkedTask, showPaymentDetails;
 import 'student_documents_section.dart' show expiryTone;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// What a line of a client's timeline is.
 enum TimelineKind {
@@ -227,7 +228,7 @@ String _taskStatus(String s) => ReportStatus.fromCode(s).label;
 /// [entries] by month ("December 2026"), in the order given.
 List<(String, List<TimelineEntry>)> byMonth(List<TimelineEntry> entries) {
   final out = <(String, List<TimelineEntry>)>[];
-  final fmt = DateFormat('MMMM y');
+  final fmt = Dates.longMonthYear;
   for (final e in entries) {
     final label = fmt.format(e.at);
     if (out.isEmpty || out.last.$1 != label) out.add((label, []));

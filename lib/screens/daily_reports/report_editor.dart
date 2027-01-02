@@ -21,7 +21,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../design/navy_panel.dart';
@@ -40,11 +39,12 @@ import '../../l10n/words.dart';
 import '../../widgets/parts/buttons.dart';
 import '../../widgets/parts/fields.dart';
 import '../../services/usage/usage.dart';
+import '../../models/dates.dart';
 
-final _dayFormat = DateFormat('EEE d MMM');
-final _dayYearFormat = DateFormat('EEE d MMM y');
-final _timeFormat = DateFormat('HH:mm');
-final _shortDay = DateFormat('EEE d');
+final _dayFormat = Dates.weekdayDayMonth;
+final _dayYearFormat = Dates.weekdayDayMonthYear;
+final _timeFormat = Dates.time;
+final _shortDay = Dates.weekdayDay;
 
 /// "Mon 16 Nov" (with the year when it isn't this year).
 String taskDay(DateTime d, {DateTime? today}) {

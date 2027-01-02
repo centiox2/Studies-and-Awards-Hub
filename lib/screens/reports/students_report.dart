@@ -123,10 +123,10 @@ class _StudentsReport extends ConsumerWidget {
                 child: Text(
                   [
                     if (days.length > 1)
-                      'Since ${DateFormat('d MMM y').format(first.day)}: '
+                      'Since ${Dates.dayMonthYear.format(first.day)}: '
                           '${StudentStage.values.map(change).join(' · ')}.',
                     'Recorded each time the students are read, since '
-                        '${DateFormat('d MMM y').format(first.day)}'
+                        '${Dates.dayMonthYear.format(first.day)}'
                         '${points.length < days.length ? ', shown by week' : ''}. '
                         'Only today’s status is kept with them, so nothing '
                         'earlier is shown.',
@@ -324,7 +324,7 @@ class _StageBars extends StatelessWidget {
                     child: ChartTip(
                       key: ValueKey('stage-bar-$i'),
                       message: [
-                        '${DateFormat('EEE d MMM y').format(p.day)}'
+                        '${Dates.weekdayDayMonthYear.format(p.day)}'
                             '${weekly ? ' (latest that week)' : ''}: '
                             '${p.total} ${p.total == 1 ? 'student' : 'students'}',
                         for (final st in StudentStage.values)

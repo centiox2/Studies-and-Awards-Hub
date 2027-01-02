@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/holidays_service.dart';
 import '../../services/leave_service.dart';
 import '../../widgets/parts/parts.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// Admins: the public holidays, which nobody's leave counts and no report is
 /// expected on. The usual ones are there already; the moon decides some, and
@@ -62,7 +62,7 @@ class _HolidaysDialogState extends ConsumerState<HolidaysDialog> {
       context,
       title: 'Take off $name?',
       what:
-          '${DateFormat('EEEE d MMMM y').format(day)} becomes an ordinary '
+          '${Dates.longDayYear.format(day)} becomes an ordinary '
           'working day.',
       action: 'Take off',
     );
@@ -133,7 +133,7 @@ class _HolidaysDialogState extends ConsumerState<HolidaysDialog> {
                   AppListRow(
                     key: ValueKey('holiday-${day.month}-${day.day}'),
                     title: name,
-                    second: DateFormat('EEEE d MMMM').format(day),
+                    second: Dates.longDay.format(day),
                     onTap: _busy ? null : () => _change(day: day, name: name),
                     actions: [
                       AppIconButton(
@@ -230,7 +230,7 @@ class _HolidayWindowState extends State<_HolidayWindow> {
           AppPickField(
             'Day',
             key: const ValueKey('holiday-day'),
-            value: day == null ? null : DateFormat('EEEE d MMMM y').format(day),
+            value: day == null ? null : Dates.longDayYear.format(day),
             example: 'Choose the day',
             icon: AppIcons.date,
             error: _wrongDay,

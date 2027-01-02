@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'export_actions.dart' show deliverFile;
 import 'export_mark.dart';
 import 'spreadsheet_text.dart';
+import '../models/dates.dart';
 
 /// Any table on screen, ready for Excel: what it is, which filters were
 /// applied (so the file says what it holds), the column names and rows.
@@ -97,7 +98,7 @@ Future<bool> saveTableAsExcel(
 }) => deliverFile(
   context,
   dialogTitle: 'Save as Excel',
-  fileName: '${fileBase}_${DateFormat('yyyyMMdd').format(DateTime.now())}.xlsx',
+  fileName: '${fileBase}_${Dates.inFileName.format(DateTime.now())}.xlsx',
   extension: 'xlsx',
   bytes: tableToExcel(table),
 );

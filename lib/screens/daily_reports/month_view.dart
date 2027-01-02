@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/error_reporter.dart';
@@ -10,10 +9,11 @@ import 'report_style.dart';
 import 'report_ui.dart';
 import 'week_view.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
-final _monthTitle = DateFormat('MMMM y');
-final _dayTitle = DateFormat('EEEE d MMMM');
-final _weekdayShort = DateFormat('EEE');
+final _monthTitle = Dates.longMonthYear;
+final _dayTitle = Dates.longDay;
+final _weekdayShort = Dates.weekday;
 
 DateTime _addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
@@ -43,21 +43,9 @@ Map<DateTime, List<ActivityReport>> tasksByDay(
     (out[DateTime(d.year, d.month, d.day)] ??= []).add(t);
   }
   for (final l in out.values) {
-    l.sort(_order);
+    l.sort(taskDayOrder);
   }
   return out;
-}
-
-int _order(ActivityReport a, ActivityReport b) {
-  int rank(TaskUrgency u) => switch (u) {
-    TaskUrgency.urgent => 0,
-    TaskUrgency.high => 1,
-    _ => 2,
-  };
-  final u = rank(a.urgency).compareTo(rank(b.urgency));
-  if (u != 0) return u;
-  final m = (a.dueMinute ?? 24 * 60).compareTo(b.dueMinute ?? 24 * 60);
-  return m != 0 ? m : a.description.compareTo(b.description);
 }
 
 /// The team's approved leave from the first day to the last (a grid's
@@ -401,7 +389,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
           key: const ValueKey('month-agenda-empty'),
           padding: const EdgeInsets.symmetric(vertical: 32),
           child: Text(
-            'Nothing due in ${DateFormat('MMMM').format(_month)}.',
+            'Nothing due in ${Dates.longMonth.format(_month)}.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: c.textMuted),
           ),
@@ -875,7 +863,7 @@ class _AgendaDay extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  DateFormat('EEEE d MMM').format(day),
+                  Dates.longWeekdayDayMonth.format(day),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: past ? c.textMuted : c.textSecondary,

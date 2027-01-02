@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
-import 'package:intl/intl.dart';
 
 import 'app_info.dart';
 import 'opened_notes.dart';
 import 'spreadsheet_text.dart';
+import '../models/dates.dart';
 
 /// Who takes data out of the app, on every file it makes for the office:
 /// lists and reports as Excel or PDF. (Receipts and the File converter's
@@ -17,7 +17,7 @@ abstract final class ExportMark {
   /// "Printed by Ellis Otieno, 30 Dec 2026, 14:05".
   static String line(String what, {DateTime? at}) => [
     if (by.isEmpty) what else '$what by $by',
-    DateFormat('d MMM y, HH:mm').format(at ?? DateTime.now()),
+    Dates.dayMonthYearTime.format(at ?? DateTime.now()),
   ].join(by.isEmpty ? ' ' : ', ');
 
   static const sheet = 'About this file';

@@ -98,15 +98,6 @@ class PageMarks {
 
 typedef _M = List<double>;
 
-_M _times(_M a, _M b) => [
-  a[0] * b[0] + a[1] * b[2],
-  a[0] * b[1] + a[1] * b[3],
-  a[2] * b[0] + a[3] * b[2],
-  a[2] * b[1] + a[3] * b[3],
-  a[4] * b[0] + a[5] * b[2] + b[4],
-  a[4] * b[1] + a[5] * b[3] + b[5],
-];
-
 /// From a page's own places to those on it as it's looked at, from its top
 /// left and downwards.
 List<double> seenFrom(PdfPageInfo p) {
@@ -229,8 +220,8 @@ class PageReader {
       final font = s.font;
       if (font == null) return;
       for (final g in font.read(bytes)) {
-        final trm = _times(
-          _times([s.size * s.wide, 0, 0, s.size, 0, s.rise], tm),
+        final trm = timesMatrix(
+          timesMatrix([s.size * s.wide, 0, 0, s.size, 0, s.rise], tm),
           s.m,
         );
         final go =
@@ -268,15 +259,15 @@ class PageReader {
             out.turned.write(text);
           }
         }
-        tm = _times([1, 0, 0, 1, go, 0], tm);
+        tm = timesMatrix([1, 0, 0, 1, go, 0], tm);
       }
     }
 
-    void move(double by) => tm = _times([
+    void move(double by) => tm = timesMatrix([
       1, 0, 0, 1, -by / 1000 * s.size * s.wide, 0, //
     ], tm);
 
-    void next(double dx, double dy) => tm = line = _times([
+    void next(double dx, double dy) => tm = line = timesMatrix([
       1, 0, 0, 1, dx, dy, //
     ], line);
 
@@ -357,7 +348,7 @@ class PageReader {
         case 'Q':
           if (saved.isNotEmpty) s = saved.removeLast();
         case 'cm':
-          s.m = _times([for (var i = 6; i > 0; i--) n(i)], s.m);
+          s.m = timesMatrix([for (var i = 6; i > 0; i--) n(i)], s.m);
         case 'BT':
           tm = line = const [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
         case 'Tf':
@@ -503,7 +494,9 @@ class PageReader {
             final m = pdf.resolve(drawn.dict['Matrix']);
             final inside = _State.of(s);
             if (m is List && m.length == 6) {
-              inside.m = _times([for (final v in m) _d(pdf.resolve(v))], s.m);
+              inside.m = timesMatrix([
+                for (final v in m) _d(pdf.resolve(v)),
+              ], s.m);
             }
             _run(
               pdf.unpack(drawn) ?? Uint8List(0),

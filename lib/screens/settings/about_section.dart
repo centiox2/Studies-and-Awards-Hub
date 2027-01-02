@@ -22,13 +22,14 @@ import 'tour_dialog.dart';
 import 'updates_section.dart' show showWhatsNew;
 import '../../widgets/app_select.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 String _when(DateTime? t) {
   if (t == null) return '—';
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(t.year, t.month, t.day);
-  final time = DateFormat('HH:mm').format(t);
+  final time = Dates.time.format(t);
   if (day == today) return 'today, $time';
   if (day == today.subtract(const Duration(days: 1))) return 'yesterday, $time';
   return '${DateFormat(t.year == now.year ? 'd MMM' : 'd MMM y').format(t)}, $time';

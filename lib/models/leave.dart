@@ -4,9 +4,9 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import 'holidays.dart';
+import 'dates.dart';
 
 /// The kinds of leave.
 enum LeaveType {
@@ -43,11 +43,6 @@ enum LeaveStatus {
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
-DateTime _parseDay(Object? v) {
-  final d = DateTime.parse('$v');
-  return DateTime(d.year, d.month, d.day);
-}
-
 /// Monday to Friday from [start] to [end] without public holidays, both
 /// counted (0 when [end] is before [start]).
 int leaveWorkingDays(DateTime start, DateTime end) {
@@ -73,15 +68,15 @@ String leaveDates(DateTime start, DateTime end, {DateTime? today}) {
   final now = today ?? DateTime.now();
   final s = _day(start), e = _day(end);
   String yearOf(DateTime d) => d.year == now.year ? '' : ' ${d.year}';
-  if (s == e) return '${DateFormat('EEE d MMM').format(s)}${yearOf(s)}';
+  if (s == e) return '${Dates.weekdayDayMonth.format(s)}${yearOf(s)}';
   if (s.year == e.year && s.month == e.month) {
-    return '${s.day} – ${DateFormat('d MMM').format(e)}${yearOf(e)}';
+    return '${s.day} – ${Dates.dayMonth.format(e)}${yearOf(e)}';
   }
   if (s.year == e.year) {
-    return '${DateFormat('d MMM').format(s)} – '
-        '${DateFormat('d MMM').format(e)}${yearOf(e)}';
+    return '${Dates.dayMonth.format(s)} – '
+        '${Dates.dayMonth.format(e)}${yearOf(e)}';
   }
-  return '${DateFormat('d MMM y').format(s)} – ${DateFormat('d MMM y').format(e)}';
+  return '${Dates.dayMonthYear.format(s)} – ${Dates.dayMonthYear.format(e)}';
 }
 
 /// "Away 12 – 16 Jan", "Away until Fri 16 Jan", "Away today",
@@ -211,8 +206,8 @@ class LeaveRequest {
     name: '${j['name'] ?? ''}',
     staffId: (j['staff_id'] as num?)?.toInt(),
     type: LeaveType.of(j['type'] as String?),
-    start: _parseDay(j['start_date']),
-    end: _parseDay(j['end_date']),
+    start: readDay(j['start_date']),
+    end: readDay(j['end_date']),
     half: HalfDay.of(j['half']),
     days: j['days'] as num?,
     note: '${j['note'] ?? ''}',
@@ -327,7 +322,7 @@ class LeaveOverview {
       meId: (me['id'] as num? ?? 0).toInt(),
       admin: me['admin'] == true,
       approver: me['approver'] == true,
-      today: j['today'] == null ? _day(DateTime.now()) : _parseDay(j['today']),
+      today: j['today'] == null ? _day(DateTime.now()) : readDay(j['today']),
       mine: list(j['mine']),
       toApprove: list(j['to_approve']),
       team: list(j['team']),

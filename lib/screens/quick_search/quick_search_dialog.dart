@@ -29,8 +29,6 @@ import '../todo/quick_todo.dart' show showQuickTodo;
 import '../weekly_tracker/new_week_dialog.dart';
 import 'shortcuts_dialog.dart' show showShortcutsDialog;
 
-import 'package:intl/intl.dart';
-
 import '../../repositories/revenue_repository.dart' show formatMoney;
 import '../../services/search_text.dart';
 import '../../services/grid_search.dart';
@@ -48,6 +46,7 @@ import '../people/profile_sheet.dart' show showPersonProfile;
 import '../settings/settings_index.dart';
 import '../tools/links_view.dart' show openOfficeLink;
 import '../tools/tools_view.dart';
+import '../../models/dates.dart';
 
 /// Opens the Ctrl+K quick search: find a client (and open their card), a
 /// student, a Daily reports task, a staff member's record, a week, a
@@ -596,7 +595,7 @@ class _QuickSearchDialogState extends ConsumerState<_QuickSearchDialog> {
             icon: Icons.payments_outlined,
             title:
                 '${formatMoney(e.amountCents, currency)} · '
-                '${DateFormat('d MMM y').format(e.date)}',
+                '${Dates.dayMonthYear.format(e.date)}',
             subtitle: e.note.isEmpty ? e.purpose : e.note,
             run: (_, ref) {
               ref.read(revenueDateProvider.notifier).set(e.date);
@@ -1158,7 +1157,7 @@ String viewedAgo(DateTime at, DateTime now) {
   if (!at.isBefore(today.subtract(const Duration(days: 1)))) {
     return 'yesterday';
   }
-  return DateFormat('d MMM').format(at);
+  return Dates.dayMonth.format(at);
 }
 
 /// [text] with the letters that were typed marked in it.

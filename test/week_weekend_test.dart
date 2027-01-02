@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:client_tracker/models/dates.dart';
 
 class _NoBadge extends ReportBadgeNotifier {
   @override

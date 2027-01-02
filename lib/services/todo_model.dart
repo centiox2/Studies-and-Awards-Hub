@@ -4,6 +4,7 @@
 library;
 
 import '../models/holidays.dart';
+import '../models/dates.dart';
 
 /// "Now" for the to-do list (tests set it).
 DateTime Function() todoClock = DateTime.now;
@@ -11,11 +12,6 @@ DateTime Function() todoClock = DateTime.now;
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 DateTime todoToday() => dateOnly(todoClock());
-
-String _ymd(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
 
 String _hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:'
@@ -286,9 +282,10 @@ class TodoItem {
 
   Map<String, Object?> get extra => {
     if (notes.isNotEmpty) 'notes': notes,
-    if (day != null) 'day': _ymd(day!),
+    if (day != null) 'day': dateKey(day!),
     if (later) 'later': true,
-    if (due != null) 'due': dueTime ? '${_ymd(due!)}T${_hm(due!)}' : _ymd(due!),
+    if (due != null)
+      'due': dueTime ? '${dateKey(due!)}T${_hm(due!)}' : dateKey(due!),
     if (starred) 'starred': true,
     if (pos != null) 'pos': pos,
     if (repeat != TodoRepeat.none) 'repeat': repeat.name,

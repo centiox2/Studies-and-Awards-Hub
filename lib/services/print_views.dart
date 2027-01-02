@@ -13,6 +13,7 @@ import 'export_actions.dart' show deliverFile;
 import 'export_mark.dart';
 import 'print_fonts.dart';
 import 'plain_error.dart';
+import '../models/dates.dart';
 
 // Printable pages (A4 PDFs, in the brand colours): one week, one month's
 // report, one student's application. Open the saved file to print it.
@@ -25,7 +26,7 @@ const _shade = PdfColor.fromInt(0xFFF3F5F8);
 
 final _num = NumberFormat.decimalPattern();
 String _n(num v) => _num.format(v);
-String _d(DateTime? t) => t == null ? '—' : DateFormat('d MMM y').format(t);
+String _d(DateTime? t) => t == null ? '—' : Dates.dayMonthYear.format(t);
 
 class _Doc {
   _Doc(this.title, this.subtitle, {required PrintFonts fonts})
@@ -200,10 +201,10 @@ pw.Widget _table(
 
 /// One week: everyone's New / Existing for each day, the totals and notes.
 Future<Uint8List> weekToPdf(Report r, {required PrintFonts fonts}) async {
-  final title = 'Week of ${DateFormat('d MMMM y').format(r.from)}';
+  final title = 'Week of ${Dates.dayLongMonthYear.format(r.from)}';
   final doc = _Doc(
     title,
-    '${DateFormat('EEE d MMM').format(r.from)} – ${DateFormat('EEE d MMM y').format(r.to)}',
+    '${Dates.weekdayDayMonth.format(r.from)} – ${Dates.weekdayDayMonthYear.format(r.to)}',
     fonts: fonts,
   );
   final staff = [...r.staff]
@@ -218,7 +219,7 @@ Future<Uint8List> weekToPdf(Report r, {required PrintFonts fonts}) async {
   final notes = [
     for (final d in r.days)
       if ((d.note ?? '').trim().isNotEmpty)
-        [DateFormat('EEE d MMM').format(d.date), d.note!.trim()],
+        [Dates.weekdayDayMonth.format(d.date), d.note!.trim()],
   ];
   doc.page(landscape: true, [
     _stats([
@@ -231,7 +232,7 @@ Future<Uint8List> weekToPdf(Report r, {required PrintFonts fonts}) async {
     _table(
       [
         'Staff',
-        for (final d in r.days) DateFormat('EEE d').format(d.date),
+        for (final d in r.days) Dates.weekdayDay.format(d.date),
         'New',
         'Existing',
         'Total',
@@ -287,7 +288,7 @@ Future<Uint8List> reportToPdf(
         [
           for (final w in weeks)
             [
-              DateFormat('d MMM').format(w.start),
+              Dates.dayMonth.format(w.start),
               _n(w.newClients),
               _n(w.existingClients),
               _n(w.total),
@@ -319,7 +320,7 @@ Future<Uint8List> reportToPdf(
       [
         for (final d in r.days)
           [
-            DateFormat('EEE d MMM').format(d.date),
+            Dates.weekdayDayMonth.format(d.date),
             _n(d.newClients),
             _n(d.existingClients),
             _n(d.newClients + d.existingClients),
@@ -466,8 +467,8 @@ Future<Uint8List> revenueToPdf(
         for (final e in entries)
           [
             e.note.isEmpty ? (e.isRefund ? 'Refund' : 'Payment') : e.note,
-            DateFormat('d MMM y').format(e.date),
-            DateFormat('HH:mm').format(e.createdAt),
+            Dates.dayMonthYear.format(e.date),
+            Dates.time.format(e.createdAt),
             [
               if (e.purpose.isNotEmpty) e.purpose,
               if (!e.student.isNone) e.student.name,

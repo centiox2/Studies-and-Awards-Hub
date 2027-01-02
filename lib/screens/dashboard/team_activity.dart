@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/daily_reports_service.dart';
@@ -19,6 +18,7 @@ import '../daily_reports/task_detail.dart';
 import '../people/person_avatar.dart';
 import '../people/profile_sheet.dart' show showPersonProfile;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// "Team today": what changed across the team (tasks finished, sent for
 /// review, approved, client numbers, payments, application milestones,
@@ -151,8 +151,9 @@ class _DayPicker extends StatelessWidget {
     if (back == 0) return 'Today';
     if (back == 1) return 'Yesterday';
     final now = DateTime.now();
-    return DateFormat('EEE d MMM')
-        .format(DateTime(now.year, now.month, now.day - back));
+    return Dates.weekdayDayMonth.format(
+      DateTime(now.year, now.month, now.day - back),
+    );
   }
 
   @override
@@ -281,7 +282,7 @@ class TeamEventLine extends StatelessWidget {
     final c = context.clarity;
     final (icon, color) = teamEventLook(event.kind, c);
     final quote = event.quote;
-    final time = DateFormat('h:mm a').format(event.at).toLowerCase();
+    final time = Dates.time12.format(event.at).toLowerCase();
     return InkWell(
       key: ValueKey(
         'team-event-${event.kind.code}-${event.at.toIso8601String()}',
@@ -488,7 +489,7 @@ Future<void> showTeamActivity(
       final today = DateTime(now.year, now.month, now.day);
       final title = DateUtils.isSameDay(day, today)
           ? 'Team activity today'
-          : 'Team activity, ${DateFormat('EEEE d MMMM').format(day)}';
+          : 'Team activity, ${Dates.longDay.format(day)}';
       return AppDialog(
         key: const ValueKey('team-activity-dialog'),
         title: Text(title),

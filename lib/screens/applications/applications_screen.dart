@@ -12,7 +12,6 @@ import 'dart:convert';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -51,6 +50,7 @@ import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
 import '../../widgets/parts/search_field.dart';
 import '../../widgets/parts/fields.dart';
+import '../../models/dates.dart';
 
 /// Applications: the Airtable "Applications Tracker", uploaded as its CSV
 /// export. Shows where every application stands, grouped by status as in
@@ -708,7 +708,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     final done = apps
         .where((a) => ApplicationRepository.isDone(a.status))
         .length;
-    final month = DateFormat('MMMM').format(now);
+    final month = Dates.longMonth.format(now);
     final header = _header(context, imports, phone);
 
     if (_view == _View.quick) {
@@ -806,10 +806,10 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     final String? when = synced && airtable!.lastOkAt != null
         ? airtable.ownTable
               ? 'From the app’s own table'
-              : 'Synced from Airtable ${_when(airtable.lastOkAt!)}'
+              : 'Synced from Airtable ${whenSaid(airtable.lastOkAt!)}'
         : latest == null
         ? null
-        : 'Updated ${_when(latest.at)}'
+        : 'Updated ${whenSaid(latest.at)}'
               // Phones: no room for the device's name.
               '${latest.device.isEmpty || phone ? '' : ' on ${latest.device}'}';
     final updated = when == null && !warn
@@ -910,19 +910,6 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     );
   }
 
-  static String _when(DateTime t) {
-    final now = DateTime.now();
-    final day = DateTime(t.year, t.month, t.day);
-    final today = DateTime(now.year, now.month, now.day);
-    final time = DateFormat('h:mm a').format(t);
-    if (day == today) return 'today, $time';
-    if (day == today.subtract(const Duration(days: 1))) {
-      return 'yesterday, $time';
-    }
-    return '${DateFormat(t.year == now.year ? 'd MMM' : 'd MMM y').format(t)}, '
-        '$time';
-  }
-
   // ---- What changed --------------------------------------------------------
 
   Widget _updatesPanel(BuildContext context, List<ApplicationImport> imports) {
@@ -956,7 +943,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                 for (final i in imports)
                   DropdownMenuItem(
                     value: i.id,
-                    child: Text('Upload ${_when(i.at)}'),
+                    child: Text('Upload ${whenSaid(i.at)}'),
                   ),
               ],
               onChanged: (id) => setState(() => _importId = id),
@@ -2002,12 +1989,10 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
 /// The newest milestone reached: "COE 15 Jan 2026", "Offer 4 Sep 2025"…
 String applicationMilestone(Application a) {
-  String d(DateTime t) =>
-      DateFormat(t.year == DateTime.now().year ? 'd MMM' : 'd MMM y').format(t);
-  if (a.coeDate != null) return 'COE ${d(a.coeDate!)}';
-  if (a.offerDate != null) return 'Offer ${d(a.offerDate!)}';
-  if (a.appDate != null) return 'Applied ${d(a.appDate!)}';
-  if (a.docDate != null) return 'Docs ${d(a.docDate!)}';
+  if (a.coeDate != null) return 'COE ${shortDay(a.coeDate!)}';
+  if (a.offerDate != null) return 'Offer ${shortDay(a.offerDate!)}';
+  if (a.appDate != null) return 'Applied ${shortDay(a.appDate!)}';
+  if (a.docDate != null) return 'Docs ${shortDay(a.docDate!)}';
   return '';
 }
 
@@ -2226,7 +2211,7 @@ Widget describeApplicationChange(
   final small = theme.textTheme.bodySmall!;
   String date(String iso) {
     final d = DateTime.tryParse(iso);
-    return d == null ? iso : DateFormat('d MMM y').format(d);
+    return d == null ? iso : Dates.dayMonthYear.format(d);
   }
 
   Widget words(String s) => Text(s, style: small);
@@ -2338,8 +2323,7 @@ Future<void> showApplicationDetails(
     builder: (context) {
       final theme = Theme.of(context);
       final muted = Dt.textMuted(theme);
-      String d(DateTime? t) =>
-          t == null ? '—' : DateFormat('d MMM y').format(t);
+      String d(DateTime? t) => t == null ? '—' : Dates.dayMonthYear.format(t);
       Widget field(String label, Widget value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: LayoutBuilder(
@@ -2513,7 +2497,7 @@ Future<void> showApplicationDetails(
                           SizedBox(
                             width: 90,
                             child: Text(
-                              DateFormat('d MMM y').format(h.at),
+                              Dates.dayMonthYear.format(h.at),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: muted,
                               ),
@@ -2667,7 +2651,7 @@ class OfferReminderBox extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Submitted ${DateFormat('d MMM y').format(app.appDate!)}'
+                  'Submitted ${Dates.dayMonthYear.format(app.appDate!)}'
                   '${app.rto.isEmpty ? '' : ' to ${app.rto}'}. Follow up '
                   'with the institution'
                   '${app.assignee.isEmpty ? '' : ' (${app.assignee})'}.',

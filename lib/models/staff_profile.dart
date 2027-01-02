@@ -2,6 +2,8 @@
 /// small photo, and a new person's welcome checklist.
 library;
 
+import 'dates.dart';
+
 /// "MW" for Mary Wanjiru, "A" for Admin; "?" with no name.
 String personInitials(String name) {
   final words = name
@@ -16,10 +18,6 @@ String personInitials(String name) {
 }
 
 DateTime? _time(Object? v) => DateTime.tryParse('${v ?? ''}')?.toLocal();
-DateTime? _day(Object? v) {
-  final d = DateTime.tryParse('${v ?? ''}');
-  return d == null ? null : DateTime(d.year, d.month, d.day);
-}
 
 int? _int(Object? v) => v is num ? v.toInt() : null;
 
@@ -94,7 +92,7 @@ class ProfileTask {
     id: (j['id'] as num).toInt(),
     description: '${j['description'] ?? ''}',
     status: '${j['status'] ?? ''}',
-    dueDate: _day(j['due_date']),
+    dueDate: readDayOrNull(j['due_date']),
     updatedAt: _time(j['updated_at']),
   );
 }
@@ -171,7 +169,7 @@ class StaffProfile {
     jobTitle: '${j['job_title'] ?? ''}',
     phone: '${j['phone'] ?? ''}',
     workEmail: '${j['work_email'] ?? ''}',
-    startDate: _day(j['start_date']),
+    startDate: readDayOrNull(j['start_date']),
     photoVersion: _int(j['photo_version']),
     lastActive: _time(j['last_active']),
     lastActiveHidden: j['last_active_hidden'] == true,

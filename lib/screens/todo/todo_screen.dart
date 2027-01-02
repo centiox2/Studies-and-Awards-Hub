@@ -21,6 +21,7 @@ import 'todo_send.dart';
 import '../../services/spell_check.dart';
 import '../../l10n/words.dart';
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 export 'todo_send.dart' show canSendTodos;
 
@@ -872,7 +873,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                   _optDue == null
                       ? 'Deadline'
                       : 'Due ${todoDayLabel(_optDue!)}'
-                            '${_optDueTime ? ' ${DateFormat('HH:mm').format(_optDue!)}' : ''}',
+                            '${_optDueTime ? ' ${Dates.time.format(_optDue!)}' : ''}',
                 ),
                 selected: _optDue != null,
                 showCheckmark: false,
@@ -1463,7 +1464,7 @@ class _PaneEmpty extends StatelessWidget {
                       SizedBox(
                         width: 52,
                         child: Text(
-                          DateFormat('HH:mm').format(t.due!),
+                          Dates.time.format(t.due!),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: t.overdue ? theme.colorScheme.error : null,
@@ -1566,7 +1567,7 @@ class _History extends StatelessWidget {
                     title: Text(t.title),
                     subtitle: Text(
                       [
-                        DateFormat('HH:mm').format(t.doneAt!),
+                        Dates.time.format(t.doneAt!),
                         if (t.team) 'Team list · ${t.doneBy}',
                         if (t.sent) 'Sent to My week',
                       ].join(' · '),

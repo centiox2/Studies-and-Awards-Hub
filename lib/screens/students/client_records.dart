@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/client_file.dart';
@@ -14,13 +13,14 @@ import '../../widgets/parts/parts.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../tables/grid_record.dart' show showGridRecord;
 import 'client_columns.dart';
+import '../../models/dates.dart';
 
 /// "Country: UK · App submitted date: 2 Mar 2026".
 String _cells(ClientRecord r) => [
   for (final (column, type, text) in r.cells)
     '$column: ${switch (type) {
       'date' || 'datetime' => switch (DateTime.tryParse(text)) {
-        final d? => DateFormat('d MMM y').format(d.toLocal()),
+        final d? => Dates.dayMonthYear.format(d.toLocal()),
         null => text,
       },
       _ => text,

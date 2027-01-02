@@ -178,7 +178,7 @@ class _TrendMetricPanel extends StatelessWidget {
             projected,
             text: format(projected),
             tooltip:
-                '${DateFormat('MMMM y').format(s.months[i])}: '
+                '${Dates.longMonthYear.format(s.months[i])}: '
                 '${format(s.values[i])} so far, on pace for '
                 '${format(projected)}',
             projected: true,
@@ -189,7 +189,7 @@ class _TrendMetricPanel extends StatelessWidget {
             s.values[i],
             text: format(s.values[i]),
             tooltip:
-                '${DateFormat('MMMM y').format(s.months[i])}: '
+                '${Dates.longMonthYear.format(s.months[i])}: '
                 '${format(s.values[i])} $unit',
           ),
       if (next != null)

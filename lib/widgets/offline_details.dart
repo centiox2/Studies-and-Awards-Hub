@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../design/app_theme.dart';
 import '../services/edit_queue.dart';
@@ -8,6 +7,7 @@ import '../state/cloud_sync.dart';
 import 'parts/parts.dart';
 import 'queued_edits.dart';
 import '../l10n/words.dart';
+import '../models/dates.dart';
 
 /// "You're offline": since when, what waits on this device, what still
 /// works, and Try again.
@@ -98,7 +98,7 @@ class _OfflineDetailsState extends ConsumerState<_OfflineDetails> {
                 : last == null
                 ? 'The app can’t reach the team’s data right now.'
                 : 'Last up to date '
-                      '${DateFormat('d MMM, HH:mm').format(last)}.',
+                      '${Dates.dayMonthTime.format(last)}.',
             style: theme.textTheme.bodyMedium,
           ),
           if (_tried && offline && !_trying)

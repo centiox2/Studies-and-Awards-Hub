@@ -19,6 +19,8 @@ import 'app_fixtures.dart';
 import 'chat_fake.dart';
 import 'test_helpers.dart';
 
+import 'package:client_tracker/models/dates.dart';
+
 /// Batch J for tasks: templates (use one, save one, manage them), the
 /// Month layout (grid, navigation, a day's tasks, the phone's list),
 /// reactions and replies in a task's conversation, and drafts kept on this

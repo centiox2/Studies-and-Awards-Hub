@@ -162,11 +162,11 @@ List<(DateTime, DateTime)> _buckets(DateTime from, DateTime to) {
 
 String _bucketLabel((DateTime, DateTime) b) => _sameDay(b.$1, b.$2)
     ? DateFormat('E d').format(b.$1)
-    : DateFormat('MMM').format(b.$1);
+    : Dates.month.format(b.$1);
 
 String _bucketTooltip((DateTime, DateTime) b) => _sameDay(b.$1, b.$2)
-    ? DateFormat('EEEE d MMMM').format(b.$1)
-    : DateFormat('MMMM y').format(b.$1);
+    ? Dates.longDay.format(b.$1)
+    : Dates.longMonthYear.format(b.$1);
 
 // ------------------------------------------------------- applications ----
 
@@ -466,7 +466,7 @@ class _ApplicationsReport extends ConsumerWidget {
                       SizedBox(
                         width: 64,
                         child: Text(
-                          DateFormat('d MMM').format(ch.at.toLocal()),
+                          Dates.dayMonth.format(ch.at.toLocal()),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: c.textMuted,
                           ),
@@ -896,7 +896,7 @@ class _ActiveStaffPanel extends StatelessWidget {
       icon: Icons.how_to_reg_outlined,
       trailing: worked.isEmpty
           ? null
-          : '${_avgText(double.parse(average.toStringAsFixed(1)))} a day on average',
+          : '${averageText(double.parse(average.toStringAsFixed(1)))} a day on average',
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
         child: counts.isEmpty
@@ -909,7 +909,7 @@ class _ActiveStaffPanel extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Meter(
-                        label: DateFormat('EEE d MMM').format(d.date),
+                        label: Dates.weekdayDayMonth.format(d.date),
                         value: n,
                         max: working <= 0 ? 1 : working,
                         valueLabel: '$n of $working',

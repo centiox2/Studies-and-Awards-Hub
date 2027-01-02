@@ -10,7 +10,6 @@ import '../../widgets/app_dialog.dart';
 import 'report_style.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/cloud/cloud_api.dart';
@@ -31,6 +30,7 @@ import 'report_editor.dart' show reportSnack;
 import '../../l10n/words.dart';
 import '../../services/plain_error.dart';
 import '../../services/open_outside.dart';
+import '../../models/dates.dart';
 
 /// A file somebody chose: its name, how big it is, and what reads it.
 typedef _Chosen = (String, int, Future<Uint8List?> Function());
@@ -95,7 +95,7 @@ class TaskFilesState extends ConsumerState<TaskFiles> {
   /// Google Drive is connected: files can be linked from it.
   bool _driveReady = false;
 
-  static final _day = DateFormat('d MMM');
+  static final _day = Dates.dayMonth;
 
   @override
   void initState() {

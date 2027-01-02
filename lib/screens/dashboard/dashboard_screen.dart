@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../database/fast_dates.dart' as fast show today;
 import '../../design/app_theme.dart';
@@ -38,6 +37,7 @@ import 'overview_cards.dart';
 import 'team_activity.dart';
 import '../../widgets/chart_tip.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// The Overview: the week's clients beside the money that came in, then a
 /// board of cards (pipeline, client trend, AI summary, today) that can be
@@ -382,7 +382,7 @@ class _WeekPanel extends ConsumerWidget {
     final (clientsDelta, clientsTone) = delta(totals.total, previous?.total);
 
     return AppPanel(
-      title: 'Week of ${DateFormat('d MMM').format(data.week.startDate)}',
+      title: 'Week of ${Dates.dayMonth.format(data.week.startDate)}',
       compactHeader: true,
       trailingWidget: Row(
         mainAxisSize: MainAxisSize.min,
@@ -623,7 +623,7 @@ class _ClientTrendPanel extends ConsumerWidget {
       title: 'Client trend',
       subtitle: day == fast.today()
           ? 'Last 4 weeks through today'
-          : '4 weeks through ${DateFormat('d MMM').format(day)}',
+          : '4 weeks through ${Dates.dayMonth.format(day)}',
       trailingWidget: const NewExistingLegend(),
       child: points.every((point) => point.total == 0)
           ? const _OverviewEmpty('No clients recorded in this period.')
@@ -761,8 +761,8 @@ class _RevenuePanel extends ConsumerWidget {
           children: [
             FigureStat(
               label: current
-                  ? '${DateFormat('MMMM').format(now)} so far'
-                  : '1–${now.day} ${DateFormat('MMMM').format(now)}',
+                  ? '${Dates.longMonth.format(now)} so far'
+                  : '1–${now.day} ${Dates.longMonth.format(now)}',
               value: formatMoney(monthCents, currency),
               caption: delta,
               tone: tone,
@@ -770,7 +770,7 @@ class _RevenuePanel extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
             row(
-              current ? 'Today' : DateFormat('EEE d MMM').format(now),
+              current ? 'Today' : Dates.weekdayDayMonth.format(now),
               formatMoney(todayCents, currency),
               note:
                   '$todayPayments '
@@ -780,7 +780,7 @@ class _RevenuePanel extends ConsumerWidget {
             row(
               current
                   ? 'This week'
-                  : 'Week of ${DateFormat('d MMM').format(monday)}',
+                  : 'Week of ${Dates.dayMonth.format(monday)}',
               formatMoney(weekCents, currency),
               note:
                   '$weekPayments ${weekPayments == 1 ? 'payment' : 'payments'}',
@@ -810,7 +810,7 @@ class _RevenuePanel extends ConsumerWidget {
                         child: ChartTip(
                           onTap: ChartTip.byTouch ? () => open(d.date) : null,
                           message:
-                              '${DateFormat('EEE d MMM').format(d.date)}: '
+                              '${Dates.weekdayDayMonth.format(d.date)}: '
                               '${formatMoney(d.totalCents, currency)}',
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -849,7 +849,7 @@ class _RevenuePanel extends ConsumerWidget {
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    DateFormat('EEE').format(d.date),
+                                    Dates.weekday.format(d.date),
                                     style: DateUtils.isSameDay(d.date, today)
                                         ? muted?.copyWith(
                                             color: c.text,
@@ -998,7 +998,7 @@ class _ApplicationsPanel extends ConsumerWidget {
     final now = overviewDay(ref);
     final monthCaption = now.year == today.year && now.month == today.month
         ? 'this month'
-        : 'in ${DateFormat('MMM').format(now)}';
+        : 'in ${Dates.month.format(now)}';
     bool thisMonth(DateTime? d) =>
         d != null && d.year == now.year && d.month == now.month;
     final inProgress = apps.where((a) => a.inProgress).length;
@@ -1288,7 +1288,7 @@ class _TodayPanel extends ConsumerWidget {
                       ? 'Overdue'
                       : item.planned == null
                       ? null
-                      : 'Planned ${DateFormat('d MMM').format(item.planned!)}',
+                      : 'Planned ${Dates.dayMonth.format(item.planned!)}',
                   item.overdue ? c.warningFg : null,
                   () => go(AppTab.todo),
                 ),

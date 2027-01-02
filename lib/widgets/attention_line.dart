@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../design/app_theme.dart';
 import '../services/airtable_sync_service.dart';
@@ -14,6 +13,7 @@ import 'motion.dart';
 import 'offline_details.dart';
 import 'queued_edits.dart';
 import 'update_prompt.dart';
+import '../models/dates.dart';
 
 /// Something that needs attention, said in one line above the page.
 class Attention {
@@ -57,7 +57,7 @@ final attentionProvider = Provider<List<Attention>>((ref) {
   final edits = ref.watch(editQueueProvider);
   final refused = edits.where((q) => q.error != null).length;
   final waiting = edits.length - refused;
-  final when = DateFormat('d MMM, HH:mm');
+  final when = Dates.dayMonthTime;
   String changes(int n) => n == 1 ? '1 change' : '$n changes';
   return [
     if (refused > 0)

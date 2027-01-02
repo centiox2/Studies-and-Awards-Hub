@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'inbox.dart';
 import 'notification_kind.dart';
 import 'visa.dart';
+import 'dates.dart';
 
 export 'inbox.dart';
 export 'notification_kind.dart';
@@ -402,11 +403,6 @@ DateTime nairobiToday([DateTime? now]) {
   final n = nairobiNow(now);
   return DateTime(n.year, n.month, n.day);
 }
-
-String dateKey(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
 
 const _unset = Object();
 

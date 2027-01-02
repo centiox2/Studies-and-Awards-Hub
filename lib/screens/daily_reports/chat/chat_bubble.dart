@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../design/app_theme.dart';
 import '../../../models/daily_report.dart';
@@ -17,8 +16,9 @@ import 'chat_shared_card.dart';
 import 'chat_style.dart';
 import 'chat_ticks.dart';
 import '../../../l10n/words.dart';
+import '../../../models/dates.dart';
 
-final _clock = DateFormat('HH:mm');
+final _clock = Dates.time;
 
 /// How far a message has got.
 ///

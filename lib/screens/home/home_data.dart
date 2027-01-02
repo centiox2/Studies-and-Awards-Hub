@@ -17,6 +17,7 @@ import '../../state/cloud_sync.dart';
 import '../../state/mobile_navigation.dart';
 import '../dashboard/people_cards.dart' show overviewStudentsProvider;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// What Home shows, put together from what the app already keeps: the
 /// tasks, to-dos, students, leave and notifications. The few things only
@@ -172,7 +173,7 @@ List<HomeNeed> homeNeeds({
           title: t.description,
           detail:
               'Overdue · was due '
-              '${day == today ? _clock(at) : DateFormat('d MMM').format(day)}',
+              '${day == today ? _clock(at) : Dates.dayMonth.format(day)}',
           at: at,
           late: true,
           task: t,
@@ -257,7 +258,7 @@ List<HomeNeed> homeNeeds({
         detail: [
           f.day == today
               ? 'For today'
-              : 'Was for ${DateFormat('d MMM').format(f.day)}',
+              : 'Was for ${Dates.dayMonth.format(f.day)}',
           if (f.note.isNotEmpty) f.note,
         ].join(' · '),
         at: f.day,
@@ -305,7 +306,7 @@ List<HomeNeed> homeNeeds({
         title: '${s.name}: follow up',
         detail: s.noteDate == null
             ? 'No dated note yet'
-            : 'Last note ${DateFormat('d MMM').format(s.noteDate!)}',
+            : 'Last note ${Dates.dayMonth.format(s.noteDate!)}',
         studentId: s.id,
       ),
     );

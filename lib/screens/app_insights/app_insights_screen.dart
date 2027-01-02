@@ -29,6 +29,7 @@ import '../settings/hand_over_window.dart';
 import '../settings/settings_index.dart' show settingPlaces;
 import 'insight_charts.dart';
 import 'trend_chart.dart';
+import '../../models/dates.dart';
 
 part 'insights_devices.dart';
 part 'insights_overview.dart';
@@ -383,7 +384,7 @@ class _Recording extends ConsumerWidget {
       icon: on == null ? Icons.pause_circle_outline : Icons.visibility_outlined,
       title: on == null
           ? 'Counting is switched off'
-          : 'Counting since ${DateFormat('d MMMM y').format(on)}'
+          : 'Counting since ${Dates.dayLongMonthYear.format(on)}'
                 '${u.changedBy.isEmpty ? '' : ', switched on by ${u.changedBy}'}',
       text:
           'Roles, never names; a role fewer than three people have is '

@@ -8,6 +8,7 @@ import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
 import 'todo_model.dart' show cutText;
+import '../models/dates.dart';
 
 export '../models/notification_kind.dart';
 export '../models/notify_settings.dart';
@@ -539,18 +540,14 @@ class AuditFilter {
       query.trim().isEmpty;
 
   Map<String, Object?> toJson({int? before, int limit = 100}) {
-    String day(DateTime d) =>
-        '${d.year.toString().padLeft(4, '0')}-'
-        '${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
     return {
       'before': ?before,
       'limit': limit,
       'tables': ?tables,
       'actor_id': ?actorId,
       'action': ?action,
-      if (from != null) 'from': day(from!),
-      if (to != null) 'to': day(to!),
+      if (from != null) 'from': dateKey(from!),
+      if (to != null) 'to': dateKey(to!),
       if (query.trim().isNotEmpty) 'q': query.trim(),
     };
   }

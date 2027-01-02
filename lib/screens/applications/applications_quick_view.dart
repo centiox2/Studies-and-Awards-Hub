@@ -4,7 +4,6 @@ import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -21,6 +20,7 @@ import 'applications_screen.dart'
     show ApplicationUpdateRow, showApplicationDetails;
 import '../../widgets/mentions.dart';
 import '../../widgets/parts/parts.dart';
+import '../../models/dates.dart';
 
 /// Applications at a glance, for the boss: what happened today (milestones,
 /// notes the team dated today, changes in today's uploads), the week day by
@@ -275,7 +275,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Text(
-                      d == today ? 'Today' : DateFormat('EEE d').format(d),
+                      d == today ? 'Today' : Dates.weekdayDay.format(d),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: d == today ? FontWeight.w600 : null,
                       ),
@@ -378,7 +378,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                                 ),
                                 Text(
                                   'Last: ${last.what} · '
-                                  '${DateFormat('d MMM').format(last.day)}',
+                                  '${Dates.dayMonth.format(last.day)}',
                                   key: ValueKey('stale-last-${a.key}'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -511,7 +511,7 @@ class ApplicationsQuickView extends ConsumerWidget {
                                     ),
                                     Text(
                                       'submitted '
-                                      '${DateFormat('d MMM').format(a.appDate!)}',
+                                      '${Dates.dayMonth.format(a.appDate!)}',
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(color: muted),
                                     ),
@@ -652,8 +652,8 @@ class ApplicationsQuickView extends ConsumerWidget {
       ('Offer letters', (Application a) => a.offerDate),
       ('COEs issued', (Application a) => a.coeDate),
     ];
-    final monthName = DateFormat('MMMM').format(today);
-    final lastName = DateFormat('MMMM').format(firstOfLast);
+    final monthName = Dates.longMonth.format(today);
+    final lastName = Dates.longMonth.format(firstOfLast);
     final monthPanel = AppPanel(
       title: '$monthName so far',
       icon: Icons.calendar_month_outlined,
@@ -1190,7 +1190,7 @@ class MonthlyByAssignee extends StatelessWidget {
       context: context,
       builder: (context) => AppDialog(
         title: Text(
-          '${DateFormat('MMMM y').format(months[i])} · '
+          '${Dates.longMonthYear.format(months[i])} · '
           '${perMonth[i].length} $what',
         ),
         scrollable: true,
@@ -1213,7 +1213,7 @@ class MonthlyByAssignee extends StatelessWidget {
                   ),
                   subtitle: Text(
                     [
-                      DateFormat('d MMM').format(dateOf(a)!),
+                      Dates.dayMonth.format(dateOf(a)!),
                       if (a.rto.isNotEmpty) a.rto,
                     ].join(' · '),
                   ),
@@ -1257,7 +1257,7 @@ class MonthlyByAssignee extends StatelessWidget {
                     Expanded(
                       child: ChartTip(
                         message: [
-                          '${DateFormat('MMMM y').format(months[i])}: '
+                          '${Dates.longMonthYear.format(months[i])}: '
                               '${perMonth[i].length} $what',
                           for (final p in order)
                             if (perMonth[i].where((a) => who(a) == p).length
@@ -1309,7 +1309,7 @@ class MonthlyByAssignee extends StatelessWidget {
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  DateFormat('MMM').format(months[i]),
+                                  Dates.month.format(months[i]),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: i == months.length - 1
                                         ? null

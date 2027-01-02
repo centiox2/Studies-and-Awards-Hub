@@ -11,11 +11,12 @@ import '../../../widgets/parts/parts.dart';
 import '../../../widgets/phone_bits.dart';
 import 'chat_shared_card.dart' show sharedTitle;
 import 'chat_style.dart' show sharedName;
+import '../../../models/dates.dart';
 
 /// "today at 17:00", "tomorrow at 08:00", "Monday 4 January at 08:00".
 String timeWords(DateTime at, [DateTime? now]) {
   final n = now ?? DateTime.now();
-  final time = DateFormat('HH:mm').format(at);
+  final time = Dates.time.format(at);
   if (DateUtils.isSameDay(at, n)) return 'today at $time';
   if (DateUtils.isSameDay(at, DateTime(n.year, n.month, n.day + 1))) {
     return 'tomorrow at $time';

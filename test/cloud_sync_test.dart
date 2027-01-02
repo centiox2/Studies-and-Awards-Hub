@@ -40,6 +40,8 @@ import 'package:client_tracker/state/cloud_sync.dart';
 import 'print_fonts_files.dart';
 import 'test_helpers.dart';
 
+import 'package:client_tracker/models/dates.dart';
+
 /// An in-memory stand-in for the Supabase functions (same rules: anyone
 /// reads, a token is needed to write, the first password claims).
 class FakeCloud implements CloudApi {

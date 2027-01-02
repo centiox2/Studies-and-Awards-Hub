@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/airtable_tags.dart';
 import '../../design/app_theme.dart';
@@ -10,6 +9,7 @@ import '../../widgets/updates_dialog.dart';
 import '../../widgets/mentions.dart';
 import 'steps_chart.dart';
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// The Student tracker at a glance, for whoever follows up: who needs a
 /// call (no note for a month), the latest updates (dated notes and steps,
@@ -59,7 +59,7 @@ class StudentsQuickView extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: Dt.textMuted(theme),
     );
-    final day = DateFormat('d MMM');
+    final day = Dates.dayMonth;
     final weekAgo = today.subtract(const Duration(days: 6));
     final monthStart = DateTime(today.year, today.month);
 

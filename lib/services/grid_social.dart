@@ -8,6 +8,7 @@ import '../state/app_state.dart'
     show accountsEnabledProvider, currentUserProvider;
 import 'cloud/cloud_api.dart' show CloudException;
 import 'grid_tables.dart';
+import 'answer_rows.dart';
 
 /// What people do together in a table: comments on a record, following one,
 /// and which records others changed since you last looked
@@ -65,10 +66,7 @@ class GridTalk {
 
   factory GridTalk.fromJson(Object? raw) {
     final j = (raw! as Map).cast<String, Object?>();
-    List<Map<String, Object?>> list(String k) => [
-      for (final x in (j[k] as List? ?? const []))
-        (x as Map).cast<String, Object?>(),
-    ];
+    List<Map<String, Object?>> list(String k) => answerRows(j[k]);
     return GridTalk(
       comments: [for (final c in list('comments')) GridComment.fromJson(c)],
       people: [for (final p in list('people')) MentionPerson.fromJson(p)],

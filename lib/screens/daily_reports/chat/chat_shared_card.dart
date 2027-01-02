@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../design/app_theme.dart';
 import '../../../repositories/revenue_repository.dart' show formatMoney;
@@ -17,6 +16,7 @@ import '../../open_link.dart' show openAppLink;
 import '../../revenue/revenue_screen.dart' show payerOf;
 import '../report_editor.dart' show reportSnack;
 import 'chat_style.dart';
+import '../../../models/dates.dart';
 
 IconData sharedIcon(SharedCard card) => switch (card.kind) {
   SharedKind.task => Icons.task_alt,
@@ -161,7 +161,7 @@ class _PaymentWindow extends ConsumerWidget {
           Divider(height: 1, color: c.border),
           const SizedBox(height: Dt.s8),
           for (final (what, value) in [
-            if (day != null) ('Day', DateFormat('EEEE d MMMM y').format(day)),
+            if (day != null) ('Day', Dates.longDayYear.format(day)),
             if (card.text('about').isNotEmpty) ('For', card.text('about')),
             if (card.title.isNotEmpty) ('Details', card.title),
           ])
@@ -216,7 +216,7 @@ class ChatSharedCard extends ConsumerWidget {
   /// Its message is still on its way.
   final bool going;
 
-  static final _day = DateFormat('d MMM');
+  static final _day = Dates.dayMonth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -1,6 +1,8 @@
 import '../database/fast_dates.dart';
 import '../database/database.dart';
 import '../models/holidays.dart';
+import '../models/dates.dart';
+import 'week_repository.dart';
 
 /// Detailed numbers for any date range (a day, a week or a month) — the
 /// Reports page. Same rules as the rest of the app: numbers on a staff
@@ -20,8 +22,8 @@ class ReportRepository {
   }
 
   Report report(DateTime from, DateTime to) {
-    final range = [_dateKey(from), _dateKey(to)];
-    final today = _dateKey(DateTime.now());
+    final range = [dateKey(from), dateKey(to)];
+    final today = dateKey(DateTime.now());
 
     // One row per staff-day entry (LEFT JOIN keeps days with no entries).
     final rows = _db.raw.select('''
@@ -124,7 +126,7 @@ class ReportRepository {
     ];
     final staffedDaysSoFar = dayList
         .where((d) => !d.isHoliday && d.staffCount > 0)
-        .where((d) => _dateKey(d.date).compareTo(today) <= 0)
+        .where((d) => dateKey(d.date).compareTo(today) <= 0)
         .length;
 
     final staffList =
@@ -238,9 +240,9 @@ class Report {
   /// don't count, as the future day doesn't.
   double get dailyAverage {
     if (staffedDaysSoFar == 0) return 0;
-    final today = _dateKey(DateTime.now());
+    final today = dateKey(DateTime.now());
     final soFar = days
-        .where((d) => _dateKey(d.date).compareTo(today) <= 0)
+        .where((d) => dateKey(d.date).compareTo(today) <= 0)
         .fold(0, (a, d) => a + d.total);
     return soFar / staffedDaysSoFar;
   }
@@ -252,10 +254,10 @@ class Report {
   List<ReportBucket> get months => _bucket((d) => DateTime(d.year, d.month));
 
   /// Totals per week (keyed by its Monday), oldest first.
-  List<ReportBucket> get weeks => _bucket(_mondayOf);
+  List<ReportBucket> get weeks => _bucket(WeekRepository.mondayOf);
 
   List<ReportBucket> _bucket(DateTime Function(DateTime) keyOf) {
-    final today = _dateKey(DateTime.now());
+    final today = dateKey(DateTime.now());
     final out = <DateTime, ReportBucket>{};
     for (final d in days) {
       final b = out.putIfAbsent(
@@ -264,7 +266,7 @@ class Report {
       );
       b.newClients += d.newClients;
       b.existingClients += d.existingClients;
-      final past = _dateKey(d.date).compareTo(today) <= 0;
+      final past = dateKey(d.date).compareTo(today) <= 0;
       if (past) b.totalSoFar += d.total;
       if (!d.isHoliday && d.staffCount > 0 && past) {
         b.staffedDays++;
@@ -276,11 +278,11 @@ class Report {
   /// Average clients per working day for each weekday (Monday first), over
   /// the days so far that someone worked — which days are usually busiest.
   List<WeekdayAverage> get weekdayAverages {
-    final today = _dateKey(DateTime.now());
+    final today = dateKey(DateTime.now());
     final acc = {for (var w = 1; w <= 5; w++) w: WeekdayAverage(w)};
     for (final d in days) {
       if (d.isHoliday || d.staffCount == 0) continue;
-      if (_dateKey(d.date).compareTo(today) > 0) continue;
+      if (dateKey(d.date).compareTo(today) > 0) continue;
       final a = acc[d.date.weekday];
       if (a == null) continue;
       a.days++;
@@ -295,7 +297,7 @@ class Report {
   StaffProfile? profileFor(int staffId) {
     final s = staff.where((x) => x.staffId == staffId).firstOrNull;
     if (s == null) return null;
-    final today = _dateKey(DateTime.now());
+    final today = dateKey(DateTime.now());
     final weeks = <DateTime, ReportBucket>{};
     final weekday = {for (var w = 1; w <= 5; w++) w: WeekdayAverage(w)};
     final recent = <StaffDay>[];
@@ -304,7 +306,7 @@ class Report {
     for (final d in days) {
       final c = cellFor(staffId, d.dayId);
       if (c == null) continue;
-      final past = _dateKey(d.date).compareTo(today) <= 0;
+      final past = dateKey(d.date).compareTo(today) <= 0;
       final day = StaffDay(
         date: d.date,
         newClients: c.newClients,
@@ -314,8 +316,8 @@ class Report {
       if (past) recent.add(day);
       if (c.off) continue;
       final w = weeks.putIfAbsent(
-        _mondayOf(d.date),
-        () => ReportBucket(_mondayOf(d.date)),
+        WeekRepository.mondayOf(d.date),
+        () => ReportBucket(WeekRepository.mondayOf(d.date)),
       );
       w.newClients += c.newClients;
       w.existingClients += c.existingClients;
@@ -343,11 +345,6 @@ class Report {
       firstClient: first,
     );
   }
-}
-
-DateTime _mondayOf(DateTime d) {
-  final day = DateTime(d.year, d.month, d.day);
-  return day.subtract(Duration(days: day.weekday - 1));
 }
 
 /// Totals for a month or a week inside a report.
@@ -519,9 +516,6 @@ class _StaffAcc {
   /// Clients on the days counted in [daysWorked].
   int soFar = 0;
 }
-
-String _dateKey(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// One staff member on one day.
 class ReportCell {

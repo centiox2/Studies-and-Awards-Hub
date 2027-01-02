@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../models/daily_report.dart';
@@ -15,8 +14,9 @@ import '../daily_reports/file_actions.dart';
 import '../daily_reports/file_preview.dart';
 import 'chat_face.dart';
 import 'pick_things.dart';
+import '../../models/dates.dart';
 
-final _when = DateFormat('d MMM y, HH:mm');
+final _when = Dates.dayMonthYearTime;
 
 /// Looks for words in one chat. The message picked, or null.
 Future<int?> findInChat(BuildContext context, int chat) async {

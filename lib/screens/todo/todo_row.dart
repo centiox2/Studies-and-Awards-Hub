@@ -1,13 +1,13 @@
 import '../../widgets/motion.dart';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../services/todo_service.dart';
 import 'todo_editor.dart' show todoDayLabel;
 import 'todo_send.dart' show sentLabel;
 import '../../l10n/words.dart';
+import '../../models/dates.dart';
 
 /// "Due today 15:00", "Due Wed 18 Nov".
 String todoDueLabel(TodoItem t) {
@@ -16,7 +16,7 @@ String todoDueLabel(TodoItem t) {
   if (const {'Today', 'Tomorrow', 'Yesterday'}.contains(day)) {
     day = day.toLowerCase();
   }
-  final time = t.dueTime ? ' ${DateFormat('HH:mm').format(d)}' : '';
+  final time = t.dueTime ? ' ${Dates.time.format(d)}' : '';
   return 'Due $day$time';
 }
 
