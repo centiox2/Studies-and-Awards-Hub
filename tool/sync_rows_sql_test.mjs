@@ -160,3 +160,12 @@ await ada.same("all cleared");
 await db.exec("drop function public.sync_read_rows(text, text, jsonb)");
 assert.equal((await one("select public.sync_read_changed($1, null, '{}')", [ada.token])).empty, true);
 console.log("sync_read_rows: ok");
+
+// ---- The scheduler's log: what worked for 3 days, what didn't for 14 --------
+await db.exec(`insert into cron.job_run_details (jobid, runid, status, start_time)
+  select 1, i, case when i % 2 = 0 then 'succeeded' else 'failed' end, now() - i * interval '1 day'
+    from generate_series(1, 20) i`);
+await db.exec("select private.housekeeping()");
+assert.deepEqual((await rows("select runid::int r from cron.job_run_details where runid between 1 and 20 order by 1")).map((r) => r.r),
+  [1, 2, 3, 5, 7, 9, 11, 13]);
+console.log("scheduler log: ok");

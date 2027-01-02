@@ -151,11 +151,6 @@ class AppDatabase {
         );
       ''');
 
-      db.execute('''
-        CREATE INDEX IF NOT EXISTS idx_staff_day_off_day
-          ON staff_day_off(day_id);
-      ''');
-
       // v3: per-week show-zeros toggle. SQLite does not support
       // `ADD COLUMN IF NOT EXISTS`, so inspect the existing schema before
       // adding the column. The old try/catch silently left upgraded databases
@@ -354,6 +349,11 @@ class AppDatabase {
         CREATE INDEX IF NOT EXISTS idx_application_changes_time
           ON application_changes(changed_at);
       ''');
+      // One application's history, and the newest change of every one.
+      db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_application_changes_key
+          ON application_changes(app_key, changed_at DESC, id DESC, field);
+      ''');
 
       // v13: personal accounts signed in on this device. A row is kept for
       // each account that signed in here, with a hash of its password so it
@@ -405,10 +405,10 @@ class AppDatabase {
         CREATE INDEX IF NOT EXISTS idx_work_days_week
           ON work_days(week_id);
       ''');
-      db.execute('''
-        CREATE INDEX IF NOT EXISTS idx_client_counts_day
-          ON client_counts(day_id);
-      ''');
+      // (By day, both tables are already in order: UNIQUE(day_id, staff_id).
+      // These two were the same again, written with every number typed in.)
+      db.execute('DROP INDEX IF EXISTS idx_client_counts_day;');
+      db.execute('DROP INDEX IF EXISTS idx_staff_day_off_day;');
       db.execute('''
         CREATE INDEX IF NOT EXISTS idx_client_counts_staff
           ON client_counts(staff_id);

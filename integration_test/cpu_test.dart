@@ -90,8 +90,8 @@ class _Online implements CloudApi {
     );
   }
 
-  // (Not in the versions before it, which this also times.)
-  // ignore: annotate_overrides
+  // (In the versions before it, which this also times, it overrides nothing.)
+  @override
   Future<
     ({
       bool unchanged,

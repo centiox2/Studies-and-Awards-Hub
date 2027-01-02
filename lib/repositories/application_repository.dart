@@ -467,12 +467,14 @@ class ApplicationRepository {
   /// The newest change to each application, by its key. Only real changes
   /// count: a field that changed, or the application being added.
   Map<String, ApplicationChange> lastChanges() => {
+    // Which they are is read from the index alone; then only those rows.
     for (final r in _db.raw.select(
-      'SELECT * FROM ('
-      '  SELECT *, ROW_NUMBER() OVER ('
+      'SELECT c.* FROM ('
+      '  SELECT id, ROW_NUMBER() OVER ('
       '    PARTITION BY app_key ORDER BY changed_at DESC, id DESC) AS n '
       '  FROM application_changes WHERE field <> \'removed\''
-      ') WHERE n = 1;',
+      ') AS newest JOIN application_changes AS c ON c.id = newest.id '
+      'WHERE newest.n = 1;',
     ))
       r['app_key']! as String: ApplicationChange.fromRow(r),
   };

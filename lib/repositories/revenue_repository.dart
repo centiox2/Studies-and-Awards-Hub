@@ -393,16 +393,28 @@ class RevenueRepository {
   /// so the same message can't be added twice. Letter O and zero count as
   /// the same: text readers mix them up ("EX4AMPO8PA" vs "EX4AMP08PA"), and
   /// the phone and the PC may read the same photo differently.
-  Set<String> existingCodes(Iterable<String> codes) => {
-    for (final c in codes)
-      if (c.isNotEmpty &&
-          _db.raw.select(
-            "SELECT 1 FROM revenue_entries "
-            "WHERE instr(replace(upper(note), 'O', '0'), ?) > 0 LIMIT 1;",
-            [c.toUpperCase().replaceAll('O', '0')],
-          ).isNotEmpty)
-        c,
-  };
+  Set<String> existingCodes(Iterable<String> codes) {
+    final left = {
+      for (final c in codes)
+        if (c.isNotEmpty) c: c.toUpperCase().replaceAll('O', '0'),
+    };
+    final found = <String>{};
+    if (left.isEmpty) return found;
+    // The notes are gone through once, however many codes there are.
+    for (final r in _db.raw.select(
+      "SELECT replace(upper(note), 'O', '0') AS note FROM revenue_entries "
+      "WHERE note <> '';",
+    )) {
+      final note = r['note']! as String;
+      left.removeWhere((code, as) {
+        if (!note.contains(as)) return false;
+        found.add(code);
+        return true;
+      });
+      if (left.isEmpty) break;
+    }
+    return found;
+  }
 
   /// Payments that share a transaction code (the same M-Pesa message
   /// added twice), newest group first. Letter O and zero count as the same.

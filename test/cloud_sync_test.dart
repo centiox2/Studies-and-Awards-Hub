@@ -2162,10 +2162,14 @@ void main() {
         "UPDATE applications SET status = 'Offer letter' WHERE id = "
         '(SELECT MIN(id) FROM applications);',
       );
+      await a.pull(token: token, readToken: token);
+      expect(await pull(), isTrue);
+      expect(cloud.rowsSent.last, inExclusiveRange(0, all ~/ 4));
+      same();
+
       final week = WeekRepository(admin).createWeekFor(DateTime(2026, 10, 19));
       await a.pull(token: token, readToken: token);
       expect(await pull(), isTrue);
-      expect(cloud.rowsSent.last, inExclusiveRange(0, all ~/ 2));
       same();
 
       WeekRepository(admin).deleteWeek(week.id);
@@ -2180,9 +2184,10 @@ void main() {
     });
 
     test('the whole download writes nothing that is the same', () async {
+      final all = cloud.rowsSent.last;
       boss.raw.execute("DELETE FROM sync_state WHERE k = 'read_full_at';");
       expect(await pull(), isFalse);
-      expect(cloud.rowsSent.last, cloud.rowsSent.first);
+      expect(cloud.rowsSent.last, all);
       // And puts right what went wrong here.
       boss.applyingRemote(() {
         boss.raw.execute("UPDATE applications SET status = 'odd';");

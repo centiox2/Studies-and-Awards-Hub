@@ -1592,7 +1592,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `home_job_fits` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
 | `home_jobs_of` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
 | `home_scopes` | [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql) |  |
-| `housekeeping` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) |  |
+| `housekeeping` | [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql) | [20270220100000_scheduler_log_shorter.sql](../supabase/migrations/20270220100000_scheduler_log_shorter.sql) |
 | `in_quiet_hours` | [20261225090000_notification_settings.sql](../supabase/migrations/20261225090000_notification_settings.sql) |  |
 | `in_sign_in_hours` | [20270215090000_safer_sign_in.sql](../supabase/migrations/20270215090000_safer_sign_in.sql) |  |
 | `inbox_add` | [20270126090000_inbox.sql](../supabase/migrations/20270126090000_inbox.sql) |  |
@@ -2118,6 +2118,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270218090000_client_file.sql](../supabase/migrations/20270218090000_client_file.sql): One client file (4.0, docs/client-file.md): who is who across the tables, and how far each client is on the way from enquiry to departure. * A client is one person.
 - [20270219090000_home_by_job.sql](../supabase/migrations/20270219090000_home_by_job.sql): Home by job (4.0, docs/client-file.md, part D): how far the clients one looks after are, and what waits in the tables for one's department.
 - [20270220090000_sync_read_rows.sql](../supabase/migrations/20270220090000_sync_read_rows.sql): Downloads only the rows that changed. Since sync_read_changed a device gets only the groups of tables that changed, but each of those whole:
+- [20270220100000_scheduler_log_shorter.sql](../supabase/migrations/20270220100000_scheduler_log_shorter.sql): The scheduler's own log: the jobs that run every minute write about 10,000 lines a day saying "worked", and 14 days of them were a fifth of the whole database (and would be a third).
 
 ## Edge functions (`supabase/functions/`)
 

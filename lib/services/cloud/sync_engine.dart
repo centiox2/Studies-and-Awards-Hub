@@ -248,16 +248,17 @@ class SyncEngine {
       _keepRecovery();
     }
     final joining = !connected;
+    final bool changed;
     try {
       // All in one: a download is written to disk once.
-      return _db.transaction(() {
-        final changed = _putLocal(down.tables);
+      changed = _db.transaction(() {
+        final differs = _putLocal(down.tables);
         _setState(_connectedKey, '1');
         _keepMark(down);
         if (down.whole) {
           _setState(_fullAtKey, DateTime.now().toIso8601String());
         }
-        return changed || joining;
+        return differs || joining;
       });
     } catch (_) {
       if (down.whole) rethrow;
@@ -265,6 +266,7 @@ class SyncEngine {
       _forget();
       return _pull(token: token, readToken: readToken);
     }
+    return changed;
   }
 
   /// What is new online, by the row when the online database can, else by

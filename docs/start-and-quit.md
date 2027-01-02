@@ -72,6 +72,8 @@ one is asked twice).
 | The log says how long each step of a start took | To see what is slow on a real computer |
 
 **Quit within four seconds** and that start makes no backup; the next one does.
+**Quit in the middle of the backups** and it is over in 85 to 258 ms. The unfinished copy is left
+behind, encrypted like the database, and the next backup removes it.
 
 ## Tried and not kept
 
