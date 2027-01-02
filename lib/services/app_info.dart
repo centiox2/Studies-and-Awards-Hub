@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart'
 /// pubspec.yaml (a test checks), so Settings, the "What's new" window and
 /// the installers all say the same.
 abstract final class AppInfo {
-  static const version = '3.55.0';
+  static const version = '3.55.1';
 
   /// Who designed and built the app (Settings › Updates).
   static const developer = 'Mikiyas Welela';
@@ -42,6 +42,9 @@ abstract final class AppInfo {
 
   /// Newest first.
   static const releases = <Release>[
+    Release('3.55.1', 'January 2027', [
+      'Updates come from a new address of their own. Nothing else changes: the app still finds and installs them by itself.',
+    ]),
     Release('3.55.0', 'January 2027', [
       '“What could be better?” in your account menu: tell the admins what is slow, confusing or missing.',
       'Problems in the app are reported by themselves more completely, also those from before you signed in or without internet.',

@@ -3,8 +3,9 @@
 /// so the Windows update check in CI runs the same code.
 library;
 
-/// The repository whose releases the app updates from.
-const updateRepo = 'centiox2/Studies-and-Awards-Hub';
+/// The repository whose releases the app updates from: a public one with the
+/// installers only, as the app's own is private.
+const updateRepo = 'centiox2/sa-hub-downloads';
 
 /// The version in a release name ("… 3.0.1 (…)"), or null.
 String? versionIn(String? name) =>

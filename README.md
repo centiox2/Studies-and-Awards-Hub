@@ -114,6 +114,15 @@ Since added: assigning tasks, a review step (submitted work is approved or retur
 
 ## Updates
 
+Installers are published in
+[sa-hub-downloads](https://github.com/centiox2/sa-hub-downloads), a public
+repository with nothing else in it, so this one can be private. The builds on
+`main` write to it with the secret `DOWNLOADS_TOKEN`: a fine-grained GitHub
+token for that repository only, with *Contents: read and write*. It runs out
+on the date chosen when it was made; the builds then stop at their first step
+until it's replaced. The same files are also put on this repository's own
+releases, where versions up to 3.55.0 look.
+
 **Windows** updates itself. The app asks GitHub about the `installer-latest`
 release when it starts and every six hours while its window is open. A newer
 version is downloaded in the background (about 20 MB) and only then
@@ -123,7 +132,7 @@ without windows or an administrator, and opens the new version, which shows
 *What's new*. *Not now* hides that version; **Settings › Help › About** always
 says how it stands and has *Check for updates*.
 
-- **What is run**: only `SAHubSetup.exe` from this repository's own release,
+- **What is run**: only `SAHubSetup.exe` from the release on `sa-hub-downloads`,
   over https, once its size and SHA-256 match what GitHub worked out when the
   build uploaded it. It's checked after the download and again just before it
   runs. This proves the file is the one the build published; it doesn't
