@@ -5,7 +5,6 @@ import '../../widgets/phone_bits.dart' show PhoneMoreMenu;
 import '../../widgets/motion.dart';
 import '../../widgets/mentions.dart';
 import '../inbox/pick_things.dart' show PickIcon;
-import 'chat/chat_style.dart' show ChatColors, navyButton;
 import 'checklist.dart';
 import 'checklist_links.dart';
 import '../leave/away_note.dart';
@@ -25,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/navy_panel.dart';
 import '../../services/daily_reports_service.dart';
 import '../../services/drafts.dart';
 import '../../services/task_records.dart' show maxTaskRecords;
@@ -1138,9 +1138,9 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           : n == 1
           ? '1 task'
           : '$n tasks';
-      final look = ChatColors.of(context);
+      final look = NavyPanel.of(context);
       final fg = selected
-          ? look.mineText
+          ? look.text
           : past
           ? c.textMuted
           : c.text;
@@ -1149,7 +1149,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Material(
             color: selected
-                ? look.mine
+                ? look.bg
                 : past
                 ? c.chrome
                 : c.surfaceRaised,
@@ -1502,13 +1502,13 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
   /// The top of the window: what is being made, on the app's navy with its
   /// drawings, and the window's own buttons.
   Widget _band(ThemeData theme, String title) {
-    final look = ChatColors.of(context);
-    final small = IconButton.styleFrom(foregroundColor: look.mineMuted);
+    final look = NavyPanel.of(context);
+    final small = IconButton.styleFrom(foregroundColor: look.muted);
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(Dt.rLg)),
       child: DriftingDrawings.panel(
-        look.mine,
-        line: look.mineText.withValues(alpha: .07),
+        look.bg,
+        line: look.text.withValues(alpha: .07),
         gold: look.gold.withValues(alpha: .22),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
@@ -1519,7 +1519,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                 height: 42,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: look.mineSoft,
+                  color: look.soft,
                   borderRadius: BorderRadius.circular(Dt.rLg),
                 ),
                 child: Icon(
@@ -1544,7 +1544,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: look.mineText,
+                          color: look.text,
                         ),
                       ),
                     ),
@@ -1557,7 +1557,7 @@ class _ReportEditorState extends ConsumerState<_ReportEditor> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: look.mineMuted,
+                        color: look.muted,
                       ),
                     ),
                   ],

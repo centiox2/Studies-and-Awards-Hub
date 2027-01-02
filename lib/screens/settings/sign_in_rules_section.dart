@@ -500,15 +500,16 @@ class _SignInRulesSectionState extends ConsumerState<SignInRulesSection> {
           '${d.waiting ? 'asked' : 'last used'} '
               '${DateFormat('d MMM, HH:mm').format(seen)}',
       ].join(' · '),
-      trailing: [if (d.refused) const StatusWord('Kept out', tone: Tone.red)],
+      // (On a phone what's here goes under the name.)
+      trailing: [
+        if (d.refused) const StatusWord('Kept out', tone: Tone.red),
+        if (d.waiting) ...[
+          button('Keep out', letIn: false),
+          button('Let in', letIn: true),
+        ],
+      ],
       button: d.waiting
-          ? Wrap(
-              spacing: Dt.s8,
-              children: [
-                button('Keep out', letIn: false),
-                button('Let in', letIn: true),
-              ],
-            )
+          ? null
           : button(d.refused ? 'Let in' : 'Keep out', letIn: d.refused),
     );
   }
@@ -537,17 +538,21 @@ class _Rule extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          title: TrText(title),
-          subtitle: TrText(
-            text,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: context.clarity.textMuted),
+        // (Its press shows on the panel, not under it.)
+        Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: TrText(title),
+            subtitle: TrText(
+              text,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.clarity.textMuted),
+            ),
+            value: on,
+            onChanged: onChanged,
           ),
-          value: on,
-          onChanged: onChanged,
         ),
         if (child case final child?)
           Padding(

@@ -61,6 +61,14 @@ const settingPlaces = <String, SettingPlace>{
     'change password sessions devices sign out record profile me lock '
         'fingerprint face pin windows hello',
   ),
+  'authenticator': SettingPlace(
+    'you',
+    'Your account',
+    _online,
+    'Two-step sign-in',
+    'two step two-step 2fa code codes google microsoft authenticator app '
+        'security sign in spare',
+  ),
   'notifications': SettingPlace(
     'you',
     'Your account',
@@ -113,6 +121,14 @@ const settingPlaces = <String, SettingPlace>{
     'Users',
     'accounts people staff password sign in reset role pages access switch '
         'off delete new add',
+  ),
+  'sign-in-rules': SettingPlace(
+    'people',
+    'People',
+    _online,
+    'Rules for signing in',
+    'two step two-step 2fa code authenticator devices new device approve let '
+        'in hours outside office oldest version alert security lock reset',
   ),
   'departments': SettingPlace(
     'people',

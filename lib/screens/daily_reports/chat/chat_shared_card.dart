@@ -220,7 +220,7 @@ class ChatSharedCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = ChatColors.of(context);
+    final c = context.clarity;
     final ok = card.ok;
     final text = Theme.of(context).textTheme;
     final muted = text.bodySmall!.copyWith(color: small.color);
@@ -249,13 +249,13 @@ class ChatSharedCard extends ConsumerWidget {
                       height: 42,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: ok ? c.gold : c.gold.withValues(alpha: .35),
+                        color: c.neutralBg,
                         borderRadius: BorderRadius.circular(Dt.rSm),
                       ),
                       child: Icon(
                         ok ? sharedIcon(card) : Icons.lock_outline_rounded,
-                        size: 21,
-                        color: Clarity.onGold,
+                        size: 20,
+                        color: ok ? c.textSecondary : c.textMuted,
                       ),
                     ),
                     const SizedBox(width: 9),
@@ -292,8 +292,6 @@ class ChatSharedCard extends ConsumerWidget {
                             style: fact,
                           )
                         : Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
                             children: [
                               Expanded(
                                 flex: 2,
@@ -307,12 +305,18 @@ class ChatSharedCard extends ConsumerWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 flex: 3,
-                                child: Text(
-                                  value,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: fact,
-                                ),
+                                child: what == 'Status'
+                                    ? Align(
+                                        alignment:
+                                            AlignmentDirectional.centerStart,
+                                        child: AppTag(value),
+                                      )
+                                    : Text(
+                                        value,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: fact,
+                                      ),
                               ),
                             ],
                           ),

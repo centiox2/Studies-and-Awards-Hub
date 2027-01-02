@@ -22,12 +22,12 @@ import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/chat/chat_motion.dart';
 import '../daily_reports/chat/chat_bubble.dart' show ChatTick;
-import '../daily_reports/chat/chat_style.dart' show ChatColors;
 import '../daily_reports/chat/chat_ticks.dart';
 import 'chat_face.dart';
 import 'chat_pane.dart';
 import 'group_window.dart';
 import '../daily_reports/chat/task_conversation.dart' show namesText;
+import '../../l10n/words.dart';
 import 'pick_things.dart';
 import 'presence.dart';
 import 'starred_messages.dart';
@@ -94,6 +94,7 @@ Future<void> startChat(BuildContext context, WidgetRef ref) async {
 
 enum InboxFilter {
   all('All'),
+  unread('Unread'),
   people('People'),
   groups('Groups'),
   tasks('Tasks');
@@ -117,7 +118,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   bool _archive = false;
 
   /// Only what has something new.
-  bool _unread = false;
+  bool get _unread => _filter == InboxFilter.unread;
 
   /// The open chat, where it shows beside or in place of the list.
   int? _open;
@@ -369,10 +370,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         _show(asked.chat, message: asked.message);
       });
     }
-    final c = context.clarity;
     if (!AppLayout.sidebar(context)) {
       return WithPhoneFab(
-        page: _list(context, edge: false),
+        page: _list(context, card: false),
         fab: PhoneFab(
           key: const ValueKey('inbox-new'),
           tooltip: 'New chat',
@@ -380,17 +380,22 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ),
       );
     }
-    // Edge to edge on the page's panel, which rounds its corners.
+    // The list and the open chat, each a card of the page's own height.
     return NotificationListener<ScrollNotification>(
       // The page itself stays put: its title doesn't tuck away as a chat or
       // the list moves.
       onNotification: (_) => true,
       child: Padding(
-        padding: EdgeInsets.only(top: clarityTop(context)),
+        padding: EdgeInsets.fromLTRB(
+          clarityHPad(context),
+          clarityTop(context),
+          clarityHPad(context),
+          Dt.s24,
+        ),
         child: LayoutBuilder(
           builder: (context, box) {
             // Room for both; else one at a time.
-            final both = box.maxWidth >= 760;
+            final both = box.maxWidth >= 720;
             final open = _open;
             final pane = open == null
                 ? null
@@ -403,39 +408,37 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     onBack: both ? null : _close,
                     onLeft: _close,
                   );
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.border)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (both)
-                    SizedBox(
-                      width: (box.maxWidth * .34).clamp(320.0, 420.0),
-                      child: KeyboardLift(moves: false, child: _list(context)),
-                    )
-                  else if (pane == null)
-                    Expanded(
-                      child: SideIn(
-                        key: const ValueKey('inbox-back'),
-                        from: -18,
-                        child: KeyboardLift(
-                          moves: false,
-                          child: _list(context),
-                        ),
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (both) ...[
+                  SizedBox(
+                    width: (box.maxWidth * .32).clamp(300.0, 400.0),
+                    child: _Card(
+                      KeyboardLift(moves: false, child: _list(context)),
+                    ),
+                  ),
+                  const SizedBox(width: Dt.gap),
+                ] else if (pane == null)
+                  Expanded(
+                    child: SideIn(
+                      key: const ValueKey('inbox-back'),
+                      from: -18,
+                      child: _Card(
+                        KeyboardLift(moves: false, child: _list(context)),
                       ),
                     ),
-                  if (both) VerticalDivider(width: 1, color: c.border),
-                  if (both || pane != null)
-                    Expanded(
-                      key: const ValueKey('inbox-pane'),
-                      child: pane == null
+                  ),
+                if (both || pane != null)
+                  Expanded(
+                    key: const ValueKey('inbox-pane'),
+                    child: _Card(
+                      pane == null
                           ? const _NothingOpen()
                           : SideIn(key: ValueKey('pane-$open'), child: pane),
                     ),
-                ],
-              ),
+                  ),
+              ],
             );
           },
         ),
@@ -443,34 +446,29 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
-  Widget _list(BuildContext context, {bool edge = true}) {
-    final c = context.clarity;
-    // In line with the page's title.
-    final side = clarityHPad(context);
+  Widget _list(BuildContext context, {bool card = true}) {
+    const side = Dt.s16;
     final list = ref.watch(inboxListProvider);
     final hasTasks = ref
         .watch(availableAppTabsProvider)
         .contains(AppTab.dailyReports);
     final taskNews = list.value?.tasks.where((t) => t.isNew).length ?? 0;
+    final news =
+        taskNews +
+        (list.value?.chats.where((c) => c.isNew && !c.archived).length ?? 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(side, edge ? 16 : 4, 8, 8),
+          padding: EdgeInsets.fromLTRB(
+            card ? Dt.s12 : side,
+            card ? 8 : 4,
+            4,
+            4,
+          ),
           child: Row(
             children: [
               Expanded(child: _searchField(context)),
-              const SizedBox(width: 4),
-              AppIconButton(
-                Icons.mark_chat_unread_outlined,
-                key: const ValueKey('inbox-unread'),
-                name: 'Unread only',
-                on: _unread,
-                onPressed: () => setState(() {
-                  _unread = !_unread;
-                  _archive = false;
-                }),
-              ),
               PhoneMoreMenu(
                 key: const ValueKey('inbox-more'),
                 tooltip: 'More in the Inbox',
@@ -499,37 +497,43 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ],
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(side, 0, 16, 8),
-          child: AppSegments<InboxFilter>(
-            expand: true,
-            selected: _filter,
-            onChanged: (f) => setState(() {
-              _filter = f;
-              _archive = false;
-            }),
-            options: [
-              for (final f in InboxFilter.values)
-                if (f != InboxFilter.tasks || hasTasks)
-                  (
-                    f,
-                    f == InboxFilter.tasks && taskNews > 0
-                        ? '${f.label} $taskNews'
-                        : f.label,
-                    ValueKey('inbox-filter-${f.name}'),
-                  ),
-            ],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: context.clarity.borderSubtle),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(left: side),
+            child: UnderlineTabs<InboxFilter>(
+              selected: _filter,
+              onChanged: (f) => setState(() {
+                _filter = f;
+                _archive = false;
+              }),
+              tabs: [
+                for (final f in InboxFilter.values)
+                  if (f != InboxFilter.tasks || hasTasks) (f, f.label),
+              ],
+              keys: {
+                for (final f in InboxFilter.values)
+                  f: ValueKey('inbox-filter-${f.name}'),
+              },
+              badges: {
+                if (news > 0) InboxFilter.unread: ('$news', true),
+                if (taskNews > 0) InboxFilter.tasks: ('$taskNews', true),
+              },
+            ),
           ),
         ),
-        Divider(height: 1, color: c.borderSubtle),
         Expanded(
           child: switch (list) {
             AsyncValue(value: final all?) => RefreshIndicator(
               onRefresh: ref.read(inboxListProvider.notifier).refresh,
               // Another part of the list comes in as a whole, from its top.
               child: FadeSlideIn(
-                key: ValueKey((_filter, _archive, _unread)),
-                child: _rows(context, all, edge),
+                key: ValueKey((_filter, _archive)),
+                child: _rows(context, all, card),
               ),
             ),
             AsyncValue(:final error?) => Center(
@@ -561,10 +565,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     onSubmitted: (_) {
       if (_words.isNotEmpty && !context.sizes.isTouch) _openFirst();
     },
-    dense: false,
   );
 
-  Widget _rows(BuildContext context, InboxList all, bool edge) {
+  Widget _rows(BuildContext context, InboxList all, bool card) {
     final words = _words.toLowerCase();
     final searching = words.isNotEmpty;
     final me = _me;
@@ -587,7 +590,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             // Archived ones too when something is looked for.
             (searching || c.archived == _archive) &&
             switch (_filter) {
-              InboxFilter.all => true,
+              InboxFilter.all || InboxFilter.unread => true,
               InboxFilter.people => !c.isGroup,
               InboxFilter.groups => c.isGroup,
               InboxFilter.tasks => false,
@@ -596,6 +599,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     ];
     final tasks = [
       if (_filter == InboxFilter.tasks ||
+          _unread ||
           _filter == InboxFilter.all && (searching || !_archive))
         for (final t in all.tasks)
           if (fits(t) && news(t)) t,
@@ -617,13 +621,31 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             for (final f in _found ?? const <InboxFound>[])
               if (all.chat(f.chat) case final c?
                   when _filter == InboxFilter.all ||
+                      _unread ||
                       c.isGroup == (_filter == InboxFilter.groups))
                 f,
           ];
     Widget heading(String text) => Padding(
-      padding: EdgeInsets.fromLTRB(clarityHPad(context), 14, 16, 4),
-      child: GroupHeading(text),
+      key: ValueKey('inbox-part-$text'),
+      padding: const EdgeInsets.fromLTRB(Dt.s16, Dt.s12, Dt.s16, Dt.s4),
+      child: Semantics(
+        header: true,
+        child: TrText(
+          text,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: context.clarity.textMuted),
+        ),
+      ),
     );
+    // Found ones are a few: they have no parts.
+    final today = DateUtils.dateOnly(DateTime.now());
+    String? part(InboxRow r) => searching
+        ? null
+        : r is InboxChat && r.pinned
+        ? 'Pinned'
+        : r.at.isBefore(today)
+        ? 'Earlier'
+        : 'Today';
     final lines = <Widget>[
       if (_archive && !searching)
         _SmallRow(
@@ -632,31 +654,44 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           text: 'Archived',
           onTap: () => setState(() => _archive = false),
         ),
-      for (final (i, r) in rows.indexed)
+      for (final (i, r) in rows.indexed) ...[
+        if (part(r) case final name? when i == 0 || part(rows[i - 1]) != name)
+          heading(name),
         RowGlide(
           key: ValueKey(
             'inbox-row-${r is InboxTask ? 'task' : 'chat'}-${r.id}',
           ),
           place: i,
           turn: (_filter, _archive, words),
-          child: Glow(
-            count: r is InboxChat && ref.watch(openChatProvider) == r.id
-                ? 0
-                : r.unread,
-            color: context.clarity.selectedBg,
-            child: _row(r),
+          child: Padding(
+            padding: _inset,
+            child: Glow(
+              count: r is InboxChat && ref.watch(openChatProvider) == r.id
+                  ? 0
+                  : r.unread,
+              color: context.clarity.selectedBg,
+              child: _row(r),
+            ),
           ),
         ),
+      ],
       if (found.isNotEmpty) ...[
         heading('Messages'),
         for (final f in found)
-          _InboxTile(
-            key: ValueKey('inbox-found-${f.id}'),
-            face: ChatFace.of(all.chat(f.chat)!, me),
-            title: all.chat(f.chat)!.title(me),
-            line: f.words.replaceAll(RegExp(r'\s+'), ' ').trim(),
-            at: f.at,
-            onTap: () => _show(f.chat, message: f.id),
+          Padding(
+            padding: _inset,
+            child: _InboxTile(
+              key: ValueKey('inbox-found-${f.id}'),
+              face: ChatFace.of(
+                all.chat(f.chat)!,
+                me,
+                size: _InboxTile.faceSize(context),
+              ),
+              title: all.chat(f.chat)!.title(me),
+              line: f.words.replaceAll(RegExp(r'\s+'), ' ').trim(),
+              at: f.at,
+              onTap: () => _show(f.chat, message: f.id),
+            ),
           ),
       ],
       if (archived > 0)
@@ -671,7 +706,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (searching && _notFound && rows.isNotEmpty) {
       lines.add(
         Padding(
-          padding: EdgeInsets.fromLTRB(clarityHPad(context), 14, 16, 4),
+          padding: const EdgeInsets.fromLTRB(Dt.s16, 14, Dt.s16, 4),
           child: const InlineEmpty(
             _noMessages,
             key: ValueKey('inbox-not-searched'),
@@ -701,11 +736,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       findChildIndexCallback: (key) => places[key],
       physics: const AlwaysScrollableScrollPhysics(),
       // Clear of the button on a phone.
-      padding: EdgeInsets.only(bottom: edge ? 8 : 88),
+      padding: EdgeInsets.only(bottom: card ? 8 : 88),
       itemCount: lines.length,
       itemBuilder: (_, i) => lines[i],
     );
   }
+
+  /// Round each row: its colour is a rounded box, not the whole width.
+  static const _inset = EdgeInsets.symmetric(horizontal: Dt.s8);
 
   static const _noMessages =
       'What was said can’t be searched now. Check the internet.';
@@ -729,7 +767,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         actions: [
           AppButton(
             'Show all chats',
-            onPressed: () => setState(() => _unread = false),
+            onPressed: () => setState(() => _filter = InboxFilter.all),
           ),
         ],
       );
@@ -812,7 +850,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             ref.watch(appInFrontProvider);
         return _InboxTile(
           key: ValueKey('inbox-chat-${r.id}'),
-          face: ChatFace.of(r, me),
+          face: ChatFace.of(r, me, size: _InboxTile.faceSize(context)),
           title: r.title(me),
           status: switch (r.other(me)?.status) {
             final s? when !group => statusWords(s),
@@ -829,7 +867,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           unread: here ? 0 : r.unread,
           isNew: !here && r.isNew,
           muted: r.muted,
-          pinned: r.pinned,
+          // (Otherwise it stands under "Pinned".)
+          pinned: r.pinned && _words.isNotEmpty,
           selected: AppLayout.sidebar(context) && _open == r.id,
           onTap: () => _show(r.id, name: r.title(me)),
           onMenu: (at) => _menu(r, at),
@@ -837,7 +876,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       case InboxTask():
         return _InboxTile(
           key: ValueKey('inbox-task-${r.id}'),
-          face: const ChatFace.task(),
+          face: ChatFace.task(size: _InboxTile.faceSize(context)),
           title: r.title,
           line: last == null ? '' : lastLine(last, me, group: true),
           typing: _writes(
@@ -862,20 +901,31 @@ class _NothingOpen extends StatelessWidget {
   const _NothingOpen();
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: context.clarity.bg,
-    child: const Center(
-      child: FadeSlideIn(
-        child: EmptyMessage(
-          key: ValueKey('inbox-nothing-open'),
-          icon: Icons.forum_outlined,
-          title: 'Pick a chat',
-          text:
-              'Messages and files are stored encrypted, and only the people '
-              'in a chat can open it.',
-        ),
+  Widget build(BuildContext context) => const Center(
+    child: FadeSlideIn(
+      child: EmptyMessage(
+        key: ValueKey('inbox-nothing-open'),
+        icon: Icons.forum_outlined,
+        title: 'Pick a chat',
+        text:
+            'Messages and files are stored encrypted, and only the people '
+            'in a chat can open it.',
       ),
     ),
+  );
+}
+
+/// The list, or the open chat: a card as high as the page.
+class _Card extends StatelessWidget {
+  const _Card(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClarityCard(
+    padding: EdgeInsets.zero,
+    // (Presses show on the card, not under it.)
+    child: Material(type: MaterialType.transparency, child: child),
   );
 }
 
@@ -906,11 +956,11 @@ class _SmallRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: context.sizes.listRow),
           child: Padding(
-            padding: EdgeInsets.only(left: clarityHPad(context), right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: Dt.s16),
             child: Row(
               children: [
                 SizedBox(
-                  width: 44,
+                  width: _InboxTile.faceSize(context),
                   child: Icon(icon, size: 20, color: c.textMuted),
                 ),
                 const SizedBox(width: Dt.s12),
@@ -975,6 +1025,10 @@ class _InboxTile extends StatelessWidget {
   final VoidCallback onTap;
   final void Function(Offset at)? onMenu;
 
+  /// How large the faces are.
+  static double faceSize(BuildContext context) =>
+      context.sizes.isTouch ? 44 : 36;
+
   static final _time = DateFormat('HH:mm');
   static final _weekday = DateFormat('EEE');
   static final _day = DateFormat('d MMM');
@@ -1009,6 +1063,7 @@ class _InboxTile extends StatelessWidget {
         selected,
         child: InkWell(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(Dt.rSm),
           // Touch: held. A mouse: the right button.
           onLongPress: onMenu == null
               ? null
@@ -1020,7 +1075,7 @@ class _InboxTile extends StatelessWidget {
               ? null
               : (d) => onMenu!(d.globalPosition),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(clarityHPad(context), 10, 16, 10),
+            padding: const EdgeInsets.all(Dt.s8),
             child: Row(
               children: [
                 face,
@@ -1202,8 +1257,7 @@ class _InboxTile extends StatelessWidget {
   }
 }
 
-/// The row of the open chat: its colour comes and goes softly, with a gold
-/// line that grows at its side.
+/// The row of the open chat: its colour comes and goes softly.
 class _Chosen extends StatelessWidget {
   const _Chosen(this.on, {required this.child});
 
@@ -1220,29 +1274,8 @@ class _Chosen extends StatelessWidget {
       child: Pressed(to: .985, child: child),
       builder: (context, t, child) => Material(
         color: c.selectedBg.withValues(alpha: c.selectedBg.a * t),
-        child: Stack(
-          children: [
-            child!,
-            if (t > 0)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 3,
-                child: FractionallySizedBox(
-                  heightFactor: .64 * t,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: ChatColors.of(context).gold,
-                      borderRadius: const BorderRadius.horizontal(
-                        right: Radius.circular(Dt.rTag),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        borderRadius: BorderRadius.circular(Dt.rSm),
+        child: child,
       ),
     );
   }

@@ -8,8 +8,7 @@ import 'package:client_tracker/widgets/drifting_drawings.dart';
 import 'package:client_tracker/screens/auth/front_door.dart';
 import 'package:client_tracker/screens/auth/login_screen.dart';
 import 'package:client_tracker/state/app_state.dart';
-import 'package:client_tracker/screens/daily_reports/chat/chat_wallpaper.dart'
-    show softBeside;
+import 'package:client_tracker/widgets/office_drawings.dart' show softBeside;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

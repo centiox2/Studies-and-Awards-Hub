@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../screens/daily_reports/chat/chat_wallpaper.dart';
+import 'office_drawings.dart';
 
 /// [child] on [color], with the office's small drawings floating behind it:
 /// all of them drift slowly across, each sways on its own, and the stars

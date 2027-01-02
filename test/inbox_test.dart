@@ -132,6 +132,13 @@ void main() {
     expect(key('inbox-nothing-open'), findsOne);
     expect(top(tester, 'inbox-chat-1'), lessThan(top(tester, 'inbox-chat-2')));
     expect(key('inbox-chat-5'), findsNothing);
+    // Each part under its heading.
+    expect(key('inbox-part-Pinned'), findsOne);
+    expect(
+      top(tester, 'inbox-part-Pinned'),
+      lessThan(top(tester, 'inbox-chat-1')),
+    );
+    expect(key('inbox-part-Earlier'), findsOne);
     // A task's conversation among them, by when something was last said.
     expect(
       top(tester, 'inbox-task-1'),
@@ -269,7 +276,7 @@ void main() {
     await pump(tester);
     expect(key('inbox-chat-2'), findsOne);
     await tap(tester, 'inbox-chat-2');
-    await tap(tester, 'inbox-unread');
+    await tap(tester, 'inbox-filter-unread');
     final list = ProviderScope.containerOf(tester.element(key('inbox-search')))
         .read(inboxListProvider)
         .value!;
@@ -284,7 +291,7 @@ void main() {
     // The open one stays, though it's read.
     expect(key('inbox-chat-2'), findsOne);
     expect(key('inbox-archive'), findsNothing);
-    await tap(tester, 'inbox-unread');
+    await tap(tester, 'inbox-filter-all');
     expect(key('inbox-archive'), findsOne);
     expect(tester.takeException(), isNull);
   });
@@ -638,7 +645,6 @@ void main() {
   testWidgets('words are found in one chat, and gone to', (tester) async {
     await pump(tester);
     await tap(tester, 'inbox-chat-2');
-    await tap(tester, 'chat-more');
     await tap(tester, 'chat-find');
     await tester.enterText(key('chat-find-search'), 'office');
     await tester.pump(const Duration(seconds: 1));
@@ -682,7 +688,6 @@ void main() {
     );
     await pump(tester, with_: busy);
     await tap(tester, 'inbox-chat-6');
-    await tap(tester, 'chat-more');
     await tap(tester, 'chat-things');
     expect(key('thing-photo-71'), findsOne);
     await tap(tester, 'things-files');
@@ -1275,9 +1280,9 @@ void main() {
           ..seenAt[2] = FakeInbox.ago(0),
       );
       await shot('list');
-      await tap(tester, 'inbox-unread');
+      await tap(tester, 'inbox-filter-unread');
       await shot('unread');
-      await tap(tester, 'inbox-unread');
+      await tap(tester, 'inbox-filter-all');
       await tap(tester, 'inbox-more');
       await tap(tester, 'inbox-status');
       await tap(tester, 'status-often-0');
@@ -1351,7 +1356,10 @@ void main() {
       await shot('all-emoji');
       await tap(tester, 'react-any-107-🎓');
       await shot('reaction');
-      await tap(tester, 'chat-more');
+      // (Beside the list it's a button of its own.)
+      if (key('chat-things').evaluate().isEmpty) {
+        await tap(tester, 'chat-more');
+      }
       await tap(tester, 'chat-things');
       await shot('things');
       await tester.binding.handlePopRoute();

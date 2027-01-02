@@ -23,7 +23,6 @@ import 'chat_motion.dart';
 import 'chat_poll.dart';
 import 'chat_source.dart';
 import 'chat_style.dart';
-import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
 import 'message_info.dart';
 import 'send_later.dart';
@@ -234,32 +233,45 @@ class ChatConversation extends ConsumerStatefulWidget {
 sealed class _Item {}
 
 class _Chip extends _Item {
-  _Chip(this.text, {this.key, this.strong = false, this.at});
+  _Chip(this.text, {this.key, this.strong = false, this.line = false, this.at});
   final String text;
   final Key? key;
   final bool strong;
+
+  /// With a line on each side: what's new starts here.
+  final bool line;
   final DateTime? at;
 }
 
-class _Said extends _Item {
-  _Said(this.m, {required this.first});
+/// Something somebody said: several within a few minutes go together.
+abstract class _Spoken extends _Item {
+  _Spoken(this.who, this.at);
+  final int who;
+  final DateTime at;
+  bool first = true;
+  bool last = true;
+
+  /// Whether [next] goes on from this one.
+  bool goesOn(_Spoken next) =>
+      next.who == who && next.at.difference(at).inMinutes < 5;
+}
+
+class _Said extends _Spoken {
+  _Said(this.m) : super(m.userId ?? 0, m.createdAt);
   final ReportComment m;
-  final bool first;
 }
 
 /// Older messages are on their way.
 class _Older extends _Item {}
 
-class _Leaving extends _Item {
-  _Leaving(this.out, {required this.first});
+class _Leaving extends _Spoken {
+  _Leaving(this.out, int me) : super(me, out.at);
   final Outgoing out;
-  final bool first;
 }
 
-class _Queued extends _Item {
-  _Queued(this.edit, {required this.first});
+class _Queued extends _Spoken {
+  _Queued(this.edit, int me) : super(me, edit.at);
   final QueuedEdit edit;
-  final bool first;
 }
 
 class _ChatConversationState extends ConsumerState<ChatConversation> {
@@ -513,6 +525,19 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         : ChatTick.seen;
   }
 
+  /// What [s] shows of how far it has got (others' messages: nothing).
+  ChatTick _tickFor(_Spoken s) => switch (s) {
+    _Said(:final m) =>
+      m.userId != _meta.myId || _chat.shownAs(m).deleted
+          ? ChatTick.none
+          : _tickOf(m),
+    _Queued(:final edit) =>
+      edit.error == null ? ChatTick.waiting : ChatTick.failed,
+    _Leaving(:final out) =>
+      out.problem == null ? ChatTick.waiting : ChatTick.failed,
+    _ => ChatTick.none,
+  };
+
   String _seenText(ReportComment m) {
     final others = _others.length;
     if (others == 0) return '';
@@ -567,12 +592,10 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final t = widget.task;
     final out = <_Item>[if (_chat.chat?.more ?? false) _Older()];
     DateTime? day;
-    int? last;
     void onDay(DateTime at) {
       final d = DateTime(at.year, at.month, at.day);
       if (d == day) return;
       day = d;
-      last = null;
       out.add(_Chip(_day(d), strong: true));
     }
 
@@ -599,9 +622,9 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                 : '${_chat.newCount} new messages',
             key: const ValueKey('chat-new'),
             strong: true,
+            line: true,
           ),
         );
-        last = null;
       }
       if (!m.isMessage) {
         out.add(
@@ -611,7 +634,6 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             at: m.createdAt,
           ),
         );
-        last = null;
         // A reviewer's note is something they said.
         final said =
             (m.kind == CommentKind.returned ||
@@ -619,20 +641,24 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             m.body.trim().isNotEmpty;
         if (!said) continue;
       }
-      final who = m.userId ?? 0;
-      out.add(_Said(m, first: last != who));
-      last = who;
+      out.add(_Said(m));
     }
     final me = _meta.myId;
     for (final q in queued) {
       onDay(q.at);
-      out.add(_Queued(q, first: last != me));
-      last = me;
+      out.add(_Queued(q, me));
     }
     for (final o in _chat.outgoing) {
       onDay(o.at);
-      out.add(_Leaving(o, first: last != me));
-      last = me;
+      out.add(_Leaving(o, me));
+    }
+    for (var i = 1; i < out.length; i++) {
+      if ((out[i - 1], out[i]) case (final _Spoken a, final _Spoken b)
+          when a.goesOn(b)) {
+        b.first = false;
+        // (One that got less far, or further, says so itself.)
+        a.last = _tickFor(a) != _tickFor(b);
+      }
     }
     return out;
   }
@@ -1036,14 +1062,13 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
 
   @override
   Widget build(BuildContext context) {
-    final c = ChatColors.of(context);
     final waiting = [
       for (final q in ref.watch(editQueueProvider))
         if (_chat.source.waits(q)) q,
     ];
     final list = ListenableBuilder(
       listenable: _chat,
-      builder: (context, _) => _list(context, c, waiting),
+      builder: (context, _) => _list(context, waiting),
     );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1066,7 +1091,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             ),
           ),
         Expanded(
-          child: ChatWallpaper(
+          child: ColoredBox(
+            color: context.clarity.surface,
             child: Column(
               children: [
                 Expanded(
@@ -1100,7 +1126,9 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                       if (_dragging)
                         Positioned.fill(
                           child: ColoredBox(
-                            color: c.paper.withValues(alpha: .9),
+                            color: context.clarity.surface.withValues(
+                              alpha: .9,
+                            ),
                             child: const Center(
                               child: TrText('Drop to send in the conversation'),
                             ),
@@ -1223,17 +1251,15 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     );
   }
 
-  Widget _list(BuildContext context, ChatColors c, List<QueuedEdit> waiting) {
+  Widget _list(BuildContext context, List<QueuedEdit> waiting) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: c.theirsMuted);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: context.clarity.textMuted,
+    );
     if (_chat.live && _chat.chat == null) {
       return Center(
         child: _chat.unreachable
-            ? Container(
-                decoration: BoxDecoration(
-                  color: c.paper,
-                  borderRadius: BorderRadius.circular(Dt.rMd),
-                ),
+            ? Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1267,7 +1293,9 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       controller: _scroll,
       // From the newest up: it opens at the end, and stays there.
       reverse: true,
-      padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
+      padding: context.sizes.isTouch
+          ? const EdgeInsets.fromLTRB(12, 12, 12, 14)
+          : const EdgeInsets.fromLTRB(16, 12, 16, 16),
       itemCount: items.length + 1,
       // A new message moves the others along: each stays itself (its photo,
       // what it's in the middle of).
@@ -1285,8 +1313,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
               key: ValueKey('chat-older'),
               what: 'Loading older messages',
             ),
-            final _Queued q => _queued(theme, c, q, byId),
-            final _Leaving o => _leaving(theme, c, o, byId),
+            final _Queued q => _queued(theme, q, byId),
+            final _Leaving o => _leaving(theme, o, byId),
           },
     );
     // With a mouse, words can be marked and copied (Ctrl+C); on a phone a
@@ -1308,10 +1336,29 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   };
 
   Widget _chip(_Chip chip) {
-    final text = _Pill(chip.text, textKey: chip.key, strong: chip.strong);
+    final c = context.clarity;
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Dt.s12),
+      child: Text(
+        chip.text,
+        key: chip.key,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: chip.line ? c.blue.fg : c.textMuted,
+          fontWeight: chip.strong ? FontWeight.w600 : null,
+        ),
+      ),
+    );
+    if (chip.line) {
+      final rule = Expanded(child: Divider(height: 1, color: c.border));
+      return Padding(
+        padding: const EdgeInsets.only(top: Dt.s16, bottom: Dt.s4),
+        child: Row(children: [rule, text, rule]),
+      );
+    }
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.only(top: Dt.s12),
         child: chip.at == null
             ? text
             : Tooltip(message: _time.format(chip.at!), child: text),
@@ -1350,16 +1397,17 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       ),
       mine: mine,
       first: said.first,
+      last: said.last,
       faces: _isGroup,
       name: _first(m.userName),
       body: m.body.trim(),
-      at: m.editedAt ?? m.createdAt,
+      at: m.createdAt,
       controller: _chat,
       message: m,
       meta: _meta,
       files: m.files,
       quote: m.deleted ? null : _quoteOf(m.parentId, byId),
-      tick: !mine || m.deleted ? ChatTick.none : _tickOf(m),
+      tick: _tickFor(said),
       seenBy: mine && !m.deleted ? _seenText(m) : '',
       lit: _lit == m.id,
       deleted: !m.deleted
@@ -1457,14 +1505,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
     final small = theme.textTheme.bodySmall?.copyWith(
       color: refused ? c.negativeFg : c.textMuted,
     );
-    // On plain paper: small words over the wallpaper are hard to read.
-    return Container(
-      margin: const EdgeInsets.only(top: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: ChatColors.of(context).paper,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
       child: Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -1493,12 +1535,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   }
 
   /// Written offline: kept on this device until there's a connection.
-  Widget _queued(
-    ThemeData theme,
-    ChatColors c,
-    _Queued item,
-    Map<int, ReportComment> byId,
-  ) {
+  Widget _queued(ThemeData theme, _Queued item, Map<int, ReportComment> byId) {
     final q = item.edit;
     final queue = ref.read(editQueueProvider.notifier);
     final refused = q.error != null;
@@ -1506,6 +1543,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       key: ValueKey('timeline-waiting-${q.id}'),
       mine: true,
       first: item.first,
+      last: item.last,
       name: _meta.myName,
       body: q.text ?? '',
       at: q.at,
@@ -1514,7 +1552,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
         ((q.params['p_reply'] ?? q.params['p_comment']) as num?)?.toInt(),
         byId,
       ),
-      tick: refused ? ChatTick.failed : ChatTick.waiting,
+      tick: _tickFor(item),
       below: _notGone(
         theme,
         text: refused ? 'Not sent: ${q.error}' : 'Waiting to send',
@@ -1530,7 +1568,6 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
 
   Widget _leaving(
     ThemeData theme,
-    ChatColors c,
     _Leaving item,
     Map<int, ReportComment> byId,
   ) {
@@ -1539,6 +1576,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       key: ValueKey('outgoing-${o.key}'),
       mine: true,
       first: item.first,
+      last: item.last,
       name: _meta.myName,
       body: o.body,
       at: o.at,
@@ -1546,7 +1584,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
       outgoing: o.files,
       card: o.card,
       quote: _quoteOf(o.reply, byId),
-      tick: o.problem == null ? ChatTick.waiting : ChatTick.failed,
+      tick: _tickFor(item),
       below: o.problem == null
           ? null
           : _notGone(
@@ -1584,34 +1622,27 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
   }
 }
 
-/// A few words on a small piece of paper in the middle: a day, or what
-/// happened.
+/// A day, over the messages.
 class _Pill extends StatelessWidget {
-  const _Pill(this.text, {super.key, this.textKey, this.strong = false});
+  const _Pill(this.text, {super.key});
 
   final String text;
-  final Key? textKey;
-  final bool strong;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = ChatColors.of(context);
+    final c = context.clarity;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: c.chip,
-        borderRadius: BorderRadius.circular(Dt.rMd),
-        boxShadow: context.clarity.shadowCard,
+        color: c.surfaceRaised,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(Dt.rPill),
+        boxShadow: c.shadowCard,
       ),
       child: Text(
         text,
-        key: textKey,
-        textAlign: TextAlign.center,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: c.chipText,
-          fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
-        ),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -1632,7 +1663,7 @@ class _DayOver extends StatelessWidget {
           duration: Motion.of(context, Motion.fast),
           child: text == null
               ? const SizedBox.shrink()
-              : _Pill(text, key: ValueKey('chat-day-$text'), strong: true),
+              : _Pill(text, key: ValueKey('chat-day-$text')),
         ),
       ),
     );
@@ -1648,18 +1679,18 @@ class _ToEnd extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = ChatColors.of(context);
+    final c = context.clarity;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         FloatingActionButton.small(
           key: const ValueKey('chat-to-end'),
           heroTag: null,
-          shape: const CircleBorder(),
+          shape: CircleBorder(side: BorderSide(color: c.border)),
           elevation: 2,
           tooltip: 'To the newest message',
-          backgroundColor: c.chip,
-          foregroundColor: c.chipText,
+          backgroundColor: c.surfaceRaised,
+          foregroundColor: c.textSecondary,
           onPressed: onPressed,
           child: const Icon(Icons.keyboard_arrow_down_rounded),
         ),
@@ -1708,30 +1739,24 @@ class _TypingRow extends StatelessWidget {
               label: text,
               child: Padding(
                 key: const ValueKey('chat-typing'),
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(
-                      width: faces ? 42 : BubblePainter.point,
+                      width: faces ? ChatBubble.gutter : 0,
                       child: faces && who != null
                           ? Align(
                               alignment: Alignment.topLeft,
-                              child: PersonFace(who!, size: 30),
+                              child: PersonFace(who!, size: 28),
                             )
                           : null,
                     ),
                     CustomPaint(
-                      painter: BubblePainter(
-                        color: c.theirs,
-                        mine: false,
-                        tail: true,
-                        shadow:
-                            Theme.of(context).brightness == Brightness.light,
-                      ),
+                      painter: BubblePainter(color: c.theirs, edge: c.edge),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 13),
-                        child: TypingDots(color: c.theirsMuted),
+                        padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+                        child: TypingDots(color: c.muted),
                       ),
                     ),
                   ],
@@ -1758,13 +1783,12 @@ class _Pickable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = ChatColors.of(context);
     return Semantics(
       checked: onTap == null ? null : on,
       button: onTap != null,
       child: AnimatedContainer(
         duration: Motion.of(context, Motion.press),
-        color: on ? c.gold.withValues(alpha: .18) : Colors.transparent,
+        color: on ? context.clarity.selectedBg : Colors.transparent,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -1808,8 +1832,8 @@ class ChatTopBar extends StatelessWidget {
     final c = context.clarity;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(bottom: BorderSide(color: c.border)),
+        color: c.fill,
+        border: Border(bottom: BorderSide(color: c.borderSubtle)),
       ),
       child: Material(
         type: MaterialType.transparency,

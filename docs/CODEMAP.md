@@ -121,6 +121,7 @@ Design tokens: sizes, colours, the light and dark palettes.
 | [button_styles.dart](../lib/design/button_styles.dart) | How much a button matters. | ButtonKind, ButtonSize, buttonStyle() |
 | [clarity.dart](../lib/design/clarity.dart) | The colours of the design system, light and dark. Read them with `context.clarity` or `Clarity.of(theme)`; no page writes a colour of its own. test/design_system_test.dart checks that every pair is readable. | ToneSet, Clarity, ClarityContext |
 | [logo_shapes.dart](../lib/design/logo_shapes.dart) | Draws the gold line from [from] to [to] of its length (0: its left end, 1: its right). It follows the line's bends, and ends square across it as the line itself does. | paintLogoLine() |
+| [navy_panel.dart](../lib/design/navy_panel.dart) | The office's navy with its gold: the panels that greet (sign-in, Home, an assigned task, Settings › Updates). | NavyPanel, navyButton() |
 | [tone.dart](../lib/design/tone.dart) | The tones a tag, notice or notification can take (their colours, light and dark: toneColors in screens/daily_reports/report_style.dart). | Tone |
 
 ### `lib/l10n/`
@@ -300,9 +301,8 @@ Reading and writing the device database.
 | [chat_poll.dart](../lib/screens/daily_reports/chat/chat_poll.dart) | A poll in a message: its question, the answers with how many chose each, and who did. A press votes; pressed again it's taken back. | votesText(), ChatPollCard, showPollVotes(), showAddAnswer(), NewPoll, showPollMaker() |
 | [chat_shared_card.dart](../lib/screens/daily_reports/chat/chat_shared_card.dart) | Something of the app in a message: what it is, its name and the few facts that matter, as they are now. Pressed, it opens. | sharedIcon(), sharedTab(), sharedTitle(), paymentName(), openSharedCard(), showPaymentCard(), ChatSharedCard |
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | draftKeyOf(), ChatSource, TaskChatSource, InboxChatSource |
-| [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | The conversation's own colours: a warm paper, your messages in the office's navy with its gold, others' on white. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName(), navyButton() |
+| [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | A conversation's colours, from the app's own: your messages in its pale blue, others' on white with an edge, as cards are. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName() |
 | [chat_ticks.dart](../lib/screens/daily_reports/chat/chat_ticks.dart) | One tick: sent, and whoever it's for is offline. Two: it's with them. Two in colour ([color]): they've opened it. | ChatTicks |
-| [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | The conversation's wallpaper: small line drawings of the office's work (caps, passports, planes, certificates) and its mark, repeated. They are drawn once into one small picture, which is then repeated: | ChatWallpaper, paintWallpaperTile(), wallpaperPath(), softBeside(), NavyPanel |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat(), pickTask() |
 | [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, whom it has only reached, and whom it hasn't yet. | showMessageInfo() |
 | [send_later.dart](../lib/screens/daily_reports/chat/send_later.dart) | "today at 17:00", "tomorrow at 08:00", "Monday 4 January at 08:00". | timeWords(), sendTimes(), pickTimeAhead(), laterWords(), showLater() |
@@ -919,6 +919,7 @@ Shared widgets used across pages.
 | [motion.dart](../lib/widgets/motion.dart) | The app's motion: short, quiet and purposeful. Everything here turns off when the device asks for reduced motion. | Motion, tickFelt(), RevealWhen, SmoothSize, RiseSwitcher, LightFade, LightFadeTransition, RenderLightFade, FadeSlideIn, AnimatedValueText, GrowIn, AnimatedFraction, LiveDot, PhonePageRoute +3 more |
 | [notification_card.dart](../lib/widgets/notification_card.dart) | The card of a [NotificationNotice]. All of it opens what it's about; it's swiped away up or to the side, or closed with its ✕. | NotificationNotice, NotificationCard |
 | [numeric_field.dart](../lib/widgets/numeric_field.dart) | A fast numeric field for cumulative client counts. - Non-negative integers only; empty counts as 0. - Content is fully selected on focus so typing replaces it instantly. | NumericField, PlusOne |
+| [office_drawings.dart](../lib/widgets/office_drawings.dart) | The panel's colour with the conversations' drawings faintly on it. | wallpaperPath(), softBeside(), NavyPanel |
 | [offline_details.dart](../lib/widgets/offline_details.dart) | "You're offline": since when, what waits on this device, what still works, and Try again. | showOfflineDetails() |
 | [panels.dart](../lib/widgets/panels.dart) | Cards side by side, [perRow] to a row, all in a row as tall as the tallest. | EvenRows, PanelTone, AppPanel, NewExistingLegend, ChartDay, StackedDayChart |
 | [password_strength.dart](../lib/widgets/password_strength.dart) | Three bars and a word under a new password: how hard it is to guess. Nothing until something is typed. | PasswordStrengthLine |
@@ -2085,7 +2086,6 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [change_history_test.dart](../test/change_history_test.dart) | Recent changes: the person's own last changes on this device, each with Undo, refused when someone changed it again since. |
 | [chat_book_test.dart](../test/chat_book_test.dart) | Tests: an answer that comes after signing out is not kept |
 | [chat_motion_test.dart](../test/chat_motion_test.dart) | How the Inbox and conversations move: once, only when something happens, |
-| [chat_wallpaper_test.dart](../test/chat_wallpaper_test.dart) | Tests: every drawing is used, and stays on its sheet; no two drawings are over each other, across the edges too; drawn once it’s there, in light and dark, and let go |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
 | [client_timeline_test.dart](../test/client_timeline_test.dart) | Batch H: a client's timeline, their documents' expiry dates (with the "Expiring soon" filter) and files dropped on their Drive folder. |
@@ -2142,6 +2142,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [news_today_test.dart](../test/news_today_test.dart) | The online functions the Today tab and News AI settings use. |
 | [notifications_sheet_test.dart](../test/notifications_sheet_test.dart) | The list under the bell, and Settings › Notifications: the sound, the preview and the test. |
 | [numeric_field_test.dart](../test/numeric_field_test.dart) | A tracker cell is given a focus node that lives longer than the cell. |
+| [office_drawings_test.dart](../test/office_drawings_test.dart) | Tests: every drawing is used, and stays on its sheet; no two drawings are over each other, across the edges too |
 | [offline_queue_test.dart](../test/offline_queue_test.dart) | 45: quick edits made offline (comments, steps, snoozes, pins, student changes) wait on the device and are sent, in order, when the connection is back. |
 | [offline_signin_limits_test.dart](../test/offline_signin_limits_test.dart) | Signing in without internet: a limit on wrong passwords, and no offline |
 | [open_outside_test.dart](../test/open_outside_test.dart) | What may be opened outside the app. |

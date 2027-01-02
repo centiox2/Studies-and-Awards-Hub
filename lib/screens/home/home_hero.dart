@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/navy_panel.dart';
 import '../../services/daily_reports_service.dart';
 import '../../widgets/drifting_drawings.dart';
 import '../../widgets/app_layout.dart';
 import '../../widgets/menu_row.dart';
 import '../bar_actions.dart' show BarAction;
-import '../daily_reports/chat/chat_style.dart';
 import 'home_data.dart';
 import '../../l10n/words.dart';
 
@@ -36,7 +36,7 @@ class HomeHero extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     // Phones say hello in the page's large title.
     final sidebar = AppLayout.sidebar(context);
     final day = ref.watch(homeDayProvider);
@@ -54,8 +54,8 @@ class HomeHero extends ConsumerWidget {
       key: const ValueKey('home-hero'),
       borderRadius: BorderRadius.circular(Dt.rLg),
       child: DriftingDrawings.panel(
-        look.mine,
-        line: look.mineText.withValues(alpha: .07),
+        look.bg,
+        line: look.text.withValues(alpha: .07),
         gold: look.gold.withValues(alpha: .22),
         child: Padding(
           padding: EdgeInsets.all(sidebar ? Dt.s24 : Dt.s16),
@@ -72,7 +72,7 @@ class HomeHero extends ConsumerWidget {
                         Text(
                           date,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: look.mineMuted,
+                            color: look.muted,
                           ),
                         ),
                         if (sidebar) ...[
@@ -82,7 +82,7 @@ class HomeHero extends ConsumerWidget {
                             child: Text(
                               ref.watch(homeGreetingProvider),
                               style: theme.textTheme.headlineMedium?.copyWith(
-                                color: look.mineText,
+                                color: look.text,
                               ),
                             ),
                           ),
@@ -102,7 +102,7 @@ class HomeHero extends ConsumerWidget {
                       (sidebar
                               ? theme.textTheme.bodyLarge
                               : theme.textTheme.titleMedium)
-                          ?.copyWith(color: look.mineText),
+                          ?.copyWith(color: look.text),
                 ),
               ],
               if (ordered.isNotEmpty) ...[
@@ -280,11 +280,11 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     return Semantics(
       button: true,
       child: Material(
-        color: look.mineSoft,
+        color: look.soft,
         borderRadius: BorderRadius.circular(Dt.rMd),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -302,7 +302,7 @@ class _Tile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: look.mineText, height: 1.2),
+                      ?.copyWith(color: look.text, height: 1.2),
                 ),
               ],
             ),

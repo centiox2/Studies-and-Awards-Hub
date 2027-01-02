@@ -28,7 +28,6 @@ class ChatPollCard extends StatefulWidget {
     required this.question,
     required this.poll,
     required this.me,
-    required this.mine,
     required this.width,
     required this.base,
     required this.small,
@@ -42,8 +41,6 @@ class ChatPollCard extends StatefulWidget {
   final ChatPoll poll;
   final int me;
 
-  /// In this person's own message (its colours).
-  final bool mine;
   final double width;
   final TextStyle base;
   final TextStyle small;
@@ -143,9 +140,8 @@ class _ChatPollCardState extends State<ChatPollCard> {
     final now = DateTime.now();
     final over = w.poll.over(now);
     final can = !over && w.onVote != null;
-    // Marks in gold on the navy of one's own, else in the app's accent.
-    final mark = w.mine ? c.gold : context.clarity.accent;
-    final link = w.mine ? c.gold : c.link;
+    final mark = context.clarity.accent;
+    final link = c.link;
     final counts = [for (var i = 0; i < w.poll.options.length; i++) count(i)];
     final top = counts.fold(0, (a, b) => a > b ? a : b);
     final ends = w.poll.ends;

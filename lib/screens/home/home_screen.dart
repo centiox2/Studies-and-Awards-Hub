@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/navy_panel.dart';
 import '../../services/daily_reports_service.dart' show reportsChangedProvider;
 import '../../services/follow_ups.dart';
 import '../../services/inbox_service.dart' show inboxCountProvider;
@@ -20,7 +21,6 @@ import '../../widgets/clarity.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/sync_status.dart';
 import '../bar_actions.dart' show BarAction;
-import '../daily_reports/chat/chat_style.dart' show ChatColors;
 import '../daily_reports/notifications_sheet.dart'
     show ReportBell, bellEverywhereProvider;
 import '../dashboard/overview_cards.dart' show NewsHeadlinesPanel;
@@ -225,7 +225,7 @@ class _PageButtons extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     Widget onPanel(Widget child) => Material(
       color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(Dt.rSm),
@@ -247,7 +247,7 @@ class _PageButtons extends ConsumerWidget {
           key: const ValueKey('home-customise'),
           tooltip: 'Customise Home',
           onPressed: onCustomise,
-          color: look.mineText,
+          color: look.text,
           icon: const Icon(Icons.tune, size: 20),
         ),
       ],

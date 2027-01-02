@@ -50,18 +50,20 @@ class ChatFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (name case final name?) return PersonFace(name, size: size);
-    final c = context.clarity;
-    final look = office ? c.tone(Tone.blue) : null;
+    final look = context.clarity.tone(
+      office
+          ? Tone.purple
+          : icon == AppIcons.task
+          ? Tone.amber
+          : Tone.blue,
+    );
     final plain = ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: look?.bg ?? c.neutralBg,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, size: size * .5, color: look?.fg ?? c.textSecondary),
+        decoration: BoxDecoration(color: look.bg, shape: BoxShape.circle),
+        child: Icon(icon, size: size * .5, color: look.fg),
       ),
     );
     if ((chat, picture) case (final chat?, final no?)) {

@@ -294,6 +294,9 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
     }
   }
 
+  void _find() => unawaited(_go(() => findInChat(context, widget.chat)));
+  void _things() => unawaited(_go(() => showChatThings(context, _chat)));
+
   List<PhoneMenuItem> get _items {
     final info = _chat.chat?.info;
     if (info == null) return const [];
@@ -312,18 +315,21 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
           label: 'See their profile',
           onTap: _profile,
         ),
-      (
-        key: const ValueKey('chat-find'),
-        icon: AppIcons.search,
-        label: 'Search in this chat',
-        onTap: () => _go(() => findInChat(context, widget.chat)),
-      ),
-      (
-        key: const ValueKey('chat-things'),
-        icon: Icons.photo_library_outlined,
-        label: 'Photos, files and links',
-        onTap: () => _go(() => showChatThings(context, _chat)),
-      ),
+      // (Beside the list they're buttons of their own.)
+      if (widget.page) ...[
+        (
+          key: const ValueKey('chat-find'),
+          icon: AppIcons.search,
+          label: 'Search in this chat',
+          onTap: _find,
+        ),
+        (
+          key: const ValueKey('chat-things'),
+          icon: Icons.photo_library_outlined,
+          label: 'Photos, files and links',
+          onTap: _things,
+        ),
+      ],
       (
         key: const ValueKey('chat-mute'),
         icon: info.muted
@@ -539,7 +545,6 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
               6,
             ),
             decoration: BoxDecoration(
-              color: c.surface,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
@@ -552,6 +557,21 @@ class _ChatPaneState extends ConsumerState<ChatPane> {
                     onPressed: back,
                   ),
                 Expanded(child: _who(context)),
+                if (menu.isNotEmpty) ...[
+                  const SizedBox(width: Dt.s8),
+                  AppIconButton(
+                    AppIcons.search,
+                    key: const ValueKey('chat-find'),
+                    name: 'Search in this chat',
+                    onPressed: _find,
+                  ),
+                  AppIconButton(
+                    Icons.photo_library_outlined,
+                    key: const ValueKey('chat-things'),
+                    name: 'Photos, files and links',
+                    onPressed: _things,
+                  ),
+                ],
                 PhoneMoreMenu(key: const ValueKey('chat-more'), items: menu),
               ],
             ),

@@ -489,7 +489,7 @@ class _ShareWindowState extends ConsumerState<_ShareWindow> {
   Widget build(BuildContext context) {
     final c = ChatColors.of(context);
     final base = Theme.of(context).textTheme.bodyMedium!
-        .copyWith(color: c.theirsText);
+        .copyWith(color: c.text);
     return AppWindow(
       title: 'Share to ${widget.name}',
       width: WindowWidth.small,
@@ -511,7 +511,7 @@ class _ShareWindowState extends ConsumerState<_ShareWindow> {
               soft: c.theirsSoft,
               base: base,
               small: Theme.of(context).textTheme.bodySmall!
-                  .copyWith(color: c.theirsMuted),
+                  .copyWith(color: c.muted),
               going: true,
             ),
           ),

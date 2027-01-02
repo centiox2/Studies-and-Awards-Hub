@@ -12,6 +12,10 @@ Everything a page shows comes from two places:
 
 All of them are shown in the app under Settings › Help (admins).
 
+The navy panels with the office's drawings (sign-in, Home, Settings › Updates) take
+their colours from `NavyPanel` (`lib/design/navy_panel.dart`); nothing else is navy but
+the main button and the counts.
+
 ## The check
 
 `dart run tool/style_check.dart` runs with every push. It fails when a page

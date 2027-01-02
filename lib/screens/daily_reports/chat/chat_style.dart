@@ -6,99 +6,63 @@ import '../../../models/inbox.dart';
 import '../../../widgets/mentions.dart' show mentionPattern;
 import '../../../services/open_outside.dart';
 
-/// The conversation's own colours: a warm paper, your messages in the
-/// office's navy with its gold, others' on white.
+/// A conversation's colours, from the app's own: your messages in its pale
+/// blue, others' on white with an edge, as cards are.
 class ChatColors {
   const ChatColors._({
-    required this.paper,
-    required this.wallLine,
-    required this.wallGold,
-    required this.chip,
-    required this.chipText,
     required this.mine,
-    required this.mineText,
     required this.mineSoft,
-    required this.mineMuted,
     required this.theirs,
-    required this.theirsText,
     required this.theirsSoft,
-    required this.theirsMuted,
-    required this.gold,
-    required this.bar,
-    required this.wave,
+    required this.edge,
+    required this.text,
+    required this.muted,
     required this.link,
+    required this.wave,
   });
 
-  final Color paper;
+  factory ChatColors._from(Clarity c) {
+    final dark = c.brightness == Brightness.dark;
+    return ChatColors._(
+      mine: c.blue.bg,
+      mineSoft: dark
+          ? Color.alphaBlend(c.text.withValues(alpha: .08), c.blue.bg)
+          : c.surface,
+      theirs: dark ? c.surfaceRaised : c.surface,
+      theirsSoft: dark ? c.neutral.bg : c.fill,
+      edge: dark ? c.borderStrong : c.border,
+      text: c.text,
+      muted: c.textMuted,
+      link: c.blue.fg,
+      wave: c.faint,
+    );
+  }
 
-  /// The drawings on the paper (chat_wallpaper.dart): faint, so words over
-  /// them stay easy to read.
-  final Color wallLine;
-  final Color wallGold;
-  final Color chip;
-  final Color chipText;
-
-  /// Your own message, what's quoted or attached in it, and its time.
+  /// Your own message, and what's quoted or attached in it.
   final Color mine;
-  final Color mineText;
   final Color mineSoft;
-  final Color mineMuted;
   final Color theirs;
-  final Color theirsText;
   final Color theirsSoft;
-  final Color theirsMuted;
-  final Color gold;
 
-  /// Behind the message box.
-  final Color bar;
-  final Color wave;
+  /// Round others' messages.
+  final Color edge;
+  final Color text;
+
+  /// Times, and what goes with a message.
+  final Color muted;
   final Color link;
 
-  static const _light = ChatColors._(
-    paper: Color(0xFFF3F0E4),
-    wallLine: Color(0xFFE2DBC5),
-    wallGold: Color(0xFFF0D596),
-    chip: Color(0xFFFFFFFF),
-    chipText: Color(0xFF3C4149),
-    mine: Dt.brandNavy,
-    mineText: Color(0xFFFFFFFF),
-    mineSoft: Color(0xFF26375F),
-    mineMuted: Color(0xFFB9C3D9),
-    theirs: Color(0xFFFFFFFF),
-    theirsText: Color(0xFF1F2023),
-    theirsSoft: Color(0xFFF3F0E4),
-    theirsMuted: Color(0xFF66656E),
-    gold: Clarity.gold,
-    bar: Color(0xFFF3F3F4),
-    wave: Color(0xFFB6BACB),
-    link: Color(0xFF1D4ED8),
-  );
+  /// A voice message's bars.
+  final Color wave;
 
-  static const _dark = ChatColors._(
-    paper: Color(0xFF0E0F0F),
-    wallLine: Color(0xFF1E2126),
-    wallGold: Color(0xFF3A3013),
-    chip: Color(0xFF1C1C1F),
-    chipText: Color(0xFFD0D6E0),
-    mine: Color(0xFF14336E),
-    mineText: Color(0xFFF7F8F8),
-    mineSoft: Color(0xFF274781),
-    mineMuted: Color(0xFFB9C3D9),
-    theirs: Color(0xFF1F2023),
-    theirsText: Color(0xFFF7F8F8),
-    theirsSoft: Color(0xFF2B2C30),
-    theirsMuted: Color(0xFF9DA2AC),
-    gold: Clarity.gold,
-    bar: Color(0xFF161718),
-    wave: Color(0xFF5B606B),
-    link: Color(0xFFA9C3FF),
-  );
+  static final _light = ChatColors._from(Clarity.light);
+  static final _dark = ChatColors._from(Clarity.dark);
 
   static ChatColors of(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? _dark : _light;
 }
 
-/// The colour of someone's name over what they write: their disc's
+/// The colour of someone's name where they're quoted: their disc's
 /// ([Clarity.person]), dark or light enough to read on a bubble.
 Color chatName(Clarity c, String name) {
   final dark = c.brightness == Brightness.dark;
@@ -112,58 +76,33 @@ Color chatName(Clarity c, String name) {
   };
 }
 
-/// A message's shape: rounded, its top corner drawn out to a point towards
-/// whoever wrote it when it's the first of theirs.
+/// A message's shape: rounded as cards are, others' with an edge.
 class BubblePainter extends CustomPainter {
-  const BubblePainter({
-    required this.color,
-    required this.mine,
-    required this.tail,
-    required this.shadow,
-  });
+  const BubblePainter({required this.color, this.edge});
 
   final Color color;
-  final bool mine;
-  final bool tail;
-  final bool shadow;
-
-  static const radius = Radius.circular(Dt.rMd);
-
-  /// How far the point reaches out.
-  static const point = 8.0;
+  final Color? edge;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final box = RRect.fromRectAndCorners(
+    final box = RRect.fromRectAndRadius(
       Offset.zero & size,
-      topLeft: tail && !mine ? Radius.zero : radius,
-      topRight: tail && mine ? Radius.zero : radius,
-      bottomLeft: radius,
-      bottomRight: radius,
+      const Radius.circular(Dt.rMd),
     );
-    final path = Path()..addRRect(box);
-    if (tail) {
-      final x = mine ? size.width : 0.0;
-      final out = mine ? point : -point;
-      path.addPath(
-        Path()
-          ..moveTo(x, 0)
-          ..lineTo(x + out, 0)
-          ..lineTo(x, 9)
-          ..close(),
-        Offset.zero,
+    canvas.drawRRect(box, Paint()..color = color);
+    if (edge case final edge?) {
+      canvas.drawRRect(
+        box.deflate(.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = edge,
       );
     }
-    if (shadow) canvas.drawShadow(path, const Color(0x66000000), 1, false);
-    canvas.drawPath(path, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(BubblePainter old) =>
-      old.color != color ||
-      old.mine != mine ||
-      old.tail != tail ||
-      old.shadow != shadow;
+      old.color != color || old.edge != edge;
 }
 
 /// Opens [page] in the browser (a task's own link: in this app).
@@ -210,7 +149,6 @@ class ChatWords extends StatefulWidget {
     required this.style,
     required this.mention,
     required this.link,
-    this.after,
     this.maxLines,
     this.mentionLook,
     this.selectable = false,
@@ -221,8 +159,6 @@ class ChatWords extends StatefulWidget {
   final Color mention;
   final Color link;
 
-  /// Room kept after the last word (the time sits there).
-  final Size? after;
   final int? maxLines;
 
   /// How an @name looks (null: bold, in [mention]).
@@ -313,25 +249,10 @@ class _ChatWordsState extends State<ChatWords> {
 
   @override
   Widget build(BuildContext context) {
-    // Flutter makes what's between the words as much larger as the words
-    // are; the room was measured that large already.
-    final letter = widget.style.fontSize ?? 14;
-    final scaled = MediaQuery.textScalerOf(context).scale(letter) / letter;
     return widget.selectable
         ? SelectableText.rich(TextSpan(children: _spans), style: widget.style)
         : Text.rich(
-            TextSpan(
-              children: [
-                ..._spans,
-                if (widget.after case final room?)
-                  WidgetSpan(
-                    child: SizedBox(
-                      width: room.width / scaled,
-                      height: room.height / scaled,
-                    ),
-                  ),
-              ],
-            ),
+            TextSpan(children: _spans),
             maxLines: widget.maxLines,
             overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
             style: widget.style,
@@ -373,35 +294,3 @@ String sharedName(SharedCard card) => switch (card.kind) {
   SharedKind.page => 'Page',
   null => 'Something from S&A Hub',
 };
-
-/// A button on the navy of [ChatColors.mine] (Home's panel, Settings ›
-/// Updates): gold for the main one, a lighter navy for the others.
-ButtonStyle navyButton(
-  BuildContext context, {
-  required bool main,
-  bool tall = false,
-}) {
-  final look = ChatColors.of(context);
-  final sizes = context.sizes;
-  final letters = Theme.of(context).textTheme;
-  final words = sizes.isTouch ? letters.titleSmall : letters.labelLarge;
-  final ink = main ? Dt.brandNavy : look.mineText;
-  return TextButton.styleFrom(
-    backgroundColor: main ? look.gold : look.mineSoft,
-    foregroundColor: ink,
-    // The theme's own buttons have quieter icons; not on navy.
-    iconColor: ink,
-    disabledBackgroundColor: look.mineSoft,
-    disabledForegroundColor: look.mineMuted,
-    disabledIconColor: look.mineMuted,
-    overlayColor: ink,
-    side: BorderSide.none,
-    minimumSize: Size(0, sizes.isTouch || tall ? 48 : 40),
-    padding: const EdgeInsets.symmetric(horizontal: Dt.s16),
-    textStyle: words?.copyWith(fontWeight: FontWeight.w600),
-    visualDensity: VisualDensity.standard,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(sizes.radius),
-    ),
-  );
-}

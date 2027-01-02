@@ -952,6 +952,7 @@ class UnderlineTabs<T> extends StatefulWidget {
     this.stackTrailingOnNarrow = false,
     this.wrapTabs = false,
     this.badges = const {},
+    this.keys = const {},
     this.cameFrom,
   });
 
@@ -962,6 +963,9 @@ class UnderlineTabs<T> extends StatefulWidget {
   /// A count or a short note after a tab's label: (text, strong). Strong
   /// ones ("2 to review") are tinted; others are a quiet number.
   final Map<T, (String, bool)> badges;
+
+  /// A key for a tab, where its label isn't enough (null: `tab-label`).
+  final Map<T, Key> keys;
 
   /// (value, label) for each tab.
   final List<(T, String)> tabs;
@@ -1010,7 +1014,7 @@ class _UnderlineTabsState<T> extends State<UnderlineTabs<T>> {
           button: true,
           child: _Tab(
             place: keys[i],
-            key: ValueKey('tab-$label'),
+            key: widget.keys[value] ?? ValueKey('tab-$label'),
             label: label,
             count: short
                 ? badges[value]?.$1.split(' ').first

@@ -47,10 +47,14 @@ class ChatQuote {
 
 /// What a [ChatBubble] shows and what can be done with it.
 class ChatBubble extends StatefulWidget {
+  /// Others' faces sit in this much room.
+  static const gutter = 36.0;
+
   const ChatBubble({
     super.key,
     required this.mine,
     required this.first,
+    this.last = true,
     required this.name,
     required this.body,
     required this.at,
@@ -78,9 +82,12 @@ class ChatBubble extends StatefulWidget {
 
   final bool mine;
 
-  /// The first of several in a row by the same person: it has the point,
-  /// and their name and initial.
+  /// The first of several in a row by the same person: others' have their
+  /// name, their face and the time over it.
   final bool first;
+
+  /// The last of them: one's own have the time and the ticks under it.
+  final bool last;
   final String name;
 
   final String body;
@@ -174,9 +181,6 @@ class _ChatBubbleState extends State<ChatBubble>
     super.dispose();
   }
 
-  /// Others' initials sit in this much room.
-  static const _gutter = 42.0;
-
   @override
   Widget build(BuildContext context) {
     final w = widget;
@@ -185,8 +189,8 @@ class _ChatBubbleState extends State<ChatBubble>
     final reactions = w.message?.reactions ?? const <CommentReaction>[];
     return LayoutBuilder(
       builder: (context, box) {
-        final gutter = w.faces ? _gutter : BubblePainter.point;
-        final room = box.maxWidth - (w.mine ? 0 : gutter) - 10;
+        final gutter = w.faces ? ChatBubble.gutter : 0.0;
+        final room = box.maxWidth - (w.mine ? 0 : gutter);
         final widest = math.min(math.min(room, box.maxWidth * .86), 460.0);
         final bubble = _bubble(context, theme, c, widest);
         final column = Column(
@@ -195,6 +199,7 @@ class _ChatBubbleState extends State<ChatBubble>
               : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!w.mine && w.first) _head(theme, c),
             bubble,
             // (The first one makes room for itself.)
             if (reactions.isNotEmpty)
@@ -203,11 +208,16 @@ class _ChatBubbleState extends State<ChatBubble>
                 mine: w.mine,
                 child: _reactions(theme, c, reactions),
               ),
+            if (_foot(theme, c) case final foot?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 3, 2, 0),
+                child: foot,
+              ),
             ?w.below,
           ],
         );
         return Padding(
-          padding: EdgeInsets.only(top: w.first ? 8 : 3),
+          padding: EdgeInsets.only(top: w.first ? 12 : 4),
           child: Row(
             mainAxisAlignment: w.mine
                 ? MainAxisAlignment.end
@@ -220,7 +230,7 @@ class _ChatBubbleState extends State<ChatBubble>
                   child: w.first && w.faces
                       ? Align(
                           alignment: Alignment.topLeft,
-                          child: PersonFace(w.name, size: 30),
+                          child: PersonFace(w.name, size: 28),
                         )
                       : null,
                 ),
@@ -228,8 +238,6 @@ class _ChatBubbleState extends State<ChatBubble>
                 constraints: BoxConstraints(maxWidth: widest),
                 child: column,
               ),
-              // Room for the point.
-              if (w.mine) const SizedBox(width: BubblePainter.point),
             ],
           ),
         );
@@ -244,8 +252,8 @@ class _ChatBubbleState extends State<ChatBubble>
     double widest,
   ) {
     final w = widget;
-    final fg = w.mine ? c.mineText : c.theirsText;
-    final muted = w.mine ? c.mineMuted : c.theirsMuted;
+    final fg = c.text;
+    final muted = c.muted;
     final soft = w.mine ? c.mineSoft : c.theirsSoft;
     final base = (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
       height: 1.4,
@@ -256,8 +264,6 @@ class _ChatBubbleState extends State<ChatBubble>
       height: 1.2,
       color: muted,
     );
-    final stamp = _stamp(small, c);
-    final stampRoom = _stampRoom(context, small);
     final message = w.message;
     final photos = [
       for (final f in w.files)
@@ -293,27 +299,19 @@ class _ChatBubbleState extends State<ChatBubble>
                   ),
                   mention: muted,
                   link: muted,
-                  after: stampRoom,
                 ),
               ),
             ],
           )
         : w.body.isEmpty || message?.poll != null
         ? null
-        : ChatWords(
-            w.body,
-            style: base,
-            mention: w.mine ? c.gold : c.link,
-            link: w.mine ? c.gold : c.link,
-            after: stampRoom,
-          );
+        : ChatWords(w.body, style: base, mention: c.link, link: c.link);
     final cards = [
       if (message?.poll case final poll? when w.deleted == null)
         ChatPollCard(
           question: w.body,
           poll: poll,
           me: w.controller.me,
-          mine: w.mine,
           width: wide,
           base: base,
           small: small.copyWith(height: 1.4),
@@ -372,27 +370,13 @@ class _ChatBubbleState extends State<ChatBubble>
           base: base,
           small: small,
         ),
-      for (final f in voices)
-        ChatVoice(file: f, controller: w.controller, mine: w.mine),
+      for (final f in voices) ChatVoice(file: f, controller: w.controller),
       ...sending,
     ];
     final inside = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!w.mine && w.first && w.faces)
-          _in(
-            Text(
-              w.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: base.copyWith(
-                fontSize: theme.textTheme.labelMedium?.fontSize,
-                fontWeight: FontWeight.w600,
-                color: chatName(Clarity.of(theme), w.name),
-              ),
-            ),
-          ),
         if (message?.forwarded ?? false)
           _in(
             Row(
@@ -433,25 +417,20 @@ class _ChatBubbleState extends State<ChatBubble>
                   constraints: BoxConstraints(maxWidth: wide),
                   child: _in(words),
                 ),
-        // Nothing to sit beside: the time has a line of its own.
-        if (words == null) SizedBox(height: stampRoom.height + 2),
       ],
     );
     final painted = AnimatedBuilder(
       animation: _light ?? kAlwaysDismissedAnimation,
-      child: Stack(
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(6, cards.isEmpty ? 7 : 5, 6, 7),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: stampRoom.width + 8),
-              child: w.quote != null && cards.isEmpty
-                  ? IntrinsicWidth(child: inside)
-                  : inside,
-            ),
-          ),
-          Positioned(right: 11, bottom: 6, child: stamp),
-        ],
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          6,
+          cards.isEmpty ? 7 : 4,
+          6,
+          words == null ? 4 : 7,
+        ),
+        child: w.quote != null && cards.isEmpty
+            ? IntrinsicWidth(child: inside)
+            : inside,
       ),
       builder: (context, child) {
         final own = w.mine ? c.mine : c.theirs;
@@ -460,10 +439,11 @@ class _ChatBubbleState extends State<ChatBubble>
           painter: BubblePainter(
             color: light == 0
                 ? own
-                : Color.alphaBlend(c.gold.withValues(alpha: .3 * light), own),
-            mine: w.mine,
-            tail: w.first,
-            shadow: theme.brightness == Brightness.light,
+                : Color.alphaBlend(
+                    Clarity.gold.withValues(alpha: .3 * light),
+                    own,
+                  ),
+            edge: w.mine ? null : c.edge,
           ),
           child: child,
         );
@@ -548,39 +528,49 @@ class _ChatBubbleState extends State<ChatBubble>
   static Widget _in(Widget child) =>
       Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: child);
 
-  String get _time => widget.message?.editedAt != null && widget.deleted == null
-      ? 'Edited ${_clock.format(widget.at)}'
-      : _clock.format(widget.at);
+  bool get _edited =>
+      widget.message?.editedAt != null && widget.deleted == null;
 
   static const _tickSize = 16.0;
   static const _starSize = 13.0;
   bool get _starred =>
       (widget.message?.starred ?? false) && widget.deleted == null;
 
-  /// Room for three, so that nothing moves as they come.
-  static final _tickWidth = ChatTicks.widthOf(2, _tickSize) + 4;
+  TextStyle _small(ThemeData theme, ChatColors c) => Dt.tab(
+    (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(color: c.muted),
+  );
 
-  Size _stampRoom(BuildContext context, TextStyle style) {
-    final text = TextPainter(
-      text: TextSpan(text: _time, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final size = Size(
-      text.width +
-          (widget.tick == ChatTick.none ? 0 : _tickWidth) +
-          (_starred ? _starSize + 3 : 0) +
-          14,
-      text.height,
-    );
-    text.dispose();
-    return size;
-  }
+  /// Over the first of someone's messages: who, and when.
+  Widget _head(ThemeData theme, ChatColors c) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 0, 2, 3),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          if (widget.faces)
+            TextSpan(
+              text: '${widget.name}  ',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: c.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          TextSpan(text: _clock.format(widget.at)),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: _small(theme, c),
+    ),
+  );
 
-  Widget _stamp(TextStyle style, ChatColors c) {
-    final key = ValueKey(
-      'tick-${widget.tick.name}-${widget.message?.id ?? 'going'}',
-    );
+  /// Under a message: when one's own went and how far it has got (the last
+  /// of several says it for them all), and that it was changed or starred.
+  Widget? _foot(ThemeData theme, ChatColors c) {
+    final w = widget;
+    final end = w.mine && w.last;
+    if (!end && !_edited && !_starred) return null;
+    final style = _small(theme, c);
+    final key = ValueKey('tick-${w.tick.name}-${w.message?.id ?? 'going'}');
     Widget icon(IconData icon, Color? color, String words) => Icon(
       icon,
       key: key,
@@ -590,18 +580,29 @@ class _ChatBubbleState extends State<ChatBubble>
     );
     Widget ticks(int count, Color? color, String words) =>
         ChatTicks(count, key: key, size: _tickSize, color: color, label: words);
-    final mark = switch (widget.tick) {
-      ChatTick.none => null,
-      ChatTick.waiting => icon(
-        Icons.schedule_rounded,
-        style.color,
-        'Being sent',
-      ),
-      ChatTick.failed => icon(Icons.error_outline_rounded, c.gold, 'Not sent'),
-      ChatTick.sent => ticks(1, style.color, 'Sent'),
-      ChatTick.got => ticks(2, style.color, 'Reached'),
-      ChatTick.seen => ticks(2, c.gold, 'Seen'),
-    };
+    final mark = !end
+        ? null
+        : switch (w.tick) {
+            ChatTick.none => null,
+            ChatTick.waiting => icon(
+              Icons.schedule_rounded,
+              c.muted,
+              'Being sent',
+            ),
+            ChatTick.failed => icon(
+              Icons.error_outline_rounded,
+              Clarity.of(theme).negativeFg,
+              'Not sent',
+            ),
+            ChatTick.sent => ticks(1, c.muted, 'Sent'),
+            ChatTick.got => ticks(2, c.muted, 'Reached'),
+            ChatTick.seen => ticks(2, c.link, 'Seen'),
+          };
+    final edited = w.message?.editedAt;
+    final words = [
+      if (_edited && edited != null) 'Edited ${_clock.format(edited)}',
+      if (end) _clock.format(w.at),
+    ].join(' · ');
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -609,22 +610,22 @@ class _ChatBubbleState extends State<ChatBubble>
           Icon(
             AppIcons.starred,
             size: _starSize,
-            color: style.color,
+            color: c.muted,
             semanticLabel: 'Starred',
           ),
-          const SizedBox(width: 3),
+          if (words.isNotEmpty) const SizedBox(width: 3),
         ],
-        Text(_time, style: style),
+        if (words.isNotEmpty) Text(words, style: style),
         if (mark != null) ...[const SizedBox(width: 4), SwapPop(child: mark)],
       ],
     );
-    return widget.seenBy.isEmpty
+    return !end || w.seenBy.isEmpty
         ? row
-        : Tooltip(message: widget.seenBy, child: row);
+        : Tooltip(message: w.seenBy, child: row);
   }
 
   Widget _quote(ChatQuote q, TextStyle base, Color soft, ChatColors c) {
-    final mine = widget.mine;
+    final who = q.mine ? c.link : chatName(context.clarity, q.who);
     return Padding(
       padding: const EdgeInsets.only(top: 1, bottom: 3),
       child: Material(
@@ -636,7 +637,7 @@ class _ChatBubbleState extends State<ChatBubble>
           onTap: q.onTap,
           child: Container(
             decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: c.gold, width: 3)),
+              border: Border(left: BorderSide(color: who, width: 3)),
             ),
             padding: const EdgeInsets.fromLTRB(9, 5, 10, 6),
             child: Column(
@@ -649,11 +650,7 @@ class _ChatBubbleState extends State<ChatBubble>
                   style: base.copyWith(
                     fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
                     fontWeight: FontWeight.w600,
-                    color: mine
-                        ? c.gold
-                        : q.mine
-                        ? c.link
-                        : chatName(context.clarity, q.who),
+                    color: who,
                   ),
                 ),
                 Text(
@@ -676,6 +673,7 @@ class _ChatBubbleState extends State<ChatBubble>
   Widget _reactions(ThemeData theme, ChatColors c, List<CommentReaction> all) {
     final id = widget.message!.id;
     final meta = widget.meta;
+    final clarity = Clarity.of(theme);
     return Transform.translate(
       offset: const Offset(0, -5),
       child: Padding(
@@ -694,13 +692,12 @@ class _ChatBubbleState extends State<ChatBubble>
                     message: meta == null ? '' : reactedBy(r, meta),
                     triggerMode: TooltipTriggerMode.longPress,
                     child: Material(
-                      color: c.chip,
+                      color: clarity.surfaceRaised,
                       shape: StadiumBorder(
                         side: BorderSide(
                           color: meta != null && r.userIds.contains(meta.myId)
-                              ? c.gold
-                              : c.paper,
-                          width: 1.2,
+                              ? clarity.accent
+                              : clarity.border,
                         ),
                       ),
                       child: InkWell(
@@ -722,7 +719,7 @@ class _ChatBubbleState extends State<ChatBubble>
                               ],
                             ),
                             style: theme.textTheme.labelMedium?.copyWith(
-                              color: c.chipText,
+                              color: c.text,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -880,13 +877,13 @@ class _GoingPhoto extends StatelessWidget {
         opacity: const AlwaysStoppedAnimation(.55),
         semanticLabel: 'Photo: ${file.name}, being sent',
         errorBuilder: (_, _, _) =>
-            Icon(Icons.image_outlined, color: ChatColors.of(context).mineMuted),
+            Icon(Icons.image_outlined, color: ChatColors.of(context).muted),
       ),
     ),
   );
 }
 
-/// "PDF" on a gold square.
+/// "PDF" on a small grey square.
 class FileEnding extends StatelessWidget {
   const FileEnding(this.ending, {super.key});
 
@@ -900,7 +897,7 @@ class FileEnding extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 3),
       decoration: BoxDecoration(
-        color: ChatColors.of(context).gold,
+        color: context.clarity.neutralBg,
         borderRadius: BorderRadius.circular(Dt.rSm),
       ),
       child: FittedBox(
@@ -911,7 +908,7 @@ class FileEnding extends StatelessWidget {
             fontFamily: Dt.font,
             fontSize: AppText.smallest.fontSize,
             fontWeight: FontWeight.w600,
-            color: Clarity.onGold,
+            color: context.clarity.neutralFg,
           ),
         ),
       ),
@@ -977,7 +974,7 @@ class _ChatPhotoState extends State<_ChatPhoto> {
     final broken = Center(
       child: Icon(
         Icons.image_not_supported_outlined,
-        color: ChatColors.of(context).theirsMuted,
+        color: ChatColors.of(context).muted,
       ),
     );
     return Semantics(
@@ -1015,7 +1012,7 @@ class _ChatPhotoState extends State<_ChatPhoto> {
   }
 }
 
-/// The page a message links to: its picture (or the office's colours), its
+/// The page a message links to: its picture (or a globe), its
 /// title, a line about it and its site.
 class _LinkCard extends StatefulWidget {
   const _LinkCard({
@@ -1074,9 +1071,9 @@ class _LinkCardState extends State<_LinkCard> {
             children: [
               Container(
                 height: w.width * .34,
-                color: Dt.brandNavy,
+                color: context.clarity.neutralBg,
                 child: _image == null
-                    ? Icon(Icons.language_rounded, size: 30, color: c.gold)
+                    ? Icon(Icons.language_rounded, size: 28, color: c.muted)
                     : Image(
                         image: _image!,
                         fit: BoxFit.cover,
@@ -1084,8 +1081,8 @@ class _LinkCardState extends State<_LinkCard> {
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => Icon(
                           Icons.language_rounded,
-                          size: 30,
-                          color: c.gold,
+                          size: 28,
+                          color: c.muted,
                         ),
                       ),
               ),
@@ -1139,22 +1136,16 @@ class _LinkCardState extends State<_LinkCard> {
 /// A voice message: play or pause, how it goes up and down (press along it
 /// to go there), and how long it is (played: how far).
 class ChatVoice extends StatelessWidget {
-  const ChatVoice({
-    super.key,
-    required this.file,
-    required this.controller,
-    required this.mine,
-  });
+  const ChatVoice({super.key, required this.file, required this.controller});
 
   final ReportFile file;
   final ChatController controller;
-  final bool mine;
 
   @override
   Widget build(BuildContext context) {
     final c = ChatColors.of(context);
     final long = Duration(milliseconds: file.voiceMs ?? 0);
-    final muted = mine ? c.mineMuted : c.theirsMuted;
+    final clarity = context.clarity;
     return ValueListenableBuilder(
       valueListenable: controller.voice,
       builder: (context, state, _) {
@@ -1169,19 +1160,19 @@ class ChatVoice extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Material(
-                color: c.gold,
+                color: clarity.accent,
                 shape: const CircleBorder(),
                 child: InkWell(
                   key: ValueKey('voice-play-${file.id}'),
                   customBorder: const CircleBorder(),
                   onTap: () => controller.playVoice(file),
                   child: SizedBox.square(
-                    dimension: 40,
+                    dimension: 36,
                     child: on?.loading ?? false
-                        ? const Center(
+                        ? Center(
                             child: LogoLoading(
                               size: 18,
-                              color: Clarity.onGold,
+                              color: clarity.onAccent,
                               plain: true,
                             ),
                           )
@@ -1189,8 +1180,8 @@ class ChatVoice extends StatelessWidget {
                             playing
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
-                            size: 26,
-                            color: Clarity.onGold,
+                            size: 22,
+                            color: clarity.onAccent,
                             semanticLabel: playing
                                 ? 'Pause'
                                 : 'Play the voice message',
@@ -1214,8 +1205,8 @@ class ChatVoice extends StatelessWidget {
                         painter: WavePainter(
                           file.wave,
                           part: part,
-                          color: mine ? c.mineMuted : c.wave,
-                          played: mine ? c.gold : c.link,
+                          color: c.wave,
+                          played: c.link,
                         ),
                       ),
                     ),
@@ -1228,7 +1219,7 @@ class ChatVoice extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: Dt.font,
                   fontSize: AppText.cell.fontSize,
-                  color: muted,
+                  color: c.muted,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -1236,7 +1227,7 @@ class ChatVoice extends StatelessWidget {
               if (on == null)
                 const SizedBox(width: 4)
               else
-                _VoiceSpeed(controller: controller, color: muted),
+                _VoiceSpeed(controller: controller, color: c.muted),
             ],
           ),
         );

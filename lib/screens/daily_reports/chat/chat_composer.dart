@@ -696,8 +696,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     final clarity = Clarity.of(theme);
     return Container(
       key: const ValueKey('detail-composer'),
-      color: c.bar,
-      padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
+      color: clarity.surface,
+      padding: context.sizes.isTouch
+          ? const EdgeInsets.fromLTRB(8, 6, 8, 8)
+          : const EdgeInsets.fromLTRB(12, 6, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -711,7 +713,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               children: [
                 if (_restored && _editing == null)
                   Padding(
-                    padding: const EdgeInsets.only(left: 10, bottom: 6),
+                    padding: const EdgeInsets.only(left: 4, bottom: 6),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: DraftRestoredLine(
@@ -745,7 +747,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                 if (_files.isNotEmpty || _reading > 0) _chosen(theme, clarity),
                 if (_problem != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 4, 6),
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
                     child: Text(
                       _problem!,
                       key: const ValueKey('chat-problem'),
@@ -757,7 +759,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               ],
             ),
           ),
-          if (_recording) _recordingBar(theme, c, clarity) else _box(theme, c),
+          if (_recording)
+            _recordingBar(theme, c, clarity)
+          else
+            _box(theme, clarity),
         ],
       ),
     );
@@ -799,11 +804,11 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     required VoidCallback onClose,
   }) => Container(
     key: key,
-    margin: const EdgeInsets.fromLTRB(6, 0, 0, 8),
+    margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.fromLTRB(10, 5, 2, 6),
     decoration: BoxDecoration(
-      color: c.theirs,
-      border: Border(left: BorderSide(color: c.gold, width: 3)),
+      color: c.theirsSoft,
+      border: Border(left: BorderSide(color: c.link, width: 3)),
     ),
     child: Row(
       children: [
@@ -816,7 +821,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: c.theirsText,
+                  color: c.text,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -825,9 +830,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                   words,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.theirsMuted,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
                 ),
             ],
           ),
@@ -837,7 +840,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
           tooltip: 'Cancel',
           visualDensity: VisualDensity.compact,
           onPressed: onClose,
-          icon: Icon(Icons.close, size: 18, color: c.theirsMuted),
+          icon: Icon(Icons.close, size: 18, color: c.muted),
         ),
       ],
     ),
@@ -845,7 +848,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
 
   /// The files going with the message.
   Widget _chosen(ThemeData theme, Clarity c) => Padding(
-    padding: const EdgeInsets.fromLTRB(6, 0, 0, 8),
+    padding: const EdgeInsets.only(bottom: 8),
     child: Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -879,7 +882,6 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               ),
               backgroundColor: c.surface,
               side: BorderSide(color: c.border),
-              shape: const StadiumBorder(),
               visualDensity: VisualDensity.compact,
               deleteButtonTooltipMessage: 'Take it off',
               onDeleted: () => setState(() => _files.removeAt(i)),
@@ -890,14 +892,42 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     ),
   );
 
-  Widget _box(ThemeData theme, ChatColors c) {
-    final clarity = Clarity.of(theme);
+  /// Puts [what] where the cursor is.
+  void _put(String what) {
+    final v = _text.value;
+    if (v.text.length + what.length > _maxLetters) return;
+    final at = v.selection.isValid
+        ? v.selection
+        : TextSelection.collapsed(offset: v.text.length);
+    setState(
+      () => _text.value = TextEditingValue(
+        text: v.text.replaceRange(at.start, at.end, what),
+        selection: TextSelection.collapsed(offset: at.start + what.length),
+      ),
+    );
+  }
+
+  /// Names someone: the list of people opens, as when @ is typed.
+  void _name() {
+    final v = _text.value;
+    final at = v.selection.isValid ? v.selection.start : v.text.length;
+    final before = v.text.substring(0, at);
+    _put(before.isEmpty || before.trimRight() != before ? '@' : ' @');
+    _focus.requestFocus();
+  }
+
+  /// A small button in the message box.
+  static BoxConstraints _tool(BuildContext context) => context.sizes.isTouch
+      ? const BoxConstraints.tightFor(width: 44, height: 44)
+      : const BoxConstraints.tightFor(width: 32, height: 32);
+
+  /// The message box: with a mouse the words have their own line over the
+  /// buttons; with a finger all of it is one line, to leave the messages
+  /// their room over the keyboard.
+  Widget _box(ThemeData theme, Clarity clarity) {
+    final touch = context.sizes.isTouch;
     final editing = _editing != null;
     final talk = _empty && !editing && _reading == 0 && voiceSupported;
-    OutlineInputBorder edge(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(22), // style: half of one line
-      borderSide: BorderSide(color: color),
-    );
     final field = TextField(
       key: const ValueKey('comment-field'),
       controller: _text,
@@ -917,112 +947,142 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       decoration: InputDecoration(
         counterText: '',
         isDense: true,
-        filled: true,
-        fillColor: clarity.surface,
-        hintText: widget.meta.mentionable.isEmpty
-            ? 'Message'
-            : MediaQuery.textScalerOf(context).scale(14) > 17
-            ? 'Message'
-            : 'Message, @ to tag',
+        // (The box round it has the edge.)
+        filled: false,
+        hoverColor: Colors.transparent,
+        hintText: touch ? 'Message' : 'Write a message',
         hintMaxLines: 1,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        border: edge(clarity.border),
-        enabledBorder: edge(clarity.border),
-        focusedBorder: edge(clarity.textMuted),
+        contentPadding: touch
+            ? const EdgeInsets.fromLTRB(4, 12, 4, 12)
+            : const EdgeInsets.fromLTRB(14, 12, 14, 6),
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
       ),
     );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (!editing) _plus(clarity),
-        _EmojiButton(
-          color: clarity.textSecondary,
-          onPick: (emoji) {
-            final v = _text.value;
-            if (v.text.length + emoji.length > _maxLetters) return;
-            final at = v.selection.isValid
-                ? v.selection
-                : TextSelection.collapsed(offset: v.text.length);
-            setState(
-              () => _text.value = TextEditingValue(
-                text: v.text.replaceRange(at.start, at.end, emoji),
-                selection: TextSelection.collapsed(
-                  offset: at.start + emoji.length,
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(width: 2),
-        Expanded(
-          child: CallbackShortcuts(
-            bindings: {
-              if (_keyboard) ...{
-                const SingleActivator(LogicalKeyboardKey.enter): _send,
-                const SingleActivator(LogicalKeyboardKey.numpadEnter): _send,
-                if (_empty && !editing && widget.onEditLast != null)
-                  const SingleActivator(LogicalKeyboardKey.arrowUp):
-                      widget.onEditLast!,
-              },
-              if (photoPasteSupported && _keyboard && !editing)
-                const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-                    _paste,
-              if (editing)
-                const SingleActivator(LogicalKeyboardKey.escape): stopEditing
-              else if (_reply != null)
-                const SingleActivator(LogicalKeyboardKey.escape): _stopReply,
-            },
-            child: MentionAutocomplete(
-              controller: _text,
-              people: widget.meta.mentionable,
-              // Another line, or a long message gone: not in one jump.
-              child: SmoothSize(
-                alignment: Alignment.bottomCenter,
-                child: field,
-              ),
-            ),
+    final words = CallbackShortcuts(
+      bindings: {
+        if (_keyboard) ...{
+          const SingleActivator(LogicalKeyboardKey.enter): _send,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter): _send,
+          if (_empty && !editing && widget.onEditLast != null)
+            const SingleActivator(LogicalKeyboardKey.arrowUp):
+                widget.onEditLast!,
+        },
+        if (photoPasteSupported && _keyboard && !editing)
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true): _paste,
+        if (editing)
+          const SingleActivator(LogicalKeyboardKey.escape): stopEditing
+        else if (_reply != null)
+          const SingleActivator(LogicalKeyboardKey.escape): _stopReply,
+      },
+      child: MentionAutocomplete(
+        controller: _text,
+        people: widget.meta.mentionable,
+        // Another line, or a long message gone: not in one jump.
+        child: SmoothSize(alignment: Alignment.bottomCenter, child: field),
+      ),
+    );
+    final plus = editing ? null : _plus(clarity);
+    final emoji = _EmojiButton(
+      color: clarity.textMuted,
+      room: _tool(context),
+      onPick: _put,
+    );
+    final go = _go(
+      clarity,
+      key: ValueKey(talk ? 'chat-record' : 'comment-send'),
+      quiet: talk,
+      tooltip: talk
+          ? 'Record a voice message'
+          : editing
+          ? 'Save the change'
+          : 'Send',
+      icon: talk
+          ? Icons.mic_rounded
+          : editing
+          ? Icons.check_rounded
+          : Icons.arrow_upward_rounded,
+      // Held, or the other button: later.
+      onLater: talk || editing || _inbox == null ? null : _sendLater,
+      onPressed: talk
+          ? (_starting ? null : _record)
+          : _saving ||
+                _reading > 0 ||
+                (editing
+                    ? _text.text.trim().isEmpty && !_withMore(_editing!)
+                    : _empty)
+          ? null
+          : _send,
+    );
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, box) => Container(
+        decoration: BoxDecoration(
+          color: clarity.sunk,
+          border: Border.all(
+            color: _focus.hasFocus ? clarity.textMuted : clarity.borderStrong,
           ),
+          borderRadius: BorderRadius.circular(Dt.rMd),
         ),
-        const SizedBox(width: 8),
-        _round(
-          c,
-          key: ValueKey(talk ? 'chat-record' : 'comment-send'),
-          tooltip: talk
-              ? 'Record a voice message'
-              : editing
-              ? 'Save the change'
-              : 'Send',
-          icon: talk
-              ? Icons.mic_rounded
-              : editing
-              ? Icons.check_rounded
-              : Icons.arrow_upward_rounded,
-          // Held, or the other button: later.
-          onLater: talk || editing || _inbox == null ? null : _sendLater,
-          onPressed: talk
-              ? (_starting ? null : _record)
-              : _saving ||
-                    _reading > 0 ||
-                    (editing
-                        ? _text.text.trim().isEmpty && !_withMore(_editing!)
-                        : _empty)
-              ? null
-              : _send,
-        ),
-      ],
+        child: box,
+      ),
+      child: touch
+          ? Padding(
+              padding: const EdgeInsets.all(2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  plus ?? const SizedBox(width: 10),
+                  Expanded(child: words),
+                  emoji,
+                  go,
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                words,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                  child: Row(
+                    children: [
+                      ?plus,
+                      emoji,
+                      if (widget.meta.mentionable.isNotEmpty)
+                        IconButton(
+                          key: const ValueKey('chat-mention'),
+                          tooltip: 'Name someone',
+                          constraints: _tool(context),
+                          padding: EdgeInsets.zero,
+                          onPressed: _name,
+                          icon: Icon(
+                            Icons.alternate_email_rounded,
+                            size: 19,
+                            color: clarity.textMuted,
+                          ),
+                        ),
+                      const Spacer(),
+                      go,
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
-  Widget _round(
-    ChatColors c, {
+  /// Sends, or records where there's nothing to send yet ([quiet]).
+  Widget _go(
+    Clarity c, {
     required Key key,
     required String tooltip,
     required IconData icon,
     required VoidCallback? onPressed,
     VoidCallback? onLater,
+    bool quiet = false,
   }) => GestureDetector(
     onSecondaryTap: onLater,
     // One button for another (record, send): it springs up in its place.
@@ -1034,17 +1094,22 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
           key: key,
           tooltip: tooltip,
           style: IconButton.styleFrom(
-            backgroundColor: c.gold,
-            foregroundColor: Clarity.onGold,
-            disabledBackgroundColor: c.gold.withValues(alpha: .4),
-            disabledForegroundColor: Clarity.onGold.withValues(alpha: .6),
-            shape: const CircleBorder(),
-            fixedSize: const Size.square(44),
-            minimumSize: const Size.square(44),
+            backgroundColor: quiet ? Colors.transparent : c.accent,
+            foregroundColor: quiet ? c.textMuted : c.onAccent,
+            disabledBackgroundColor: quiet ? Colors.transparent : c.neutralBg,
+            disabledForegroundColor: c.faint,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Dt.rSm),
+            ),
+            fixedSize: _tool(context).biggest,
+            minimumSize: _tool(context).biggest,
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
           ),
           onPressed: onPressed,
           onLongPress: onLater,
-          icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 22)),
+          icon: SwapPop(child: Icon(icon, key: ValueKey(icon), size: 20)),
         ),
       ),
     ),
@@ -1063,7 +1128,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
     Widget button(VoidCallback onPressed, {bool open = false}) => IconButton(
       key: const ValueKey('chat-attach'),
       tooltip: share.isEmpty ? 'Photos and files' : 'Photos, files and more',
-      constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+      constraints: _tool(context),
       padding: EdgeInsets.zero,
       onPressed: onPressed,
       // (Turned, it's a cross: pressed again, the menu closes.)
@@ -1071,7 +1136,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         turns: open ? .125 : 0,
         duration: Motion.of(context, Motion.medium),
         curve: Motion.curve,
-        child: Icon(Icons.add_rounded, size: 25, color: c.textSecondary),
+        child: Icon(Icons.add_rounded, size: 22, color: c.textMuted),
       ),
     );
     final all = [
@@ -1227,10 +1292,8 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   color: clarity.surface,
-                  borderRadius: BorderRadius.circular(
-                    22,
-                  ), // style: half of one line
-                  border: Border.all(color: clarity.border),
+                  borderRadius: BorderRadius.circular(Dt.rMd),
+                  border: Border.all(color: clarity.borderStrong),
                 ),
                 child: Row(
                   children: [
@@ -1268,8 +1331,8 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
               ),
             ),
             const SizedBox(width: 8),
-            _round(
-              c,
+            _go(
+              clarity,
               key: const ValueKey('chat-record-send'),
               tooltip: 'Send the voice message',
               icon: Icons.arrow_upward_rounded,
@@ -1383,9 +1446,14 @@ class _ChosenPhoto extends StatelessWidget {
 
 /// The smiley: a small sheet of emoji put where the cursor is.
 class _EmojiButton extends StatelessWidget {
-  const _EmojiButton({required this.color, required this.onPick});
+  const _EmojiButton({
+    required this.color,
+    required this.room,
+    required this.onPick,
+  });
 
   final Color color;
+  final BoxConstraints room;
   final ValueChanged<String> onPick;
 
   @override
@@ -1395,10 +1463,10 @@ class _EmojiButton extends StatelessWidget {
     builder: (_, menu, _) => IconButton(
       key: const ValueKey('chat-emoji'),
       tooltip: 'Emoji',
-      constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+      constraints: room,
       padding: EdgeInsets.zero,
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-      icon: Icon(Icons.sentiment_satisfied_alt_rounded, size: 23, color: color),
+      icon: Icon(Icons.sentiment_satisfied_alt_rounded, size: 20, color: color),
     ),
   );
 }

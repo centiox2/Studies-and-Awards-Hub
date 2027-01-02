@@ -3,10 +3,10 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/navy_panel.dart';
 import '../../design/logo_shapes.dart';
 import '../../l10n/words.dart';
 import '../../widgets/motion.dart';
-import '../daily_reports/chat/chat_style.dart';
 import '../home/home_data.dart' show homeGreeting;
 import '../../widgets/drifting_drawings.dart';
 
@@ -105,17 +105,17 @@ class _Upright extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     final safe = MediaQuery.paddingOf(context);
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: look.mine,
+      backgroundColor: look.bg,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         // The clock and battery over navy.
         value: SystemUiOverlayStyle.light,
         child: DriftingDrawings(
-          look.mine,
-          line: look.mineText.withValues(alpha: .06),
+          look.bg,
+          line: look.text.withValues(alpha: .06),
           gold: look.gold.withValues(alpha: .18),
           child: LayoutBuilder(
             builder: (context, box) {
@@ -148,7 +148,7 @@ class _Upright extends StatelessWidget {
                                 child: TextButton.icon(
                                   onPressed: onBack,
                                   style: TextButton.styleFrom(
-                                    foregroundColor: look.mineText,
+                                    foregroundColor: look.text,
                                   ),
                                   icon: const Icon(AppIcons.back, size: 18),
                                   label: const TrText(FrontDoor.backTo),
@@ -168,7 +168,7 @@ class _Upright extends StatelessWidget {
                             SizedBox(
                               width: low ? 120 : (card ? 240 : 176),
                               height: low ? 80 : (card ? 158 : 116),
-                              child: _DrawnLogo(letters: look.mineText),
+                              child: _DrawnLogo(letters: look.text),
                             ),
                             SizedBox(height: low ? Dt.s8 : Dt.s16),
                             const _Names(middle: true),
@@ -221,19 +221,19 @@ class _Hello extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     final now = DateTime.now();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           DateFormat('EEEE, d MMMM').format(now),
-          style: theme.textTheme.bodyMedium?.copyWith(color: look.mineMuted),
+          style: theme.textTheme.bodyMedium?.copyWith(color: look.muted),
         ),
         const SizedBox(height: Dt.s4),
         Text(
           homeGreeting(now, null),
-          style: theme.textTheme.displaySmall?.copyWith(color: look.mineText),
+          style: theme.textTheme.displaySmall?.copyWith(color: look.text),
         ),
       ],
     );
@@ -249,7 +249,7 @@ class _Names extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     return Column(
       crossAxisAlignment: middle
           ? CrossAxisAlignment.center
@@ -258,12 +258,12 @@ class _Names extends StatelessWidget {
       children: [
         Text(
           Dt.appName,
-          style: theme.textTheme.titleLarge?.copyWith(color: look.mineText),
+          style: theme.textTheme.titleLarge?.copyWith(color: look.text),
         ),
         const SizedBox(height: 2),
         Text(
           Dt.companyName,
-          style: theme.textTheme.bodyMedium?.copyWith(color: look.mineMuted),
+          style: theme.textTheme.bodyMedium?.copyWith(color: look.muted),
           textAlign: middle ? TextAlign.center : null,
         ),
       ],
@@ -278,11 +278,11 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     return RepaintBoundary(
       child: DriftingDrawings(
-        look.mine,
-        line: look.mineText.withValues(alpha: .06),
+        look.bg,
+        line: look.text.withValues(alpha: .06),
         gold: look.gold.withValues(alpha: .18),
         child: Padding(
           padding: const EdgeInsets.all(40),
@@ -297,7 +297,7 @@ class _Panel extends StatelessWidget {
                       maxWidth: 300,
                       maxHeight: 210,
                     ),
-                    child: _DrawnLogo(letters: look.mineText),
+                    child: _DrawnLogo(letters: look.text),
                   ),
                 ),
               ),

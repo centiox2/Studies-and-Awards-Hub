@@ -287,6 +287,7 @@ chat-header
 chat-later
 chat-leave
 chat-list
+chat-mention
 chat-menu
 chat-more
 chat-mute
@@ -1357,13 +1358,13 @@ inbox-new
 inbox-not-searched
 inbox-nothing-open
 inbox-pane
+inbox-part
 inbox-problem
 inbox-row
 inbox-search
 inbox-starred
 inbox-status
 inbox-task
-inbox-unread
 insights
 insights-30
 insights-7

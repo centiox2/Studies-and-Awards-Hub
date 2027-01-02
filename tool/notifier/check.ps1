@@ -207,7 +207,8 @@ try {
   Tell @{ ring = 1 }
   Need 'switched off in Windows, it keeps its place' (Until 10 { (Last) -eq 11 })
   Need 'and keeps running' ((Running).Count -eq 1)
-  Remove-Item $own -Recurse
+  # (As Windows' own settings do it.)
+  Set-ItemProperty $own Enabled 1 -Type DWord
   Need 'switched on again, a new one is shown' (Until 30 {
     $script:next = 1 + [Math]::Max(11, [int]$script:next)
     Add-Note $script:next

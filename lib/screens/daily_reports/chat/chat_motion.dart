@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../../../design/app_theme.dart';
 import '../../../widgets/motion.dart';
-import 'chat_style.dart';
 
 // How conversations and the Inbox's list move: short, once, and not at all
 // when the device asks for less motion. What doesn't move costs nothing.
@@ -252,6 +251,7 @@ class _GlowState extends State<Glow> with SingleTickerProviderStateMixin {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: widget.color.withValues(alpha: widget.color.a * left),
+          borderRadius: BorderRadius.circular(Dt.rSm),
         ),
         child: child,
       );
@@ -496,7 +496,7 @@ class _SwipeToReplyState extends State<SwipeToReply>
 
   @override
   Widget build(BuildContext context) {
-    final c = ChatColors.of(context);
+    final c = context.clarity;
     return GestureDetector(
       onHorizontalDragUpdate: _draw,
       onHorizontalDragEnd: _end,
@@ -526,13 +526,13 @@ class _SwipeToReplyState extends State<SwipeToReply>
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: part == 1 ? c.gold : c.chip,
+                            color: part == 1 ? c.accent : c.neutralBg,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.reply_rounded,
                             size: 19,
-                            color: part == 1 ? Clarity.onGold : c.chipText,
+                            color: part == 1 ? c.onAccent : c.textSecondary,
                           ),
                         ),
                       ),

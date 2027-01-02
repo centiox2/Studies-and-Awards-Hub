@@ -127,11 +127,7 @@ class _GateState extends ConsumerState<_Gate> {
     if (!updatesHere) return _againButton();
     final s = ref.watch(updateCheckProvider);
     final updates = ref.read(updateCheckProvider.notifier);
-    final (
-      String label,
-      IconData icon,
-      VoidCallback? press,
-    ) = switch (s.phase) {
+    final (String label, IconData icon, VoidCallback press) = switch (s.phase) {
       UpdatePhase.ready || UpdatePhase.restarting => (
         s.restarts ? 'Restart to update' : 'Install update',
         s.restarts ? Icons.restart_alt : Icons.system_update,

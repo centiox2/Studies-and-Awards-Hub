@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_theme.dart';
+import '../../design/navy_panel.dart';
 import '../../design/logo_shapes.dart';
 import '../../services/app_info.dart';
 import '../../services/update_check.dart';
@@ -12,7 +13,6 @@ import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/update_prompt.dart';
-import '../daily_reports/chat/chat_style.dart';
 
 /// Settings › Updates: the version on the logo's own colours, what's new in
 /// it, who makes the app, and every version before.
@@ -144,7 +144,7 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     final loading = ref.watch(
       updateCheckProvider.select(
         (s) => s.phase == UpdatePhase.downloading ? s.progress : null,
@@ -168,25 +168,21 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
           children: [
             Text(
               Dt.appName,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: look.mineText,
-              ),
+              style: theme.textTheme.titleMedium?.copyWith(color: look.text),
             ),
             const SizedBox(height: Dt.s4),
             Text(
               AppInfo.version,
               key: const ValueKey('updates-version'),
               style: theme.textTheme.displaySmall?.copyWith(
-                color: look.mineText,
+                color: look.text,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: Dt.s4),
             Text(
               AppInfo.releases.first.date,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: look.mineMuted,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: look.muted),
             ),
           ],
         );
@@ -194,13 +190,13 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
           key: const ValueKey('updates-panel'),
           borderRadius: BorderRadius.circular(Dt.rLg),
           child: DriftingDrawings.panel(
-            look.mine,
-            line: look.mineText.withValues(alpha: .07),
+            look.bg,
+            line: look.text.withValues(alpha: .07),
             gold: look.gold.withValues(alpha: .22),
             child: CustomPaint(
               painter: _PanelPainter(
                 loading == null ? _line : _fill,
-                letters: look.mineText.withValues(alpha: .07),
+                letters: look.text.withValues(alpha: .07),
                 gold: look.gold,
                 wide: wide,
               ),
@@ -226,12 +222,12 @@ class _UpdatesPanelState extends ConsumerState<UpdatesPanel>
                             ? UpdateRow(
                                 main: navyButton(context, main: true),
                                 quiet: navyButton(context, main: false),
-                                textColor: look.mineText,
+                                textColor: look.text,
                               )
                             : Text(
                                 'A browser always has the latest version.',
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: look.mineText,
+                                  color: look.text,
                                 ),
                               ),
                       ),
@@ -555,7 +551,7 @@ class _Monogram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = ChatColors.of(context);
+    final look = NavyPanel.of(context);
     final initials = AppInfo.developer
         .split(' ')
         .map((w) => w[0])
@@ -573,16 +569,13 @@ class _Monogram extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(5),
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: look.mine,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: look.bg, shape: BoxShape.circle),
               child: Center(
                 child: MediaQuery.withNoTextScaling(
                   child: Text(
                     initials,
                     style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(color: look.mineText),
+                        ?.copyWith(color: look.text),
                   ),
                 ),
               ),
