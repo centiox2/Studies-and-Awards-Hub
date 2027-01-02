@@ -51,6 +51,8 @@ jobs:
           echo "pubspec.yaml: $built, app_info.dart: $says"
           [ -n "$built" ] && [ "$built" = "$says" ]
 
+      - name: Make room on the build machine
+        run: bash tool/runner_space.sh
       - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
         with:
           distribution: temurin
