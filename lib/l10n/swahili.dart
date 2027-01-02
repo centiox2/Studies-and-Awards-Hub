@@ -334,6 +334,7 @@ const swahili = <String, String>{
   'Draft restored': 'Rasimu imerejeshwa',
   'Drag a card to another day to change when it’s due.':
       'Buruta kadi hadi siku nyingine ili kubadilisha tarehe ya mwisho.',
+  'Drag a page here': 'Buruta ukurasa hapa',
   'Drag to move': 'Buruta kuhamisha',
   'Draw your signature here': 'Chora saini yako hapa',
   'Drop here': 'Dondosha hapa',
@@ -1181,6 +1182,7 @@ const swahili = <String, String>{
   'Unable to load AI settings.': 'Mipangilio ya AI haikuweza kupakiwa.',
   'Unable to load the summary.': 'Muhtasari haukuweza kupakiwa.',
   'Under': 'Chini ya',
+  'Under more': 'Chini ya Zaidi',
   'Undo': 'Tendua',
   'Undo changes': 'Tendua mabadiliko',
   'Unlock': 'Fungua',

@@ -461,6 +461,7 @@ Reading and writing the device database.
 | [appearance_section.dart](../lib/screens/settings/appearance_section.dart) | How the app looks on this device: light or dark (each shown as a small picture of the app), and how big things are. | AppearanceSection, SettingLine, ThemePicker |
 | [background_notify_tile.dart](../lib/screens/settings/background_notify_tile.dart) | Settings › Notifications, on Windows: notifications with S&A Hub closed, and how the small program that brings them is (windows_notifier.dart). | BackgroundNotifyTile |
 | [backup_password_section.dart](../lib/screens/settings/backup_password_section.dart) | Settings › Backups: the password that opens backups on any computer. | backupPasswordVersionProvider, backupErrorMessage(), askBackupPassword(), BackupPasswordSection |
+| [bar_order.dart](../lib/screens/settings/bar_order.dart) | The pages of the bottom bar, then those under More, in one list to drag in: within the bar, out of it, or into it. What's passed makes way at once, and [onChanged] tells it while the finger still moves. | BarOrder |
 | [business_section.dart](../lib/screens/settings/business_section.dart) | Settings › Business: the daily target, the revenue currency and what payments can be for, edited together and saved with one button. | BusinessSection |
 | [chat_storage_section.dart](../lib/screens/settings/chat_storage_section.dart) | Settings › Data › Room for chat files (admins): how much the photos and files of the Inbox take, and clearing old ones. | ChatStorageSection |
 | [departments_section.dart](../lib/screens/settings/departments_section.dart) | Settings › Departments (admins only): your departments, who is in each (and who heads it), and the numbers each one counts. People are put in a department from the department itself; | orgChangedProvider, OrgChangedNotifier, DepartmentsSection |
@@ -2155,6 +2156,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [auth_reports_test.dart](../test/auth_reports_test.dart) | Open Reports (no login), the admin password that guards the workspace, and the Reports page itself. |
 | [backup_crypto_test.dart](../test/backup_crypto_test.dart) | Tests: a password backup opens with the password, and only with it; every backup has its own encapsulation and nonce; a changed file is refused |
 | [backup_full_test.dart](../test/backup_full_test.dart) | A full backup is the device's data plus, for the admin online, what lives only online. The file must still restore anywhere. |
+| [bar_order_test.dart](../test/bar_order_test.dart) | Home, Tasks, Inbox, Revenue. |
 | [batch_290_test.dart](../test/batch_290_test.dart) | 2.9.0: weeks grouped by the month most of their days are in, one ⋯ menu per row, the same small empty state everywhere, and the line under a page's title once its content scrolls. |
 | [batch_291_test.dart](../test/batch_291_test.dart) | 2.9.1: Overview cards — the week's money Monday to Sunday, choosing which cards show, and the My day, Students and Department cards. |
 | [batch_292_test.dart](../test/batch_292_test.dart) | 2.9.2: repeating tasks and @mentions in Daily reports. |

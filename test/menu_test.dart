@@ -734,6 +734,19 @@ void main() {
       await shot('held');
       await tap(tester, 'bar-action-edit');
       await shot('edit');
+      // One on its way into the full bar.
+      final drag = await tester.startGesture(
+        tester.getCenter(key('nav-move-students')),
+      );
+      await drag.moveTo(
+        tester.getCenter(key('nav-move-dailyReports')) + const Offset(0, 14),
+      );
+      await tester.pumpAndSettle();
+      await shot('drag');
+      await drag.up();
+      await tester.pumpAndSettle();
+      await tap(tester, 'nav-remove-inbox');
+      await shot('room');
       expect(tester.takeException(), isNull);
     });
   }

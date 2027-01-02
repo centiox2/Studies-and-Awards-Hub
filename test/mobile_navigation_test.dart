@@ -409,20 +409,21 @@ void main() {
       // A preview of the bar; a full bar can't take another page.
       expect(find.byKey(const ValueKey('nav-preview')), findsOneWidget);
       expect(find.textContaining('4 of 4'), findsOneWidget);
-      expect(find.textContaining('The bar is full'), findsOneWidget);
       ButtonStyleButton add() => tester.widget<ButtonStyleButton>(
         find.byKey(const ValueKey('nav-add-week')),
       );
       expect(add().onPressed, isNull);
       await tapKey('nav-remove-inbox');
       expect(find.textContaining('3 of 4'), findsOneWidget);
-      expect(
-        find.textContaining('Add a page to put it in the bar'),
-        findsOneWidget,
-      );
+      expect(find.text('Drag a page here'), findsOneWidget);
       expect(add().onPressed, isNotNull);
       await tapKey('nav-add-week');
-      await tapKey('nav-up-week');
+      // Dragged one place up, before Revenue.
+      await tester.drag(
+        find.byKey(const ValueKey('nav-move-week')),
+        const Offset(0, -52),
+      );
+      await tester.pumpAndSettle();
       await tapKey('nav-save');
       expect(bar(), [
         MenuPage.home,

@@ -180,6 +180,7 @@ bar-action
 bar-action-edit
 bar-action-search
 bar-actions
+bar-page
 bar-recent
 block-reason
 block-save
@@ -1640,15 +1641,13 @@ my-today
 nav-add
 nav-cancel
 nav-count
-nav-down
 nav-editor
 nav-first-time
-nav-more-hint
+nav-move
 nav-preview
 nav-remove
 nav-reset
 nav-save
-nav-up
 new-countries
 new-due
 new-helpers
@@ -1948,7 +1947,6 @@ pick-student
 pick-student-finished
 pick-student-search
 pick-task
-pinned
 pipeline
 poll-add-answer
 poll-add-send
