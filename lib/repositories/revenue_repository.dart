@@ -32,21 +32,20 @@ class RevenueEntry {
     required this.date,
     required this.amountCents,
     required this.note,
-    required DateTime createdAt,
+    required DateTime this._createdAt,
     this.purpose = '',
     this.student = PaymentStudent.none,
-  }) : _createdAt = createdAt,
-       _stamp = '';
+  }) : _stamp = '';
 
   RevenueEntry._row({
     required this.id,
     required this.date,
     required this.amountCents,
     required this.note,
-    required String stamp,
+    required this._stamp,
     required this.purpose,
     required this.student,
-  }) : _stamp = stamp;
+  });
 
   final int id;
 

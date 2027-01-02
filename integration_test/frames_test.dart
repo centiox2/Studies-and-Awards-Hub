@@ -22,7 +22,6 @@ import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/services/news_service.dart';
 import 'package:client_tracker/services/students_service.dart';
-import 'package:client_tracker/services/todo_model.dart';
 import 'package:client_tracker/services/todo_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:client_tracker/state/cloud_sync.dart';
@@ -94,8 +93,9 @@ Map<String, Object?> _article(int i) => {
 };
 
 Future<Object?> _news(String name, [Map<String, Object?>? p]) async {
-  if (name == 'news_highlights')
+  if (name == 'news_highlights') {
     return [for (var i = 1; i < 5; i++) _article(i)];
+  }
   if (name == 'news_bookmark') return null;
   if (name != 'news_list') throw Exception('offline');
   final from = ((p?['p_before_id'] as int?) ?? 0) + 1;
@@ -267,7 +267,7 @@ void main() {
         await tester.sendEventToBinding(mouse.scroll(Offset(0, by)));
         await tester.pump(const Duration(milliseconds: 16));
       }
-      moved = pages.entries.fold(
+      moved = pages.entries.fold<double>(
         0,
         (most, e) => e.key.hasPixels
             ? math.max(most, (e.key.pixels - e.value).abs())

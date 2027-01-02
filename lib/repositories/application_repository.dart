@@ -23,9 +23,8 @@ class Application {
     this.todo = '',
     this.followUp = '',
     this.position = 0,
-    DateTime? updatedAt,
-  }) : _updatedAt = updatedAt,
-       _updatedStamp = null;
+    this._updatedAt,
+  }) : _updatedStamp = null;
 
   const Application._row({
     required this.id,
@@ -42,9 +41,8 @@ class Application {
     required this.todo,
     required this.followUp,
     required this.position,
-    required String? updatedStamp,
-  }) : _updatedAt = null,
-       _updatedStamp = updatedStamp;
+    required this._updatedStamp,
+  }) : _updatedAt = null;
 
   final int id;
 

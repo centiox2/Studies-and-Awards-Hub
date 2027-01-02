@@ -1333,6 +1333,17 @@ void main() {
           matchesGoldenFile('../tool/shots/review/$mode-news.png'),
         );
       }
+      // Made only once it comes near the screen.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('news-article-1')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('news-page')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.ensureVisible(find.byKey(const ValueKey('news-article-1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('news-article-1')));
