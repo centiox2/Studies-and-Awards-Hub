@@ -3455,12 +3455,14 @@ void main() {
         ],
         'sensitive': true,
       });
-      // Past the others: there once it comes in sight.
-      await tester.drag(
-        find.byKey(const ValueKey('grid-across')),
-        const Offset(-3000, 0),
-        kind: PointerDeviceKind.touch,
-      );
+      // Past the others: there once it comes in sight (the list of fields is
+      // still open over the sheet).
+      final across = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const ValueKey('grid-across')),
+          )
+          .controller!;
+      across.jumpTo(across.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(find.text('Intake'), findsWidgets);
       debugDefaultTargetPlatformOverride = null;
