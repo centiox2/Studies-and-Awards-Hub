@@ -12,6 +12,7 @@ public static class Scale {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint p);
   [DllImport("user32.dll")] static extern int GetClassName(IntPtr w, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr a, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr w, IntPtr dc, uint how);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
   public static IntPtr Find(int pid) {
     IntPtr found = IntPtr.Zero;
@@ -45,6 +46,12 @@ $env:SAHUB_WEIGHT = $marks; $env:SAHUB_SHARP = $Sharp
 $began = Get-Date
 $app = Start-Process $Exe -PassThru
 $null = $app.Handle
+Add-Type -AssemblyName System.Drawing
+# How it looks, kept beside the figures.
+function Picture($name) {
+  $p = New-Object System.Drawing.Bitmap $W, $H; $g = [System.Drawing.Graphics]::FromImage($p); $dc = $g.GetHdc()
+  $null = [Scale]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc); $p.Save((Join-Path $Out "$Name-$name.png")); $g.Dispose(); $p.Dispose()
+}
 $lines = @("## $Name, $W x $H at ${Sharp}x", '', '| stage | own (private) MB | in RAM MB | highest own MB | processor % of a core | pictures drawn |', '|---|---|---|---|---|---|')
 $looks = @()
 $stage = 'starting'; $high = 0; $cpu = 0.0; $at = Get-Date; $drawn = 0; $seen = 0; $window = [IntPtr]::Zero; $own = 0; $ram = 0
@@ -61,6 +68,7 @@ while (-not $app.HasExited) {
     if ($next -eq 'first picture') { $lines += "| (first picture $([int]($now - $began).TotalMilliseconds) ms after starting) | | | | | |" }
     if ($next -eq 'minimised') { [Scale]::ShowWindow($window, 6) | Out-Null }
     if ($next -eq 'shown again') { [Scale]::ShowWindow($window, 9) | Out-Null }
+    if ($next -in 'resting', '2 dailyReports', '2 tables', '2 inbox', 'end') { Picture $next.Replace(' ', '-') }
     $stage = $next; $high = 0; $cpu = $used; $at = $now; $drawn = [int]$frames
   }
   if ($stage -eq 'end') { break }

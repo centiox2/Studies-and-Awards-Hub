@@ -22,6 +22,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
+  // Drawn by Skia, not by Impeller (the default since it came to Windows).
+  // Impeller keeps the whole window four times over, twice, while it draws:
+  // some 200 MB on a 3000x2000 screen, taken from the computer's own memory
+  // on laptops. Skia also keeps to the cap the app gives it
+  // (lib/services/memory_saver.dart). Weigh both before changing this:
+  // perf.yml, 'weight'.
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
   // Started with Windows: wait in the tray, without opening the window.
