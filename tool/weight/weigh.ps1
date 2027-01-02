@@ -20,6 +20,11 @@ public static class Scale {
       if (p == pid && s.ToString() == "FLUTTER_RUNNER_WIN32_WINDOW") { found = w; return false; } return true; }, IntPtr.Zero);
     return found;
   }
+  // Read while the app may be writing in it; only whole lines.
+  public static string[] Said(string path) {
+    using (var f = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
+    using (var r = new System.IO.StreamReader(f)) { var s = r.ReadToEnd(); int end = s.LastIndexOf('\n'); return end < 0 ? new string[0] : s.Substring(0, end).Split('\n'); }
+  }
   public static void Big(IntPtr w, int x, int y) { SetWindowPos(w, IntPtr.Zero, 0, 0, x, y, 0x0414); }
   // What its own memory is made of: whole allocations by size.
   public static string Look(Process p) {
@@ -58,7 +63,7 @@ $stage = 'starting'; $high = 0; $cpu = 0.0; $at = Get-Date; $drawn = 0; $seen = 
 while (-not $app.HasExited) {
   if ($window -eq [IntPtr]::Zero) { $window = [Scale]::Find($app.Id); if ($window -ne [IntPtr]::Zero) { [Scale]::Big($window, $W, $H) } }
   $app.Refresh(); $own = $app.PrivateMemorySize64 / 1MB; $ram = $app.WorkingSet64 / 1MB; if ($own -gt $high) { $high = $own }
-  $said = @(if (Test-Path $marks) { [IO.File]::ReadAllLines($marks) })
+  $said = @(if (Test-Path $marks) { [Scale]::Said($marks) })
   while ($seen -lt $said.Count) {
     $ms, $next, $frames = $said[$seen] -split ';'; $seen++
     $now = Get-Date; $used = $app.TotalProcessorTime.TotalMilliseconds

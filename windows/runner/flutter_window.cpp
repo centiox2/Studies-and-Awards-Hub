@@ -250,9 +250,11 @@ void FlutterWindow::SetUpChannel() {
           Quit();
           result->Success();
         } else if (method == "trimMemory") {
-          // In the tray: hands memory the app isn't touching back to
-          // Windows (it comes back as needed). Never while it's showing.
-          if (GetHandle() != nullptr && !::IsWindowVisible(GetHandle())) {
+          // In the tray or minimised: hands memory the app isn't touching
+          // back to Windows (it comes back as needed). Never while it's
+          // showing.
+          if (GetHandle() != nullptr && (!::IsWindowVisible(GetHandle()) ||
+                                         ::IsIconic(GetHandle()))) {
             ::SetProcessWorkingSetSize(::GetCurrentProcess(),
                                        static_cast<SIZE_T>(-1),
                                        static_cast<SIZE_T>(-1));
