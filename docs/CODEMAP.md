@@ -105,7 +105,7 @@ The SQLite database on the device: tables, migrations, opening it on each platfo
 | [database.dart](../lib/database/database.dart) | Thrown when the database schema cannot be created or migrated. | DatabaseExceptionApp, DatabaseLockedException, AppDatabase |
 | [database_bootstrap.dart](../lib/database/database_bootstrap.dart) | Opens the app's database in [directory]. With [keys] (every device build; not the browser) the file is encrypted with this device's key, made on first use. | openAppDatabase() |
 | [database_bootstrap_stub.dart](../lib/database/database_bootstrap_stub.dart) | Fallback for unsupported targets. The conditional import in `database_bootstrap.dart` replaces this on io and web platforms. | openPlatformDatabase(), resolvePlatformDataDirectory(), platformDataDirectory(), hasEncryptedDatabase(), databaseFileIn(), setAsideLockedDatabase(), startRollingBackup() |
-| [fast_dates.dart](../lib/database/fast_dates.dart) | Local midnight on [y]-[m]-[d], the same as `DateTime(y, m, d)` (overflowing days and months roll over the same way). Making a local date asks the system for the time zone, which on Windows costs some 30 µs; | localDay(), parseDay(), parseStamp(), parseStampOrNull(), today() |
+| [fast_dates.dart](../lib/database/fast_dates.dart) | Local midnight on [y]-[m]-[d], the same as `DateTime(y, m, d)` (overflowing days and months roll over the same way). Making a local date asks the system for the time zone, which on Windows costs some 30 µs; | localDay(), midnightOf(), parseDay(), parseStamp(), parseStampOrNull(), today() |
 
 ### `lib/design/`
 
@@ -915,6 +915,7 @@ Shared widgets used across pages.
 | [app_page_header.dart](../lib/widgets/app_page_header.dart) | The page title, a line about the page ([pageSublineProvider]), and its toolbar — the sync status first, then [actions] (at most one primary button, last). | AppPageHeader, WeekRangeButton |
 | [app_select.dart](../lib/widgets/app_select.dart) | A choice from a list, opening the app's own menu (raised, bordered, compact rows, a tick by the chosen one) just under the field, the same as every other menu, instead of Flutter's older dropdown list. | AppSelect |
 | [app_toast.dart](../lib/widgets/app_toast.dart) | Every notice in the app (what pages show with `showSnackBar`) as a card in the app's style that slides in at the top left, with a ✕ to close it. | AppToastMessenger, ToastSnackBar, AppNotice |
+| [app_used.dart](../lib/widgets/app_used.dart) | Whether someone used the app a moment ago: moved the mouse over it, touched it or typed. False after [after] without any of it, also while the window is in front: | AppUsed |
 | [attention_line.dart](../lib/widgets/attention_line.dart) | One line above the page when something needs attention; nothing otherwise. | Attention, attentionProvider, AttentionLine |
 | [bulk_progress.dart](../lib/widgets/bulk_progress.dart) | How a change made to many rows at once went. | BulkOutcome, confirmBulk(), CopyRowsShortcut |
 | [card_board.dart](../lib/widgets/card_board.dart) | One card on a [CardBoard]. | BoardCard, hiddenBoardCards(), BoardExtra, boardHidden(), boardLayout(), saveBoardLayout(), boardOrder(), setBoardOrder(), showBoardCardPicker(), CardBoard, BoardFoot, touchLayout(), holdToMove() |
@@ -2314,6 +2315,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 
 | File | What it covers |
 | --- | --- |
+| [cpu_test.dart](../integration_test/cpu_test.dart) | What keeps the processor busy in the real app (profile build), with a big |
 | [memory_test.dart](../integration_test/memory_test.dart) | What memory the real app (profile build) takes with a big office's worth |
 | [peaks_test.dart](../integration_test/peaks_test.dart) | How high the real app's memory (profile build) jumps for a moment as pages |
 | [perf_test.dart](../integration_test/perf_test.dart) | The real app (profile build) timed with a big office's worth of pretend |
@@ -2411,6 +2413,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 - [file-storage.md](../docs/file-storage.md): Where files are kept
 - [inbox.md](../docs/inbox.md): Inbox
 - [languages.md](../docs/languages.md): Languages
+- [memory.md](../docs/memory.md): Memory: what the app takes, and why
 - [office-email.md](../docs/office-email.md): Keeping others from sending e-mail as the office
 - [push-notifications.md](../docs/push-notifications.md): Notifications on Windows and Android
 - [safer-sign-in.md](../docs/safer-sign-in.md): Safer sign-in
