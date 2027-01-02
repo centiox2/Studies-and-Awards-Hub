@@ -10,6 +10,8 @@ import '../../../services/open_outside.dart';
 /// blue, others' on white with an edge, as cards are.
 class ChatColors {
   const ChatColors._({
+    required this.paper,
+    required this.drawing,
     required this.mine,
     required this.mineSoft,
     required this.theirs,
@@ -24,6 +26,8 @@ class ChatColors {
   factory ChatColors._from(Clarity c) {
     final dark = c.brightness == Brightness.dark;
     return ChatColors._(
+      paper: dark ? c.bg : c.fill,
+      drawing: dark ? c.fill : c.track,
       mine: c.blue.bg,
       mineSoft: dark
           ? Color.alphaBlend(c.text.withValues(alpha: .08), c.blue.bg)
@@ -37,6 +41,11 @@ class ChatColors {
       wave: c.faint,
     );
   }
+
+  /// Behind the messages, and the drawings on it (chat_wallpaper.dart): so
+  /// near each other that small words over them stay easy to read.
+  final Color paper;
+  final Color drawing;
 
   /// Your own message, and what's quoted or attached in it.
   final Color mine;

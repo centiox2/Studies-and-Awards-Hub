@@ -306,6 +306,7 @@ Reading and writing the device database.
 | [chat_source.dart](../lib/screens/daily_reports/chat/chat_source.dart) | Where a conversation lives online: a task's, or a chat of the Inbox. Everything that shows one (chat_controller.dart and the rest of this folder) is the same for both. | draftKeyOf(), ChatSource, TaskChatSource, InboxChatSource |
 | [chat_style.dart](../lib/screens/daily_reports/chat/chat_style.dart) | A conversation's colours, from the app's own: your messages in its pale blue, others' on white with an edge, as cards are. | ChatColors, chatName(), BubblePainter, openWebPage(), emojiSpans(), ChatWords, clockText(), shortMessage(), sharedName() |
 | [chat_ticks.dart](../lib/screens/daily_reports/chat/chat_ticks.dart) | One tick: sent, and whoever it's for is offline. Two: it's with them. Two in colour ([color]): they've opened it. | ChatTicks |
+| [chat_wallpaper.dart](../lib/screens/daily_reports/chat/chat_wallpaper.dart) | What a conversation is written on: quiet paper with the office's drawings (caps, passports, planes) and its mark barely on it, in one grey. | ChatWallpaper, WallpaperSheet, paintWallpaperSheet() |
 | [forward_dialog.dart](../lib/screens/daily_reports/chat/forward_dialog.dart) | Asks which chats and tasks to send a message on to. Null: cancelled. | PickedTalks, pickForward(), pickChat(), pickTask() |
 | [message_info.dart](../lib/screens/daily_reports/chat/message_info.dart) | Who has seen a message sent to several people, whom it has only reached, and whom it hasn't yet. | showMessageInfo() |
 | [send_later.dart](../lib/screens/daily_reports/chat/send_later.dart) | "today at 17:00", "tomorrow at 08:00", "Monday 4 January at 08:00". | timeWords(), sendTimes(), pickTimeAhead(), laterWords(), showLater() |
@@ -2176,6 +2177,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [change_history_test.dart](../test/change_history_test.dart) | Recent changes: the person's own last changes on this device, each with Undo, refused when someone changed it again since. |
 | [chat_book_test.dart](../test/chat_book_test.dart) | Tests: an answer that comes after signing out is not kept |
 | [chat_motion_test.dart](../test/chat_motion_test.dart) | How the Inbox and conversations move: once, only when something happens, |
+| [chat_wallpaper_test.dart](../test/chat_wallpaper_test.dart) | Tests: easy on the eyes, ${brightness.name}; one picture for all conversations, let go with the last; left before it was drawn |
 | [check_public_cloud_config_test.dart](../test/check_public_cloud_config_test.dart) | Tests: builds accept only Supabase client keys |
 | [clarity_test.dart](../test/clarity_test.dart) | A page's entry in the sidebar (the page's name can also appear on the Overview, e.g. at the start of a week). |
 | [client_file_test.dart](../test/client_file_test.dart) | One client file and Home by job (docs/client-file.md), with made-up people: the path, all records, "Is this the same person?", what the columns mean, and the two cards on Home. |

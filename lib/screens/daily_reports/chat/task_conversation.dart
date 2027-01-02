@@ -23,6 +23,7 @@ import 'chat_motion.dart';
 import 'chat_poll.dart';
 import 'chat_source.dart';
 import 'chat_style.dart';
+import 'chat_wallpaper.dart';
 import 'forward_dialog.dart';
 import 'message_info.dart';
 import 'send_later.dart';
@@ -1090,8 +1091,7 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
             ),
           ),
         Expanded(
-          child: ColoredBox(
-            color: context.clarity.surface,
+          child: ChatWallpaper(
             child: Column(
               children: [
                 Expanded(
@@ -1125,9 +1125,8 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
                       if (_dragging)
                         Positioned.fill(
                           child: ColoredBox(
-                            color: context.clarity.surface.withValues(
-                              alpha: .9,
-                            ),
+                            color: ChatColors.of(context).paper
+                                .withValues(alpha: .9),
                             child: const Center(
                               child: TrText('Drop to send in the conversation'),
                             ),
@@ -1336,8 +1335,13 @@ class _ChatConversationState extends ConsumerState<ChatConversation> {
 
   Widget _chip(_Chip chip) {
     final c = context.clarity;
-    final text = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Dt.s12),
+    // (On plain paper: no drawing runs through it.)
+    final text = Container(
+      padding: const EdgeInsets.symmetric(horizontal: Dt.s12, vertical: 2),
+      decoration: BoxDecoration(
+        color: ChatColors.of(context).paper,
+        borderRadius: BorderRadius.circular(Dt.rPill),
+      ),
       child: Text(
         chip.text,
         key: chip.key,

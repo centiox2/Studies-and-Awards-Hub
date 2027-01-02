@@ -128,8 +128,10 @@ all of this (`20270201090000_inbox_better.sql`):
   files and links (`inbox_things`, `chat_things.dart`).
 
 How it looks is the app's own (4.0): the list and the open chat are two cards on the
-page, without a wallpaper. Your messages are pale blue, others' white with an edge
-(`ChatColors`, made from `context.clarity`); several by one person within five minutes
+page. Behind the messages is a quiet wallpaper (`chat_wallpaper.dart`): the office's
+drawings in one grey, about 1.1:1 against the paper, far apart, without gold; plain with
+“Lighter on this device” or high contrast. Your messages are pale blue, others' white
+with an edge (`ChatColors`, made from `context.clarity`); several by one person within five minutes
 go together, with the time over them (others) or the time and ticks under the last
 (yours). With a mouse the message box has the words over the buttons, with a finger all
 of it is one line. Tasks show the same conversation.

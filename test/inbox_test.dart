@@ -1279,6 +1279,15 @@ void main() {
           ..status[2] = {'text': 'With a client', 'until': null}
           ..seenAt[2] = FakeInbox.ago(0),
       );
+      // The wallpaper is drawn beside the page.
+      Future<void> drawn() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await drawn();
       await shot('list');
       await tap(tester, 'inbox-filter-unread');
       await shot('unread');
@@ -1291,6 +1300,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tap(tester, 'inbox-chat-1');
+      await drawn();
       await shot('chat');
       await tap(tester, 'chat-attach');
       await tap(tester, 'chat-attach-poll');

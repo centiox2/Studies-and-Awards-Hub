@@ -23,6 +23,7 @@ import '../daily_reports/task_detail.dart' show showReportDetails;
 import '../daily_reports/chat/chat_motion.dart';
 import '../daily_reports/chat/chat_bubble.dart' show ChatTick;
 import '../daily_reports/chat/chat_ticks.dart';
+import '../daily_reports/chat/chat_wallpaper.dart';
 import 'chat_face.dart';
 import 'chat_pane.dart';
 import 'group_window.dart';
@@ -901,15 +902,17 @@ class _NothingOpen extends StatelessWidget {
   const _NothingOpen();
 
   @override
-  Widget build(BuildContext context) => const Center(
-    child: FadeSlideIn(
-      child: EmptyMessage(
-        key: ValueKey('inbox-nothing-open'),
-        icon: Icons.forum_outlined,
-        title: 'Pick a chat',
-        text:
-            'Messages and files are stored encrypted, and only the people '
-            'in a chat can open it.',
+  Widget build(BuildContext context) => const ChatWallpaper(
+    child: Center(
+      child: FadeSlideIn(
+        child: EmptyMessage(
+          key: ValueKey('inbox-nothing-open'),
+          icon: Icons.forum_outlined,
+          title: 'Pick a chat',
+          text:
+              'Messages and files are stored encrypted, and only the people '
+              'in a chat can open it.',
+        ),
       ),
     ),
   );
