@@ -52,6 +52,11 @@ import 'widgets/drifting_drawings.dart';
 /// the device log, Settings › Problems).
 final _launch = Stopwatch()..start();
 
+/// The steps before the first screen, each with when it was done: which one
+/// to look at when the app opens slowly somewhere.
+final _steps = <String>[];
+void _done(String step) => _steps.add('${step}_${_launch.elapsedMilliseconds}');
+
 Future<void> main() async {
   AppBinding();
   // Sync with the online database (Supabase) when this build was given its
@@ -59,14 +64,17 @@ Future<void> main() async {
   CloudConfig.active = CloudConfig.configured;
   // Before anything reads the settings: put right if they were damaged.
   await _keepSettings();
+  _done('settings');
   // Unexpected errors go online (Settings › Problems); "What's new" after
   // an update.
   await AppDiagnosticLog.initialize();
+  _done('log');
   ErrorReporter.install();
   // Taps, dialogs and stutter, so a problem comes with what led to it.
   DiagnosticTrail.install();
   ErrorReporter.osVersion = osVersion();
   await _watchRun();
+  _done('run');
   WidgetsBinding.instance.addObserver(_DiagnosticLifecycle());
   AppDiagnosticLog.record(
     DiagnosticEvent.startup,
@@ -175,6 +183,7 @@ Future<void> _start() async {
     }
     // The rolling copy waits until the window is up (below).
     db = await openAppDatabase(dataDir, keys: keys, rollingBackup: false);
+    _done('opened');
     dbKey = await keys?.read();
     AppDiagnosticLog.record(DiagnosticEvent.storageReady);
     storageMs = _launch.elapsedMilliseconds;
@@ -211,9 +220,11 @@ Future<void> _start() async {
       DiagnosticEvent.startupTimed,
       'storage_${storageMs}ms.screen_${_launch.elapsedMilliseconds}ms',
     );
+    AppDiagnosticLog.record(DiagnosticEvent.startupTimed, _steps.join('.'));
     startRollingBackup(db.file, key: dbKey);
   });
 
+  _done('secrets');
   registerUndoHandlers();
   runApp(
     ProviderScope(
