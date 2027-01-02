@@ -13,7 +13,7 @@ on:
       test:
         description: What to measure
         type: choice
-        options: [perf, memory, peaks, weight]
+        options: [perf, memory, peaks, cpu, weight]
         default: perf
       variants:
         description: "For weight: commits to compare, with commas"
