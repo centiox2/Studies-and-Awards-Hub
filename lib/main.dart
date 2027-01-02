@@ -121,7 +121,9 @@ Future<void> main() async {
   // background makes its sound.)
   ReportBadgeNotifier.checkWhileHidden = windows || kIsWeb;
   GraphicsCache.enabled = windows;
-  if (windows) MemoryNotes(write: AppDiagnosticLog.flush).start();
+  if (windows) {
+    MemoryNotes.active = MemoryNotes(write: AppDiagnosticLog.flush)..start();
+  }
   // (Smaller still once the settings are read, if they ask for it.)
   PaintingBinding.instance.imageCache.maximumSizeBytes = Lighter.pictureBytes;
   // Recorded with each revenue change, so the history says where it came
@@ -270,8 +272,10 @@ class _DiagnosticLifecycle extends WidgetsBindingObserver {
       RunWatch.active?.closed();
       AppDiagnosticLog.flushRoutine();
       AppDiagnosticLog.flush();
+      MemoryNotes.active?.hidden(true);
     } else {
       RunWatch.active?.open();
+      MemoryNotes.active?.hidden(false);
     }
   }
 

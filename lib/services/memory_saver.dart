@@ -147,8 +147,19 @@ class MemoryNotes {
   int _noted = from - step;
   Timer? _timer;
 
-  void start() =>
-      _timer ??= Timer.periodic(const Duration(seconds: 5), (_) => look());
+  /// The one main() started, if any.
+  static MemoryNotes? active;
+
+  void start() => _every(const Duration(seconds: 5));
+
+  /// Hidden, hardly anything happens: a look a minute is enough.
+  void hidden(bool on) =>
+      _every(on ? const Duration(minutes: 1) : const Duration(seconds: 5));
+
+  void _every(Duration time) {
+    _timer?.cancel();
+    _timer = Timer.periodic(time, (_) => look());
+  }
 
   void stop() {
     _timer?.cancel();

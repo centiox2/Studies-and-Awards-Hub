@@ -899,8 +899,10 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
 
   /// Windows: checked while the window is minimised or in the tray too
   /// (every other minute), so its notifications come on time. Set by
-  /// main().
+  /// main(). With the live connection up the online database rings for each
+  /// one: then only every ten minutes, in case a ring was missed.
   static bool checkWhileHidden = false;
+  static const hiddenEvery = 2, hiddenEveryLive = 10;
   int _hiddenTicks = 0;
 
   @override
@@ -912,8 +914,12 @@ class ReportBadgeNotifier extends Notifier<ReportBadge?> {
     if (me == null) return null;
     _timer = Timer.periodic(every, (_) {
       if (ref.read(appVisibleProvider)) {
+        _hiddenTicks = 0;
         refresh();
-      } else if (checkWhileHidden && ++_hiddenTicks % 2 == 0) {
+      } else if (checkWhileHidden) {
+        final rings = ref.read(cloudSyncProvider.notifier).rings;
+        if (++_hiddenTicks < (rings ? hiddenEveryLive : hiddenEvery)) return;
+        _hiddenTicks = 0;
         refresh();
       }
     });

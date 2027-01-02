@@ -16,6 +16,7 @@ import '../../services/cloud/cloud_api.dart';
 import '../../services/password_check.dart';
 import '../../services/sign_in_safety.dart';
 import '../../state/app_state.dart';
+import '../../state/app_visibility.dart';
 import '../../state/cloud_sync.dart';
 import '../../services/app_diagnostic_log.dart';
 import '../../widgets/parts/buttons.dart';
@@ -540,12 +541,24 @@ class _WaitingFormState extends State<_WaitingForm> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _ask());
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_seen) _ask();
+    });
+    _life = AppLifecycleListener(onShow: _ask);
+  }
+
+  /// Nobody waits in front of a window that can't be seen: asked again as
+  /// soon as it's shown.
+  late final AppLifecycleListener _life;
+  bool get _seen {
+    final now = WidgetsBinding.instance.lifecycleState;
+    return now == null || AppVisibility.visibleIn(now);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _life.dispose();
     super.dispose();
   }
 

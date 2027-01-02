@@ -5903,6 +5903,80 @@ void main() {
     ReportBadgeNotifier.checkWhileHidden = true;
     addTearDown(() => ReportBadgeNotifier.checkWhileHidden = false);
     expect(await hiddenFor(const Duration(minutes: 4)), 2);
+    // With the live connection up it's told: only now and then.
+    cloud._connection.add(true);
+    await settle(tester);
+    expect(await hiddenFor(const Duration(minutes: 9)), 0);
+    expect(await hiddenFor(const Duration(minutes: 11)), 1);
+    // And when it rings.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    final before = n();
+    cloud._changes.add(CloudChange.bell({'id': 1}));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(n() - before, 1);
+    // The connection lost: it asks every other minute again.
+    cloud._connection.add(false);
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 4));
+    expect(n() - before, 3);
+    // Back: what was missed is asked for at once.
+    cloud._connection.add(true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(n() - before, 4);
+    container.dispose();
+  });
+
+  testWidgets('hidden: what changed online is downloaded when the window is '
+      'shown, or a quarter of an hour later', (tester) async {
+    cloud.addUser('zawadi', 'zawadi-pass1', name: 'Zawadi', departmentId: 2);
+    final container = await pumpAccounts(tester, boss);
+    await signIn(tester, 'zawadi', 'zawadi-pass1');
+    await settle(tester);
+    cloud._connection.add(true);
+    await settle(tester);
+    // (Each download first asks whether there are accounts.)
+    int n() => cloud.calls.where((c) => c == 'users_status').length;
+    Future<void> changed() async {
+      cloud._changes.add(
+        const CloudChange(table: 'sync_ping', deleted: false, row: {}),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+
+    void hide() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    }
+
+    final atFirst = n();
+    await changed();
+    expect(n(), atFirst + 1, reason: 'seen: at once');
+
+    hide();
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await changed();
+    }
+    expect(n(), atFirst + 1, reason: 'hidden: not for each');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(n(), atFirst + 2, reason: 'shown: once, at once');
+
+    hide();
+    await tester.pump();
+    await changed();
+    for (var i = 0; i < 16; i++) {
+      await tester.pump(const Duration(minutes: 1));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    expect(n(), atFirst + 3, reason: 'hidden for long: once');
     container.dispose();
   });
 

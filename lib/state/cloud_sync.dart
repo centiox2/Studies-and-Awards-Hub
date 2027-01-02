@@ -223,6 +223,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     _changes = api.changes().listen(_onRemote);
     _connection = api.connection().listen((up) {
       if (!ref.mounted) return;
+      // Back after it was down: it may have rung meanwhile.
+      if (up && !_rings && _dropped) {
+        ref.read(inboxRingProvider.notifier).ring();
+      }
+      if (_rings && !up) _dropped = true;
+      _rings = up;
       if (up && state.phase != SyncPhase.live) {
         _connect(); // back online: catch up
       } else if (!up && state.phase == SyncPhase.live) {
@@ -243,7 +249,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   void _beat() {
     if (!ref.mounted) return;
     if (!ref.read(appVisibleProvider)) {
-      if (state.phase == SyncPhase.live && (_engine?.pending ?? 0) > 0) {
+      final behind = _behind;
+      if (behind != null && (_behind = behind + 1) >= behindAtMost) {
+        _connect(remote: true);
+      } else if (state.phase == SyncPhase.live && (_engine?.pending ?? 0) > 0) {
         _flush();
       }
       return;
@@ -259,11 +268,27 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       }
       if (state.phase == SyncPhase.offline || state.phase == SyncPhase.error) {
         _connect();
+      } else if (_behind != null) {
+        _connect(remote: true);
       } else if ((_engine?.pending ?? 0) > 0) {
         _flush();
       }
     }
   }
+
+  /// Something changed online that wasn't downloaded, because nobody can
+  /// see the window: how many beats ago (null: nothing). It comes when the
+  /// window is shown again, or after [behindAtMost], so that's never a big
+  /// download.
+  int? _behind;
+  static const behindAtMost = 15;
+
+  /// The live connection is up: the online database rings when there is
+  /// something new. (Not [SyncPhase.live]: a download can succeed while
+  /// it's down.)
+  bool get rings => _rings;
+  bool _rings = false;
+  bool _dropped = false;
 
   /// Downloads the latest data (sending waiting changes first).
   Future<void> syncNow() => _connect();
@@ -281,6 +306,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     _connecting = true;
     _again = false;
     _changedDuring = false;
+    _behind = null;
     _tokensUsed = null;
     final elapsed = Stopwatch()..start();
     AppDiagnosticLog.record(DiagnosticEvent.syncChanged, 'download_started');
@@ -417,6 +443,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
                 .notifier,
           )
           .ring();
+      return;
+    }
+    if (!ref.read(appVisibleProvider)) {
+      _behind ??= 0;
       return;
     }
     _pingTimer?.cancel();

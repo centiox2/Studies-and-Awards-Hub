@@ -130,6 +130,23 @@ void main() {
     expect(written, 4);
   });
 
+  testWidgets('memory is looked at less often while the window is hidden', (
+    tester,
+  ) async {
+    var looks = 0;
+    final notes = MemoryNotes(measure: () => ++looks)..start();
+    addTearDown(notes.stop);
+    await tester.pump(const Duration(minutes: 1));
+    expect(looks, 12);
+    notes.hidden(true);
+    await tester.pump(const Duration(minutes: 5));
+    expect(looks, 17);
+    notes.hidden(false);
+    await tester.pump(const Duration(seconds: 10));
+    expect(looks, 19);
+    notes.stop();
+  });
+
   test('an error inside Flutter names what it was notifying and where', () {
     final d = AppDiagnosticLog.describeError(
       StateError('private words'),
