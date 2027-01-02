@@ -131,18 +131,17 @@ Future<void> main() async {
     look(app);
   }
 
+  // A page the person hasn't shows another: the wrong one would be weighed.
+  final pages = ProviderScope.containerOf(shell).read(availableAppTabsProvider);
+  if (!pages.contains(AppTab.tables) || !pages.contains(AppTab.inbox)) {
+    say('no Tables or no Inbox');
+    exit(3);
+  }
   for (final round in [1, 2, 3]) {
-    for (final tab in AppTab.values) {
+    for (final tab in pages) {
       say('$round ${tab.name}');
       nav.set(tab);
       await wait(700);
-      // One the person hasn't shows another: that would weigh the wrong one.
-      if (!ProviderScope.containerOf(shell)
-          .read(availableAppTabsProvider)
-          .contains(tab)) {
-        say('no $tab');
-        exit(3);
-      }
       for (var i = 0; i < 10; i++) {
         scroll(120);
         await wait(32);

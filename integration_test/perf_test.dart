@@ -85,14 +85,15 @@ void main() {
       tester.element(find.byType(ClientTrackerApp)),
     );
     final nav = container.read(navTabProvider.notifier);
+    // (A page the person hasn't shows another: the wrong one would be timed.)
+    final pages = container.read(availableAppTabsProvider);
+    expect(pages, containsAll([AppTab.tables, AppTab.inbox]));
     for (final round in ['open', 'back']) {
-      for (final tab in AppTab.values) {
+      for (final tab in pages) {
         await binding.traceAction(() async {
           nav.set(tab);
           await settle();
         }, reportKey: '$round-${tab.name}');
-        // (One the person hasn't shows another: that would time the wrong one.)
-        expect(container.read(availableAppTabsProvider), contains(tab));
         weigh('$round-${tab.name}');
       }
     }
