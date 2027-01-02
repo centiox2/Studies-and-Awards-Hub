@@ -106,6 +106,8 @@ foreach ($n in 1..3) { $all += Once 'cold, first of the day' 0 }
 foreach ($n in 1..4) { $all += Once 'warm' 0 }
 foreach ($n in 1..3) { $all += Once 'warm, first of the day, quit at once' 60 }
 foreach ($n in 1..2) { $all += Once 'warm, first of the day, quit after 1 s' 1000 }
+# (The backups begin 4 s after Home shows.)
+foreach ($n in 1..2) { $all += Once 'warm, first of the day, quit during the backups' 4150 }
 $what = 'logo', 'dart', 'first picture', 'home', 'window', 'settled', 'longest', 'held', 'cpu', 'MB', 'gone', 'ended', 'journal', 'left'
 $lines = @("## $Name", '', 'In ms after starting; settled, longest and held: the pauses over 50 ms in the ten seconds after Home shows. gone, ended: after asking it to quit. journal: KB left in the database journal. left: programs it left running.', '', "| start | $($what -join ' | ') | |", "|---|$('---|' * $what.Count)---|")
 foreach ($r in $all) { $lines += "| $($r.how) | $(($what | ForEach-Object { $r.$_ }) -join ' | ') | $($r.note) |" }

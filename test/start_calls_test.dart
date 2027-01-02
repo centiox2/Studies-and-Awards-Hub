@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:client_tracker/app.dart';
-import 'package:client_tracker/models/app_user.dart';
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/state/app_state.dart';
