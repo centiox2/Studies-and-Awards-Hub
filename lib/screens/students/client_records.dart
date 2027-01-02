@@ -108,6 +108,7 @@ class _ClientRecordsSectionState extends ConsumerState<ClientRecordsSection> {
       key: const ValueKey('client-records'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const _TakeBack(),
         for (final ask in file.asks) ...[
           ClientAskCard(
             ask,
@@ -187,6 +188,79 @@ class _ClientRecordsSectionState extends ConsumerState<ClientRecordsSection> {
   }
 }
 
+void _readAgain(ProviderContainer container) => container
+  ..invalidate(clientQuestionsProvider)
+  ..invalidate(clientFileProvider);
+
+/// Two names put together just now, for as long as the page that asked is
+/// open: what [ClientFiles.undo] takes.
+final _lastPutTogether = NotifierProvider.autoDispose<_PutTogether, int?>(
+  _PutTogether.new,
+);
+
+class _PutTogether extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void set(int? merge) {
+    if (ref.mounted) state = merge;
+  }
+}
+
+/// "One client from now on", with Undo: on the page itself, as a message
+/// under it can't be pressed while a window is open.
+class _TakeBack extends ConsumerStatefulWidget {
+  const _TakeBack();
+
+  @override
+  ConsumerState<_TakeBack> createState() => _TakeBackState();
+}
+
+class _TakeBackState extends ConsumerState<_TakeBack> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _undo(int merge) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final last = ref.read(_lastPutTogether.notifier);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(clientFilesProvider).undo(merge);
+      last.set(null);
+      _readAgain(container);
+    } catch (e) {
+      if (mounted) setState(() => _error = describeStudentsError(e));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final merge = ref.watch(_lastPutTogether);
+    if (merge == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Dt.s12),
+      child: AppNote(
+        key: const ValueKey('client-put-together'),
+        title: 'One client from now on',
+        text: _error,
+        tone: _error == null ? Tone.green : Tone.red,
+        icon: _error == null ? Icons.check_circle_outline : null,
+        action: AppButton(
+          'Undo',
+          key: const ValueKey('client-undo'),
+          size: ButtonSize.small,
+          working: _busy,
+          onPressed: _busy ? null : () => _undo(merge),
+        ),
+      ),
+    );
+  }
+}
+
 /// "Is this the same person?", with both beside each other.
 class ClientAskCard extends ConsumerStatefulWidget {
   const ClientAskCard(this.ask, {super.key, required this.onAnswered});
@@ -200,37 +274,24 @@ class ClientAskCard extends ConsumerStatefulWidget {
 
 class _ClientAskCardState extends ConsumerState<ClientAskCard> {
   SamePerson? _busy;
+  String? _error;
 
   Future<void> _answer(SamePerson answer) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final files = ref.read(clientFilesProvider);
     final container = ProviderScope.containerOf(context, listen: false);
-    void again() => container
-      ..invalidate(clientQuestionsProvider)
-      ..invalidate(clientFileProvider);
-    setState(() => _busy = answer);
+    final last = ref.read(_lastPutTogether.notifier);
+    setState(() {
+      _busy = answer;
+      _error = null;
+    });
     try {
-      final merge = await files.answer(widget.ask, answer);
+      final merge = await ref
+          .read(clientFilesProvider)
+          .answer(widget.ask, answer);
+      last.set(merge);
       if (mounted) widget.onAnswered();
-      again();
-      if (answer == SamePerson.same) {
-        reportSnack(
-          messenger,
-          'One client from now on',
-          onUndo: merge == null
-              ? null
-              : () async {
-                  try {
-                    await files.undo(merge);
-                    again();
-                  } catch (e) {
-                    reportSnack(messenger, describeStudentsError(e));
-                  }
-                },
-        );
-      }
+      _readAgain(container);
     } catch (e) {
-      reportSnack(messenger, describeStudentsError(e));
+      if (mounted) setState(() => _error = describeStudentsError(e));
     }
     if (mounted) setState(() => _busy = null);
   }
@@ -313,6 +374,10 @@ class _ClientAskCardState extends ConsumerState<ClientAskCard> {
               button(SamePerson.unsure, 'Not sure', ButtonKind.quiet),
             ],
           ),
+          if (_error case final error?) ...[
+            const SizedBox(height: Dt.s12),
+            AppNote(title: error, tone: Tone.red),
+          ],
         ],
       ),
     );
@@ -331,44 +396,55 @@ class _QuestionsWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asked = ref.watch(clientQuestionsProvider);
-    final asks = asked.value;
     return AppWindow(
       key: const ValueKey('client-questions'),
-      title: 'Is this the same person?',
+      title: 'Names that look alike',
       cancel: 'Close',
-      child: asks == null
-          ? asked.hasError
-                ? LoadFailed(
-                    describeStudentsError(asked.error!),
-                    onRetry: () => ref.refresh(clientQuestionsProvider.future),
-                  )
-                : const Skeleton(lines: 6)
-          : asks.isEmpty
-          ? const PanelEmpty(
-              icon: Icons.check,
-              title: 'Nothing to answer',
-              message:
-                  'When two names look like one person, you’re asked here.',
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Your answer puts their records on one page. Nothing in the '
-                  'tables changes, and you can take it back.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                for (final ask in asks) ...[
-                  const SizedBox(height: Dt.s12),
-                  ClientAskCard(
-                    ask,
-                    key: ValueKey('client-ask-${ask.a}-${ask.b}'),
-                    onAnswered: () {},
-                  ),
-                ],
-              ],
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [const _TakeBack(), _asked(context, ref, asked)],
+      ),
     );
+  }
+
+  Widget _asked(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<ClientAsk>> asked,
+  ) {
+    final asks = asked.value;
+    return asks == null
+        ? asked.hasError
+              ? LoadFailed(
+                  describeStudentsError(asked.error!),
+                  onRetry: () => ref.refresh(clientQuestionsProvider.future),
+                )
+              : const Skeleton(lines: 6)
+        : asks.isEmpty
+        ? const PanelEmpty(
+            icon: Icons.check,
+            title: 'Nothing to answer',
+            message: 'When two names look like one person, you’re asked here.',
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Your answer puts their records on one page. Nothing in the '
+                'tables changes, and you can take it back.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              for (final ask in asks) ...[
+                const SizedBox(height: Dt.s12),
+                ClientAskCard(
+                  ask,
+                  key: ValueKey('client-ask-${ask.a}-${ask.b}'),
+                  onAnswered: () {},
+                ),
+              ],
+            ],
+          );
   }
 }

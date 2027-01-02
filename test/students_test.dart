@@ -140,7 +140,8 @@ void main() {
   tearDown(() => db.close());
 
   Future<Object?> server(String name, [Map<String, Object?>? params]) async {
-    calls.add((name, params));
+    // (Asked beside the students; not what these tests are about.)
+    if (name != 'client_questions') calls.add((name, params));
     switch (name) {
       case 'students_read':
         final r = reader(params?['p_finished'] == true);

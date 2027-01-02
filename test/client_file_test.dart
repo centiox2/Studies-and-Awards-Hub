@@ -524,9 +524,9 @@ void main() {
       'p_answer': 'same',
     });
     expect(find.text('Nothing to answer'), findsOneWidget);
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
+    await tap(tester, 'client-undo');
     expect(cloud.last('client_undo'), {'p_merge': 7});
+    expect(key('client-put-together'), findsNothing);
     expect(key('client-same'), findsOneWidget, reason: 'asked again');
     await tap(tester, 'client-different');
     expect(cloud.last('client_answer')?['p_answer'], 'different');

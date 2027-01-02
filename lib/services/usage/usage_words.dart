@@ -374,6 +374,7 @@ client-mix
 client-path
 client-path-all
 client-path-more
+client-put-together
 client-questions
 client-record
 client-records
@@ -381,6 +382,7 @@ client-timeline
 client-tracker
 client-tracker-backup
 client-trend
+client-undo
 close-unsaved
 code-field
 code-leave
