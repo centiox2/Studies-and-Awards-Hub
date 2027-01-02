@@ -162,7 +162,9 @@ jobs:
             Start-Process $small
             Need 'it runs' (Until 20 { (State) -eq 'live' })
             $was = (Small)[0].Id
-            Start-Process check\new.exe -ArgumentList $quiet -Wait
+            # (-Wait would also wait for the notifier it starts.)
+            $again = Start-Process check\new.exe -ArgumentList $quiet -PassThru
+            Need 'installing beside it finishes' ($again.WaitForExit(120000))
             Need 'installing stops it and starts it again' (Until 20 { (Small).Count -eq 1 -and (Small)[0].Id -ne $was })
             Need 'from the same folder' ((Small)[0].Path -eq $small)
             Need 'with its key' ((Until 20 { (State) -eq 'live' }) -and [Sys]::Kept($target))

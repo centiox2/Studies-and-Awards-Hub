@@ -14,7 +14,6 @@ import 'package:client_tracker/services/app_info.dart';
 import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/insights_service.dart';
 import 'package:client_tracker/services/opened_notes.dart';
-import 'package:client_tracker/services/security_insights.dart';
 import 'package:client_tracker/services/usage/usage.dart';
 import 'package:client_tracker/services/usage/worth_a_look.dart';
 import 'package:client_tracker/state/app_state.dart';

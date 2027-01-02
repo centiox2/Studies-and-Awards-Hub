@@ -444,8 +444,8 @@ class ShareTable extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(
       builder: (context, box) {
-        final column = 84 * math.max(1.0, scale);
-        final changed = changes ? 68 * math.max(1.0, scale) : 0.0;
+        final column = 84.0 * math.max(1.0, scale);
+        final changed = changes ? 68.0 * math.max(1.0, scale) : 0.0;
         // The name keeps at least 190; the last figures go first.
         final fit = ((box.maxWidth - 190 * scale - changed) / column)
             .floor()

@@ -570,7 +570,7 @@ class _HowOften extends StatelessWidget {
 class _LastWeek extends ConsumerWidget {
   const _LastWeek(this.week);
 
-  final WeekSummary week;
+  final InsightsWeek week;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

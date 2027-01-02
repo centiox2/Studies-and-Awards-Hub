@@ -288,8 +288,8 @@ class UsageMore {
 }
 
 /// The summary of one week, made on the Monday after it.
-class WeekSummary {
-  const WeekSummary(this.week, this.body);
+class InsightsWeek {
+  const InsightsWeek(this.week, this.body);
 
   /// Its Monday.
   final DateTime week;
@@ -341,9 +341,9 @@ extension SecurityInsights on InsightsService {
     }) as Map).cast<String, Object?>(),
   );
 
-  Future<List<WeekSummary>> weeks() async => [
+  Future<List<InsightsWeek>> weeks() async => [
     for (final w in _maps(await call('week_summaries')))
-      WeekSummary(
+      InsightsWeek(
         DateTime.parse('${w['week']}'),
         (w['body']! as Map).cast<String, Object?>(),
       ),
@@ -378,7 +378,7 @@ final usageMoreProvider = FutureProvider.autoDispose<UsageMore>(
       ref.read(insightsServiceProvider).more(ref.watch(insightsFilterProvider)),
   retry: (_, _) => null,
 );
-final weekSummariesProvider = FutureProvider.autoDispose<List<WeekSummary>>(
+final weekSummariesProvider = FutureProvider.autoDispose<List<InsightsWeek>>(
   (ref) => ref.read(insightsServiceProvider).weeks(),
   retry: (_, _) => null,
 );
