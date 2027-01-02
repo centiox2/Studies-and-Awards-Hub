@@ -23,13 +23,38 @@ class Application {
     this.todo = '',
     this.followUp = '',
     this.position = 0,
-    this.updatedAt,
-  });
+    DateTime? updatedAt,
+  }) : _updatedAt = updatedAt,
+       _updatedStamp = null;
+
+  const Application._row({
+    required this.id,
+    required this.key,
+    required this.student,
+    required this.rto,
+    required this.country,
+    required this.docDate,
+    required this.appDate,
+    required this.offerDate,
+    required this.coeDate,
+    required this.status,
+    required this.assignee,
+    required this.todo,
+    required this.followUp,
+    required this.position,
+    required String? updatedStamp,
+  }) : _updatedAt = null,
+       _updatedStamp = updatedStamp;
 
   final int id;
 
   /// When this application last changed (in an upload or a sync).
-  final DateTime? updatedAt;
+  /// From the database it's read only when asked for: each time of day made
+  /// asks Windows for the time zone, and few of the thousands are shown.
+  DateTime? get updatedAt =>
+      _updatedAt ?? (_updatedStamp == null ? null : _stamp(_updatedStamp));
+  final DateTime? _updatedAt;
+  final String? _updatedStamp;
 
   /// The student's name in lower case (with " #2" for a second application
   /// of the same name): how an application is recognised between uploads.
@@ -134,7 +159,7 @@ class Application {
       .whereType<DateTime>()
       .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
 
-  static Application fromRow(Map<String, Object?> r) => Application(
+  static Application fromRow(Map<String, Object?> r) => Application._row(
     id: r['id']! as int,
     key: r['app_key']! as String,
     student: r['student']! as String,
@@ -149,9 +174,10 @@ class Application {
     todo: (r['todo'] as String?) ?? '',
     followUp: (r['follow_up'] as String?) ?? '',
     position: (r['position'] as int?) ?? 0,
-    updatedAt: r['updated_at'] is String
-        ? _stamp(r['updated_at']! as String)
-        : null,
+    updatedStamp: switch (r['updated_at']) {
+      final String stamp => stamp,
+      _ => null,
+    },
   );
 
   static DateTime? _stamp(String v) {
@@ -320,9 +346,26 @@ class ApplicationRepository {
 
   /// Not finished, on hold, dropped or archived ("Archived", "Archive -
   /// 2025"): still being worked on, so it gets reminders.
-  static bool isInProgress(String status) {
+  static bool isInProgress(String status) =>
+      _once(_inProgress, status, _readInProgress);
+  static final _inProgress = <String, bool>{};
+
+  static bool _readInProgress(String status) {
     final s = status.trim().toLowerCase();
     return s.isNotEmpty && !_notInProgress.contains(s) && !s.contains('archiv');
+  }
+
+  /// What [read] says of [status], worked out once for each: thousands of
+  /// applications share a few dozen, and are asked on every rebuild.
+  static T _once<T extends Object>(
+    Map<String, T> known,
+    String status,
+    T Function(String) read,
+  ) {
+    final hit = known[status];
+    if (hit != null) return hit;
+    if (known.length >= 1000) known.clear();
+    return known[status] = read(status);
   }
 
   /// After this many days without an offer letter, a reminder shows.
@@ -346,20 +389,22 @@ class ApplicationRepository {
     'blocked account',
   ];
 
-  static bool isPastOffer(String status) {
+  static bool isPastOffer(String status) => _once(_pastOffer, status, (status) {
     final s = status.trim().toLowerCase();
     return _pastOfferWords.any(s.contains);
-  }
+  });
+  static final _pastOffer = <String, bool>{};
 
   static bool isDone(String status) =>
       status.trim().toLowerCase() == 'coe issued/done';
 
   /// Where [status] sits in [statusOrder] (unknown ones last).
-  static int statusRank(String status) {
+  static int statusRank(String status) => _once(_ranks, status, (status) {
     final s = status.trim().toLowerCase();
     final i = statusOrder.indexWhere((o) => o.toLowerCase() == s);
     return i < 0 ? statusOrder.length : i;
-  }
+  });
+  static final _ranks = <String, int>{};
 
   /// The fields compared between uploads, with how they read.
   static const fieldLabels = {

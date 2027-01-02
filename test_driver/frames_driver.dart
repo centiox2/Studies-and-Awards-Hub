@@ -14,14 +14,15 @@ Future<void> main() => integrationDriver(
     final lines = [
       '| what | frames | build ms: middle / 9 in 10 / worst | '
           'paint ms: middle / 9 in 10 / worst | late build | late paint | '
-          'missed | first answer ms |',
-      '|---|---|---|---|---|---|---|---|',
+          'missed | first answer ms | scrolled px |',
+      '|---|---|---|---|---|---|---|---|---|',
       for (final MapEntry(:key, :value) in data.entries)
         if (value is Map)
           '| $key | ${value['frames']} | ${three(value['build'])} | '
               '${three(value['paint'])} | ${value['late build']} | '
               '${value['late paint']} | ${value['missed']} | '
-              '${(value['answer'] as num?)?.toStringAsFixed(0) ?? ''} |',
+              '${(value['answer'] as num?)?.toStringAsFixed(0) ?? ''} | '
+              '${(value['moved'] as num?)?.toStringAsFixed(0) ?? ''} |',
       '',
       if (skipped.isNotEmpty) 'Not timed: ${skipped.join(', ')}',
       '',

@@ -224,8 +224,10 @@ class _TaskBoardState extends State<TaskBoard> {
   /// with, so what's still to do isn't pushed off the screen.
   final _folded = <BoardColumn>{BoardColumn.approved};
 
-  /// Columns showing every card, not only the first few.
-  final _all = <BoardColumn>{};
+  /// Columns showing every card, not only the first few, and how many of
+  /// them are made so far: more are as the page is scrolled to them. (All
+  /// at once, a thousand held the app up for more than a second.)
+  final _all = <BoardColumn, int>{};
 
   /// Just reordered here: ids top to bottom, until the saved order comes
   /// back (so the card stays where it was dropped meanwhile).
@@ -288,8 +290,11 @@ class _TaskBoardState extends State<TaskBoard> {
                   : _folded.add(col),
             )
           : null,
-      limit: _all.contains(col) ? null : TaskBoard.firstCards,
-      onShowAll: () => setState(() => _all.add(col)),
+      limit: _all[col] ?? TaskBoard.firstCards,
+      onShowAll: () => setState(() => _all[col] = TaskBoard.firstCards * 3),
+      onNearEnd: _all.containsKey(col)
+          ? () => setState(() => _all[col] = _all[col]! + TaskBoard.firstCards)
+          : null,
       team: w.team,
       tasks: w.columns[col] ?? const [],
       meta: w.meta,
@@ -406,6 +411,62 @@ class _TaskBoardState extends State<TaskBoard> {
   }
 }
 
+/// The end of the cards made so far: says so when it comes within a screen
+/// or so of being seen.
+class _NearEnd extends StatefulWidget {
+  const _NearEnd({required this.onNear});
+  final VoidCallback onNear;
+
+  @override
+  State<_NearEnd> createState() => _NearEndState();
+}
+
+class _NearEndState extends State<_NearEnd> {
+  ScrollPosition? _page;
+  bool _looking = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (page != _page) {
+      _page?.removeListener(_look);
+      _page = page?..addListener(_look);
+    }
+    _look();
+  }
+
+  @override
+  void didUpdateWidget(_NearEnd old) {
+    super.didUpdateWidget(old);
+    _look();
+  }
+
+  @override
+  void dispose() {
+    _page?.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    if (_looking) return;
+    _looking = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _looking = false;
+        if (!mounted) return;
+        final box = context.findRenderObject();
+        if (box is! RenderBox || !box.attached) return;
+        final ahead = MediaQuery.sizeOf(context).height * 2;
+        if (box.localToGlobal(Offset.zero).dy < ahead) widget.onNear();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 1);
+}
+
 class _Column extends StatelessWidget {
   const _Column({
     required this.column,
@@ -421,6 +482,7 @@ class _Column extends StatelessWidget {
     required this.addLabel,
     required this.folded,
     required this.onShowAll,
+    this.onNearEnd,
     this.showHeading = true,
     this.onFold,
     this.limit,
@@ -492,6 +554,10 @@ class _Column extends StatelessWidget {
   /// Cards shown before "Show N more"; null shows them all.
   final int? limit;
   final VoidCallback onShowAll;
+
+  /// Every card is wanted, and the last one made is nearly in sight: null
+  /// while only the first few show.
+  final VoidCallback? onNearEnd;
 
   /// Slips across the page (a phone) instead of cards.
   bool get _list => onFold != null;
@@ -807,7 +873,9 @@ class _Column extends StatelessWidget {
             ),
           ),
         ),
-      if (cut)
+      if (cut && onNearEnd != null)
+        _NearEnd(onNear: onNearEnd!)
+      else if (cut)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(

@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
+import '../../widgets/sliver_card.dart';
 import 'country_flag.dart';
 import 'news_highlights.dart';
 import 'news_pictures.dart';
@@ -341,40 +342,52 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
       ],
     );
 
-    final body = feed.when(
+    Widget one(Widget child) => SliverToBoxAdapter(child: child);
+    final List<Widget> body = feed.when(
       // The shape of the feed while it loads.
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Skeleton(cards: 2, lines: 6),
-      ),
-      error: (error, _) => EmptyState(
-        icon: Icons.cloud_off_outlined,
-        title: 'News isn’t available right now',
-        message: newsErrorMessage(error),
-        onRetry: () => ref.refresh(newsFeedProvider.future),
-      ),
+      loading: () => [
+        one(
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Skeleton(cards: 2, lines: 6),
+          ),
+        ),
+      ],
+      error: (error, _) => [
+        one(
+          EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'News isn’t available right now',
+            message: newsErrorMessage(error),
+            onRetry: () => ref.refresh(newsFeedProvider.future),
+          ),
+        ),
+      ],
       data: (state) {
         if (state.items.isEmpty) {
-          return EmptyState(
-            icon: query.view == NewsView.saved
-                ? Icons.bookmark_border
-                : Icons.newspaper_outlined,
-            title: query.view == NewsView.saved
-                ? 'No saved articles'
-                : query.isDefault
-                ? 'No news collected yet'
-                : 'Nothing matches',
-            message: query.view == NewsView.saved
-                ? 'Save an article to find it here later.'
-                : query.isDefault
-                ? 'Official sources are checked every hour.'
-                : 'Try another search, country or topic.',
-          );
+          return [
+            one(
+              EmptyState(
+                icon: query.view == NewsView.saved
+                    ? Icons.bookmark_border
+                    : Icons.newspaper_outlined,
+                title: query.view == NewsView.saved
+                    ? 'No saved articles'
+                    : query.isDefault
+                    ? 'No news collected yet'
+                    : 'Nothing matches',
+                message: query.view == NewsView.saved
+                    ? 'Save an article to find it here later.'
+                    : query.isDefault
+                    ? 'Official sources are checked every hour.'
+                    : 'Try another search, country or topic.',
+              ),
+            ),
+          ];
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (state.offlineCopy)
+        return [
+          if (state.offlineCopy)
+            one(
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(
@@ -385,20 +398,16 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                   ),
                 ),
               ),
-            Container(
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border.all(color: c.border),
-                borderRadius: BorderRadius.circular(Dt.rMd),
-              ),
-              child: Column(
-                children: [
-                  for (final (i, article) in state.items.indexed)
-                    _ArticleRow(article: article, divider: i > 0),
-                ],
-              ),
             ),
-            if (state.more)
+          SliverCard(
+            sliver: SliverList.builder(
+              itemCount: state.items.length,
+              itemBuilder: (_, i) =>
+                  _ArticleRow(article: state.items[i], divider: i > 0),
+            ),
+          ),
+          if (state.more)
+            one(
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Center(
@@ -414,8 +423,8 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                         ),
                 ),
               ),
-          ],
-        );
+            ),
+        ];
       },
     );
 
@@ -435,52 +444,54 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
           return const NewsFeedState();
         });
       },
-      child: ListView(
+      child: CustomScrollView(
         key: const ValueKey('news-page'),
         controller: _scroll,
-        padding: EdgeInsets.fromLTRB(pad, width < 600 ? 4 : 12, pad, 28),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Dt.contentMaxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  UnderlineTabs<NewsView>(
-                    key: const ValueKey('news-view'),
-                    tabs: const [
-                      (NewsView.today, 'Today'),
-                      (NewsView.latest, 'Latest'),
-                      (NewsView.important, 'Important'),
-                      (NewsView.saved, 'Saved'),
-                    ],
-                    selected: query.view,
-                    onChanged: (v) => _setQuery(query.copyWith(view: v)),
-                    trailing: admin && width >= 600
-                        ? OutlinedButton.icon(
-                            key: const ValueKey('news-sources'),
-                            onPressed: () => openNewsSources(context),
-                            icon: const Icon(Icons.rss_feed, size: 18),
-                            label: const Text('Sources'),
-                          )
-                        : admin
-                        // Phones: its sign alone, so the tabs keep the room.
-                        ? IconButton(
-                            key: const ValueKey('news-sources'),
-                            tooltip: 'Sources',
-                            onPressed: () => openNewsSources(context),
-                            icon: const Icon(Icons.rss_feed),
-                          )
-                        : null,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.only(top: width < 600 ? 4 : 12, bottom: 28),
+            sliver: SliverWidth(
+              max: Dt.contentMaxWidth,
+              pad: pad,
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  one(
+                    UnderlineTabs<NewsView>(
+                      key: const ValueKey('news-view'),
+                      tabs: const [
+                        (NewsView.today, 'Today'),
+                        (NewsView.latest, 'Latest'),
+                        (NewsView.important, 'Important'),
+                        (NewsView.saved, 'Saved'),
+                      ],
+                      selected: query.view,
+                      onChanged: (v) => _setQuery(query.copyWith(view: v)),
+                      trailing: admin && width >= 600
+                          ? OutlinedButton.icon(
+                              key: const ValueKey('news-sources'),
+                              onPressed: () => openNewsSources(context),
+                              icon: const Icon(Icons.rss_feed, size: 18),
+                              label: const Text('Sources'),
+                            )
+                          : admin
+                          // Phones: its sign alone, so the tabs keep the room.
+                          ? IconButton(
+                              key: const ValueKey('news-sources'),
+                              tooltip: 'Sources',
+                              onPressed: () => openNewsSources(context),
+                              icon: const Icon(Icons.rss_feed),
+                            )
+                          : null,
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  one(const SizedBox(height: 16)),
                   if (todayView)
-                    const NewsTodayView()
+                    one(const NewsTodayView())
                   else ...[
-                    filters,
-                    if (query.isDefault) const NewsHighlights(),
-                    const SizedBox(height: 16),
-                    body,
+                    one(filters),
+                    if (query.isDefault) one(const NewsHighlights()),
+                    one(const SizedBox(height: 16)),
+                    ...body,
                   ],
                 ],
               ),

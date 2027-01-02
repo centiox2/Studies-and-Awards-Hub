@@ -146,6 +146,8 @@ void main() {
     final vm = await vmServiceConnectUri('${info.serverWebSocketUri}');
     final isolate = developer.Service.getIsolateId(Isolate.current);
 
+    /// How far the wheel last moved the page.
+    double? moved;
     var timings = <FrameTiming>[];
     SchedulerBinding.instance.addTimingsCallback((t) => timings.addAll(t));
     final report = <String, Object?>{};
@@ -156,8 +158,9 @@ void main() {
       final period = (samples.samplePeriod ?? 1000) / 1000;
       bool ours(ProfileFunction f) {
         final url = f.resolvedUrl ?? '';
-        return url.contains('client_tracker/') ||
-            url.contains('/lib/') &&
+        return !url.contains('sdk') && url.contains('client_tracker/') ||
+            !url.contains('sdk') &&
+                url.contains('/lib/') &&
                 !url.contains('/packages/') &&
                 !url.toLowerCase().contains('pub') &&
                 !url.startsWith('dart:') &&
@@ -190,6 +193,7 @@ void main() {
     }) async {
       await rest(300);
       timings = [];
+      moved = null;
       final from = (await vm.getVMTimelineMicros()).timestamp!;
       final clock = Stopwatch()..start();
       double? answered;
@@ -236,6 +240,7 @@ void main() {
             ),
         ].fold<int>(0, (a, b) => a + b),
         'answer': ?answered,
+        'moved': ?moved,
         'busiest': await busiest(from, to),
       };
     }
@@ -243,18 +248,31 @@ void main() {
     final mouse = TestPointer(1, PointerDeviceKind.mouse);
 
     /// Turns the wheel over the middle of the page, a notch a picture.
+    /// (Says so when nothing moved: a page that fits, or a broken test.)
     Future<void> wheel({
       int notches = 60,
       double by = 120,
       Offset? over,
     }) async {
-      tester.binding.handlePointerEvent(
+      await tester.sendEventToBinding(
         mouse.hover(over ?? window.center(Offset.zero)),
       );
+      final pages = {
+        for (final s in tester.stateList<ScrollableState>(
+          find.byType(Scrollable),
+        ))
+          if (s.position.hasPixels) s.position: s.position.pixels,
+      };
       for (var i = 0; i < notches; i++) {
-        tester.binding.handlePointerEvent(mouse.scroll(Offset(0, by)));
+        await tester.sendEventToBinding(mouse.scroll(Offset(0, by)));
         await tester.pump(const Duration(milliseconds: 16));
       }
+      moved = pages.entries.fold(
+        0,
+        (most, e) => e.key.hasPixels
+            ? math.max(most, (e.key.pixels - e.value).abs())
+            : most,
+      );
     }
 
     Future<void> type(Finder field, String words) async {
@@ -262,6 +280,11 @@ void main() {
         await tester.enterText(field, words.substring(0, i));
         await tester.pump(const Duration(milliseconds: 80));
       }
+      final box = find.descendant(
+        of: field,
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(box.first).controller.text, words);
     }
 
     final skipped = <String>[];
@@ -461,11 +484,9 @@ void main() {
     nav.set(AppTab.tables);
     await rest(3000);
     await watch('table of 5,000: scrolled across', () async {
-      tester.binding.handlePointerEvent(
-        mouse.hover(window.center(Offset.zero)),
-      );
+      await tester.sendEventToBinding(mouse.hover(window.center(Offset.zero)));
       for (var i = 0; i < 50; i++) {
-        tester.binding.handlePointerEvent(mouse.scroll(const Offset(90, 0)));
+        await tester.sendEventToBinding(mouse.scroll(const Offset(90, 0)));
         await tester.pump(const Duration(milliseconds: 16));
       }
     });

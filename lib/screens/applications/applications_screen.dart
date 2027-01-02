@@ -1265,29 +1265,44 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
       return newest ? y.compareTo(x) : x.compareTo(y);
     }
 
+    // What it's sorted by is worked out once for each, not with every two
+    // that are compared.
+    List<Application> by<K>(
+      K Function(Application) key,
+      int Function(K, K) compare,
+    ) {
+      final keyed = [for (final a in shown) (key(a), a)]
+        ..sort((x, y) => compare(x.$1, y.$1));
+      return [for (final (_, a) in keyed) a];
+    }
+
     String name(Application a) => a.student.toLowerCase();
-    return [...shown]..sort(
-      (x, y) => switch (_sort) {
-        _AppSort.stage => switch (ApplicationRepository.statusRank(
-          x.status.isEmpty ? 'No status' : x.status,
-        ).compareTo(
+    return switch (_sort) {
+      _AppSort.stage => by(
+        (a) => (
           ApplicationRepository.statusRank(
-            y.status.isEmpty ? 'No status' : y.status,
+            a.status.isEmpty ? 'No status' : a.status,
           ),
-        )) {
-          0 => name(x).compareTo(name(y)),
+          name(a),
+        ),
+        (x, y) => switch (x.$1.compareTo(y.$1)) {
+          0 => x.$2.compareTo(y.$2),
           final r => r,
         },
-        _AppSort.name => name(x).compareTo(name(y)),
-        _AppSort.appliedNewest => byDate(x.appDate, y.appDate),
-        _AppSort.appliedOldest => byDate(x.appDate, y.appDate, newest: false),
-        _AppSort.updated => byDate(x.updatedAt, y.updatedAt),
-        _AppSort.milestone => byDate(x.lastStep, y.lastStep),
-        _AppSort.offerWait => (y.offerWaitDays(now) ?? -1).compareTo(
-          x.offerWaitDays(now) ?? -1,
-        ),
-      },
-    );
+      ),
+      _AppSort.name => by(name, (x, y) => x.compareTo(y)),
+      _AppSort.appliedNewest => by((a) => a.appDate, byDate),
+      _AppSort.appliedOldest => by(
+        (a) => a.appDate,
+        (x, y) => byDate(x, y, newest: false),
+      ),
+      _AppSort.updated => by((a) => a.updatedAt, byDate),
+      _AppSort.milestone => by((a) => a.lastStep, byDate),
+      _AppSort.offerWait => by(
+        (a) => a.offerWaitDays(now) ?? -1,
+        (x, y) => y.compareTo(x),
+      ),
+    };
   }
 
   /// The filters in words, for the top of a download.

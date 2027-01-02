@@ -12,6 +12,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/kept_pages.dart';
 import '../../widgets/phone_bits.dart';
+import '../../widgets/sliver_card.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
 import '../daily_reports/lines_formatter.dart';
 import 'todo_client.dart';
@@ -601,51 +602,60 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             child: child,
           )
         : child;
-    Widget group(Widget child) => phone
-        ? child
-        : Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(Dt.rMd),
-            ),
-            child: child,
-          );
+    // The rows are made only as they come near the screen: a list of
+    // hundreds used to be built again with every letter typed above it.
+    Widget group(Widget rows) => phone ? rows : SliverCard(sliver: rows);
+    Widget inGroup(int i, int count, Widget child) =>
+        phone ? child : SliverCard.row(i, count, child);
     final line = phone
         ? Divider(height: 1, indent: pad, color: c.borderSubtle)
         : Divider(height: 1, color: c.border);
-    Widget card(List<Widget> rows) => group(
-      Column(
-        children: [
-          for (final (i, r) in rows.indexed) ...[if (i > 0) line, r],
-        ],
+    Widget card(List<TodoItem> of, {bool showDay = false}) => group(
+      SliverList.builder(
+        itemCount: of.length,
+        findChildIndexCallback: (key) {
+          final i = of.indexWhere((t) => ValueKey('at-${t.key}') == key);
+          return i < 0 ? null : i;
+        },
+        itemBuilder: (_, i) => KeyedSubtree(
+          key: ValueKey('at-${of[i].key}'),
+          child: inGroup(
+            i,
+            of.length,
+            Column(
+              children: [
+                if (i > 0) line,
+                row(of[i], showDay: showDay),
+              ],
+            ),
+          ),
+        ),
       ),
     );
 
+    Widget one(Widget child) => SliverToBoxAdapter(child: child);
     Widget heading(
       String text,
       int count, {
       Key? key,
       List<Widget> trailing = const [],
-    }) => Padding(
-      padding: phone
-          ? EdgeInsets.fromLTRB(pad, 18, 4, 4)
-          : const EdgeInsets.only(top: 18, left: 2, bottom: 6),
-      child: Row(
-        children: [
-          Expanded(child: _Counted(text, count, key: key)),
-          ...trailing,
-        ],
+    }) => one(
+      Padding(
+        padding: phone
+            ? EdgeInsets.fromLTRB(pad, 18, 4, 4)
+            : const EdgeInsets.only(top: 18, left: 2, bottom: 6),
+        child: Row(
+          children: [
+            Expanded(child: _Counted(text, count, key: key)),
+            ...trailing,
+          ],
+        ),
       ),
     );
 
     // Today: drag the handle to put things in order.
-    final todayList = ReorderableListView.builder(
+    final todayList = SliverReorderableList(
       key: const ValueKey('todo-today-list'),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
       itemCount: todayItems.length,
       proxyDecorator: (child, _, _) =>
           Material(elevation: 4, color: c.surface, child: child),
@@ -659,12 +669,18 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           after: to + 1 < keys.length ? keys[to + 1] : null,
         );
       },
-      itemBuilder: (context, i) => Column(
+      itemBuilder: (context, i) => KeyedSubtree(
         key: ValueKey('drag-${todayItems[i].key}'),
-        children: [
-          if (i > 0) line,
-          row(todayItems[i], dragIndex: i),
-        ],
+        child: inGroup(
+          i,
+          todayItems.length,
+          Column(
+            children: [
+              if (i > 0) line,
+              row(todayItems[i], dragIndex: i),
+            ],
+          ),
+        ),
       ),
     );
 
@@ -1180,45 +1196,59 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
 
     final listView = <Widget>[
       if (progress != null || (canSend && unsent.isNotEmpty))
-        Padding(
-          padding: EdgeInsets.fromLTRB(phone ? pad : 0, 10, phone ? pad : 0, 0),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final send = canSend && unsent.isNotEmpty
-                  ? OutlinedButton.icon(
-                      key: const ValueKey('todo-send'),
-                      onPressed: () => _send(unsent),
-                      icon: const Icon(Icons.outbox_outlined, size: 16),
-                      label: const TrText('Send to My week'),
-                    )
-                  : null;
-              // Narrow: the bar gets the whole width, the button goes below.
-              if (box.maxWidth < 560 && progress != null && send != null) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        one(
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              phone ? pad : 0,
+              10,
+              phone ? pad : 0,
+              0,
+            ),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final send = canSend && unsent.isNotEmpty
+                    ? OutlinedButton.icon(
+                        key: const ValueKey('todo-send'),
+                        onPressed: () => _send(unsent),
+                        icon: const Icon(Icons.outbox_outlined, size: 16),
+                        label: const TrText('Send to My week'),
+                      )
+                    : null;
+                // Narrow: the bar gets the whole width, the button goes below.
+                if (box.maxWidth < 560 && progress != null && send != null) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      progress,
+                      const SizedBox(height: 8),
+                      Align(alignment: Alignment.centerRight, child: send),
+                    ],
+                  );
+                }
+                return Row(
                   children: [
-                    progress,
-                    const SizedBox(height: 8),
-                    Align(alignment: Alignment.centerRight, child: send),
+                    if (progress != null)
+                      Expanded(child: progress)
+                    else
+                      const Spacer(),
+                    if (send != null) ...[const SizedBox(width: 12), send],
                   ],
                 );
-              }
-              return Row(
-                children: [
-                  if (progress != null)
-                    Expanded(child: progress)
-                  else
-                    const Spacer(),
-                  if (send != null) ...[const SizedBox(width: 12), send],
-                ],
-              );
-            },
+              },
+            ),
           ),
         ),
       if (_selecting)
-        Padding(
-          padding: EdgeInsets.fromLTRB(phone ? pad : 0, 10, phone ? pad : 0, 0),
-          child: selectBar,
+        one(
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              phone ? pad : 0,
+              10,
+              phone ? pad : 0,
+              0,
+            ),
+            child: selectBar,
+          ),
         ),
       if (earlier.isNotEmpty) ...[
         heading(
@@ -1242,11 +1272,11 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             ),
           ],
         ),
-        card([for (final t in earlier) row(t, showDay: true)]),
+        card(earlier, showDay: true),
       ],
       if (overdue.isNotEmpty) ...[
         heading('Overdue', overdue.length, key: const ValueKey('todo-overdue')),
-        card([for (final t in overdue) row(t)]),
+        card(overdue),
       ],
       if (todayItems.isNotEmpty) ...[
         heading('Today', todayItems.length, key: const ValueKey('todo-today')),
@@ -1258,7 +1288,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
           team.where((t) => !t.done).length,
           key: const ValueKey('todo-team'),
         ),
-        card([for (final t in team) row(t)]),
+        card(team),
       ],
       if (later.isNotEmpty) ...[
         heading(
@@ -1277,7 +1307,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             ),
           ],
         ),
-        if (_showLater) card([for (final t in later) row(t, showDay: true)]),
+        if (_showLater) card(later, showDay: true),
       ],
       if (done.isNotEmpty) ...[
         heading(
@@ -1292,30 +1322,31 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
             ),
           ],
         ),
-        card([for (final t in done) row(t)]),
+        card(done),
       ],
       if (live.isEmpty)
-        const Padding(
-          padding: EdgeInsets.only(top: 24),
-          child: PanelEmpty(
-            icon: Icons.checklist_outlined,
-            title: 'Nothing on your list',
-            message:
-                'Write down what you plan to do today. Tick things off as '
-                'you go.',
+        one(
+          const Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: PanelEmpty(
+              icon: Icons.checklist_outlined,
+              title: 'Nothing on your list',
+              message:
+                  'Write down what you plan to do today. Tick things off as '
+                  'you go.',
+            ),
           ),
         ),
     ];
 
-    final page = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        inset(phone ? phoneLine : syncLine),
-        SizedBox(height: phone ? 4 : 10),
+    final page = SliverMainAxisGroup(
+      slivers: [
+        one(inset(phone ? phoneLine : syncLine)),
+        one(SizedBox(height: phone ? 4 : 10)),
         if (_history)
-          inset(_History(items: all, onOpen: _openItem))
+          one(inset(_History(items: all, onOpen: _openItem)))
         else ...[
-          inset(input),
+          one(inset(input)),
           ...listView,
         ],
       ],
@@ -1341,18 +1372,19 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                   WidgetsBinding.instance.addPostFrameCallback((_) => write());
                 }
               }
-              return SingleChildScrollView(
-                padding: phone
-                    ? const EdgeInsets.only(top: 4, bottom: 28)
-                    : EdgeInsets.fromLTRB(pad, 14, pad, 28),
-                // Under the page's title, not in the middle.
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: page,
+              return CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.only(top: phone ? 4 : 14, bottom: 28),
+                    // Under the page's title, not in the middle.
+                    sliver: SliverWidth(
+                      max: 760,
+                      pad: phone ? 0 : pad,
+                      atStart: true,
+                      sliver: page,
+                    ),
                   ),
-                ),
+                ],
               );
             }
             final open = all.where((t) => t.key == _open).firstOrNull;
@@ -1363,16 +1395,18 @@ class _TodoScreenState extends ConsumerState<TodoScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: SingleChildScrollView(
+                    child: CustomScrollView(
                       key: const ValueKey('todo-list-pane'),
-                      padding: const EdgeInsets.fromLTRB(0, 14, 4, 28),
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 820),
-                          child: page,
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(0, 14, 4, 28),
+                          sliver: SliverWidth(
+                            max: 820,
+                            atStart: true,
+                            sliver: page,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 20),

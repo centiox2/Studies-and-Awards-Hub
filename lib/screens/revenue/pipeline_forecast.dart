@@ -171,10 +171,14 @@ PipelineForecast pipelineForecast(
       (DateTime(firstMonth.year, firstMonth.month + i), 0.0),
   ];
   var later = 0.0;
+  // Many share a day: which month that comes to is worked out once.
+  final monthOf = <(DateTime, int), int>{};
   void place(DateTime? from, int lag, double chance) {
-    var at = (from ?? t).add(Duration(days: lag));
-    if (at.isBefore(t)) at = t;
-    final i = (at.year - firstMonth.year) * 12 + at.month - firstMonth.month;
+    final i = monthOf.putIfAbsent((from ?? t, lag), () {
+      var at = (from ?? t).add(Duration(days: lag));
+      if (at.isBefore(t)) at = t;
+      return (at.year - firstMonth.year) * 12 + at.month - firstMonth.month;
+    });
     if (i < horizon) {
       months[i] = (months[i].$1, months[i].$2 + chance);
     } else {

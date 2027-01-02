@@ -27,15 +27,26 @@ class PaymentStudent {
 
 /// One transaction (e.g. read off a WhatsApp payment photo).
 class RevenueEntry {
-  const RevenueEntry({
+  RevenueEntry({
     required this.id,
     required this.date,
     required this.amountCents,
     required this.note,
-    required this.createdAt,
+    required DateTime createdAt,
     this.purpose = '',
     this.student = PaymentStudent.none,
-  });
+  }) : _createdAt = createdAt,
+       _stamp = '';
+
+  RevenueEntry._row({
+    required this.id,
+    required this.date,
+    required this.amountCents,
+    required this.note,
+    required String stamp,
+    required this.purpose,
+    required this.student,
+  }) : _stamp = stamp;
 
   final int id;
 
@@ -48,8 +59,12 @@ class RevenueEntry {
   /// Optional, e.g. "M-Pesa · Jane W." — empty when not given.
   final String note;
 
-  /// When the payment happened (or was typed in).
-  final DateTime createdAt;
+  /// When the payment happened (or was typed in). From the database it's
+  /// read only when asked for: each time of day made asks Windows for the
+  /// time zone, and sums over a year of payments never look at it.
+  DateTime get createdAt => _createdAt ??= parseStamp(_stamp);
+  DateTime? _createdAt;
+  final String _stamp;
 
   /// What it was for, e.g. "Application fee"; empty when not set.
   final String purpose;
@@ -101,12 +116,12 @@ class RevenueEntry {
       o.date == date &&
       o.createdAt == createdAt;
 
-  static RevenueEntry fromRow(Map<String, Object?> r) => RevenueEntry(
+  static RevenueEntry fromRow(Map<String, Object?> r) => RevenueEntry._row(
     id: r['id']! as int,
     date: parseStamp(r['date']! as String),
     amountCents: r['amount_cents']! as int,
     note: r['note']! as String,
-    createdAt: parseStamp(r['created_at']! as String),
+    stamp: r['created_at']! as String,
     purpose: (r['purpose'] as String?) ?? '',
     student: _student(r),
   );
@@ -419,18 +434,20 @@ class RevenueRepository {
   /// Payments that share a transaction code (the same M-Pesa message
   /// added twice), newest group first. Letter O and zero count as the same.
   List<List<RevenueEntry>> duplicateGroups() {
-    final byCode = <String, List<RevenueEntry>>{};
+    final byCode = <String, List<int>>{};
+    // A code has ten characters at least: shorter notes have none.
     for (final r in _db.raw.select(
-      'SELECT * FROM revenue_entries ORDER BY date, created_at, id;',
+      'SELECT id, note FROM revenue_entries WHERE length(note) >= 10 '
+      'ORDER BY date, created_at, id;',
     )) {
-      final e = RevenueEntry.fromRow(r);
-      final code = transactionCodeOf(e.note);
+      final code = transactionCodeOf(r['note']! as String);
       if (code == null) continue;
-      byCode.putIfAbsent(code, () => []).add(e);
+      byCode.putIfAbsent(code, () => []).add(r['id']! as int);
     }
+    // Only those entered twice are read whole.
     return [
       for (final g in byCode.values)
-        if (g.length > 1) g,
+        if (g.length > 1) [for (final id in g) ?entry(id)],
     ]..sort((a, b) => b.last.date.compareTo(a.last.date));
   }
 
@@ -663,16 +680,19 @@ String formatMoneyShort(int cents, String currency) {
 /// with letter O read as zero; null when there isn't one. A code is 10–12
 /// capitals and digits with at least one of each.
 String? transactionCodeOf(String note) {
-  for (final part in note.split(RegExp(r'[·\s,;]+'))) {
+  for (final part in note.split(_codeBreaks)) {
     final t = part.trim();
-    if (RegExp(r'^[A-Z0-9]{10,12}$').hasMatch(t) &&
-        RegExp(r'[0-9]').hasMatch(t) &&
-        RegExp(r'[A-Z]').hasMatch(t)) {
+    if (_codeShape.hasMatch(t) && _digit.hasMatch(t) && _capital.hasMatch(t)) {
       return t.replaceAll('O', '0');
     }
   }
   return null;
 }
+
+final _codeBreaks = RegExp(r'[·\s,;]+');
+final _codeShape = RegExp(r'^[A-Z0-9]{10,12}$');
+final _digit = RegExp(r'[0-9]');
+final _capital = RegExp(r'[A-Z]');
 
 /// How a payment came in, from its note ("M-Pesa · …" from a scanned
 /// message, or whatever was typed): M-Pesa, Bank, Airtel Money, Cash, Card,
