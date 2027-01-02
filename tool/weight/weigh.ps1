@@ -14,6 +14,10 @@ public static class Scale {
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr a, int x, int y, int cx, int cy, uint f);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr w, IntPtr dc, uint how);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+  // Windows asks whether it may go (the app then closes for good), then the X.
+  public static void Quit(IntPtr w) { SendMessage(w, 0x11, IntPtr.Zero, IntPtr.Zero); PostMessage(w, 0x10, IntPtr.Zero, IntPtr.Zero); }
   public static IntPtr Find(int pid) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((w, l) => { uint p; GetWindowThreadProcessId(w, out p); var s = new StringBuilder(99); GetClassName(w, s, 99);
@@ -53,9 +57,9 @@ $app = Start-Process $Exe -PassThru
 $null = $app.Handle
 Add-Type -AssemblyName System.Drawing
 # How it looks, kept beside the figures.
-function Picture($name) {
+function Picture($what) {
   $p = New-Object System.Drawing.Bitmap $W, $H; $g = [System.Drawing.Graphics]::FromImage($p); $dc = $g.GetHdc()
-  $null = [Scale]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc); $p.Save((Join-Path $Out "$Name-$name.png")); $g.Dispose(); $p.Dispose()
+  $null = [Scale]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc); $p.Save((Join-Path $Out "$Name-$what.png")); $g.Dispose(); $p.Dispose()
 }
 $lines = @("## $Name, $W x $H at ${Sharp}x", '', '| stage | own (private) MB | in RAM MB | highest own MB | processor % of a core | pictures drawn |', '|---|---|---|---|---|---|')
 $looks = @()
@@ -73,16 +77,23 @@ while (-not $app.HasExited) {
     if ($next -eq 'first picture') { $lines += "| (first picture $([int]($now - $began).TotalMilliseconds) ms after starting) | | | | | |" }
     if ($next -eq 'minimised') { [Scale]::ShowWindow($window, 6) | Out-Null }
     if ($next -eq 'shown again') { [Scale]::ShowWindow($window, 9) | Out-Null }
-    if ($next -in 'resting', '2 dailyReports', '2 tables', '2 inbox', 'end') { Picture $next.Replace(' ', '-') }
+    if ($next -in 'resting', '2 dailyReports', '2 tables', '2 inbox', 'end') { $due = $now.AddMilliseconds(900); $of = $next.Replace(' ', '-') }
     $stage = $next; $high = 0; $cpu = $used; $at = $now; $drawn = [int]$frames
   }
-  if ($stage -eq 'end') { break }
+  # Once it's drawn, not as it is asked for.
+  if ($due -and (Get-Date) -gt $due) { Picture $of; $due = $null }
+  if ($stage -eq 'end' -and -not $due) { break }
   if (((Get-Date) - $began).TotalMinutes -gt 8) { $lines += '(stopped: it took too long)'; break }
   Start-Sleep -Milliseconds 50
 }
 if ($app.HasExited) { $lines += "(it closed by itself: $($app.ExitCode))" } else {
-  $c = Get-Date; $null = $app.CloseMainWindow(); $gone = $app.WaitForExit(8000)
-  $lines += "", "Threads: $($app.Threads.Count). Closing: $(if ($gone) { [int]((Get-Date) - $c).TotalMilliseconds } else { 'over 8000' }) ms."
+  # The X keeps it by the clock; then "Quit", as the tray's menu does it.
+  $null = $app.CloseMainWindow(); Start-Sleep -Seconds 15; $app.Refresh()
+  $was = $app.TotalProcessorTime; Start-Sleep -Seconds 15; $app.Refresh()
+  $busy = ($app.TotalProcessorTime - $was).TotalMilliseconds / 15000 * 100
+  $lines += "| by the clock | {0:n0} | {1:n0} | | {2:n1} | |" -f ($app.PrivateMemorySize64 / 1MB), ($app.WorkingSet64 / 1MB), $busy
+  $threads = $app.Threads.Count; $c = Get-Date; [Scale]::Quit($window); $gone = $app.WaitForExit(8000)
+  $lines += "", "Threads: $threads. Quitting: $(if ($gone) { [int]((Get-Date) - $c).TotalMilliseconds } else { 'over 8000' }) ms."
   if (-not $gone) { $app.Kill() }
 }
 $lines + '' + 'What its own memory is made of:' + $looks | Set-Content (Join-Path $Out "$Name.md") -Encoding utf8

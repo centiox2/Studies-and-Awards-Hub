@@ -8,11 +8,13 @@ import 'package:client_tracker/repositories/revenue_repository.dart';
 import 'package:client_tracker/repositories/staff_repository.dart';
 import 'package:client_tracker/repositories/week_repository.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
+import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
 
 import '../app_fixtures.dart';
+import '../inbox_fake.dart';
 
 const _header =
     'Student name,RTO name,Country,Doc submit date,App submitted date,'
@@ -197,3 +199,18 @@ StudentsData manyStudents() => StudentsData.fromJson({
       },
   ],
 });
+
+/// Who is signed in while the app is timed and weighed. Without an account
+/// there is no Inbox, and Tables shows nothing.
+class PerfPerson extends CurrentUserNotifier {
+  @override
+  AppUser? build() => const AppUser(
+    id: 1,
+    username: 'somebody',
+    fullName: 'Somebody',
+    role: UserRole.admin,
+  );
+}
+
+/// The Inbox of [PerfPerson], with made-up chats.
+final perfInbox = InboxService(sampleInbox().call);

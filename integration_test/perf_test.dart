@@ -12,9 +12,11 @@ import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/tables/tables_screen.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/grid_tables.dart';
+import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/services/students_service.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,6 +64,9 @@ void main() {
             adminSessionProvider.overrideWith(SignedInSession.new),
             navTabProvider.overrideWith(() => InitialTab(AppTab.start)),
             accountsEnabledProvider.overrideWithValue(true),
+            currentUserProvider.overrideWith(PerfPerson.new),
+            inboxServiceProvider.overrideWithValue(perfInbox),
+            gridServiceProvider.overrideWithValue(GridService(bigTableCalls)),
             reportViewProvider.overrideWithValue(bigReportsStart()),
             dailyReportsProvider.overrideWithValue(
               DailyReportsService((name, [p]) async {
@@ -86,6 +91,8 @@ void main() {
           nav.set(tab);
           await settle();
         }, reportKey: '$round-${tab.name}');
+        // (One the person hasn't shows another: that would time the wrong one.)
+        expect(container.read(availableAppTabsProvider), contains(tab));
         weigh('$round-${tab.name}');
       }
     }

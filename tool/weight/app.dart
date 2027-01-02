@@ -12,8 +12,10 @@ import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/desktop_shell.dart';
 import 'package:client_tracker/services/grid_tables.dart';
+import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/state/app_state.dart';
+import 'package:client_tracker/state/mobile_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ViewConfiguration, RenderView;
 import 'package:flutter/scheduler.dart';
@@ -65,6 +67,8 @@ Future<void> main() async {
         databaseProvider.overrideWithValue(db),
         adminSessionProvider.overrideWith(SignedInSession.new),
         accountsEnabledProvider.overrideWithValue(true),
+        currentUserProvider.overrideWith(PerfPerson.new),
+        inboxServiceProvider.overrideWithValue(perfInbox),
         reportViewProvider.overrideWithValue(bigReportsStart()),
         gridServiceProvider.overrideWithValue(GridService(bigTableCalls)),
         dailyReportsProvider.overrideWithValue(
@@ -132,6 +136,13 @@ Future<void> main() async {
       say('$round ${tab.name}');
       nav.set(tab);
       await wait(700);
+      // One the person hasn't shows another: that would weigh the wrong one.
+      if (!ProviderScope.containerOf(shell)
+          .read(availableAppTabsProvider)
+          .contains(tab)) {
+        say('no $tab');
+        exit(3);
+      }
       for (var i = 0; i < 10; i++) {
         scroll(120);
         await wait(32);

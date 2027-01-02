@@ -12,6 +12,7 @@ import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
 import 'package:client_tracker/services/grid_tables.dart';
+import 'package:client_tracker/services/inbox_service.dart';
 import 'package:client_tracker/services/memory_saver.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +90,8 @@ void main() {
           adminSessionProvider.overrideWith(SignedInSession.new),
           navTabProvider.overrideWith(() => InitialTab(AppTab.start)),
           accountsEnabledProvider.overrideWithValue(true),
+          currentUserProvider.overrideWith(PerfPerson.new),
+          inboxServiceProvider.overrideWithValue(perfInbox),
           reportViewProvider.overrideWithValue(bigReportsStart()),
           gridServiceProvider.overrideWithValue(GridService(bigTableCalls)),
           dailyReportsProvider.overrideWithValue(
