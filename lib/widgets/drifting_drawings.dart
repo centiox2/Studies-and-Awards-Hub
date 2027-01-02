@@ -17,9 +17,10 @@ import 'office_drawings.dart';
 /// more than a megabyte or so. They stand still with less motion asked for,
 /// and while the app isn't the one being used.
 ///
-/// On a page that's open all day they also come to [rests]: after a while
-/// they slow down and stop, and from then on nothing is drawn. They set off
-/// again when the page is come back to, or the panel pointed at.
+/// After a while they slow down and stop, and from then on nothing is
+/// drawn: soon on a page that's open all day ([rests]), else once nobody has
+/// touched them for a minute. They set off again when the page is come back
+/// to, or they are pointed at.
 class DriftingDrawings extends StatefulWidget {
   const DriftingDrawings(
     this.color, {
@@ -48,6 +49,8 @@ class DriftingDrawings extends StatefulWidget {
 
   /// Fainter on the left, where the words are.
   final bool soft;
+
+  /// Whether they rest soon, also with someone there.
   final bool rests;
   final Widget child;
 
@@ -57,6 +60,7 @@ class DriftingDrawings extends StatefulWidget {
 
   /// How long they move before they come to rest.
   static const restsAfter = Duration(seconds: 24);
+  static const leftAfter = Duration(minutes: 1);
 
   @override
   State<DriftingDrawings> createState() => _DriftingDrawingsState();
@@ -107,18 +111,20 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
     if (gone < 1 / 31) return;
     _last = t;
     _awake += gone;
-    final tired =
-        widget.rests &&
-        _awake > DriftingDrawings.restsAfter.inMilliseconds / 1000;
+    final tired = _tired;
     // Two seconds to come to rest, one to set off.
     _speed = (_speed + (tired ? -gone / 2 : gone)).clamp(0.0, 1.0);
     _time.value += gone * Curves.easeInOut.transform(_speed);
     if (tired && _speed == 0) _ticker.stop();
   }
 
+  bool get _tired =>
+      _awake >
+      (widget.rests ? DriftingDrawings.restsAfter : DriftingDrawings.leftAfter)
+          .inSeconds;
+
   /// Sets them off again, or keeps them going.
   void _wake() {
-    if (!widget.rests) return;
     _awake = 0;
     _startOrStop();
   }
@@ -130,9 +136,7 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
         _used &&
         _showing &&
         _sheet != null &&
-        !(widget.rests &&
-            _speed == 0 &&
-            _awake > DriftingDrawings.restsAfter.inMilliseconds / 1000) &&
+        !(_speed == 0 && _tired) &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (go == _ticker.isActive) return;
     if (go) {
@@ -226,9 +230,9 @@ class _DriftingDrawingsState extends State<DriftingDrawings>
         widget.child,
       ],
     );
-    if (!widget.rests) return all;
     return MouseRegion(
       onEnter: (_) => _wake(),
+      onHover: widget.rests ? null : (_) => _wake(),
       child: Listener(onPointerDown: (_) => _wake(), child: all),
     );
   }

@@ -100,6 +100,10 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
   /// The department's shared list, when this person has one.
   String? get teamName => _teamName;
 
+  /// [list] as text: the same text is the same list.
+  static String _written(List<TodoItem> list) =>
+      jsonEncode([for (final t in list) t.toJson()]);
+
   void _setSync(TodoSync s) {
     if (s == _sync) return;
     _sync = s;
@@ -267,6 +271,7 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
       sending.forEach((k, t) {
         if (identical(_dirty[k], t)) _dirty.remove(k);
       });
+      final had = (_teamName, _teamId, _written(state));
       final team = (result['team'] as Map?)?.cast<String, Object?>();
       _teamName = team?['name'] as String?;
       final teamId = team?['id'];
@@ -289,9 +294,13 @@ class TodoListNotifier extends Notifier<List<TodoItem>> {
           byKey[t.key] = t;
         }
       }
-      state = _sorted(byKey.values.toList());
+      final now = _sorted(byKey.values.toList());
       _setSync(_dirty.isEmpty ? TodoSync.saved : TodoSync.pending);
-      ref.notifyListeners();
+      // The same list, as most times: what shows it stays as it is.
+      if (had != (_teamName, _teamId, _written(now))) {
+        state = now;
+        ref.notifyListeners();
+      }
       unawaited(_store());
       _followTasks();
       _tidy();

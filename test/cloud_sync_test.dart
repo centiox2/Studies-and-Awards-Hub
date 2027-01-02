@@ -4732,6 +4732,12 @@ void main() {
     expect(find.text('1 of 3 done today'), findsOneWidget);
     expect(find.text('Call the embassy'), findsOneWidget);
 
+    // Looked at again with nothing new: nothing is drawn again.
+    await container.read(todoListProvider.notifier).refresh();
+    final was = container.read(todoListProvider);
+    await container.read(todoListProvider.notifier).refresh();
+    expect(container.read(todoListProvider), same(was));
+
     // Send to Daily reports: done ones are submitted, the rest listed.
     container.read(todoListProvider.notifier).edit([
       container.read(todoListProvider).singleWhere((t) => t.id == ids[1]).key,

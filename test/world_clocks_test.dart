@@ -4,6 +4,7 @@ import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/home/home_clocks.dart';
 import 'package:client_tracker/screens/home/home_data.dart';
 import 'package:client_tracker/services/world_clocks.dart';
+import 'package:client_tracker/state/app_used.dart';
 import 'package:client_tracker/widgets/kept_pages.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -137,6 +138,30 @@ void main() {
       expect(await wait(tester), 0);
       await mouse.moveTo(const Offset(500, 390));
       await tester.pump();
+      expect(await wait(tester), 206);
+    });
+
+    testWidgets('is still once nobody has touched the app for a minute', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(await wait(tester), 206);
+      await tester.pump(AppUsed.after);
+      await tester.pumpAndSettle();
+      expect(await wait(tester), 0);
+      // The mouse moves, anywhere over the window.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(const Offset(500, 390));
+      await tester.pump();
+      expect(await wait(tester), 206);
+      // Used now and then, it goes on.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 40));
+        await mouse.moveTo(Offset(500 + i * 9, 390));
+      }
+      await tester.pumpAndSettle();
       expect(await wait(tester), 206);
     });
 

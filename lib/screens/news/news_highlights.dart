@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/kept_pages.dart';
 import '../../services/news_service.dart';
+import '../../state/app_used.dart';
 import '../../state/app_visibility.dart';
 import '../../widgets/motion.dart';
 import 'country_flag.dart';
@@ -18,7 +19,8 @@ const highlightInterval = Duration(seconds: 7);
 
 /// Big cards for featured stories, important changes and breaking news,
 /// one at a time as a slideshow: it moves on by itself (not while the
-/// pointer is over it, or when the system asks for less motion), and can
+/// pointer is over it, when nobody has touched the app for a minute, or when
+/// the system asks for less motion), and can
 /// be swiped, stepped with the arrows or jumped with the dots.
 class NewsHighlights extends ConsumerStatefulWidget {
   const NewsHighlights({super.key});
@@ -47,6 +49,7 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
     _timer = Timer.periodic(highlightInterval, (_) {
       if (!mounted || _hovered || !_pages.hasClients) return;
       if (!PageActivity.read(context) || !ref.read(appInFrontProvider)) return;
+      if (!ref.read(appUsedProvider)) return;
       // (As many as there are now: the news is read again meanwhile.)
       final now = ref.read(newsHighlightsProvider).value?.length ?? 0;
       if (now > 1) _go((_index + 1) % now, now);
@@ -75,6 +78,8 @@ class _NewsHighlightsState extends ConsumerState<NewsHighlights> {
     }
     final count = items.length;
     if (_index >= count) _index = 0;
+    // (Kept listening, to know whether someone is there.)
+    ref.listen(appUsedProvider, (_, _) {});
     if (_timer == null && count > 1) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _timer == null) _restartTimer(count);

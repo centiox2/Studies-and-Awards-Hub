@@ -105,6 +105,17 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(tester.hasRunningAnimations, isTrue);
+    // Nobody is there for a minute: they come to rest, till one comes back.
+    for (var i = 0; i < 640; i++) {
+      await tester.pump(_tenth);
+    }
+    expect(tester.hasRunningAnimations, isFalse);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(const Offset(20, 20));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isTrue);
     await tester.pumpWidget(const SizedBox());
 
     await pump(tester, home: door, still: true);
