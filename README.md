@@ -120,7 +120,8 @@ repository with nothing else in it, so this one can be private. The builds on
 `main` write to it with the secret `DOWNLOADS_TOKEN`: a fine-grained GitHub
 token for that repository only, with *Contents: read and write*. It runs out
 on the date chosen when it was made; the builds then stop at their first step
-until it's replaced. The same files are also put on this repository's own
+until it's replaced, and *Downloads key check* tries it every Monday. The same
+files are also put on this repository's own
 releases, where versions up to 3.55.0 look.
 
 **Windows** updates itself. The app asks GitHub about the `installer-latest`

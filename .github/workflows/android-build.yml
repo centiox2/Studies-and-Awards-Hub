@@ -35,20 +35,12 @@ jobs:
       # Everyone's app updates from centiox2/sa-hub-downloads, which is public
       # and holds only the installers. Without its key nothing would reach
       # anyone, so the build stops here instead of after all the work.
-      - name: The downloads page answers to its key
+      - name: The key for the downloads page works
         if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The secret DOWNLOADS_TOKEN is missing (README, Updates)."
-            exit 1
-          fi
-          [ "$(gh api repos/centiox2/sa-hub-downloads -q .permissions.push)" = true ] || {
-            echo "::error::DOWNLOADS_TOKEN doesn't open sa-hub-downloads: it may have run out."
-            exit 1
-          }
+        run: bash tool/downloads_key.sh
 
       # An app that thinks it is an older version keeps offering its own update.
       - name: The app's version is the one being built
