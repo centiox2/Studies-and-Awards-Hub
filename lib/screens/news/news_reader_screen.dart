@@ -11,7 +11,7 @@ import '../../widgets/clarity.dart';
 import '../../widgets/parts/messages.dart';
 import 'news_pictures.dart';
 import 'news_share.dart';
-import 'news_screen.dart' show newsLinkOpenerProvider;
+import 'news_screen.dart' show openNewsSite;
 import '../../models/dates.dart';
 
 /// Downloads an official page. A provider so tests can serve pages.

@@ -1,6 +1,8 @@
 /// The days the office is closed: Kenya's public holidays, kept online and
 /// looked after by the admins. What counts working days (leave, the
 /// tracker's averages, "the next working day") asks here.
+library;
+
 import 'dates.dart';
 
 abstract final class HolidayBook {

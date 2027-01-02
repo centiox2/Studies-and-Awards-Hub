@@ -4,6 +4,7 @@ import 'package:client_tracker/services/grid_tables.dart';
 import 'package:client_tracker/services/grid_view_config.dart';
 import 'package:client_tracker/state/app_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -192,6 +193,9 @@ void main() {
         find.byKey(ValueKey('grid-cell-rec${'0' * 14}-$field'));
     expect(cell(12), findsOneWidget);
     expect(cell(42), findsNothing);
+    Finder heading(int field) => find.byKey(ValueKey('grid-heading-$field'));
+    expect(heading(12), findsOneWidget);
+    expect(heading(42), findsNothing);
 
     // Typing in one, then scrolling across: it's still being typed in.
     await tester.tap(cell(15));
@@ -215,20 +219,29 @@ void main() {
         // Under its own heading.
         if (cell(f).evaluate().isEmpty) continue;
         seen.add(f);
+        // The one being typed in stays, its heading needn't.
+        if (f == 15 && heading(f).evaluate().isEmpty) continue;
         expect(
           tester.getTopLeft(cell(f)).dx,
-          closeTo(
-            tester.getTopLeft(find.byKey(ValueKey('grid-heading-$f'))).dx,
-            .1,
-          ),
+          closeTo(tester.getTopLeft(heading(f)).dx, .1),
         );
       }
       // Nothing in sight is missing.
+      final pinned = tester.getRect(heading(11)).right;
+      var to = pinned;
       for (var f = 12; f <= 42; f++) {
-        final heading = tester.getRect(find.byKey(ValueKey('grid-heading-$f')));
-        if (heading.right > 0 && heading.left < 1440) {
-          expect(cell(f), findsOneWidget);
-        }
+        if (heading(f).evaluate().isEmpty) continue;
+        final at = tester.getRect(heading(f));
+        if (at.right <= pinned || at.left >= 1440) continue;
+        expect(at.left, lessThanOrEqualTo(to + .1), reason: 'before $f');
+        to = at.right;
+        expect(cell(f), findsOneWidget);
+        expect(find.byKey(ValueKey('grid-sum-$f')), findsOneWidget);
+      }
+      if (x < across.position.maxScrollExtent) {
+        expect(to, greaterThanOrEqualTo(1440));
+      } else {
+        expect(heading(42), findsOneWidget);
       }
       if (x >= across.position.maxScrollExtent) break;
     }
@@ -236,5 +249,62 @@ void main() {
     expect(cell(13), findsNothing);
     expect(typing, findsOneWidget);
     expect(find.text('Half a w'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('picking a cell redraws the records it touches, not the page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: make(),
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: const Scaffold(body: TablesScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    String rec(int r) => 'rec${'$r'.padLeft(14, '0')}';
+    Finder cell(int r, int f) => find.byKey(ValueKey('grid-cell-${rec(r)}-$f'));
+    Widget row(int r) =>
+        tester.widget(find.byKey(ValueKey('grid-row-${rec(r)}')));
+    Widget heading() =>
+        tester.widget(find.byKey(const ValueKey('grid-heading-13')));
+    List<Widget> rows() => [for (var r = 0; r < 12; r++) row(r)];
+    Set<int> redrawn(List<Widget> was) => {
+      for (final (r, w) in rows().indexed)
+        if (!identical(w, was[r])) r,
+    };
+    Future<void> tap(int r, int f) async {
+      await tester.tap(cell(r, f));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await tap(2, 12);
+    var was = rows();
+    final top = heading();
+    await tap(5, 12);
+    expect(redrawn(was), {2, 5});
+    expect(heading(), same(top));
+
+    // Several: every record between, and again when they're let go.
+    was = rows();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tap(8, 14);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(redrawn(was), {5, 6, 7, 8});
+    was = rows();
+    await tap(1, 12);
+    expect(redrawn(was), {1, 5, 6, 7, 8});
+
+    // A record ticked by its number.
+    was = rows();
+    await tester.tap(find.byKey(ValueKey('grid-number-${rec(4)}')));
+    await tester.pump();
+    expect(redrawn(was), {1, 4});
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

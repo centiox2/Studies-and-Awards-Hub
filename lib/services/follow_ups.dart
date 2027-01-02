@@ -4,7 +4,6 @@ import '../state/app_state.dart' show currentUserProvider;
 import '../state/cloud_sync.dart';
 import 'cloud/cloud_api.dart';
 import 'error_reporter.dart';
-import 'student_documents.dart' show StudentDocumentsService;
 import 'students_service.dart' show describeStudentsError;
 import '../models/dates.dart';
 

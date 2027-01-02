@@ -315,6 +315,22 @@ class _GridSheetState extends State<GridSheet> {
     return (math.max(first, 0), last);
   }
 
+  /// What each record, heading and summary was last drawn as. One that says
+  /// the same again is given back as it is, and isn't drawn anew: picking a
+  /// cell redraws the records it touches, not the whole page. Kept for as
+  /// long as [_drawnFor], what all of them depend on, stays the same.
+  final _drawn = Map<Object, (Object?, Widget)>.identity();
+  Object? _drawnFor;
+
+  /// [item] as it was drawn for the same [state], or by [draw].
+  Widget _keep(Object item, Object? state, Widget Function() draw) {
+    final was = _drawn[item];
+    if (was != null && was.$1 == state) return was.$2;
+    final now = draw();
+    _drawn[item] = (state, now);
+    return now;
+  }
+
   void _lookAcross() {
     final now = _inSight();
     if (now == _seen) return;
@@ -1734,8 +1750,77 @@ class _GridSheetState extends State<GridSheet> {
         (range.top != range.bottom || range.left != range.right);
     final square = range != null && _mayFill(range);
     final fillTo = _fillTo;
+    final drawnFor = (
+      (widget, theme, scaler, room, touch),
+      (_dragging, _seen, _rowAt),
+    );
+    if (_drawnFor != drawnFor) {
+      _drawnFor = drawnFor;
+      _drawn.clear();
+    }
 
     final editing = widget.editing;
+    bool filled(int y) =>
+        range != null &&
+        fillTo != null &&
+        (y > range.bottom && y <= fillTo || y < range.top && y >= fillTo);
+
+    // All that a record shows of what is picked, ticked and typed in.
+    Object stateOf(GridRow r) {
+      final y = _rowAt[r.rec]!;
+      return (
+        _ticked.contains(r.rec),
+        _at?.$1 == r.rec ? _at!.$2 : null,
+        _typing?.row.rec == r.rec ? _typing!.field.id : null,
+        range == null || y < range.top || y > range.bottom
+            ? null
+            : (
+                range.left,
+                range.right,
+                y == range.top,
+                y == range.bottom,
+                several,
+                square,
+              ),
+        range != null && filled(y) ? (range.left, range.right) : null,
+      );
+    }
+
+    // The columns in sight past the name, as [make] draws them; [kept] is
+    // always there, and [after] comes after the last one.
+    Widget inSight(
+      Widget Function(GridField f) make, {
+      int? kept,
+      List<Widget> after = const [],
+    }) {
+      // Kept: a column coming in sight leaves the others as they are.
+      final made = List<Widget?>.filled(rest.length, null);
+      return ListenableBuilder(
+        listenable: _seenChanged,
+        builder: (context, _) {
+          final (first, last) = _inSight();
+          final shown = <Widget>[];
+          var space = pinnedWidth;
+          for (final (i, f) in rest.indexed) {
+            if (i >= first && i <= last || f.id == kept) {
+              if (space > 0) shown.add(SizedBox(width: space));
+              shown.add(made[i] ??= make(f));
+              space = 0;
+            } else {
+              space += widthOf(f);
+            }
+          }
+          return Row(
+            children: [
+              ...shown,
+              SizedBox(width: space),
+              ...after,
+            ],
+          );
+        },
+      );
+    }
+
     Widget cell(
       GridField f,
       GridRow r,
@@ -1751,11 +1836,7 @@ class _GridSheetState extends State<GridSheet> {
           x >= range.left &&
           x <= range.right;
       final filling =
-          range != null &&
-          fillTo != null &&
-          x >= range.left &&
-          x <= range.right &&
-          (y > range.bottom && y <= fillTo || y < range.top && y >= fillTo);
+          range != null && x >= range.left && x <= range.right && filled(y);
       if (gridCellHas(f, r[f], widget.terms, widget.words)) {
         colour = Color.alphaBlend(
           gridFoundTint.withValues(
@@ -1944,6 +2025,7 @@ class _GridSheetState extends State<GridSheet> {
       final first = identical(f, name);
       final moving = _moving?.field == f.id;
       return Container(
+        key: ValueKey(('heading', f.id)),
         foregroundDecoration: _landing == f.id
             ? const BoxDecoration(
                 border: Border(left: BorderSide(color: _picked, width: 3)),
@@ -2065,60 +2147,65 @@ class _GridSheetState extends State<GridSheet> {
     final summaryHeight = widget.onSummary == null
         ? 0.0
         : scaler.scale(18) + 24;
-    final header = Material(
-      color: c.surface,
-      child: Container(
-        height: headerHeight,
-        foregroundDecoration: BoxDecoration(border: Border(bottom: line)),
-        child: Stack(
-          children: [
-            Row(
-              children: [
-                SizedBox(width: pinnedWidth),
-                for (final f in rest) heading(f),
-                // Dropped here: after the last one.
-                if (_landing == -1) Container(width: 3, color: _picked),
-                if (widget.onAddField case final add?)
-                  SizedBox(
-                    width: plus,
-                    height: double.infinity,
-                    child: Tooltip(
-                      message: 'Add a field',
-                      child: InkWell(
-                        key: const ValueKey('grid-add-field'),
-                        onTap: add,
-                        child: Icon(Icons.add, size: 18, color: c.textMuted),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            _pinned(
-              // Its own ink, over the headings passing under it.
-              Material(
-                color: c.surface,
-                child: SizedBox(
-                  width: pinnedWidth,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: numbers,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: numbers - opening - 6,
-                            child: _tickAll(c),
-                          ),
+    final ticks = _tickedNow.length;
+    final header = _keep(
+      #header,
+      (_moving, _landing, ticks == 0, ticks == widget.rows.length),
+      () => Material(
+        color: c.surface,
+        child: Container(
+          height: headerHeight,
+          foregroundDecoration: BoxDecoration(border: Border(bottom: line)),
+          child: Stack(
+            children: [
+              inSight(
+                heading,
+                kept: _moving?.field ?? _dragging?.$1,
+                after: [
+                  // Dropped here: after the last one.
+                  if (_landing == -1) Container(width: 3, color: _picked),
+                  if (widget.onAddField case final add?)
+                    SizedBox(
+                      width: plus,
+                      height: double.infinity,
+                      child: Tooltip(
+                        message: 'Add a field',
+                        child: InkWell(
+                          key: const ValueKey('grid-add-field'),
+                          onTap: add,
+                          child: Icon(Icons.add, size: 18, color: c.textMuted),
                         ),
                       ),
-                      heading(name),
-                    ],
+                    ),
+                ],
+              ),
+              _pinned(
+                // Its own ink, over the headings passing under it.
+                Material(
+                  color: c.surface,
+                  child: SizedBox(
+                    width: pinnedWidth,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: numbers,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: SizedBox(
+                              width: numbers - opening - 6,
+                              child: _tickAll(c),
+                            ),
+                          ),
+                        ),
+                        heading(name),
+                      ],
+                    ),
                   ),
                 ),
+                c.surface,
               ),
-              c.surface,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2154,48 +2241,27 @@ class _GridSheetState extends State<GridSheet> {
             y <= range.bottom &&
             range.left == 0 &&
             range.right == 0;
-        // Kept: a column coming in sight leaves the others as they are.
-        final made = List<Widget?>.filled(rest.length, null);
-        Widget at(int i) => made[i] ??= cell(
-          rest[i],
-          r,
-          GridCell(
-            field: rest[i],
-            value: r[rest[i]],
-            words: widget.words,
-            lines: lines,
-          ),
-          colour: colour(rest[i]),
-          over: over,
-        );
-        // The picked cell is always there: it may be being typed in.
-        final kept = _at?.$1 == r.rec ? (columnOf[_at!.$2] ?? 0) - 1 : -1;
         return Stack(
           children: [
-            ListenableBuilder(
-              listenable: _seenChanged,
-              builder: (context, _) {
-                final (first, last) = _inSight();
-                final cells = <Widget>[];
-                var space = pinnedWidth;
-                for (final (i, f) in rest.indexed) {
-                  if (i >= first && i <= last || i == kept) {
-                    if (space > 0) cells.add(SizedBox(width: space));
-                    cells.add(at(i));
-                    space = 0;
-                  } else {
-                    space += widthOf(f);
-                  }
-                }
-                return Row(
-                  children: [
-                    ...cells,
-                    SizedBox(width: space),
-                    if (plus > 0)
-                      Container(width: plus, foregroundDecoration: under),
-                  ],
-                );
-              },
+            inSight(
+              (f) => cell(
+                f,
+                r,
+                GridCell(
+                  field: f,
+                  value: r[f],
+                  words: widget.words,
+                  lines: lines,
+                ),
+                colour: colour(f),
+                over: over,
+              ),
+              // The picked cell is always there: it may be being typed in.
+              kept: _at?.$1 == r.rec ? _at!.$2 : null,
+              after: [
+                if (plus > 0)
+                  Container(width: plus, foregroundDecoration: under),
+              ],
             ),
             Positioned.fill(
               child: GridHereRow(table: widget.table, rec: r.rec, spots: spots),
@@ -2404,6 +2470,7 @@ class _GridSheetState extends State<GridSheet> {
     Widget summary(GridField f) {
       final sum = sumOf(f);
       return SizedBox(
+        key: ValueKey(('summary', f.id)),
         width: widthOf(f),
         height: double.infinity,
         child: PopupMenuButton<GridSum?>(
@@ -2465,21 +2532,17 @@ class _GridSheetState extends State<GridSheet> {
               foregroundDecoration: BoxDecoration(border: Border(bottom: line)),
               child: Stack(
                 children: [
-                  Row(
-                    children: [
-                      SizedBox(width: pinnedWidth),
-                      for (final f in rest)
-                        Container(
-                          width: widthOf(f),
-                          foregroundDecoration: down,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          alignment: Alignment.centerRight,
-                          child: switch (sumOf(f)) {
-                            final sum? => sumText(sum, f, g.rows),
-                            null => null,
-                          },
-                        ),
-                    ],
+                  inSight(
+                    (f) => Container(
+                      width: widthOf(f),
+                      foregroundDecoration: down,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      alignment: Alignment.centerRight,
+                      child: switch (sumOf(f)) {
+                        final sum? => sumText(sum, f, g.rows),
+                        null => null,
+                      },
+                    ),
                   ),
                   _pinned(
                     SizedBox(
@@ -2656,66 +2719,71 @@ class _GridSheetState extends State<GridSheet> {
                                               : 0,
                                         ),
                                         itemCount: items.length,
-                                        itemBuilder: (context, i) =>
-                                            // Its lines end with the columns.
-                                            Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: SizedBox(
-                                                width: width,
-                                                height: double.infinity,
-                                                child: switch (items[i]) {
-                                                  final GridGroup g => group(g),
-                                                  final GridRow r => record(r),
-                                                  final _Add a => addRow(a),
-                                                  _ => Container(
-                                                    decoration: BoxDecoration(
-                                                      color: groupColour,
-                                                      border: Border(
-                                                        bottom: line,
-                                                      ),
+                                        itemBuilder: (context, i) => _keep(
+                                          items[i],
+                                          switch (items[i]) {
+                                            final GridRow r => stateOf(r),
+                                            _ => null,
+                                          },
+                                          // Its lines end with the columns.
+                                          () => Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: SizedBox(
+                                              width: width,
+                                              height: double.infinity,
+                                              child: switch (items[i]) {
+                                                final GridGroup g => group(g),
+                                                final GridRow r => record(r),
+                                                final _Add a => addRow(a),
+                                                _ => Container(
+                                                  decoration: BoxDecoration(
+                                                    color: groupColour,
+                                                    border: Border(
+                                                      bottom: line,
                                                     ),
                                                   ),
-                                                },
-                                              ),
+                                                ),
+                                              },
                                             ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
                               if (widget.onSummary != null)
-                                Container(
-                                  key: const ValueKey('grid-summary'),
-                                  height: summaryHeight,
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  decoration: BoxDecoration(
-                                    color: c.surface,
-                                    border: Border(top: line),
-                                  ),
-                                  child: Stack(
-                                    children: [
-                                      Row(
-                                        children: [
-                                          SizedBox(width: pinnedWidth),
-                                          for (final f in rest) summary(f),
-                                        ],
-                                      ),
-                                      _pinned(
-                                        Material(
-                                          color: c.surface,
-                                          child: SizedBox(
-                                            width: pinnedWidth,
-                                            child: Row(
-                                              children: [
-                                                SizedBox(width: numbers),
-                                                summary(name),
-                                              ],
+                                _keep(
+                                  #summary,
+                                  null,
+                                  () => Container(
+                                    key: const ValueKey('grid-summary'),
+                                    height: summaryHeight,
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    decoration: BoxDecoration(
+                                      color: c.surface,
+                                      border: Border(top: line),
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        inSight(summary),
+                                        _pinned(
+                                          Material(
+                                            color: c.surface,
+                                            child: SizedBox(
+                                              width: pinnedWidth,
+                                              child: Row(
+                                                children: [
+                                                  SizedBox(width: numbers),
+                                                  summary(name),
+                                                ],
+                                              ),
                                             ),
                                           ),
+                                          c.surface,
                                         ),
-                                        c.surface,
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                             ],
