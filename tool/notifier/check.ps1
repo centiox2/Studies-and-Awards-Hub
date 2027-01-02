@@ -169,8 +169,12 @@ try {
   Tell @{ ring = 1 }
   Need 'switched off in Windows, it keeps its place' (Until 10 { (Last) -eq 11 })
   Need 'and keeps running' ((Running).Count -eq 1)
-  # (As Windows' own settings do it.)
+  # (Windows' own settings tell its notification service; a value written here
+  # is only read when that starts.)
   Set-ItemProperty $own Enabled 1 -Type DWord
+  Get-Service 'WpnUserService_*' | Restart-Service -Force -ErrorAction Continue
+  Start-Sleep 3
+  Write-Host "   Windows says: $([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Setting)"
   Need 'switched on again, a new one is shown' (Until 30 {
     $script:next = 1 + [Math]::Max(11, [int]$script:next)
     Add-Note $script:next

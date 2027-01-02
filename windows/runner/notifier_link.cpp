@@ -96,11 +96,12 @@ std::optional<int64_t> Whole(const flutter::EncodableValue* value) {
   if (value == nullptr) {
     return std::nullopt;
   }
-  if (const auto* small = std::get_if<int32_t>(value)) {
-    return *small;
+  // (Not "small": a Windows header makes that word another one.)
+  if (const auto* narrow = std::get_if<int32_t>(value)) {
+    return *narrow;
   }
-  if (const auto* large = std::get_if<int64_t>(value)) {
-    return *large;
+  if (const auto* wide = std::get_if<int64_t>(value)) {
+    return *wide;
   }
   return std::nullopt;
 }
