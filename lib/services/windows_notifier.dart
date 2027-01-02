@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/cloud_config.dart';
+import '../screens/settings/notifications_section.dart' show todoRemindersOn;
 import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'alert_sound.dart';
@@ -147,8 +148,8 @@ class WindowsNotifierKeeper extends Notifier<int> {
     return 0;
   }
 
-  /// Who the key on this computer was made for, and with which sound: made
-  /// again only when that changed.
+  /// Who the key on this computer was made for, with which sound and whether
+  /// to-dos remind: made again only when that changed.
   static const _forPref = 'notify.background.for';
 
   static String _mark(String token) =>
@@ -201,7 +202,9 @@ class WindowsNotifierKeeper extends Notifier<int> {
       }
       final sound = alertSoundOf(prefs).name;
       // The sign-in counts too: a key ends with the one it was made in.
-      final stamp = '${me.id}:${_mark(kept!.token)}:$sound';
+      final todos = todoRemindersOn(prefs);
+      final stamp =
+          '${me.id}:${_mark(kept!.token)}:$sound${todos ? '' : ':no to-dos'}';
       if (!again && now.kept && prefs.get(_forPref) == stamp) {
         prefs.set(backgroundReadyPref, '1');
         if (!now.running) await WindowsNotifier.start();
@@ -218,6 +221,7 @@ class WindowsNotifierKeeper extends Notifier<int> {
         'apikey': online.key,
         'key': key,
         'sound': sound,
+        'todos': todos,
       })) {
         if (!current()) return;
         prefs

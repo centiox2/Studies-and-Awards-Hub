@@ -37,8 +37,8 @@ function Last { (Get-ItemProperty $key -ErrorAction SilentlyContinue).Last }
 function Running { @(Get-Process sahub_notifier -ErrorAction SilentlyContinue) }
 function Toasts { @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($appId)) }
 function Tags { (@(Toasts | ForEach-Object { $_.Tag }) | Sort-Object) -join ',' }
-function Keep($mine, $sound = 'system') {
-  [Sys]::Keep($target, (ConvertTo-Json @{ url = $at; apikey = 'public'; key = $mine; sound = $sound } -Compress))
+function Keep($mine, $sound = 'system', $todos = $true) {
+  [Sys]::Keep($target, (ConvertTo-Json @{ url = $at; apikey = 'public'; key = $mine; sound = $sound; todos = $todos } -Compress))
 }
 function Event-On($name) { [void][Threading.EventWaitHandle]::OpenExisting("Local\$appId.Notifier.$name").Set() }
 function Cost($p) {
@@ -104,6 +104,11 @@ try {
   Start-Sleep 2
   Tell @{ next_todo = $null; clear = $true }
   Need 'it asks again when the next to-do is due' (Until 8 { (Asked) -ge 1 })
+  Tell @{ todo = 'Call the embassy'; ring = 1 }
+  Need 'and says it' (Until 10 { (Tags) -eq 'n3,t7' })
+  Tell @{ todo = $null }
+  [Windows.UI.Notifications.ToastNotificationManager]::History.Remove('t7', 'notifier', $appId)
+  Need 'dismissed, it is gone' (Until 10 { (Tags) -eq 'n3' })
 
   # No internet, or the online database is out.
   Tell @{ down = $true; clear = $true }
@@ -125,10 +130,13 @@ try {
   Need 'until that is back' (Until 120 { (Seen).bells -eq 1 })
 
   # Settings changed in the app: a new key.
-  Keep 'key-2' 'off'
-  Tell @{ clear = $true }
+  Keep 'key-2' 'off' $false
+  Tell @{ clear = $true; todo = 'Call the embassy' }
   Event-On 'Look'
   Need 'a changed account is used at once' (Until 10 { @((Seen).asked | Where-Object { $_.p_key -eq 'key-2' }).Count -ge 1 })
+  Start-Sleep 2
+  Need 'to-do reminders off: it says none' ((Tags) -notmatch 't7')
+  Tell @{ todo = $null }
 
   # Killed: what came meanwhile is shown once it runs again.
   Stop-Process (Running) -Force

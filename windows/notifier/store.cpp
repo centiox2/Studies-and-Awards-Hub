@@ -27,6 +27,7 @@ std::optional<Account> Read() {
     a.apikey = json.GetNamedString(L"apikey");
     a.key = json.GetNamedString(L"key");
     a.sound = json.GetNamedString(L"sound", L"system");
+    a.todos = json.GetNamedBoolean(L"todos", true);
     if (a.url.empty() || a.apikey.empty() || a.key.empty()) {
       return std::nullopt;
     }

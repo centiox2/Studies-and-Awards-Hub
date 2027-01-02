@@ -22,7 +22,8 @@ constexpr wchar_t kStopEvent[] = L"Local\\StudiesAndAwards.SAHub.Notifier.Stop";
 constexpr wchar_t kLookEvent[] = L"Local\\StudiesAndAwards.SAHub.Notifier.Look";
 
 // Windows Credential Manager: JSON with the online database's address and
-// public key, this computer's own key, and the sound. Written by the app.
+// public key, this computer's own key, the sound, and whether to-dos remind.
+// Written by the app.
 constexpr wchar_t kCredential[] = L"StudiesAndAwards.SAHub.Notifier";
 
 // HKEY_CURRENT_USER: where it has got to, and how it is. Nothing private.

@@ -161,6 +161,10 @@ std::optional<News> Ask(const store::Account& account,
               o.GetNamedString(L"title").c_str(),
               o.GetNamedString(L"body").c_str(),
               o.GetNamedString(L"link").c_str()};
+      // To-do reminders are switched off on this computer.
+      if (!account.todos && t.link == L"sahub://page/todo") {
+        continue;
+      }
       // A click opens the app, never anything else.
       if (t.link.rfind(L"sahub://", 0) == 0 && news.show.size() < 5) {
         news.show.push_back(std::move(t));

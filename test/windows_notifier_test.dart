@@ -4,6 +4,7 @@ import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/repositories/auth_repository.dart';
 import 'package:client_tracker/screens/settings/background_notify_tile.dart';
+import 'package:client_tracker/screens/settings/notifications_section.dart';
 import 'package:client_tracker/services/alert_sound.dart';
 import 'package:client_tracker/services/cloud/cloud_api.dart';
 import 'package:client_tracker/services/daily_reports_service.dart';
@@ -161,6 +162,7 @@ void main() {
       'apikey': 'public',
       'key': 'key 1',
       'sound': 'system',
+      'todos': true,
     });
     expect(backgroundNotifyReady(prefs), isTrue);
     expect(keepInTrayOn(prefs), isFalse);
@@ -196,8 +198,15 @@ void main() {
     await apply(c);
     expect(_Online.asked, hasLength(2));
     expect(jsonDecode(calls.last.arguments as String)['sound'], 'bell');
-    await apply(c, again: true);
+    // To-do reminders off on this computer: with the app closed too.
+    c.read(uiPrefProvider).set(todoRemindersPref, 'off');
+    await apply(c);
     expect(_Online.asked, hasLength(3));
+    expect(jsonDecode(calls.last.arguments as String)['todos'], isFalse);
+    await apply(c);
+    expect(_Online.asked, hasLength(3));
+    await apply(c, again: true);
+    expect(_Online.asked, hasLength(4));
     // What is kept to tell them apart isn't the sign-in itself.
     expect(
       c.read(uiPrefProvider).get('notify.background.for'),

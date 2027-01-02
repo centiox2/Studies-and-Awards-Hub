@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
-const state = { ok: true, down: false, live: true, notes: [], next_todo: null };
+const state = { ok: true, down: false, live: true, notes: [], next_todo: null, todo: null };
 let asked = [];
 let tries = 0;
 const bells = new Set();
@@ -59,9 +59,9 @@ const server = createServer((req, res) => {
       ok: true,
       latest: Math.max(0, ...state.notes.map((n) => n.id)),
       todos_at: new Date().toISOString(),
-      show: all.length > 3
+      show: [...(all.length > 3
         ? [{ tag: 'many', title: `${all.length} new notifications`, body: '', link: 'sahub://notifications' }]
-        : all,
+        : all), ...(state.todo ? [{ tag: 't7', title: 'To-do: it’s time', body: state.todo, link: 'sahub://page/todo' }] : [])],
       next_todo: state.next_todo,
     });
   });

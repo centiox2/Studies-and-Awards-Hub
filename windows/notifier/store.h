@@ -15,6 +15,7 @@ struct Account {
   std::wstring apikey;  // the public key every copy of the app has
   std::wstring key;     // this computer's own
   std::wstring sound;   // system, off, or the name of one of the app's
+  bool todos = true;    // to-do reminders on this computer
 };
 
 // Null: nobody is signed in here with this switched on (or it's damaged,

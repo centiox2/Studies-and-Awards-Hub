@@ -372,7 +372,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('To-do reminders'),
                   subtitle: Text(
-                    PhoneAlerts.enabled
+                    PhoneAlerts.enabled || backgroundNotifyReady(prefs)
                         ? 'A message when a to-do’s time comes, also with the '
                               'app closed. On this device.'
                         : 'A message when a to-do’s time comes, while S&A Hub '
@@ -387,6 +387,8 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                           : prefs.set(todoRemindersPref, 'off'),
                     );
                     ref.read(phoneAlertsProvider.notifier).apply();
+                    // Windows: with the app closed.
+                    ref.read(windowsNotifierProvider.notifier).apply();
                   },
                 ),
               ],
