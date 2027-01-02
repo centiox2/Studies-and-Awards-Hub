@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:client_tracker/widgets/parts/phone_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
@@ -321,12 +322,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final bar = find.byType(NavigationBar);
     List<String> labels() => [
-      for (final d in tester.widgetList<NavigationDestination>(
-        find.descendant(of: bar, matching: find.byType(NavigationDestination)),
-      ))
-        d.label,
+      for (final item in tester.widget<PhoneBar>(find.byType(PhoneBar)).items)
+        item.label,
     ];
     expect(labels(), ['Home', 'Tasks', 'Revenue', 'Reports', 'More']);
 

@@ -10,6 +10,7 @@ export 'logo_loading.dart';
 export 'messages.dart';
 export 'password_field.dart';
 export 'people.dart';
+export 'phone_bar.dart';
 export 'search_field.dart';
 export 'tags.dart';
 export 'windows.dart';

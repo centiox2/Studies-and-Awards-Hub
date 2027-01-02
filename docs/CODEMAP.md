@@ -971,6 +971,7 @@ Shared widgets used across pages.
 | [parts.dart](../lib/widgets/parts/parts.dart) | Every part of the design system, for a page to import at once. Settings › Help › Design system shows them. |  |
 | [password_field.dart](../lib/widgets/parts/password_field.dart) | A password field with a show/hide button. | PasswordField |
 | [people.dart](../lib/widgets/parts/people.dart) | Several people, overlapping, with how many more there are. | personLetters(), PersonFace, PeopleStack |
+| [phone_bar.dart](../lib/widgets/parts/phone_bar.dart) | One page on a [PhoneBar]. | PhoneBarItem, PhoneBar |
 | [search_field.dart](../lib/widgets/parts/search_field.dart) | A box to find something in what's on the page. The same everywhere: a cross (or Escape) empties it, and the phone's keyboard has a search key. Escape in an empty one does what it does elsewhere (closes the window). | SearchField, OnEscape |
 | [tags.dart](../lib/widgets/parts/tags.dart) | One or two words on a tint. In lists and tables keep it for what stops until a person acts (blocked, returned, not entered); the usual states there are a [StatusWord]. | AppTag, StatusWord, DateWord, CountBadge, UrgencyBars, ProgressLine, FilledBar |
 | [windows.dart](../lib/widgets/parts/windows.dart) | A window over the page: its title and a cross, what it holds (the only part that scrolls), and its buttons at the bottom right: [extra] on the left, a quiet Cancel, then the main one. | AppWindow, askToDelete(), WorkingWindow |
@@ -2250,6 +2251,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [perf/perf_probe_test.dart](../test/perf/perf_probe_test.dart) | Timing probe (PERF=1): how long each page takes to open and to react, |
 | [performance_caches_test.dart](../test/performance_caches_test.dart) | The caches and shortcuts added to make pages quicker must never show out-of-date or different data. |
 | [phone_alerts_test.dart](../test/phone_alerts_test.dart) | Android: notifications with the app closed (a background check every 15 minutes or so, and to-dos Android shows when their time comes). |
+| [phone_bar_test.dart](../test/phone_bar_test.dart) | Tests: pressed opens, held has its actions, and it says what is open; each is big enough for a finger, and moving on is smooth; fits a narrow phone with big letters |
 | [picker_menus_test.dart](../test/picker_menus_test.dart) | Every Daily reports list of names (helpers, students, who it's for, who to give it to): |
 | [print_fonts_test.dart](../test/print_fonts_test.dart) | Tests: everyday words print in Geist alone; letters and signs Geist lacks print in Inter |
 | [qol_batch_test.dart](../test/qol_batch_test.dart) | Version, undo after deleting, printable PDFs, keyboard shortcuts, guided empty states and the Revenue month bar. |

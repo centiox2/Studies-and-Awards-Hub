@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:client_tracker/widgets/parts/phone_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_tracker/app.dart';
 import 'package:client_tracker/database/database.dart';
@@ -332,7 +333,7 @@ void main() {
     // Tablets use the icon rail (the phone's bars are for phones): every
     // page is one tap away, and the page keeps the rest of the width.
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(PhoneBar), findsNothing);
     for (final screen in [
       'Tracker',
       'Revenue',

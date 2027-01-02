@@ -33,6 +33,7 @@ import 'screens/menu_stars.dart';
 import 'screens/open_link.dart';
 import 'services/app_links.dart';
 import 'widgets/parts/people.dart';
+import 'widgets/parts/phone_bar.dart';
 import 'widgets/role_preview_banner.dart';
 import 'widgets/section_tabs.dart';
 import 'widgets/detail_pane.dart';
@@ -1284,74 +1285,43 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
         bottomNavigationBar: menu.length < 2
             ? null
-            : DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: context.clarity.border),
-                  ),
-                ),
-                // Hold a button: that page's quick actions (and changing
-                // the bar). The bar's own taps work as before.
-                child: LayoutBuilder(
-                  builder: (context, box) => GestureDetector(
-                    key: const ValueKey('bottom-bar-hold'),
-                    onLongPressStart: (d) {
-                      final count = bar.length + (useMore ? 1 : 0);
-                      final i = (d.localPosition.dx / (box.maxWidth / count))
-                          .floor()
-                          .clamp(0, count - 1);
-                      showBarActions(
-                        this.context,
-                        ref,
-                        i < bar.length ? bar[i] : null,
-                      );
-                    },
-                    child: NavigationBar(
-                      // A page under "More" lights up the More button.
-                      selectedIndex: barIndex >= 0 ? barIndex : bar.length,
-                      onDestinationSelected: (index) {
-                        if (index < bar.length) {
-                          openMenuEntry(ref, bar[index]);
-                        } else {
-                          _showMore(
-                            more,
-                            tab,
-                            reportCount: reportCount,
-                            reportDue: reportDue,
-                          );
-                        }
-                      },
-                      destinations: [
-                        for (final e in bar)
-                          NavigationDestination(
-                            icon: _EntryBadge(
-                              e,
-                              reportCount,
-                              reportDue,
-                              Icon(e.icon),
-                            ),
-                            selectedIcon: Icon(e.icon),
-                            label: tr(e.shortLabel),
-                            // Holding opens quick actions, not a tooltip.
-                            tooltip: '',
-                          ),
-                        if (useMore)
-                          NavigationDestination(
-                            icon: _MoreBadge(
-                              more,
-                              reportCount,
-                              reportDue,
-                              const Icon(Icons.menu),
-                            ),
-                            selectedIcon: const Icon(Icons.menu),
-                            label: tr('More'),
-                            tooltip: '',
-                          ),
-                      ],
+            // Hold a button: that page's quick actions (and changing the
+            // bar).
+            : PhoneBar(
+                key: const ValueKey('phone-bar'),
+                // A page under "More" lights up the More button.
+                selected: barIndex >= 0 ? barIndex : bar.length,
+                items: [
+                  for (final e in bar)
+                    PhoneBarItem(
+                      icon: _EntryBadge(
+                        e,
+                        reportCount,
+                        reportDue,
+                        Icon(e.icon),
+                      ),
+                      label: tr(e.shortLabel),
+                      onTap: () => openMenuEntry(ref, e),
+                      onHold: () => showBarActions(this.context, ref, e),
                     ),
-                  ),
-                ),
+                  if (useMore)
+                    PhoneBarItem(
+                      icon: _MoreBadge(
+                        more,
+                        reportCount,
+                        reportDue,
+                        const Icon(Icons.menu),
+                      ),
+                      label: tr('More'),
+                      onTap: () => _showMore(
+                        more,
+                        tab,
+                        reportCount: reportCount,
+                        reportDue: reportDue,
+                      ),
+                      onHold: () => showBarActions(this.context, ref, null),
+                    ),
+                ],
               ),
       );
     }

@@ -430,7 +430,7 @@ void main() {
         MenuPage.tracker,
         MenuPage.revenue,
       ]);
-      final buttons = find.byType(NavigationBar);
+      final buttons = find.byKey(const ValueKey('phone-bar'));
       expect(
         find.descendant(of: buttons, matching: find.text('Tracker')),
         findsOneWidget,

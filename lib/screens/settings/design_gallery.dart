@@ -746,6 +746,22 @@ class _Tags extends StatelessWidget {
         DateWord('Due today', tone: Tone.amber),
         DateWord('Overdue, Tue 29 Dec', tone: Tone.red),
       ], gap: 20),
+      _Name('A phone’s menu'),
+      SizedBox(
+        width: 375,
+        child: PhoneBar(
+          selected: 1,
+          items: [
+            PhoneBarItem(icon: Icon(Icons.home_outlined), label: 'Home'),
+            PhoneBarItem(
+              icon: Badge(label: Text('3'), child: Icon(Icons.forum_outlined)),
+              label: 'Inbox',
+            ),
+            PhoneBarItem(icon: Icon(AppIcons.task), label: 'Tasks'),
+            PhoneBarItem(icon: Icon(Icons.menu), label: 'More'),
+          ],
+        ),
+      ),
       _Name('Urgency and progress'),
       _Row([
         UrgencyBars(1, name: 'Low'),

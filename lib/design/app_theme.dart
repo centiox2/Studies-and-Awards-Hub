@@ -543,24 +543,6 @@ ThemeData buildAppTheme(
       ),
     ),
 
-    // The bottom bar: the open page's icon on a grey pill, its word at full
-    // strength.
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.bg,
-      indicatorColor: c.selectedBg,
-      indicatorShape: const StadiumBorder(),
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      height: 64,
-      labelPadding: const EdgeInsets.only(top: 2),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => AppText.smallest.copyWith(color: on(s) ? c.text : c.textMuted),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(size: 24, color: on(s) ? c.text : c.textMuted),
-      ),
-    ),
-
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.accent,
       linearTrackColor: c.track,

@@ -239,7 +239,6 @@ board-urgency
 board-waiting
 board-whose
 bottom-bar
-bottom-bar-hold
 brand-logo
 bulk
 bulk-all
@@ -1928,6 +1927,7 @@ person-profile-phone
 person-profile-start
 person-profile-task
 person-search
+phone-bar
 phone-day
 phone-filters
 phone-filters-close

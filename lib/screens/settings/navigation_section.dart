@@ -10,6 +10,7 @@ import '../../state/menu_pages.dart';
 import '../../state/mobile_navigation.dart';
 import '../../design/app_theme.dart';
 import '../../widgets/panels.dart';
+import '../../widgets/parts/phone_bar.dart';
 import '../../widgets/app_layout.dart';
 import '../../l10n/words.dart';
 
@@ -270,58 +271,44 @@ class _BarPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = Clarity.of(theme);
-    Widget item(IconData icon, String label, {bool first = false}) => Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 20, color: first ? c.accent : c.textSecondary),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: first ? c.accent : c.textSecondary,
-              fontWeight: first ? FontWeight.w600 : null,
-            ),
-          ),
-        ],
-      ),
-    );
+    final c = context.clarity;
     return Semantics(
       label:
           'Bottom bar preview: ${[for (final t in tabs) t.label, 'More'].join(', ')}',
       excludeSemantics: true,
-      child: Container(
-        key: const ValueKey('nav-preview'),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: c.surfaceRaised,
-          border: Border.all(color: c.borderSubtle),
-          borderRadius: BorderRadius.circular(Dt.rMd),
-        ),
-        child: Row(
-          children: [
-            for (final (i, t) in tabs.indexed)
-              item(t.icon, t.shortLabel, first: i == 0),
-            for (var i = tabs.length; i < 4; i++)
-              Expanded(
-                child: Center(
-                  child: Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(Dt.rSm),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Icon(Icons.add, size: 14, color: c.textMuted),
+      child: IgnorePointer(
+        child: Container(
+          key: const ValueKey('nav-preview'),
+          clipBehavior: Clip.antiAlias,
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: c.border),
+            borderRadius: BorderRadius.circular(Dt.rMd),
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Dt.rMd),
+          ),
+          // (In a window there's no edge of the screen to keep clear of.)
+          child: MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: PhoneBar(
+              selected: 0,
+              items: [
+                for (final t in tabs)
+                  PhoneBarItem(icon: Icon(t.icon), label: tr(t.shortLabel)),
+                for (
+                  var i = tabs.length;
+                  i < MobileNavigationNotifier.maxPinned;
+                  i++
+                )
+                  PhoneBarItem(
+                    icon: Icon(Icons.add, color: c.faint),
+                    label: '',
                   ),
-                ),
-              ),
-            item(Icons.menu, 'More'),
-          ],
+                PhoneBarItem(icon: const Icon(Icons.menu), label: tr('More')),
+              ],
+            ),
+          ),
         ),
       ),
     );
