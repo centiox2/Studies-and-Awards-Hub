@@ -1,0 +1,86 @@
+name: Windows notifier check
+
+# The small program that shows notifications with the app closed
+# (windows/notifier, docs/windows-agent.md): builds it by itself and tries it
+# against a made-up online database. Publishes nothing.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - windows/notifier/**
+      - windows/runner/alert_sound.*
+      - tool/notifier/**
+      - .github/workflows/windows-notifier-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  notifier:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S windows/notifier -B out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build out --config Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Try it
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool\notifier\check.ps1 out\Release\sahub_notifier.exe
+          exit $LASTEXITCODE
+
+  # What the same idle listener costs as a Dart or a Rust program: the
+  # smallest ones that hold a connection and a timer.
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+      - shell: pwsh
+        run: |
+          $server = Start-Process node -ArgumentList 'tool/notifier/server.mjs 8787' -PassThru
+          mkdir c | Out-Null
+          @'
+          import 'dart:async';
+          import 'dart:io';
+          Future<void> main() async {
+            final s = await WebSocket.connect('ws://127.0.0.1:8787/realtime/v1/websocket');
+            s.listen((_) {});
+            Timer.periodic(const Duration(seconds: 30), (_) => s.add('{"topic":"phoenix","event":"heartbeat","ref":"1"}'));
+            s.add('{"topic":"a","event":"phx_join","ref":"1"}');
+          }
+          '@ | Set-Content c/a.dart
+          dart compile exe c/a.dart -o c/dart_one.exe
+          @'
+          use std::{io::{Read, Write}, net::TcpStream};
+          fn main() {
+              let mut s = TcpStream::connect("127.0.0.1:8787").unwrap();
+              s.write_all(b"GET /realtime/v1/websocket HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n").unwrap();
+              let mut b = [0u8; 4096];
+              while s.read(&mut b).unwrap() > 0 {}
+          }
+          '@ | Set-Content c/b.rs
+          rustc -O c/b.rs -o c/rust_one.exe
+          Start-Sleep 2
+          foreach ($n in 'dart_one', 'rust_one') {
+            $p = Start-Process "c/$n.exe" -PassThru
+            Start-Sleep 20
+            $p.Refresh()
+            if ($p.HasExited) { throw "$n ended" }
+            '{0}: {1:n1} MB of its own, {2:n1} MB in use, {3:n0} KB' -f $n, ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB), ((Get-Item "c/$n.exe").Length / 1KB)
+          }

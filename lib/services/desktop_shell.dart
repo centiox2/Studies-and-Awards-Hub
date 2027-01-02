@@ -7,22 +7,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/clarity.dart';
 import '../design/tone.dart';
 import '../state/app_state.dart';
+import '../state/cloud_sync.dart';
 import 'app_diagnostic_log.dart';
 import 'daily_reports_service.dart' show reportBadgeProvider;
 import 'desktop_alerts.dart';
 import 'run_watch.dart';
+import 'uploads.dart';
+import 'windows_notifier.dart';
 
 /// Settings › Notifications (Windows): closing the window leaves S&A Hub
-/// running in the tray, so notifications keep coming (on unless switched
-/// off).
+/// running in the tray. Until it's chosen, only while notifications need it:
+/// not once the small program beside it brings them with the app closed
+/// (windows_notifier.dart), which takes far less memory.
 const keepInTrayPref = 'desktop.tray';
-bool keepInTrayOn(UiPrefs prefs) => prefs.get(keepInTrayPref) != 'off';
+bool keepInTrayOn(UiPrefs prefs) => switch (prefs.get(keepInTrayPref)) {
+  'off' => false,
+  'on' => true,
+  _ => !backgroundNotifyReady(prefs),
+};
 
-/// …and it starts with Windows, in the tray (on unless switched off; only
-/// with the tray).
+/// …and it starts with Windows: S&A Hub in the tray, or only the small
+/// program (on unless switched off; only with one of the two).
 const startWithWindowsPref = 'desktop.startup';
+bool canStartWithWindows(UiPrefs prefs) =>
+    keepInTrayOn(prefs) || backgroundNotifyReady(prefs);
 bool startWithWindowsOn(UiPrefs prefs) =>
-    keepInTrayOn(prefs) && prefs.get(startWithWindowsPref) != 'off';
+    canStartWithWindows(prefs) && prefs.get(startWithWindowsPref) != 'off';
 
 /// Said once, the first time the window goes to the tray.
 const trayToldPref = 'desktop.tray.told';
@@ -44,8 +54,10 @@ class DesktopShell {
     try {
       await channel.invokeMethod<void>('configure', {
         'keepInTray': keepInTrayOn(prefs),
-        if (release ?? kReleaseMode)
+        if (release ?? kReleaseMode) ...{
           'startWithWindows': startWithWindowsOn(prefs),
+          'startNotifier': !keepInTrayOn(prefs),
+        },
       });
     } on MissingPluginException {
       // An older window without the tray: nothing to set.
@@ -126,6 +138,36 @@ class DesktopShell {
     await channel.invokeMethod<void>('quit');
   }
 
+  /// What is still on its way online (the shell sets it): closing waits for
+  /// that, out of sight.
+  static bool Function()? sending;
+
+  /// The window is being closed: true once it may. With the tray nobody had
+  /// to wait for a file to go up; now closing hides the window at once and
+  /// ends when it's sent, or after [longest] (changes are kept on the device
+  /// and go up next time). False: it was opened again meanwhile.
+  static Future<bool> finishSending({
+    Duration longest = const Duration(seconds: 45),
+  }) async {
+    if (!enabled || !(sending?.call() ?? false)) return true;
+    try {
+      await channel.invokeMethod<void>('hide');
+    } on MissingPluginException {
+      return true;
+    } on PlatformException {
+      return true;
+    }
+    final clock = Stopwatch()..start();
+    while ((sending?.call() ?? false) && clock.elapsed < longest) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    try {
+      return await channel.invokeMethod<bool>('isHidden') ?? true;
+    } on PlatformException {
+      return true;
+    }
+  }
+
   /// Brings the window up (from the tray, or a notification).
   static Future<void> show() async {
     if (!enabled) return;
@@ -145,6 +187,12 @@ final desktopShellProvider = Provider<void>((ref) {
   if (!DesktopShell.enabled) return;
   final prefs = ref.read(uiPrefProvider);
   unawaited(DesktopShell.configure(prefs));
+  // Notifications with the app closed.
+  ref.listen(windowsNotifierProvider, (_, _) {});
+  DesktopShell.sending = () {
+    final sync = ref.read(cloudSyncProvider);
+    return Uploads.busy || sync.phase == SyncPhase.live && sync.pending > 0;
+  };
   // Chats and notifications not read yet.
   ref.listen(
     reportBadgeProvider.select((b) => (b?.unread ?? 0) + (b?.inbox ?? 0)),
@@ -171,5 +219,8 @@ final desktopShellProvider = Provider<void>((ref) {
     }
     return null;
   });
-  ref.onDispose(() => DesktopShell.channel.setMethodCallHandler(null));
+  ref.onDispose(() {
+    DesktopShell.sending = null;
+    DesktopShell.channel.setMethodCallHandler(null);
+  });
 });

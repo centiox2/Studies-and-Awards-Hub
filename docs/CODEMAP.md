@@ -449,6 +449,7 @@ Reading and writing the device database.
 | [ai_summary_settings.dart](../lib/screens/settings/ai_summary_settings.dart) |  | AiSummarySettings |
 | [airtable_section.dart](../lib/screens/settings/airtable_section.dart) | Settings › Airtable (admins): the sync's health in one place: when Applications and Student tracker were last read, any problem, and how many of this month's Airtable API calls (shared by both) are used. | AirtableSection |
 | [appearance_section.dart](../lib/screens/settings/appearance_section.dart) | How the app looks on this device: light or dark (each shown as a small picture of the app), and how big things are. | AppearanceSection, SettingLine, ThemePicker |
+| [background_notify_tile.dart](../lib/screens/settings/background_notify_tile.dart) | Settings › Notifications, on Windows: notifications with S&A Hub closed, and how the small program that brings them is (windows_notifier.dart). | BackgroundNotifyTile |
 | [backup_password_section.dart](../lib/screens/settings/backup_password_section.dart) | Settings › Backups: the password that opens backups on any computer. | backupPasswordVersionProvider, backupErrorMessage(), askBackupPassword(), BackupPasswordSection |
 | [business_section.dart](../lib/screens/settings/business_section.dart) | Settings › Business: the daily target, the revenue currency and what payments can be for, edited together and saved with one button. | BusinessSection |
 | [chat_storage_section.dart](../lib/screens/settings/chat_storage_section.dart) | Settings › Data › Room for chat files (admins): how much the photos and files of the Inbox take, and clearing old ones. | ChatStorageSection |
@@ -633,7 +634,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [daily_reports_service.dart](../lib/services/daily_reports_service.dart) | Daily reports, read and written online as the signed-in person. The online database decides what each person may see and change. | ReportsStart, DailyReportsService, dailyReportsProvider, reportsChangedProvider, ReportsChangedNotifier, reportStartProvider, ReportStartNotifier, reportBadgeProvider, ReportBadgeNotifier, reportNotificationsProvider, ReportNotificationsLoader, describeReportError(), QueuedTask, newClientOp() +21 more |
 | [database_key_store.dart](../lib/services/database_key_store.dart) | This device's database key: 32 random bytes (as 64 hex digits) kept in the system's secure storage (on Windows, protected by DPAPI for this Windows user; on Android, by a key in the Android Keystore). | DatabaseKeyStore |
 | [desktop_alerts.dart](../lib/services/desktop_alerts.dart) | Something new to say in the app itself (app.dart shows it for a few seconds): one notification, or how many. | desktopToasterProvider, desktopAlertsOn(), AppAlert, appAlertProvider, AppAlerts, desktopAlertsProvider, DesktopAlerts, phoneAlertsProvider, PhoneAlertsNotifier |
-| [desktop_shell.dart](../lib/services/desktop_shell.dart) | Windows: the tray icon, closing to the tray and starting with Windows. The work is done by the app's window (windows/runner/flutter_window.cpp) over this channel. | keepInTrayOn(), startWithWindowsOn(), DesktopShell, desktopShellProvider |
+| [desktop_shell.dart](../lib/services/desktop_shell.dart) | Windows: the tray icon, closing to the tray and starting with Windows. The work is done by the app's window (windows/runner/flutter_window.cpp) over this channel. | keepInTrayOn(), canStartWithWindows(), startWithWindowsOn(), DesktopShell, desktopShellProvider |
 | [desktop_toast_io.dart](../lib/services/desktop_toast_io.dart) | Windows: notifications in the corner of the screen (and the Action Centre). Null elsewhere, or when Windows refuses them. [onTap]: one was clicked while the app runs, with its link. | openDesktopToaster(), toastXml(), clearDesktopToasts() |
 | [desktop_toast_stub.dart](../lib/services/desktop_toast_stub.dart) | Browsers: no desktop notifications. | openDesktopToaster(), clearDesktopToasts() |
 | [device_unlock.dart](../lib/services/device_unlock.dart) | The device's own way to know its person: fingerprint, face, PIN or Windows Hello. The app never sees any of it, only the answer. | UnlockAnswer, DeviceUnlock, deviceUnlockProvider |
@@ -736,6 +737,7 @@ Work that isn't UI: online calls, sync, notifications, logs, exports.
 | [voice.dart](../lib/services/voice.dart) | A voice message just recorded. | VoiceNote, VoiceProblem, voiceWave(), loudness(), VoiceRecorder, VoicePlayer, voiceRecorderProvider, voicePlayerProvider, DeviceRecorder, DevicePlayer |
 | [voice_files_io.dart](../lib/services/voice_files_io.dart) | Where the next voice message is recorded, in the system's temporary files. Any left behind (the app closed while recording) go first. | newVoiceFile(), takeVoiceFile(), dropVoiceFile() |
 | [voice_files_stub.dart](../lib/services/voice_files_stub.dart) | Browsers record into memory: no file of ours to name or delete. | newVoiceFile(), takeVoiceFile(), dropVoiceFile() |
+| [windows_notifier.dart](../lib/services/windows_notifier.dart) | The program's other end (windows/runner/notifier_link.cpp). | backgroundNotifyOn(), backgroundNotifyReady(), NotifierHealth, NotifierState, WindowsNotifier, notifierAddressProvider, windowsNotifierProvider, WindowsNotifierKeeper |
 | [windows_ocr.dart](../lib/services/windows_ocr.dart) | Thrown when Windows can't read the photo; [message] is for the user. | WindowsOcrException, windowsPowerShell(), WindowsOcrResult, readTextOnWindows(), readTextsOnWindows() |
 | [world_clocks.dart](../lib/services/world_clocks.dart) | When a place's clocks go forward by an hour. | SummerTime, CallTime, WorldClock, callTime() |
 
@@ -993,6 +995,9 @@ first (`p_token`) and checks access with `private.` helpers.
 | `admin_sign_out_user` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
 | `admin_status` | [schema.sql](../supabase/schema.sql) |  | [supabase_cloud_api.dart](../lib/services/cloud/supabase_cloud_api.dart) |
 | `admin_user_sessions` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  | [account_services.dart](../lib/services/account_services.dart) |
+| `agent_enroll` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  | [windows_notifier.dart](../lib/services/windows_notifier.dart) |
+| `agent_news` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  |  |
+| `agent_remove` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  | [windows_notifier.dart](../lib/services/windows_notifier.dart) |
 | `ai_ask` | [20261212100000_ai_ask.sql](../supabase/migrations/20261212100000_ai_ask.sql) |  | [ai_summary_service.dart](../lib/services/ai_summary_service.dart) |
 | `ai_ask_claim` | [20261222090000_team_activity_ask_people.sql](../supabase/migrations/20261222090000_team_activity_ask_people.sql) |  |  |
 | `ai_ask_finish` | [20261212100000_ai_ask.sql](../supabase/migrations/20261212100000_ai_ask.sql) |  |  |
@@ -1557,6 +1562,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `next_repeat` | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |  |
 | `note_actor` | [20261112090000_sessions_audit_errors.sql](../supabase/migrations/20261112090000_sessions_audit_errors.sql) |  |
 | `notification_visible` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
+| `notification_words` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  |
 | `notify` | [20261211090000_sign_ins_notify_prefs_sync_health.sql](../supabase/migrations/20261211090000_sign_ins_notify_prefs_sync_health.sql) |  |
 | `notify_kinds` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
 | `notify_later_run` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |  |
@@ -1637,6 +1643,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `throttle_ok` | [20261121090000_review2_auth.sql](../supabase/migrations/20261121090000_review2_auth.sql) |  |
 | `tidy_line` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |  |
 | `today` | [20261109120000_daily_reports.sql](../supabase/migrations/20261109120000_daily_reports.sql) |  |
+| `todo_due` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |  |
 | `todo_extra` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) | [20270204090000_follow_ups_hand_over.sql](../supabase/migrations/20270204090000_follow_ups_hand_over.sql) |
 | `token_pages` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
 | `token_role` | [20261120090000_review_fixes.sql](../supabase/migrations/20261120090000_review_fixes.sql) |  |
@@ -1750,6 +1757,7 @@ first (`p_token`) and checks access with `private.` helpers.
 | `private.news_runs` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
 | `private.news_sources` | [20261130090000_news_centre.sql](../supabase/migrations/20261130090000_news_centre.sql) |
 | `private.notification_kinds` | [20270114090000_notifications.sql](../supabase/migrations/20270114090000_notifications.sql) |
+| `private.notify_agents` | [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql) |
 | `private.office_form_files` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.office_forms` | [20270207090000_tools.sql](../supabase/migrations/20270207090000_tools.sql) |
 | `private.office_links` | [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql) |
@@ -1959,6 +1967,7 @@ first (`p_token`) and checks access with `private.` helpers.
 - [20270211100000_office_links.sql](../supabase/migrations/20270211100000_office_links.sql): 3.53: Tools › Links. The pages online everyone needs again and again (a visa portal, where biometrics are booked), kept once for the whole office. Everyone may add one;
 - [20270212090000_task_message_alerts.sql](../supabase/migrations/20270212090000_task_message_alerts.sql): Messages on a task reach people, as a chat of the Inbox does: * They pop up on phones and computers (they only waited under the bell). Each person can switch that off (Settings › Notifications).
 - [20270213090000_app_insights.sql](../supabase/migrations/20270213090000_app_insights.sql): App insights (3.55, docs/app-insights.md): which pages and parts of the app are used, how people move through it, the steps of a visit, and errors that are complete, grouped and can be marked as fixed. Safe to run again.
+- [20270214090000_notify_agent.sql](../supabase/migrations/20270214090000_notify_agent.sql): Notifications on Windows with the app closed (docs/windows-agent.md): a small program on the computer asks for what is new for its person. This is the online half. Safe to run again. * The program has a key of its own.
 
 ## Edge functions (`supabase/functions/`)
 
@@ -2143,6 +2152,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [visa_board_test.dart](../test/visa_board_test.dart) | Five open visa tasks: two countries, three people, one folder gone, one never checked, one ticked by hand, one with every document in. |
 | [visa_tasks_test.dart](../test/visa_tasks_test.dart) | What students_read sends: three clients. |
 | [week_weekend_test.dart](../test/week_weekend_test.dart) | At the weekend My week shows the next week: work due before it (overdue, or due this weekend) is on its Monday, not lost. |
+| [windows_notifier_test.dart](../test/windows_notifier_test.dart) | The online database: gives keys, or can't be reached. |
 | [word_engine_test.dart](../test/word_engine_test.dart) | The converter's own Word engine: made-up documents laid out page by page, |
 | [world_clocks_test.dart](../test/world_clocks_test.dart) | The time around the world on Home: the summer-time rules, whether to ring, |
 
@@ -2194,6 +2204,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [message_templates_sql_test.mjs](../tool/message_templates_sql_test.mjs) | 3.49's 20270206090000_message_templates.sql: who sees, adds, changes and |
 | [news_sql_test.mjs](../tool/news_sql_test.mjs) | Run from the repository root: npx deno run --node-modules-dir=none --no-lock -A tool/news_sql_test.mjs |
 | [notifications_sql_test.mjs](../tool/notifications_sql_test.mjs) | Notifications on their own: the accounts, tasks and tables they look at |
+| [notify_agent_sql_test.mjs](../tool/notify_agent_sql_test.mjs) | Windows notifications with the app closed (20270214090000_notify_agent): |
 | [office_links_sql_test.mjs](../tool/office_links_sql_test.mjs) | 20270211100000_office_links.sql: who adds and changes the office's links, |
 | [payment_students_sql_test.mjs](../tool/payment_students_sql_test.mjs) | The student on a payment, and rows from an app that doesn't know of the |
 | [review_server_sql_test.mjs](../tool/review_server_sql_test.mjs) | The server fixes of the whole-app review on their own: the tables and |
@@ -2221,6 +2232,7 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [perf.yml](../.github/workflows/perf.yml) | S&A Hub – Speed check |
 | [pictures.yml](../.github/workflows/pictures.yml) | S&A Hub – Pictures |
 | [windows-build.yml](../.github/workflows/windows-build.yml) | S&A Hub – Windows build |
+| [windows-notifier-check.yml](../.github/workflows/windows-notifier-check.yml) | Windows notifier check |
 | [windows-ocr-check.yml](../.github/workflows/windows-ocr-check.yml) | Windows photo reading check |
 | [windows-runner-check.yml](../.github/workflows/windows-runner-check.yml) | Windows window check |
 | [windows-update-check.yml](../.github/workflows/windows-update-check.yml) | Windows update check |

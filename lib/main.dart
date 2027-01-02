@@ -239,9 +239,11 @@ class _DiagnosticLifecycle extends WidgetsBindingObserver {
 
   /// The window is being closed.
   @override
-  Future<AppExitResponse> didRequestAppExit() {
+  Future<AppExitResponse> didRequestAppExit() async {
     RunWatch.active?.closed();
-    return super.didRequestAppExit();
+    if (await DesktopShell.finishSending()) return AppExitResponse.exit;
+    RunWatch.active?.open();
+    return AppExitResponse.cancel;
   }
 
   @override

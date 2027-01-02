@@ -12,12 +12,14 @@ import 'toaster.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
 import 'daily_reports_service.dart';
+import 'desktop_shell.dart';
 import 'inbox_service.dart' show openChatProvider, openTaskTalkProvider;
 import '../state/app_visibility.dart';
 import '../state/cloud_sync.dart';
 import 'phone_alerts.dart';
 import 'push_setup.dart';
 import 'todo_service.dart';
+import 'windows_notifier.dart';
 import 'desktop_toast_stub.dart'
     if (dart.library.io) 'desktop_toast_io.dart'
     as toast;
@@ -207,8 +209,20 @@ class DesktopAlerts extends Notifier<int> {
       if (!ref.mounted) return;
       if (phone != null && (last == null || phone > last)) last = phone;
     }
+    // Windows: some were shown while the app was closed.
+    if (DesktopShell.enabled && backgroundNotifyReady(prefs)) {
+      final closed = (await WindowsNotifier.state()).last;
+      if (!ref.mounted || ref.read(currentUserProvider)?.id != user) return;
+      if (closed != null && last != null && closed > last) {
+        last = closed;
+        prefs.set(key, '$closed');
+      }
+    }
     Future<void> note(int newest) async {
       prefs.set(key, '$newest');
+      if (DesktopShell.enabled && backgroundNotifyReady(prefs)) {
+        await WindowsNotifier.said(newest);
+      }
       if (PhoneAlerts.enabled) {
         await PhoneAlerts.setLastShown(me.username, newest);
       }

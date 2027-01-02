@@ -67,7 +67,8 @@ echo "-- Update now"
 begin now allow
 new=$((old + 1))
 until_ok 180 'the new version is in, and nobody was asked' is_version "$new"
-until_ok 40 'it opened again, or a notification says so' opened_or_said
+# (Long: GitHub's smaller machines take most of a minute to open it.)
+until_ok 120 'it opened again, or a notification says so' opened_or_said
 if in_front; then echo "   (opened by itself)"; else echo "   (by notification)"; fi
 reported 'quiet: true' || fail 'it knew it need not ask'
 if reported 'asked'; then fail 'the phone asked'; fi

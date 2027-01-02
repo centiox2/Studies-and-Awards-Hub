@@ -59,6 +59,7 @@ void main() {
     expect(calls.single.arguments, {
       'keepInTray': true,
       'startWithWindows': true,
+      'startNotifier': false,
     });
 
     prefs.set(keepInTrayPref, 'off');
@@ -66,6 +67,7 @@ void main() {
     expect(calls.last.arguments, {
       'keepInTray': false,
       'startWithWindows': false,
+      'startNotifier': true,
     });
 
     await DesktopShell.configure(prefs, release: false);

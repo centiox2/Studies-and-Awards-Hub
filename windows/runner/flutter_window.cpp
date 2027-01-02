@@ -23,8 +23,9 @@ constexpr wchar_t kRunKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunValue[] = L"S&A Hub";
 
-// Starts with Windows: this program, hidden in the tray.
-void SetStartWithWindows(bool on) {
+// Starts with Windows: this program, hidden in the tray; or only the small
+// one that shows notifications (|notifier|).
+void SetStartWithWindows(bool on, bool notifier) {
   if (!on) {
     ::RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue);
     return;
@@ -34,8 +35,12 @@ void SetStartWithWindows(bool on) {
   if (length == 0 || length == MAX_PATH) {
     return;
   }
+  std::wstring program(path, length);
+  if (notifier) {
+    program = NotifierLink::Program();
+  }
   const std::wstring command =
-      L"\"" + std::wstring(path, length) + L"\" --background";
+      L"\"" + program + (notifier ? L"\"" : L"\" --background");
   ::RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue, REG_SZ,
                     command.c_str(),
                     static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
@@ -138,6 +143,8 @@ bool FlutterWindow::OnCreate() {
   SetUpLinks();
   spell_ = std::make_unique<SpellCheckChannel>(
       flutter_controller_->engine()->messenger());
+  notifier_ = std::make_unique<NotifierLink>(
+      flutter_controller_->engine()->messenger());
   unlock_ = std::make_unique<UnlockChannel>(
       flutter_controller_->engine()->messenger(), GetHandle());
   // Started with Windows: the tray icon at once, so the window can always
@@ -178,13 +185,27 @@ void FlutterWindow::SetUpChannel() {
         const std::string& method = call.method_name();
         if (method == "configure") {
           const auto keep = BoolArgument(call.arguments(), "keepInTray");
+          // Opened with Windows by an older version, to wait in the tray:
+          // the notifier does that now.
+          if (keep == false && start_hidden_ &&
+              BoolArgument(call.arguments(), "startNotifier") == true) {
+            SetStartWithWindows(
+                BoolArgument(call.arguments(), "startWithWindows")
+                    .value_or(false),
+                true);
+            Quit();
+            result->Success();
+            return;
+          }
           if (keep.has_value()) {
             SetKeepInTray(*keep);
           }
           const auto startup =
               BoolArgument(call.arguments(), "startWithWindows");
           if (startup.has_value()) {
-            SetStartWithWindows(*startup);
+            SetStartWithWindows(
+                *startup, BoolArgument(call.arguments(), "startNotifier")
+                              .value_or(false));
           }
           result->Success();
         } else if (method == "titleBar") {
@@ -258,6 +279,10 @@ void FlutterWindow::SetUpChannel() {
         } else if (method == "openNotificationSettings") {
           ::ShellExecuteW(nullptr, L"open", L"ms-settings:notifications",
                           nullptr, nullptr, SW_SHOWNORMAL);
+          result->Success();
+        } else if (method == "hide") {
+          // Closing, with something still on its way online.
+          ::ShowWindow(GetHandle(), SW_HIDE);
           result->Success();
         } else if (method == "isHidden") {
           result->Success(flutter::EncodableValue(
@@ -388,6 +413,7 @@ void FlutterWindow::OnDestroy() {
     links_ = nullptr;
     spell_ = nullptr;
     unlock_ = nullptr;
+    notifier_ = nullptr;
     flutter_controller_ = nullptr;
   }
 

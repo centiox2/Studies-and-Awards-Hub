@@ -83,6 +83,10 @@ Root: HKCU; Subkey: "Software\Classes\sahub\DefaultIcon"; ValueType: string; Val
 Root: HKCU; Subkey: "Software\Classes\sahub\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\client_tracker.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "S&A Hub"; Flags: uninsdeletevalue dontcreatekey
 
+[UninstallRun]
+; The notifier (docs/windows-agent.md): stopped, and its key forgotten.
+Filename: "{app}\sahub_notifier.exe"; Parameters: "--remove"; RunOnceId: "Notifier"; Flags: runhidden skipifdoesntexist
+
 ; The app updating itself (lib/services/update_installer_io.dart) runs this
 ; without windows, and with /SAHUBUPDATE=<file>:
 ;   1. The file is written: the installer is running, so the app closes.
@@ -94,10 +98,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Code]
 const
   RunningApp = 'Local\StudiesAndAwards.SAHub'; // windows/runner/main.cpp
+  RunningNotifier = 'Local\StudiesAndAwards.SAHub.Notifier'; // windows/notifier/shared.h
   Installed = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5B7E2C64-8F3A-4C2D-9E1B-6A4D0C3F7A21}_is1';
 
 var
   Finished: Boolean;
+  NotifierRan: Boolean;
 
 function StartedFile: String;
 begin
@@ -116,13 +122,38 @@ begin
     Result := SaveStringToFile(StartedFile, 'started', False);
 end;
 
+// The notifier runs by itself, also with the app closed, so its file is in
+// use. The app starts it again; if it ran here, so does this installer.
+procedure StopNotifier;
+var
+  Folder: String;
+  Code: Integer;
+begin
+  NotifierRan := CheckForMutexes(RunningNotifier);
+  if NotifierRan and
+     RegQueryStringValue(HKCU, Installed, 'InstallLocation', Folder) then
+    Exec(AddBackslash(Folder) + 'sahub_notifier.exe', '--stop', Folder, SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+procedure StartNotifier(Folder: String);
+var
+  Code: Integer;
+begin
+  if NotifierRan then
+    Exec(AddBackslash(Folder) + 'sahub_notifier.exe', '', Folder, SW_HIDE, ewNoWait, Code);
+  NotifierRan := False;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Waited: Integer;
 begin
   Result := '';
   if not ByTheApp then
+  begin
+    StopNotifier;
     Exit;
+  end;
   Waited := 0;
   while CheckForMutexes(RunningApp) and (Waited < 60000) do
   begin
@@ -132,12 +163,17 @@ begin
   if CheckForMutexes(RunningApp) then
     Result := 'S&A Hub is still open.'
   else
+  begin
+    StopNotifier;
     // Its files are let go a moment after the app itself.
     Sleep(500);
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssPostInstall then
+    StartNotifier(ExpandConstant('{app}'));
   if CurStep = ssDone then
     Finished := True;
 end;
@@ -147,6 +183,9 @@ var
   Folder: String;
   Code: Integer;
 begin
+  // (Given up on after all: the notifier goes on with the files it had.)
+  if NotifierRan and RegQueryStringValue(HKCU, Installed, 'InstallLocation', Folder) then
+    StartNotifier(Folder);
   if Finished or not ByTheApp or CheckForMutexes(RunningApp) then
     Exit;
   if RegQueryStringValue(HKCU, Installed, 'InstallLocation', Folder) then

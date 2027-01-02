@@ -1697,6 +1697,9 @@ notifications-retry
 notifications-scroll
 notifications-settings
 notify
+notify-background
+notify-background-restart
+notify-background-state
 notify-desktop
 notify-digest
 notify-digest-time

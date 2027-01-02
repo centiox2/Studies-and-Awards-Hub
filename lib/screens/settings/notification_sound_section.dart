@@ -5,6 +5,7 @@ import '../../design/app_theme.dart';
 import '../../services/alert_check.dart';
 import '../../services/alert_sound.dart';
 import '../../services/desktop_alerts.dart';
+import '../../services/windows_notifier.dart';
 import '../../state/app_state.dart';
 import '../daily_reports/report_ui.dart' show FilterPills;
 import '../../l10n/words.dart';
@@ -39,6 +40,8 @@ class _NotificationSoundSectionState
     );
     // Android: its channel, and the server's messages to this phone.
     ref.read(phoneAlertsProvider.notifier).apply();
+    // Windows: what plays with the app closed.
+    ref.read(windowsNotifierProvider.notifier).apply();
     _preview(sound);
   }
 

@@ -8,10 +8,12 @@ import '../../services/desktop_alerts.dart';
 import '../../services/desktop_shell.dart';
 import '../../services/kept_notify_settings.dart';
 import '../../services/phone_alerts.dart';
+import '../../services/windows_notifier.dart';
 import '../../state/app_state.dart';
 import '../../state/mobile_navigation.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/panels.dart';
+import 'background_notify_tile.dart';
 import 'notification_sound_section.dart';
 import '../../l10n/words.dart';
 
@@ -420,6 +422,7 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                           : prefs.set(desktopAlertsPref, 'off'),
                     );
                     ref.read(phoneAlertsProvider.notifier).apply();
+                    ref.read(windowsNotifierProvider.notifier).apply();
                   },
                 ),
               ],
@@ -430,23 +433,24 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
               // Windows: they keep coming with the window closed.
               if (DesktopShell.enabled) ...[
                 const Divider(height: 24),
+                const BackgroundNotifyTile(),
                 SwitchListTile(
                   key: const ValueKey('desktop-tray'),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Keep running in the tray'),
                   subtitle: Text(
-                    'Closing the window keeps notifications coming. Quit '
-                    'from the icon by the clock.',
+                    backgroundNotifyReady(prefs)
+                        ? 'Closing the window only hides it, so it opens '
+                              'faster but keeps using memory. Notifications '
+                              'come either way.'
+                        : 'Closing the window keeps notifications coming. '
+                              'Quit from the icon by the clock.',
                     style: muted,
                   ),
                   value: keepInTrayOn(prefs),
                   onChanged: (v) {
-                    setState(
-                      () => v
-                          ? prefs.remove(keepInTrayPref)
-                          : prefs.set(keepInTrayPref, 'off'),
-                    );
+                    setState(() => prefs.set(keepInTrayPref, v ? 'on' : 'off'));
                     DesktopShell.configure(prefs);
                   },
                 ),
@@ -456,11 +460,14 @@ class _NotificationsSectionState extends ConsumerState<NotificationsSection> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Start with Windows'),
                   subtitle: Text(
-                    'Waits in the tray when you sign in to Windows.',
+                    keepInTrayOn(prefs)
+                        ? 'Waits in the tray when you sign in to Windows.'
+                        : 'Only the notifications; S&A Hub itself stays '
+                              'closed until you open it.',
                     style: muted,
                   ),
                   value: startWithWindowsOn(prefs),
-                  onChanged: keepInTrayOn(prefs)
+                  onChanged: canStartWithWindows(prefs)
                       ? (v) {
                           setState(
                             () => v
