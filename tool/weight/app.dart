@@ -1,6 +1,6 @@
 // The real release app with a big office's worth of pretend data, going
 // through its pages by itself, to be weighed from outside
-// (tool/weight/weigh.ps1, .github/workflows/weight.yml). Nothing online.
+// (tool/weight/weigh.ps1, .github/workflows/perf.yml, 'weight'). Nothing online.
 //
 // It writes each stage it comes to in the file SAHUB_WEIGHT names.
 import 'dart:async';

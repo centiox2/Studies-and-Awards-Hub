@@ -13,8 +13,12 @@ on:
       test:
         description: What to measure
         type: choice
-        options: [perf, memory, peaks]
+        options: [perf, memory, peaks, weight]
         default: perf
+      variants:
+        description: "For weight: commits to compare, with commas"
+        required: false
+        default: head
   push:
     branches: [perf-work]
     paths:
@@ -28,11 +32,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.test }}-${{ inputs.variants }}
   cancel-in-progress: true
 
 jobs:
   time-windows:
+    if: inputs.test != 'weight'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -100,6 +105,70 @@ jobs:
             head -60 "$f" >> "$GITHUB_STEP_SUMMARY"
           done
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: perf
+          path: build/perf/
+          if-no-files-found: ignore
+
+  # The release build, weighed from outside (tool/weight): its memory, the
+  # processor, how fast it opens and how big it is. Each of `variants` is
+  # one build; each is weighed twice on the same machine.
+  weigh:
+    if: inputs.test == 'weight'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Make sure unzip is there
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip -y --no-progress
+            echo "C:\ProgramData\chocolatey\bin" >> "$GITHUB_PATH"
+          fi
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - name: Build each
+        shell: bash
+        env:
+          VARIANTS: ${{ inputs.variants }}
+        run: |
+          head=$(git rev-parse HEAD)
+          parts="lib assets pubspec.yaml pubspec.lock windows"
+          for v in ${VARIANTS//,/ }; do
+            at=$head; [ "$v" = head ] || at=$(git rev-parse -q --verify "$v^{commit}") || { echo "No such commit: $v"; exit 1; }
+            git checkout -q "$at" -- $parts
+            flutter pub get
+            flutter build windows --release -t tool/weight/app.dart
+            mkdir -p "build/weight/$v" && cp -r build/windows/x64/runner/Release/. "build/weight/$v/"
+          done
+      - name: Weigh
+        shell: pwsh
+        env:
+          VARIANTS: ${{ inputs.variants }}
+        run: |
+          foreach ($round in 1..2) {
+            foreach ($v in $env:VARIANTS -split ',') {
+              $exe = (Get-Item "build/weight/$v/client_tracker.exe").FullName
+              ./tool/weight/weigh.ps1 -Exe $exe -Sharp 2 -W 3000 -H 2000 -Out build/perf -Name "$v-sharp-$round"
+              if ($round -eq 1) { ./tool/weight/weigh.ps1 -Exe $exe -Sharp 1 -W 1920 -H 1040 -Out build/perf -Name "$v-plain" }
+            }
+          }
+          foreach ($v in $env:VARIANTS -split ',') {
+            $size = (Get-ChildItem "build/weight/$v" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+            "## $v is {0:n1} MB installed" -f $size | Tee-Object build/perf/sizes.md -Append
+            Get-ChildItem "build/weight/$v" -Recurse -File | Sort-Object Length -Descending | Select-Object -First 25 |
+              ForEach-Object { "- {0:n1} MB {1}" -f ($_.Length / 1MB), $_.Name } | Add-Content build/perf/sizes.md
+          }
+          Get-ChildItem build/perf/*.md | Get-Content | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

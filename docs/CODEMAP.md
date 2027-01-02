@@ -2391,7 +2391,6 @@ suites: `test/cloud_sync_test.dart` (a fake online database in memory,
 | [downloads-key.yml](../.github/workflows/downloads-key.yml) | Downloads key check |
 | [perf.yml](../.github/workflows/perf.yml) | S&A Hub – Speed check |
 | [pictures.yml](../.github/workflows/pictures.yml) | S&A Hub – Pictures |
-| [weight.yml](../.github/workflows/weight.yml) | S&A Hub – Weight |
 | [windows-build.yml](../.github/workflows/windows-build.yml) | S&A Hub – Windows build |
 | [windows-notifier-check.yml](../.github/workflows/windows-notifier-check.yml) | Windows notifier check |
 | [windows-ocr-check.yml](../.github/workflows/windows-ocr-check.yml) | Windows photo reading check |
