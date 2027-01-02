@@ -4,7 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/app_diagnostic_log.dart';
+import '../services/device_facts.dart';
 import '../services/error_reporter.dart';
+import '../services/opened_notes.dart';
 import '../services/usage/usage.dart';
 import 'app_state.dart';
 import 'cloud_sync.dart';
@@ -21,6 +23,17 @@ class UsageWatch extends Notifier<bool?> {
     final user = ref.watch(currentUserProvider.select((u) => u?.id));
     if (user == null || !ref.watch(accountsEnabledProvider)) return null;
     ref.onDispose(Usage.stop);
+    final cloud = ref.read(cloudSyncProvider.notifier);
+    OpenedNotes.send = (kind, what, lines) => cloud.callAsUser('opened_note', {
+      'p_kind': kind,
+      'p_what': what,
+      'p_lines': lines,
+    });
+    DeviceFacts.start(
+      (facts) => cloud.callAsUser('device_facts', {'p_facts': facts}),
+    );
+    ref.onDispose(OpenedNotes.stop);
+    ref.onDispose(DeviceFacts.stop);
     final seen = AppLifecycleListener(
       onStateChange: (s) {
         if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) {
@@ -37,6 +50,7 @@ class UsageWatch extends Notifier<bool?> {
     ) {
       if (!live) return;
       unawaited(ErrorReporter.sendWaiting());
+      unawaited(OpenedNotes.sendWaiting());
       // (Also when it's off: an app that stays open for days hears of it.)
       if (!Usage.on) unawaited(_ask());
     }, fireImmediately: true);

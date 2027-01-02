@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,8 +8,11 @@ import 'package:intl/intl.dart';
 
 import '../../design/app_theme.dart';
 import '../../l10n/words.dart';
+import '../../models/app_user.dart';
 import '../../services/account_services.dart' show describeAccountError;
+import '../../services/app_info.dart';
 import '../../services/insights_service.dart';
+import '../../services/security_insights.dart';
 import '../../services/usage/feature_names.dart';
 import '../../services/usage/worth_a_look.dart';
 import '../../state/app_state.dart';
@@ -21,28 +25,36 @@ import '../../widgets/panels.dart';
 import '../../widgets/parts/parts.dart';
 import '../../widgets/section_tabs.dart';
 import '../daily_reports/report_editor.dart' show reportSnack;
+import '../settings/activity_log.dart' show auditPeopleProvider;
+import '../settings/hand_over_window.dart';
+import '../settings/settings_index.dart' show settingPlaces;
 import 'insight_charts.dart';
+import 'trend_chart.dart';
 
+part 'insights_devices.dart';
 part 'insights_overview.dart';
 part 'insights_paths.dart';
 part 'insights_problems.dart';
+part 'insights_security.dart';
 part 'insights_use.dart';
 part 'insights_visits.dart';
 
-/// The parts of App insights.
+/// The parts of Insights and security.
 enum InsightsView {
   overview('Overview'),
   use('Pages and features'),
   paths('Paths'),
-  problems('Errors'),
   visits('Visits'),
+  problems('Errors'),
+  devices('Devices'),
+  security('Security'),
   notes('Notes');
 
   const InsightsView(this.label);
   final String label;
 
   /// Whether the days, the role and the device apply.
-  bool get filtered => this != problems && this != notes;
+  bool get filtered => index < problems.index;
 }
 
 final insightsViewProvider =
@@ -57,9 +69,9 @@ class InsightsViewNotifier extends Notifier<InsightsView> {
   void open(InsightsView view) => state = view;
 }
 
-/// App insights (docs/app-insights.md): which parts of the app are used, how
-/// people move through it, what goes wrong, and what the team would like
-/// better. Admins only.
+/// Insights and security (docs/app-insights.md): which parts of the app are
+/// used, how people move through it, what goes wrong, the devices it runs on,
+/// how safe things are, and what the team would like better. Admins only.
 class AppInsightsScreen extends ConsumerWidget {
   const AppInsightsScreen({super.key});
 
@@ -75,6 +87,7 @@ class AppInsightsScreen extends ConsumerWidget {
     final notes = ref.watch(
       teamNotesProvider.select((n) => n.value?.where((x) => !x.done).length),
     );
+    final alerts = ref.watch(unseenAlertsProvider).value ?? 0;
     Widget centred(Widget child) => Center(
       heightFactor: 1,
       child: ConstrainedBox(
@@ -93,6 +106,7 @@ class AppInsightsScreen extends ConsumerWidget {
               tabs: [for (final v in InsightsView.values) (v, tr(v.label))],
               badges: {
                 if (open > 0) InsightsView.problems: ('$open', true),
+                if (alerts > 0) InsightsView.security: ('$alerts', true),
                 if ((notes ?? 0) > 0) InsightsView.notes: ('$notes', true),
               },
               selected: view,
@@ -107,6 +121,11 @@ class AppInsightsScreen extends ConsumerWidget {
               ref.invalidate(teamNotesProvider);
               ref.invalidate(appProblemsProvider);
               ref.invalidate(usageOverviewProvider);
+              ref.invalidate(usageMoreProvider);
+              ref.invalidate(appDevicesProvider);
+              ref.invalidate(safetyProvider);
+              ref.invalidate(unseenAlertsProvider);
+              ref.invalidate(weekSummariesProvider);
               try {
                 await ref.read(usageOverviewProvider.future);
               } catch (_) {} // Said on the page.
@@ -127,6 +146,8 @@ class AppInsightsScreen extends ConsumerWidget {
                     InsightsView.paths => const _Counted(_Paths.new),
                     InsightsView.problems => const _Problems(),
                     InsightsView.visits => const _Visits(),
+                    InsightsView.devices => const _Devices(),
+                    InsightsView.security => const _Security(),
                     InsightsView.notes => const _Notes(),
                   }),
                 ],
@@ -162,6 +183,8 @@ class _Filters extends ConsumerWidget {
     final roles = {...?u?.roles, ?f.role}.toList()..sort();
     final platforms = {...?u?.platforms, ?f.platform}.toList()..sort();
     final visits = ref.watch(insightsViewProvider) == InsightsView.visits;
+    final now = ref.watch(usageMoreProvider).value?.now ?? 0;
+    final theme = Theme.of(context);
     // Both beside each other, on a phone too.
     final choice = math.min(
       170.0,
@@ -211,6 +234,19 @@ class _Filters extends ConsumerWidget {
             onChanged: set.platform,
           ),
         ),
+        if (now > 0)
+          Row(
+            key: const ValueKey('insights-now'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MeaningDot(context.clarity.tone(Tone.green).solid, size: 8),
+              const SizedBox(width: Dt.s8),
+              Text(
+                '${many(now, 'person', 'people')} in the app now',
+                style: theme.textTheme.labelMedium,
+              ),
+            ],
+          ),
       ],
     );
   }

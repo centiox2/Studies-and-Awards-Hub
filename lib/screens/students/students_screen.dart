@@ -19,6 +19,7 @@ import '../../widgets/copy_link_button.dart';
 import '../../widgets/detail_pane.dart';
 import '../../services/edit_queue.dart';
 import '../../services/favourites_service.dart';
+import '../../services/opened_notes.dart';
 import '../../services/table_copy.dart';
 import '../../widgets/bulk_progress.dart';
 import '../../widgets/star_button.dart';
@@ -2919,6 +2920,7 @@ class _StudentDialogState extends ConsumerState<_StudentDialog> {
   void initState() {
     super.initState();
     _docsWhenFull();
+    if (_s.full) OpenedNotes.client(_s.id);
     if (_hasNotes) _loadNotes();
     // Read again (after changes made offline were sent, say): shown here.
     ref.listenManual(studentsCacheProvider, (_, data) {

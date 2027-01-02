@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../state/cloud_sync.dart';
 import 'backup_service.dart';
 import 'file_delivery.dart';
+import 'opened_notes.dart';
 import 'app_diagnostic_log.dart';
 import 'plain_error.dart';
 
@@ -30,6 +31,7 @@ Future<bool> deliverFile(
       bytes: bytes,
     );
     if (saved == null) return false;
+    OpenedNotes.export(fileName, lines: OpenedNotes.lines(bytes));
     if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Saved $saved')));

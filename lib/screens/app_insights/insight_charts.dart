@@ -137,7 +137,7 @@ class BarsChart extends StatelessWidget {
                                               height * b.value / high,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: c.accent,
+                                              color: c.seriesExisting,
                                               borderRadius:
                                                   const BorderRadius.vertical(
                                                     top: Radius.circular(
@@ -279,7 +279,7 @@ class HoursChart extends StatelessWidget {
   static Color _shade(Clarity c, int seconds, int max) => seconds <= 0
       ? c.track
       // (A little is still seen: from a sixth up.)
-      : Color.lerp(c.track, c.accent, 0.16 + 0.84 * seconds / max)!;
+      : Color.lerp(c.track, c.seriesExisting, 0.16 + 0.84 * seconds / max)!;
 }
 
 /// A name with its figures, and a bar for its share of the longest.
@@ -342,7 +342,7 @@ class RankRow extends StatelessWidget {
           const SizedBox(height: Dt.s6),
           GrowIn(
             axis: Axis.horizontal,
-            child: FilledBar(share: share, color: color ?? c.accent),
+            child: FilledBar(share: share, color: color ?? c.seriesExisting),
           ),
           if (second != null) ...[
             const SizedBox(height: Dt.s4),
@@ -451,7 +451,7 @@ class FlowChart extends StatelessWidget {
                 size: Size(double.infinity, height),
                 painter: _Bands(
                   times: [for (final (_, _, n) in all) n],
-                  color: left ? c.seriesExisting : c.accent,
+                  color: c.seriesExisting,
                   row: row,
                   left: left,
                   shown: t,

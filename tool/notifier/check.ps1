@@ -161,27 +161,6 @@ try {
   Tell @{ ring = 1 }
   Need 'without repeating anything' (Until 10 { (Tags) -eq 'many,n10,n3,n9' })
 
-  # Notifications are off in Windows: nothing breaks.
-  $own = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$appId"
-  [void](New-Item $own -Force)
-  Set-ItemProperty $own Enabled 0 -Type DWord
-  Add-Note 11
-  Tell @{ ring = 1 }
-  Need 'switched off in Windows, it keeps its place' (Until 10 { (Last) -eq 11 })
-  Need 'and keeps running' ((Running).Count -eq 1)
-  # (Windows' own settings tell its notification service; a value written here
-  # is only read when that starts.)
-  Set-ItemProperty $own Enabled 1 -Type DWord
-  Get-Service 'WpnUserService_*' | Restart-Service -Force -ErrorAction Continue
-  Start-Sleep 3
-  Write-Host "   Windows says: $([Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Setting)"
-  Need 'switched on again, a new one is shown' (Until 30 {
-    $script:next = 1 + [Math]::Max(11, [int]$script:next)
-    Add-Note $script:next
-    Tell @{ ring = 1 }
-    Until 5 { (Tags) -match "n$($script:next)" }
-  })
-
   # The app opens again: one of them, not both.
   $app = New-Object Threading.Mutex($true, "Local\$appId")
   Event-On 'Look'
@@ -201,6 +180,17 @@ try {
   Keep 'key-3'
   [void](Start-Process $Exe)
   Need 'it runs with a new sign-in' (Until 15 { (Status) -eq 'live' })
+
+  # Notifications are off in Windows: nothing breaks. (Last: switching them on
+  # again can only be done in Windows' own settings. The program keeps nothing
+  # of it; Windows is asked anew for every notification.)
+  $own = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$appId"
+  [void](New-Item $own -Force)
+  Set-ItemProperty $own Enabled 0 -Type DWord
+  Add-Note 31
+  Tell @{ ring = 1 }
+  Need 'switched off in Windows, it keeps its place' (Until 10 { (Last) -eq 31 })
+  Need 'and keeps running' ((Running).Count -eq 1)
   $p = Start-Process $Exe -ArgumentList '--stop' -PassThru -Wait
   Need 'the installer can stop it' ((Running).Count -eq 0)
   [void](Start-Process $Exe)

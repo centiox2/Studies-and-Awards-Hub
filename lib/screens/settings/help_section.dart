@@ -93,6 +93,9 @@ const pageHowTos = <AppTab, List<String>>{
     'It counts only once you switch it on. It shows roles, never names, and never what anyone typed.',
     'Errors: each problem once, with how many people met it. Mark it as fixed, and you’re told if it comes back in a newer version.',
     'Visits: a visit step by step, to see where people get stuck. Steps are deleted after 30 days.',
+    'Devices: what each computer and phone is, how long the app takes to open there, and which are slow.',
+    'Security: a check-up of what to put right, unusual activity, and who opened which client or table. “Someone is leaving” shuts an account out everywhere at once.',
+    'Every Monday morning you get a summary of the week.',
   ],
   AppTab.settings: [
     'Your account, notifications, text size and theme, the bottom bar on phones, backups and help.',

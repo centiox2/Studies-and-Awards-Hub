@@ -52,6 +52,7 @@ class MainActivity : FlutterActivity() {
         ShareOut.register(this, flutterEngine.dartExecutor.binaryMessenger)
         ScanPages.register(this, flutterEngine.dartExecutor.binaryMessenger)
         DeviceUnlock.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        DeviceFacts.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "client_tracker/share",

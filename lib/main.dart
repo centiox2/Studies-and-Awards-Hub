@@ -19,7 +19,9 @@ import 'design/app_theme.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/revenue_repository.dart';
 import 'services/app_diagnostic_log.dart';
+import 'services/device_facts.dart';
 import 'services/diagnostic_trail.dart';
+import 'services/opened_notes.dart';
 import 'services/os_version.dart';
 import 'services/app_info.dart';
 import 'services/alert_sound.dart';
@@ -75,6 +77,8 @@ Future<void> main() async {
     CloudConfig.active ? 'configured' : 'offline_build',
   );
   AppInfo.showWhatsNew = true;
+  DeviceFacts.enabled = true;
+  OpenedNotes.enabled = true;
   DriftingDrawings.moves = true;
   // A new version: downloaded quietly (Windows), then said in one line
   // (not in tests).
@@ -202,6 +206,7 @@ Future<void> _start() async {
   }
   // This launch's rolling copy, on a background thread once the app is up.
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    DeviceFacts.startMs ??= _launch.elapsedMilliseconds;
     AppDiagnosticLog.record(
       DiagnosticEvent.startupTimed,
       'storage_${storageMs}ms.screen_${_launch.elapsedMilliseconds}ms',

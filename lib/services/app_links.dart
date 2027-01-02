@@ -72,9 +72,15 @@ class AppLink {
     : this(LinkKind.chat, message == null ? '$chat' : '$chat/$message');
   AppLink.notification(int id) : this(LinkKind.notification, '$id');
 
+  /// The Security tab of Insights and security.
+  static const security = 'security';
+
   /// The page, for a page link (null for an unknown one).
   AppTab? get tab => kind == LinkKind.page
-      ? AppTab.values.where((t) => t.name == id).firstOrNull
+      // (Part of a page, for what the server sends.)
+      ? id == security
+            ? AppTab.appInsights
+            : AppTab.values.where((t) => t.name == id).firstOrNull
       : null;
 
   String get url => switch (kind) {

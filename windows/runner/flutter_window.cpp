@@ -145,6 +145,8 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger());
   notifier_ = std::make_unique<NotifierLink>(
       flutter_controller_->engine()->messenger());
+  device_ = std::make_unique<DeviceFactsChannel>(
+      flutter_controller_->engine()->messenger());
   unlock_ = std::make_unique<UnlockChannel>(
       flutter_controller_->engine()->messenger(), GetHandle());
   // Started with Windows: the tray icon at once, so the window can always

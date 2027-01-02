@@ -51,7 +51,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           New-Item -ItemType Directory -Force shots | Out-Null
-          $app = Start-Process (Get-Item build/windows/x64/runner/Debug/*.exe) -PassThru
+          $app = Start-Process (Get-Item build/windows/x64/runner/Debug/client_tracker.exe) -PassThru
           $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           foreach ($i in 1..40) {
             Start-Sleep -Milliseconds 200
@@ -139,7 +139,7 @@ jobs:
       - name: Starting again after a power cut, twice at once
         shell: pwsh
         run: |
-          $exe = (Get-Item build/windows/x64/runner/Debug/*.exe)
+          $exe = (Get-Item build/windows/x64/runner/Debug/client_tracker.exe)
           $settings = Get-ChildItem $env:APPDATA -Recurse -Filter shared_preferences.json | Select-Object -First 1
           if (-not $settings) { throw 'No settings file' }
           $path = $settings.FullName

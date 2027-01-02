@@ -4,6 +4,7 @@ import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 
 import 'app_info.dart';
+import 'opened_notes.dart';
 import 'spreadsheet_text.dart';
 
 /// Who takes data out of the app, on every file it makes for the office:
@@ -38,7 +39,10 @@ Uint8List exportedWorkbook(Excel excel, {DateTime? now}) {
     }
     about.setColumnWidth(0, 70);
   }
+  final lines = excel.sheets.values.fold(0, (n, s) => n + s.maxRows);
   final bytes = excel.encode();
   if (bytes == null) throw StateError('Excel export failed.');
-  return Uint8List.fromList(bytes);
+  final file = Uint8List.fromList(bytes);
+  OpenedNotes.linesIn[file] = lines;
+  return file;
 }

@@ -10,6 +10,8 @@ import '../services/inbox_service.dart';
 import '../services/students_service.dart';
 import '../state/app_state.dart';
 import '../state/mobile_navigation.dart';
+import 'app_insights/app_insights_screen.dart'
+    show InsightsView, insightsViewProvider;
 import 'applications/applications_screen.dart' show showApplicationDetails;
 import 'daily_reports/notifications_sheet.dart' show showReportNotifications;
 import 'daily_reports/open_notification.dart' show openNotification;
@@ -81,6 +83,9 @@ Future<bool> openAppLink(
   final actions = ref.read(appActionsProvider);
   switch (link.kind) {
     case LinkKind.page:
+      if (link.id == AppLink.security) {
+        ref.read(insightsViewProvider.notifier).open(InsightsView.security);
+      }
       actions.selectTab(tab);
       return true;
     case LinkKind.table:

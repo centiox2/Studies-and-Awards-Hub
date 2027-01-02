@@ -99,7 +99,7 @@ begin
   on conflict (dedupe) do nothing returning id into v_id;
   if v_id is null then return; end if;
   perform private.notify_open(a.id, 'security_alert', null, p_title, p_body,
-           'sahub://page/appInsights', 'security:' || v_id || ':' || a.id)
+           'sahub://page/security', 'security:' || v_id || ':' || a.id)
     from private.app_users a
    where a.active and a.role = 'admin' and a.id is distinct from p_user;
 end $$;

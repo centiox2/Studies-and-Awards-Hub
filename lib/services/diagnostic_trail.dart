@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app_diagnostic_log.dart';
+import 'device_facts.dart';
 import 'error_reporter.dart';
 import 'usage/usage.dart';
 
@@ -106,6 +107,7 @@ abstract final class DiagnosticTrail {
   }
 
   static void _timings(List<FrameTiming> timings) {
+    DeviceFacts.count(timings);
     for (final t in timings) {
       // (Its own work, not the wait for the screen: a computer that slept
       // isn't an app that stood still.)

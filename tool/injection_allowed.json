@@ -94,5 +94,9 @@
   "supabase/migrations/20270216090000_tighter_database.sql | %s in SQL made from words": [
     1,
     "names come from Postgres itself (regclass, pg_attribute) or from columns checked against the table"
+  ],
+  "supabase/migrations/20270217090000_insights_and_security.sql | SQL made from words: format with %I and %L, or using": [
+    3,
+    "no outside words: the server's own function text with one fixed line added, and a fixed list of function names"
   ]
 }

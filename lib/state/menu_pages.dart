@@ -61,7 +61,7 @@ enum MenuPage {
   news('News', Icons.newspaper_outlined, MenuGroup.office, AppTab.news),
   tools('Tools', Icons.handyman_outlined, MenuGroup.office, AppTab.converter),
   appInsights(
-    'App insights',
+    'Insights and security',
     Icons.insights_outlined,
     MenuGroup.office,
     AppTab.appInsights,

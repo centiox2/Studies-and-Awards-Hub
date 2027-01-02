@@ -437,10 +437,12 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                 ref.watch(usageWatchProvider) == true
                     ? 'The app counts which pages and buttons are used, by '
                           'role and never by name, and never what anyone '
-                          'types. Errors are sent to the admins with your '
-                          'name.'
-                    : 'Errors in the app are sent to the admins with your '
-                          'name, and never what you typed.',
+                          'types. The admins see, with your name: errors, '
+                          'your devices, and which clients and tables you '
+                          'open or save as a file.'
+                    : 'The admins see, with your name: errors in the app, '
+                          'your devices, and which clients and tables you '
+                          'open or save as a file. Never what you typed.',
                 key: const ValueKey('about-counted'),
                 style: theme.textTheme.bodySmall,
               ),

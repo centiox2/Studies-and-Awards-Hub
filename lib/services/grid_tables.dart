@@ -11,6 +11,7 @@ import 'cloud/cloud_api.dart';
 import 'edit_queue.dart';
 import 'grid_edits.dart';
 import 'grid_view_config.dart';
+import 'opened_notes.dart';
 import 'uploads.dart';
 
 /// The tables that take over from Airtable (docs/tables.md): what they
@@ -1162,6 +1163,7 @@ class GridDataNotifier extends AsyncNotifier<GridData> {
     });
     ref.listen(editQueueProvider, (_, _) => _show());
     final read = await ref.read(gridServiceProvider).read(table);
+    OpenedNotes.table(table);
     _base = read;
     return _laidOver(read);
   }

@@ -416,14 +416,14 @@ List<Map<String, Object?>> _maps(Object? v) => [
 ];
 
 class InsightsService {
-  InsightsService(this._call);
+  InsightsService(this.call);
 
   final Future<Object?> Function(String name, [Map<String, Object?>? params])
-  _call;
+  call;
 
   Future<UsageOverview> overview(InsightsFilter f) async =>
       UsageOverview.fromJson(
-        (await _call('usage_overview', {
+        (await call('usage_overview', {
           'p_days': f.days,
           'p_role': f.role,
           'p_platform': f.platform,
@@ -431,14 +431,14 @@ class InsightsService {
       );
 
   /// Whether the use is counted from now on, for everyone.
-  Future<void> switchOn(bool on) => _call('usage_switch', {'p_on': on});
+  Future<void> switchOn(bool on) => call('usage_switch', {'p_on': on});
 
   Future<List<UsageVisit>> visits(
     InsightsFilter f, {
     bool problems = false,
   }) async => [
     for (final v in _maps(
-      await _call('usage_visits', {
+      await call('usage_visits', {
         'p_role': f.role,
         'p_platform': f.platform,
         'p_errors': problems,
@@ -448,24 +448,24 @@ class InsightsService {
   ];
 
   Future<List<UsageStep>> steps(int visit) async =>
-      UsageStep.listFrom(await _call('usage_visit', {'p_id': visit}));
+      UsageStep.listFrom(await call('usage_visit', {'p_id': visit}));
 
   Future<List<AppProblem>> problems() async => [
-    for (final p in _maps(await _call('error_groups'))) AppProblem.fromJson(p),
+    for (final p in _maps(await call('error_groups'))) AppProblem.fromJson(p),
   ];
 
   Future<void> setFixed(String group, bool fixed) =>
-      _call('error_fix', {'p_grp': group, 'p_fixed': fixed});
+      call('error_fix', {'p_grp': group, 'p_fixed': fixed});
 
   Future<List<TeamNote>> notes() async => [
-    for (final n in _maps(await _call('app_notes'))) TeamNote.fromJson(n),
+    for (final n in _maps(await call('app_notes'))) TeamNote.fromJson(n),
   ];
 
   Future<void> setDone(int note, bool done) =>
-      _call('app_note_done', {'p_id': note, 'p_done': done});
+      call('app_note_done', {'p_id': note, 'p_done': done});
 
   /// Anyone: what could be better on [page].
-  Future<void> sendNote(String page, String text) => _call('app_note_add', {
+  Future<void> sendNote(String page, String text) => call('app_note_add', {
     'p_page': page,
     'p_body': text,
     'p_platform': AppInfo.platform,

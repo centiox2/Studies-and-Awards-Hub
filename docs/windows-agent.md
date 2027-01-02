@@ -97,6 +97,8 @@ the notifier's place. `windows-update-check.yml` does the same with the installe
 
 - Offers that are overdue are still only said by the app itself.
 - A sign-in lasts 30 days without use; after that the notifier asks to sign in again.
+- After notifications are switched off in Windows and on again, Windows itself can go
+  on saying they are off for a while; nothing shows until it notices.
 - A to-do made on a phone can be up to 10 minutes late, when it's due that soon.
 
 ## Files

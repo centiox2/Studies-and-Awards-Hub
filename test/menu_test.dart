@@ -101,7 +101,7 @@ void main() {
           'Reports',
           'News',
           'Tools',
-          'App insights',
+          'Insights and security',
           'Settings',
         ],
       );

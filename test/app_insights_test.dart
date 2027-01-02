@@ -1,13 +1,20 @@
-// App insights: who has it, switching it on, every part with made-up
+// Insights and security: who has it, switching it on, every part with made-up
 // figures, marking a problem as fixed, playing a visit back, and the
-// team's notes. Its pictures on every screen size.
+// team's notes; the check-up, what was unusual, who opened what, the devices
+// and someone leaving. Its pictures on every screen size.
 import 'package:client_tracker/database/app_database_io.dart';
 import 'package:client_tracker/database/database.dart';
 import 'package:client_tracker/design/app_theme.dart';
 import 'package:client_tracker/screens/app_insights/app_insights_screen.dart';
 import 'package:client_tracker/screens/app_insights/insight_charts.dart';
 import 'package:client_tracker/screens/app_insights/note_window.dart';
+import 'package:client_tracker/screens/settings/activity_log.dart'
+    show auditPeopleProvider;
+import 'package:client_tracker/services/app_info.dart';
+import 'package:client_tracker/services/app_links.dart';
 import 'package:client_tracker/services/insights_service.dart';
+import 'package:client_tracker/services/opened_notes.dart';
+import 'package:client_tracker/services/security_insights.dart';
 import 'package:client_tracker/services/usage/usage.dart';
 import 'package:client_tracker/services/usage/worth_a_look.dart';
 import 'package:client_tracker/state/app_state.dart';
@@ -43,6 +50,7 @@ class _Server {
   final calls = <(String, Map<String, Object?>?)>[];
   final fixed = <String>{};
   final done = <int>{2};
+  final seen = <int>{3};
 
   Future<Object?> call(String name, [Map<String, Object?>? p]) async {
     calls.add((name, p));
@@ -246,6 +254,223 @@ class _Server {
         return null;
       case 'app_note_add':
         return null;
+      case 'usage_more':
+        final some = on && !empty;
+        return {
+          'now': some ? 4 : 0,
+          'roles': [
+            if (some) ...[
+              ['Adviser', 8, 2310, 310000],
+              ['Team', 4, 820, 121000],
+              ['Other', 2, 332, 93000],
+            ],
+          ],
+          'platforms': [
+            if (some) ...[
+              ['windows', 11, 2900, 431000],
+              ['android', 9, 562, 93000],
+            ],
+          ],
+          'versions': [
+            if (some) ...[
+              ['4.0.1', 210],
+              ['4.0.0', 34],
+            ],
+          ],
+          'regular': [
+            if (some) ...[
+              [2, 1],
+              [4, 2],
+              [12, 3],
+              [19, 5],
+              [23, 3],
+            ],
+          ],
+        };
+      case 'week_summaries':
+        return [
+          if (on && !empty)
+            {
+              'week': day(now.weekday + 6),
+              'body': {
+                'people': 13,
+                'seconds': 212000,
+                'seconds_before': 198000,
+                'opens': 1410,
+                'new_errors': 2,
+                'frozen': 1,
+                'errors': [
+                  {'message': 'TypeError: null check', 'count': 9},
+                ],
+                'devices': [
+                  {'who': 'Noor Vale'},
+                ],
+                'alerts': 1,
+                'checks': 3,
+              },
+            },
+        ];
+      case 'security_unseen':
+        return 3 - seen.length;
+      case 'security_seen':
+        p!['p_all'] == true
+            ? seen.addAll([1, 2, 3])
+            : seen.add(p['p_id']! as int);
+        return null;
+      case 'security_overview':
+        Map<String, Object?> check(
+          String key,
+          String state, [
+          Map<String, Object?> more = const {},
+        ]) => {'key': key, 'state': state, ...more};
+        return {
+          'checks': [
+            check('authenticator', 'bad', {
+              'n': 1,
+              'of': 3,
+              'names': ['Ellis Ward'],
+            }),
+            check('authenticator_rule', 'look'),
+            check('recovery', 'good', {'n': 0}),
+            check('admins', 'good', {'n': 3}),
+            check('new_devices', 'good', {'n': 0}),
+            check('oldest_version', 'good', {'version': '4.0.0'}),
+            check('given_passwords', 'good', {'n': 0}),
+            check('unused', 'good', {'n': 0}),
+            check('private_columns', 'look', {
+              'n': 2,
+              'names': ['Students › Passport no', 'Agents › Bank account'],
+            }),
+            check('activity_log', 'good'),
+            check('backup', 'good', {'at': day(0)}),
+          ],
+          'unseen': 3 - seen.length,
+          'events': [
+            for (final (id, kind, title, body) in const [
+              (
+                3,
+                'new_device',
+                'Noor Vale signed in on a new device',
+                'Android phone · Pixel',
+              ),
+              (
+                2,
+                'large_export',
+                'Ellis Ward saved a very large list',
+                '“Students.xlsx”, 2300 lines.',
+              ),
+              (
+                1,
+                'wrong_passwords',
+                'Many wrong passwords for Wren Hale',
+                '6 within an hour.',
+              ),
+            ])
+              {
+                'id': id,
+                'at': day(4 - id),
+                'kind': kind,
+                'title': title,
+                'body': body,
+                'seen': seen.contains(id),
+                'seen_by': seen.contains(id) ? 'Wren Hale' : '',
+              },
+          ],
+        };
+      case 'opened_list':
+        final all = [
+          for (var i = 0; i < 70; i++)
+            {
+              'id': 100 - i,
+              'who': i.isEven ? 'Ellis Ward' : 'Noor Vale',
+              'user_id': i.isEven ? 2 : 3,
+              'kind': const ['client', 'table', 'export'][i % 3],
+              'name': const [
+                'Rowan Pike',
+                'Universities',
+                'Agents.xlsx',
+              ][i % 3],
+              'last': _iso(now.subtract(Duration(hours: i + 1))),
+              'times': i % 4 + 1,
+              'lines': i % 3 == 2 ? 240 : 0,
+              'device': 'Windows PC · DESK-${i % 2 + 1}',
+            },
+        ];
+        final before = DateTime.tryParse('${p!['p_before'] ?? ''}');
+        return {
+          'people': [
+            {'id': 2, 'name': 'Ellis Ward'},
+            {'id': 3, 'name': 'Noor Vale'},
+          ],
+          'rows': [
+            for (final r in all)
+              if ((p['p_user'] == null || r['user_id'] == p['p_user']) &&
+                  (p['p_kind'] == null || r['kind'] == p['p_kind']) &&
+                  '${r['name']}'.toLowerCase().contains(
+                    '${p['p_query']}'.toLowerCase(),
+                  ) &&
+                  (before == null ||
+                      DateTime.parse('${r['last']}').isBefore(before)))
+                r,
+          ].take(60).toList(),
+        };
+      case 'devices_list':
+        return [
+          {
+            'id': 1,
+            'who': 'Ellis Ward',
+            'name': 'Windows PC · DESK-1',
+            'state': 'approved',
+            'first': day(60),
+            'last': _iso(now),
+            'signed_in': true,
+            'facts_at': _iso(now),
+            'platform': 'windows',
+            'system': 'Windows 11 Pro',
+            'model': 'HP EliteBook 840',
+            'processor': 'Intel Core i5-8250U',
+            'cores': 8,
+            'memory_mb': 16200,
+            'screen': '1920 × 1080',
+            'version': AppInfo.version,
+            'start_ms': 2300,
+            'app_mb': 210,
+            'app_peak_mb': 290,
+            'late_frames': 4,
+          },
+          {
+            'id': 2,
+            'who': 'Noor Vale',
+            'name': 'Windows PC · DESK-2',
+            'state': 'approved',
+            'first': day(50),
+            'last': day(0),
+            'signed_in': true,
+            'facts_at': day(0),
+            'platform': 'windows',
+            'system': 'Windows 10',
+            'model': 'Dell OptiPlex 3020',
+            'processor': 'Intel Core i3-4150',
+            'cores': 4,
+            'memory_mb': 4000,
+            'screen': '1366 × 768',
+            'version': '3.9.0',
+            'start_ms': 9400,
+            'app_mb': 190,
+            'app_peak_mb': 260,
+            'late_frames': 80,
+          },
+          {
+            'id': 3,
+            'who': 'Noor Vale',
+            'name': 'Android phone · Pixel',
+            'state': 'waiting',
+            'last': day(1),
+            'signed_in': false,
+          },
+        ];
+      case 'admin_leaver':
+        return {'sign_ins': 2, 'devices': 2};
     }
     throw StateError(name);
   }
@@ -287,6 +512,21 @@ void main() {
         adminSessionProvider.overrideWith(SignedInSession.new),
         accountsEnabledProvider.overrideWithValue(true),
         insightsServiceProvider.overrideWithValue(InsightsService(server.call)),
+        auditPeopleProvider.overrideWith(
+          (ref) async => [
+            for (final (id, name) in const [
+              (1, 'Wren Hale'),
+              (2, 'Ellis Ward'),
+              (3, 'Noor Vale'),
+            ])
+              AppUser(
+                id: id,
+                username: 'p$id',
+                fullName: name,
+                role: id == 1 ? UserRole.admin : UserRole.team,
+              ),
+          ],
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -385,8 +625,16 @@ void main() {
     await tap(tester, 'insights-by-time');
     expect(key('insights-days-time'), findsOneWidget);
     await tap(tester, 'insights-90');
-    expect(find.text('Each week'), findsOneWidget);
     expect(server.calls.last.$2!['p_days'], 90);
+    expect(find.text('These 90 days'), findsOneWidget);
+    expect(find.text('4 people in the app now'), findsOneWidget);
+    await tap(tester, 'insights-by-version');
+    expect(find.text('4.0.0'), findsOneWidget);
+    await tap(tester, 'insights-most-features');
+    expect(find.text('Open a task'), findsOneWidget);
+    await tap(tester, 'insights-week-devices');
+    expect(c.read(insightsViewProvider), InsightsView.devices);
+    await open(tester, c, InsightsView.overview);
     await tap(tester, 'insights-finding-0');
     expect(c.read(insightsViewProvider), InsightsView.problems);
   });
@@ -508,6 +756,144 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  testWidgets('the check-up: what to do first, and where', (tester) async {
+    final c = await pump(tester);
+    await open(tester, c, InsightsView.security);
+    expect(find.text('8 of 11 in order'), findsOneWidget);
+    expect(find.text('1 of 3 admins have no authenticator'), findsOneWidget);
+    // The worst first; what's good is folded.
+    expect(
+      tester.getTopLeft(key('check-authenticator')).dy,
+      lessThan(tester.getTopLeft(key('check-private_columns')).dy),
+    );
+    expect(key('check-backup'), findsNothing);
+    await tap(tester, 'checkup-good');
+    expect(key('check-backup'), findsOneWidget);
+    await tap(tester, 'check-do-authenticator');
+    expect(c.read(navTabProvider), AppTab.settings);
+    expect(c.read(settingsCategoryRequestProvider), 'you/authenticator');
+  });
+
+  testWidgets('unusual activity is looked at, one or all', (tester) async {
+    final c = await pump(tester);
+    await open(tester, c, InsightsView.security);
+    expect(find.text('2 not looked at yet'), findsOneWidget);
+    expect(key('alert-seen-3'), findsNothing);
+    await tap(tester, 'alert-seen-2');
+    expect(server.seen, {2, 3});
+    expect(find.text('1 not looked at yet'), findsOneWidget);
+    await tap(tester, 'alerts-all-seen');
+    expect(server.seen, {1, 2, 3});
+    expect(key('alerts-all-seen'), findsNothing);
+  });
+
+  testWidgets('who opened what: by person, kind and name, and further back', (
+    tester,
+  ) async {
+    final c = await pump(tester);
+    await open(tester, c, InsightsView.security);
+    expect(find.text('Ellis Ward opened Rowan Pike'), findsWidgets);
+    expect(key('opened-31'), findsNothing);
+    await tap(tester, 'opened-more');
+    expect(key('opened-31'), findsOneWidget);
+    expect(key('opened-more'), findsNothing);
+    await tap(tester, 'opened-kind');
+    await tester.tap(find.text('Saved as a file').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('opened Rowan Pike'), findsNothing);
+    expect(find.textContaining('saved Agents.xlsx'), findsWidgets);
+    await tester.enterText(
+      find.descendant(
+        of: key('opened-search'),
+        matching: find.byType(EditableText),
+      ),
+      'nobody',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing like that'), findsOneWidget);
+  });
+
+  testWidgets('someone leaves: shut out first, then the rest', (tester) async {
+    final c = await pump(tester);
+    await open(tester, c, InsightsView.security);
+    await tap(tester, 'leaver-open');
+    await tap(tester, 'leaver-who');
+    // Not oneself.
+    expect(find.text('Wren Hale'), findsNothing);
+    await tester.tap(find.text('Noor Vale').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'leaver-shut');
+    expect(asked(), isNot(contains('admin_leaver')));
+    await tap(tester, 'leaver-sure');
+    expect(server.calls.lastWhere((x) => x.$1 == 'admin_leaver').$2, {
+      'p_user': 3,
+    });
+    expect(find.text('Signed out in 2 places.'), findsOneWidget);
+    expect(key('leaver-hand-over'), findsOneWidget);
+    await tap(tester, 'leaver-drive');
+    expect(tester.widget<CheckboxListTile>(key('leaver-drive')).value, isTrue);
+  });
+
+  testWidgets('devices: which are slow, and what they are', (tester) async {
+    final c = await pump(tester);
+    await open(tester, c, InsightsView.devices);
+    expect(key('device-3'), findsOneWidget);
+    await tap(tester, 'devices-slow');
+    expect(key('device-1'), findsNothing);
+    await tap(tester, 'device-2');
+    expect(find.text('The app is slow here'), findsOneWidget);
+    expect(find.text('Intel Core i3-4150, 4 cores'), findsOneWidget);
+    Navigator.of(tester.element(key('device-window'))).pop();
+    await tester.pumpAndSettle();
+    await tap(tester, 'devices-old');
+    expect(key('device-2'), findsOneWidget);
+    expect(key('device-1'), findsNothing);
+  });
+
+  test('an alert’s link opens the page', () {
+    final link = AppLink.parse('sahub://page/security');
+    expect(link?.tab, AppTab.appInsights);
+    expect(link?.id, AppLink.security);
+  });
+
+  test(
+    'who opened what waits without a connection, and is sent once',
+    () async {
+      addTearDown(() {
+        OpenedNotes.stop();
+        OpenedNotes.enabled = false;
+      });
+      final sent = <(String, String, int)>[];
+      var online = false;
+      Future<void> send(String kind, String what, int lines) async {
+        if (!online) throw StateError('offline');
+        sent.add((kind, what, lines));
+      }
+
+      OpenedNotes.client('rec1'); // Switched off: nothing is kept.
+      OpenedNotes.enabled = true;
+      OpenedNotes.send = send;
+      OpenedNotes.client('rec2');
+      OpenedNotes.client('rec2');
+      OpenedNotes.export('Agents.xlsx', lines: 12);
+      await pumpEventQueue();
+      expect(sent, isEmpty);
+      online = true;
+      await OpenedNotes.sendWaiting();
+      expect(sent, [('client', 'rec2', 0), ('export', 'Agents.xlsx', 12)]);
+      // Signed out: what waited isn't sent as someone else.
+      online = false;
+      OpenedNotes.table(4);
+      await pumpEventQueue();
+      OpenedNotes.stop();
+      online = true;
+      OpenedNotes.send = send;
+      await OpenedNotes.sendWaiting();
+      expect(sent, hasLength(2));
+    },
+  );
+
   test('worth a look: nothing is made of too little', () {
     final u = UsageOverview(
       today: DateTime(2027),
@@ -548,9 +934,17 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -700));
       await tester.pumpAndSettle();
       await shot('overview-more');
+      await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+      await tester.pumpAndSettle();
+      await shot('overview-end');
       for (final v in InsightsView.values.skip(1)) {
         await open(tester, c, v);
         await shot(v.name);
+        if (v == InsightsView.security) {
+          await tester.drag(find.byType(ListView).first, const Offset(0, -800));
+          await tester.pumpAndSettle();
+          await shot('security-more');
+        }
       }
       await open(tester, c, InsightsView.visits);
       await tap(tester, 'insights-visit-1');
@@ -559,6 +953,21 @@ void main() {
       }
       await shot('visit');
       Navigator.of(tester.element(key('visit-window'))).pop();
+      await tester.pumpAndSettle();
+      await open(tester, c, InsightsView.devices);
+      await tap(tester, 'device-2');
+      await shot('device');
+      Navigator.of(tester.element(key('device-window'))).pop();
+      await tester.pumpAndSettle();
+      await open(tester, c, InsightsView.security);
+      await tap(tester, 'leaver-open');
+      await tap(tester, 'leaver-who');
+      await tester.tap(find.text('Noor Vale').last);
+      await tester.pumpAndSettle();
+      await tap(tester, 'leaver-shut');
+      await tap(tester, 'leaver-sure');
+      await shot('leaver');
+      Navigator.of(tester.element(key('leaver-window'))).pop();
       await tester.pumpAndSettle();
       await open(tester, c, InsightsView.problems);
       if (key('insights-problem-a').evaluate().isNotEmpty) {
